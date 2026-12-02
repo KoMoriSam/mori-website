@@ -9,7 +9,7 @@ modified: 2026-11-10T02:00:00.000Z
 tags:
   - 博客测试/检索
   - 阅读器测试/定位
-banner: /assets/images/banners/ginkgo_leaves.jpg
+banner: /api/media/slides/ginkgo.webp
 license: 本地测试自定义许可
 type: technical
 public: true

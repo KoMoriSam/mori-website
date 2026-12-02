@@ -3,6 +3,9 @@
     :title="translate('image.title')"
     :metas-label="translate('tools.info')"
   >
+    <template v-if="siteConfig.hasModuleNotice('image-converter')" #header-notice>
+      <ModuleNotice module-id="image-converter" />
+    </template>
     <template #meta>
       <span class="inline-flex items-center gap-1.5">
         <i class="ri-device-line" aria-hidden="true"></i>
@@ -71,6 +74,7 @@
 <script setup>
 import { reactive, ref } from "vue";
 import ContentPage from "@/components/layout/ContentPage.vue";
+import ModuleNotice from "@/components/feedback/ModuleNotice.vue";
 import ExportSettingsPanel from "@/components/tools/image/ExportSettingsPanel.vue";
 import FileQueuePanel from "@/components/tools/image/FileQueuePanel.vue";
 import ImagePreviewStage from "@/components/tools/image/ImagePreviewStage.vue";
@@ -79,10 +83,12 @@ import { useImageQueue } from "@/composables/tools/image/useImageQueue";
 import { useImageWorker } from "@/composables/tools/image/useImageWorker";
 import { useWatermarkPreview } from "@/composables/tools/image/useWatermarkPreview";
 import { useLocale } from "@/i18n";
+import { useSiteConfigStore } from "@/stores/site-config";
 import { createDefaultExportSettings } from "@/utils/image/converter";
 import { createDefaultWatermarkConfig } from "@/utils/image/watermark";
 
 const { t: translate } = useLocale();
+const siteConfig = useSiteConfigStore();
 const settings = reactive(createDefaultExportSettings());
 const watermark = reactive(createDefaultWatermarkConfig());
 const exportSettingsPanel = ref(null);

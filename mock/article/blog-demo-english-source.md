@@ -8,7 +8,7 @@ date: 2026-11-08T06:00:00.000Z
 modified: 2026-11-08T06:30:00.000Z
 tags:
   - 多语言测试/英文原文
-banner: /assets/images/banners/playground_lawn.jpg
+banner: /api/media/slides/playground-lawn.webp
 type: reference
 public: true
 ---

@@ -1,17 +1,15 @@
 <template>
-  <div
-    class="megamenu megamenu-full tabs tabs-border h-full [--size:var(--navbar-height)] [--tab-height:var(--navbar-height)] [--mm-p:0.75rem] lg:max-xl:[--mm-p:0.5rem]"
-  >
+  <div class="megamenu megamenu-full tabs tabs-border h-full">
     <button
       class="tab flex-nowrap whitespace-nowrap"
-      :class="isKaimingActive || projectsOpen ? 'tab-active font-bold' : ''"
+      :class="projectActive || projectsOpen ? 'tab-active font-bold' : ''"
       :aria-expanded="projectsOpen"
       popovertarget="projects-megamenu"
       type="button"
     >
       <i
         class="shrink-0 text-lg font-normal"
-        :class="isKaimingActive ? 'ri-shapes-fill' : 'ri-shapes-line'"
+        :class="projectActive ? 'ri-shapes-fill' : 'ri-shapes-line'"
       ></i>
       {{ translate("common.mobileNav.projects") }}
     </button>
@@ -51,8 +49,8 @@
         <div class="grid grid-cols-2 gap-3">
           <component
             :is="project.to ? RouterLink : 'a'"
-            v-for="project in PROJECTS"
-            :key="project.name"
+            v-for="project in siteConfig.projects"
+            :key="project.id"
             v-bind="projectLinkProps(project)"
             class="border-base-300 hover:border-primary/40 hover:bg-base-200 focus-visible:outline-primary group flex min-w-0 gap-4 rounded-box border p-4 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
             @click="closeMenus"
@@ -99,13 +97,19 @@ import { computed, ref } from "vue";
 import { RouterLink } from "vue-router";
 import { useNavigationTarget } from "@/composables/useNavigationFeedback";
 
-import { PROJECTS, PROJECTS_GITHUB_URL } from "@/constants/projects.js";
+import { useSiteConfigStore } from "@/stores/site-config";
+import { PROJECTS_GITHUB_URL } from "@/constants/projects.js";
 
+const siteConfig = useSiteConfigStore();
 const navigationRoute = useNavigationTarget();
 const projectsOpen = ref(false);
 
-const isKaimingActive = computed(
-  () => navigationRoute.value.name === "kaiming",
+const normalizePath = (path) => path.replace(/\/+$/, "") || "/";
+const projectActive = computed(() =>
+  siteConfig.projects.some(
+    ({ to }) =>
+      to && normalizePath(navigationRoute.value.path) === normalizePath(to),
+  ),
 );
 
 const projectLinkProps = (project) =>

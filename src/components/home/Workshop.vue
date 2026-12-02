@@ -40,7 +40,7 @@
         >{{ translate("games.title") }}
       </h3>
       <ProjectAccordion
-        :items="GAMES"
+        :items="games"
         :limit="DISPLAY_LIMIT"
         default-open="avalon"
         action-key="games.play"
@@ -60,8 +60,8 @@
     </h3>
     <div class="grid gap-3 md:grid-cols-2">
       <ProjectLink
-        v-for="project in PROJECTS"
-        :key="project.name"
+        v-for="project in siteConfig.projects"
+        :key="project.id"
         :to="project.to"
         :href="project.href"
         :title="localizeText(project.name)"
@@ -74,13 +74,14 @@
 </template>
 
 <script setup>
-import { useLocale } from "@/i18n";
-import { GAMES } from "@/games/catalog";
-import { TOOLS } from "@/constants/tools";
-import { PROJECTS } from "@/constants/projects";
 import ProjectAccordion from "@/components/home/ProjectAccordion.vue";
 import ProjectLink from "@/components/home/ProjectLink.vue";
+import { TOOLS } from "@/constants/tools";
+import { GAMES } from "@/games/catalog";
+import { useLocale } from "@/i18n";
+import { useSiteConfigStore } from "@/stores/site-config";
 
+const siteConfig = useSiteConfigStore();
 const { t: translate, text: localizeText } = useLocale();
 const DISPLAY_LIMIT = 3;
 const tools = [...TOOLS].sort(
@@ -88,4 +89,5 @@ const tools = [...TOOLS].sort(
     Number(b.name === "sinhala-font-converter") -
     Number(a.name === "sinhala-font-converter"),
 );
+const games = GAMES;
 </script>

@@ -38,6 +38,7 @@ export const gameRoutes = GAMES.map((game) => ({
   component: game.component,
   meta: {
     navName: "games",
+    moduleId: game.id,
     gameType: game.id,
     hideToTop: true,
     localeGroups: ["games", game.id],

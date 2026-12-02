@@ -52,7 +52,7 @@
               <h2 class="text-base-content/55 text-xs font-bold">
                 {{ translate('common.mobileNav.projects') }}
                 <span class="badge badge-ghost badge-xs mb-0.75">
-                  {{ PROJECTS.length }}
+                  {{ siteConfig.projects.length }}
                 </span>
               </h2>
               <a
@@ -70,8 +70,8 @@
             <div class="grid gap-2 max-lg:gap-1.5">
               <component
                 :is="project.to ? RouterLink : 'a'"
-                v-for="project in PROJECTS"
-                :key="project.name"
+                v-for="project in siteConfig.projects"
+                :key="project.id"
                 v-bind="projectLinkProps(project)"
                 class="border-base-300 hover:bg-base-200 focus-visible:outline-primary group flex min-h-16 items-center gap-3 rounded-box border p-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 max-lg:min-h-12 max-lg:gap-2 max-lg:p-2"
                 :class="
@@ -122,15 +122,18 @@ import { RouterLink } from "vue-router";
 import { useNavigationTarget } from "@/composables/useNavigationFeedback";
 
 import { NAV_LINKS, isNavigationLinkActive } from "@/constants/navigation.js";
-import { PROJECTS, PROJECTS_GITHUB_URL } from "@/constants/projects.js";
+import { useSiteConfigStore } from "@/stores/site-config";
+import { PROJECTS_GITHUB_URL } from "@/constants/projects.js";
 
+const siteConfig = useSiteConfigStore();
 const navigationRoute = useNavigationTarget();
 const emit = defineEmits(["open-change"]);
 const mobilePopover = ref(null);
 const isOpen = ref(false);
 
+const normalizePath = (path) => path.replace(/\/+$/, "") || "/";
 const isProjectActive = (project) =>
-  project.routeNames?.includes(navigationRoute.value.name) ?? false;
+  Boolean(project.to && normalizePath(navigationRoute.value.path) === normalizePath(project.to));
 
 const projectLinkProps = (project) =>
   project.to

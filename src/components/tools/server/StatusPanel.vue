@@ -216,12 +216,13 @@ const { t: translate } = useLocale();
 import LoadingIndicator from "@/components/feedback/LoadingIndicator.vue";
 
 import { ref, onMounted } from "vue";
+import { useSiteConfigStore } from "@/stores/site-config";
 import { useServerApi } from "@/services/api-server";
 import { useToast } from "@/composables/useToast";
-const { getServerInfo, DEFAULT_SERVER } = useServerApi();
+const { getServerInfo, defaultServer } = useServerApi();
+const siteConfig = useSiteConfigStore();
 const toast = useToast();
 
-const defaultServer = DEFAULT_SERVER;
 const serverAddress = ref("");
 const queriedAddress = ref("");
 const serverInfo = ref(null);
@@ -248,8 +249,9 @@ const pasteAndFetch = async () => {
 };
 
 const fetchInfo = async () => {
+  const address = serverAddress.value || defaultServer.value;
+  if (!address) return;
   loading.value = true;
-  const address = serverAddress.value || undefined;
   try {
     const data = await getServerInfo(address);
     if (!data || Array.isArray(data) || !("ping" in data)) {
@@ -260,7 +262,7 @@ const fetchInfo = async () => {
       toast.error(data.error);
       return;
     }
-    queriedAddress.value = address || defaultServer;
+    queriedAddress.value = address;
     serverInfo.value = data;
   } catch (e) {
     console.error(e);
@@ -270,9 +272,10 @@ const fetchInfo = async () => {
   }
 };
 
-onMounted(() => {
+onMounted(async () => {
   const isPrerenderBot = /HeadlessChrome|Prerender/i.test(navigator.userAgent);
   if (isPrerenderBot) return;
-  fetchInfo();
+  await siteConfig.load();
+  if (!loading.value && !serverInfo.value && defaultServer.value) void fetchInfo();
 });
 </script>

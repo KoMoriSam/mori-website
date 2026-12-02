@@ -17,18 +17,34 @@
       <CatalogCard
         v-for="game in GAMES"
         :key="game.id"
-        :to="{ name: game.name }"
+        :to="canEnter(game.id) ? { name: game.name } : null"
+        :role="canEnter(game.id) ? undefined : 'button'"
+        :tabindex="canEnter(game.id) ? undefined : 0"
+        :class="
+          isPaused(game.id)
+            ? 'cursor-pointer border-warning/40 hover:border-warning/65 [&_[data-card-motion=actions]_.text-primary]:text-warning [&_[data-card-motion=cover]_img]:opacity-65 [&_[data-card-motion=cover]_img]:grayscale'
+            : ''
+        "
         :title="t(game.titleKey)"
-        :description="t(game.descriptionKey)"
         :cover="{
           src: game.cover,
           icon: game.icon,
           class: 'min-h-44 flex-1 sm:min-h-56',
         }"
         layout="responsive"
-        :action="t('games.play')"
+        :action="actionLabel(game.id)"
+        @click="onCardClick(game)"
+        @keydown.enter="onCardKeydown($event, game)"
+        @keydown.space="onCardKeydown($event, game)"
       >
         <template #tags>
+          <span
+            v-if="isPaused(game.id)"
+            class="badge badge-warning badge-sm gap-1 font-medium"
+          >
+            <i class="ri-tools-line text-xs" aria-hidden="true"></i>
+            {{ t("common.moduleMaintenance.badge") }}
+          </span>
           <CatalogBadge
             v-for="info in game.metadata"
             :key="info.labelKey"
@@ -36,6 +52,13 @@
           >
             {{ t(info.labelKey) }}
           </CatalogBadge>
+        </template>
+        <template #description>
+          <template v-if="isPaused(game.id) && siteConfig.moduleNotice(game.id)">
+            <span class="font-medium text-warning">{{ siteConfig.moduleNotice(game.id) }}</span>
+            <span> · </span>
+          </template>
+          {{ t(game.descriptionKey) }}
         </template>
         <template #meta>
           <span class="flex min-w-0 max-w-full items-center gap-1.5">
@@ -52,11 +75,31 @@
     </section>
   </ContentPage>
 </template>
+
 <script setup>
-import ContentPage from "@/components/layout/ContentPage.vue";
 import CatalogBadge from "@/components/interaction/navigation/CatalogBadge.vue";
 import CatalogCard from "@/components/interaction/navigation/CatalogCard.vue";
+import ContentPage from "@/components/layout/ContentPage.vue";
+import { moriSession } from "@/composables/auth/useMoriAuth";
 import { GAMES } from "@/games/catalog";
 import { useLocale } from "@/i18n";
+import { useSiteConfigStore } from "@/stores/site-config";
+
 const { t } = useLocale();
+const siteConfig = useSiteConfigStore();
+
+const isPaused = (id) => !siteConfig.isModuleEnabled(id);
+const canEnter = (id) => siteConfig.isModuleEnabled(id) || moriSession.isAdmin;
+const actionLabel = (id) =>
+  t(canEnter(id) ? "games.play" : "common.moduleMaintenance.viewDetails");
+
+function onCardClick(game) {
+  if (!canEnter(game.id)) siteConfig.notifyModuleMaintenance(game.id, `/games/${game.id}`);
+}
+
+function onCardKeydown(event, game) {
+  if (canEnter(game.id)) return;
+  event.preventDefault();
+  siteConfig.notifyModuleMaintenance(game.id, `/games/${game.id}`);
+}
 </script>

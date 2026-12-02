@@ -9,7 +9,7 @@ modified: 2026-11-11T01:00:00.000Z
 tags:
   - 排版测试/富文本
   - 阅读器测试/分享
-banner: /assets/images/banners/observatory.jpg
+banner: /api/media/slides/observatory.webp
 license: CC BY 4.0
 type: technical
 public: true
@@ -39,9 +39,9 @@ public: true
 
 ## 图像与表格
 
-![[/assets/images/banners/observatory.jpg|观测站外景|center|65%]]
+![[/api/media/slides/observatory.webp|观测站外景|center|65%]]
 
-![暮色湖面](/assets/images/banners/lake_side.jpg)
+![暮色湖面](/api/media/slides/lake-side.webp)
 
 | 记录项目 | 仪器与环境 | 读数或备注 |
 | --- | --- | ---: |

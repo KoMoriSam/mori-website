@@ -1,8 +1,11 @@
 <template>
   <Room
     game-type="fogport"
-    :entry-notice="`${t('fogport.testStatus')} · ${t('fogport.testNotice')}`"
+    :entry-notice="entryNotice"
   >
+    <template v-if="moduleNotice" #notice>
+      <ModuleNotice module-id="fogport" />
+    </template>
     <template #page-notice>
       <p
         class="flex items-start gap-2 text-xs leading-5 text-base-content/75"
@@ -62,14 +65,27 @@
 </template>
 
 <script setup>
+import { computed } from "vue";
 import Room from "@/components/games/Room.vue";
+import ModuleNotice from "@/components/feedback/ModuleNotice.vue";
 import PlayTable from "@/components/games/fogport/layout/PlayTable.vue";
 import ReferenceDialog from "@/components/games/fogport/display/ReferenceDialog.vue";
 import Sidebar from "@/components/games/fogport/layout/Sidebar.vue";
 import PlayGuide from "@/components/games/fogport/display/PlayGuide.vue";
 import { provideFogportLayout } from "@/composables/games/fogport/useFogportLayout";
+import { useSiteConfigStore } from "@/stores/site-config";
 import { useLocale } from "@/i18n";
 
 const { t } = useLocale();
+const siteConfig = useSiteConfigStore();
+const moduleNotice = computed(() =>
+  siteConfig.isModuleEnabled("fogport")
+    ? ""
+    : siteConfig.moduleNotice("fogport") || t("common.moduleUnavailable"),
+);
+const entryNotice = computed(() => {
+  const test = `${t("fogport.testStatus")} · ${t("fogport.testNotice")}`;
+  return moduleNotice.value ? `${moduleNotice.value} · ${test}` : test;
+});
 provideFogportLayout();
 </script>

@@ -3,6 +3,9 @@
     :title="translate('sinhala.title')"
     :metas-label="translate('tools.info')"
   >
+    <template v-if="siteConfig.hasModuleNotice('sinhala-font-converter')" #header-notice>
+      <ModuleNotice module-id="sinhala-font-converter" />
+    </template>
     <template #meta>
       <span class="inline-flex items-center gap-1.5">
         <i class="ri-repeat-2-line" aria-hidden="true"></i>
@@ -263,6 +266,7 @@ import { Translation as I18nT } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import Tooltip from "@/components/display/Tooltip.vue";
 import ContentPage from "@/components/layout/ContentPage.vue";
+import ModuleNotice from "@/components/feedback/ModuleNotice.vue";
 import ConversionOptions from "@/components/tools/sinhala/ConversionOptions.vue";
 import ConversionPane from "@/components/tools/sinhala/ConversionPane.vue";
 import DocumentDropzone from "@/components/tools/sinhala/DocumentDropzone.vue";
@@ -274,6 +278,7 @@ import { useDocumentConversion } from "@/composables/tools/sinhala/useDocumentCo
 import { useSinhalaFonts } from "@/composables/tools/sinhala/useSinhalaFonts";
 import { useTextPaneLayout } from "@/composables/tools/sinhala/useTextPaneLayout";
 import { useLocale } from "@/i18n";
+import { useSiteConfigStore } from "@/stores/site-config";
 import {
   buildConjunctOptions,
   buildUnicodeToFmOptions,
@@ -294,6 +299,7 @@ import {
 const LONG_TEXT_THRESHOLD = 5000;
 
 const { t: translate } = useLocale();
+const siteConfig = useSiteConfigStore();
 const route = useRoute();
 const router = useRouter();
 

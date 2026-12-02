@@ -94,6 +94,24 @@
       <p class="mt-2 text-sm text-pretty leading-6 text-base-content/60">
         {{ translate("home.about.note") }}
       </p>
+      <div v-if="(note.enabled && note.text.trim()) || moriSession.capabilities.includes('admin.siteConfig')" class="mt-3 flex items-start gap-2">
+        <p v-if="note.enabled && note.text.trim()" class="flex min-w-0 flex-1 items-start gap-2 rounded-field bg-base-200/70 p-3 text-sm">
+          <i class="ri-sticky-note-line shrink-0 text-primary" aria-hidden="true"></i>
+          <span class="min-w-0 wrap-anywhere">
+            <strong v-if="note.label" class="me-1">{{ note.label }}</strong>
+            <a v-if="note.href" class="link" :href="note.href" target="_blank" rel="noopener noreferrer">{{ note.text }}</a>
+            <span v-else>{{ note.text }}</span>
+          </span>
+        </p>
+        <RouterLink v-if="moriSession.capabilities.includes('admin.siteConfig') && note.enabled && note.text.trim()" :to="{ name: 'admin-site-config', hash: '#site' }"
+          class="btn btn-ghost btn-square btn-xs" :aria-label="translate('auth.editSiteConfig')" :title="translate('auth.editSiteConfig')">
+          <i class="ri-edit-line" aria-hidden="true"></i>
+        </RouterLink>
+        <RouterLink v-else-if="moriSession.capabilities.includes('admin.siteConfig')" :to="{ name: 'admin-site-config', hash: '#site' }"
+          class="btn btn-ghost btn-xs -ms-2 gap-1 text-base-content/55">
+          <i class="ri-edit-line" aria-hidden="true"></i>{{ translate("auth.editSiteConfig") }}
+        </RouterLink>
+      </div>
     </div>
 
     <div
@@ -156,6 +174,7 @@
           </a>
         </div>
         <button
+          v-if="wechat.enabled"
           type="button"
           class="btn-soft [--btn-color:#07c160] [--btn-fg:#000]"
           :class="socialButtonClass"
@@ -175,6 +194,7 @@
         </button>
       </nav>
       <div
+        v-if="wechat.enabled"
         id="home-wechat-qr"
         popover="auto"
         class="dropdown dropdown-bottom dropdown-end mt-2 w-48 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-3 shadow-xl"
@@ -187,7 +207,7 @@
         ></div>
       </div>
       <p class="mt-3 text-xs text-pretty leading-relaxed text-base-content/50">
-        {{ translate("home.contactHint") }}
+        {{ wechat.hint.trim() || translate("home.contactHint") }}
       </p>
     </div>
   </div>
@@ -198,6 +218,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useLocale } from "@/i18n";
 import { layoutMotionActive } from "@/composables/layout/useLayoutMotion";
 import ScrollableContainer from "@/components/layout/ScrollableContainer.vue";
+import { useSiteConfigStore } from "@/stores/site-config";
+import { moriSession } from "@/composables/auth/useMoriAuth";
 import { useTypingCursor } from "@/composables/home/useTypingCursor";
 
 const { t: translate, locale } = useLocale();
@@ -252,34 +274,40 @@ const aboutTitleUnits = computed(() => {
 const socialButtonClass =
   "btn btn-sm group h-9 min-h-9 w-full flex-nowrap gap-1.5 px-2 py-0 whitespace-nowrap [&>i]:shrink-0 @min-[34rem]/social:gap-2";
 
-const socials = [
+const siteConfig = useSiteConfigStore();
+const note = computed(() => siteConfig.config.site.homeStatusNote);
+const wechat = computed(() => siteConfig.config.site.wechat);
+const socialStyles = [
   {
     label: "GitHub",
     icon: "ri-github-fill",
     color:
       "btn-soft [--btn-color:#181717] [--btn-fg:#fff] [--btn-rest-fg:var(--color-base-content)]",
-    href: "https://github.com/KoMoriSam",
+    key: "github",
   },
   {
     label: "Bilibili",
     icon: "ri-bilibili-line",
     color: "[--btn-color:#00a1d6] [--btn-fg:#000]",
     aura: true,
-    href: "https://space.bilibili.com/71104942",
+    key: "bilibili",
   },
   {
     label: "weibo",
     icon: "ri-weibo-line",
     activeIcon: "ri-weibo-fill",
     color: "btn-soft [--btn-color:#e6162d] [--btn-fg:#fff]",
-    href: "https://weibo.com/u/5281976456",
+    key: "weibo",
   },
   {
     label: "QQ",
     icon: "ri-qq-line",
     activeIcon: "ri-qq-fill",
     color: "btn-soft [--btn-color:#12b7f5] [--btn-fg:#000]",
-    href: "https://qm.qq.com/q/eYk72ol3qg",
+    key: "qq",
   },
 ];
+const socials = computed(() => socialStyles
+  .map((item) => ({ ...item, ...siteConfig.config.socials[item.key] }))
+  .filter(({ enabled, href }) => enabled && href));
 </script>

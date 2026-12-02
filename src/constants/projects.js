@@ -1,14 +1,17 @@
 export const PROJECTS = [
   {
+    id: "kaiming",
+    enabled: true,
     name: "开明标点",
     category: "字体项目",
     description: "为中文排版提供开明式标点体验，支持黑体、宋体与连续可变字重。",
     icon: "ri-font-serif",
-    to: { name: "kaiming" },
-    routeNames: ["kaiming"],
+    to: "/kaiming",
     meta: "Variable Font",
   },
   {
+    id: "mori-website",
+    enabled: true,
     name: "mori-website",
     category: "网站项目",
     description:

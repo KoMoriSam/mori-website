@@ -8,7 +8,7 @@ date: 2026-11-09T06:00:00.000Z
 modified: 2026-11-10T04:00:00.000Z
 tags:
   - 多语言测试/译文
-banner: /assets/images/banners/lake_side.jpg
+banner: /api/media/slides/lake-side.webp
 license: CC BY-SA 4.0
 type: reference
 public: true

@@ -7,25 +7,25 @@
         class="photo-frame @min-[30rem]/entrance:border-8 @min-[30rem]/entrance:flex @min-[30rem]/entrance:min-h-0 @min-[30rem]/entrance:flex-col"
       >
         <div
-          class="relative aspect-4/5 bg-primary/10 @min-[30rem]/entrance:min-h-0"
-          :aria-busy="!loaded.has(current)"
+          class="relative aspect-4/5 overflow-hidden bg-primary/10 @min-[30rem]/entrance:min-h-0"
+          :aria-busy="!loaded.has(currentKey)"
         >
           <client-only>
             <div
-              v-if="!loaded.has(current)"
+              v-if="!loaded.has(currentKey)"
               class="skeleton absolute inset-0 rounded-none"
               aria-hidden="true"
             ></div>
           </client-only>
           <div
             v-for="(slide, index) in slides"
-            :key="slide.src"
-            :aria-hidden="index !== current"
-            class="absolute inset-0 transition-opacity duration-700 ease-in-out motion-reduce:transition-none"
-            :class="index === current ? 'opacity-100' : 'opacity-0'"
+            :key="slideKey(slide)"
+            :aria-hidden="index !== activeIndex"
+            class="absolute inset-0 overflow-hidden transition-opacity duration-700 ease-in-out motion-reduce:transition-none"
+            :class="index === activeIndex ? 'opacity-100' : 'opacity-0'"
           >
             <img
-              v-if="requested.has(index)"
+              v-if="requested.has(slideKey(slide))"
               v-fade-in
               v-bind="
                 getImageAttrs(
@@ -33,18 +33,13 @@
                   '(min-width: 1024px) 400px, (min-width: 768px) 50vw, 60vw',
                 )
               "
-              :alt="
-                [
-                  translate(`${slide.captionKey}.location`),
-                  translate(`${slide.captionKey}.description`),
-                  slide.year,
-                ].join(' · ')
-              "
-              :data-slide-index="index"
+              :alt="slideAlt(slide)"
+              :data-slide-key="slideKey(slide)"
               :fetchpriority="index === 0 ? 'high' : 'low'"
+              :style="slideImageStyle(slide)"
               loading="eager"
               decoding="async"
-              class="absolute inset-0 size-full object-cover object-[43%_center]"
+              class="absolute inset-0 size-full object-cover"
               @load="handleSlideLoad"
               @error="handleSlideError"
             />
@@ -123,32 +118,36 @@
     >
       <div
         v-for="(slide, index) in slides"
-        :key="slide.src"
-        :aria-hidden="index !== current"
-        :inert="index !== current"
+        :key="slideKey(slide)"
+        :aria-hidden="index !== activeIndex"
+        :inert="index !== activeIndex"
         class="flex min-w-0 flex-col gap-1 self-start [grid-area:1/1] transition-opacity duration-700 ease-in-out motion-reduce:transition-none"
-        :class="index === current ? 'opacity-100' : 'opacity-0'"
+        :class="index === activeIndex ? 'opacity-100' : 'opacity-0'"
       >
         <p
+          v-if="slideDescription(slide)"
           class="font-serif text-xs leading-relaxed text-balance text-base-content/75 sm:text-sm"
         >
-          {{ translate(`${slide.captionKey}.description`) }}
+          {{ slideDescription(slide) }}
         </p>
         <p
+          v-if="slideLocation(slide) || slideYearOf(slide.shotDate)"
           class="flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-[0.625rem] leading-relaxed sm:justify-end sm:text-xs"
         >
           <span
+            v-if="slideLocation(slide)"
             class="inline-flex items-center gap-1 font-medium text-base-content/55"
           >
             <i class="ri-map-pin-2-fill text-primary/70" aria-hidden="true"></i>
-            {{ translate(`${slide.captionKey}.location`) }}
+            {{ slideLocation(slide) }}
           </span>
           <time
-            :datetime="String(slide.year)"
+            v-if="slideYearOf(slide.shotDate)"
+            :datetime="slide.shotDate"
             class="inline-flex items-center gap-1 font-mono tabular-nums text-base-content/40"
           >
             <i class="ri-calendar-fill" aria-hidden="true"></i>
-            {{ slide.year }}
+            {{ slideYearOf(slide.shotDate) }}
           </time>
         </p>
       </div>
@@ -164,23 +163,69 @@ import {
   onMounted,
   reactive,
   ref,
+  watch,
 } from "vue";
+import { BUILTIN_SLIDE_CAPTIONS, HOME_SLIDES } from "@/constants/home-slides";
+import { useLiveClock } from "@/composables/home/useLiveClock";
 import { useLocale } from "@/i18n";
+import { useSiteConfigStore } from "@/stores/site-config";
 import { getImageAttrs } from "@/utils/images/responsive-images";
+import {
+  resolveSlideLocalizedText,
+  slideImageStyle,
+  slideYearOf,
+} from "../../../shared/media.js";
 
-const { t: translate, date: formatLocalizedDate } = useLocale();
+const { t: translate, date: formatLocalizedDate, locale, i18n } = useLocale();
+const siteConfig = useSiteConfigStore();
 const slideshow = ref(null);
 const current = ref(0);
-const localNow = ref(null);
 const clockUnits = ["hours", "minutes", "seconds"];
+const { localNow, localClock, start: startClock, setInView: setClockInView } = useLiveClock(formatLocalizedDate);
 const loaded = reactive(new Set());
-const requested = reactive(new Set([0]));
 const failed = new Set();
+
+const slides = computed(() => {
+  const enabled = siteConfig.config.homeSlides.items.filter((item) => item.enabled !== false);
+  return enabled.length ? enabled : [HOME_SLIDES[0]];
+});
+const intervalMs = computed(() => siteConfig.config.homeSlides.intervalMs || 6000);
+const playbackOrder = computed(() => siteConfig.config.homeSlides.order || "shuffle");
+const activeIndex = computed(() => (current.value < slides.value.length ? current.value : 0));
+
+const slideKey = (slide) => `${slide.id}:${slide.src}`;
+const currentKey = computed(() => slideKey(slides.value[activeIndex.value]));
+const requested = reactive(new Set([slideKey(slides.value[0])]));
+const slidesSignature = computed(() => slides.value.map(slideKey).join("|"));
+
+function builtinCaption(slide, field) {
+  const key = BUILTIN_SLIDE_CAPTIONS[slide.id];
+  if (!key) return "";
+  const fullKey = `${key}.${field}`;
+  return i18n.global.te(fullKey) ? translate(fullKey) : "";
+}
+
+function slideLocation(slide) {
+  return resolveSlideLocalizedText(slide.location, locale.value, builtinCaption(slide, "location"));
+}
+
+function slideDescription(slide) {
+  return resolveSlideLocalizedText(slide.description, locale.value, builtinCaption(slide, "description"));
+}
+
+function slideAlt(slide) {
+  return [slideLocation(slide), slideDescription(slide), slideYearOf(slide.shotDate) ?? ""]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 let preloadNext = () => {};
 let refreshPlayback = () => {};
+
 async function handleSlideLoad(event) {
   const image = event.currentTarget;
-  const index = Number(image.dataset.slideIndex);
+  const key = image.dataset.slideKey;
+  if (!key) return;
   try {
     await image.decode();
   } catch {
@@ -190,140 +235,42 @@ async function handleSlideLoad(event) {
     }
   }
   if (!image.isConnected) return;
-  loaded.add(index);
-  failed.delete(index);
+  loaded.add(key);
+  failed.delete(key);
   preloadNext();
   refreshPlayback();
 }
+
 function handleSlideError(event) {
   const image = event.currentTarget;
   // A responsive-image fallback may already be loading its original source.
   if (image.complete && !image.naturalWidth) {
-    const index = Number(image.dataset.slideIndex);
-    loaded.delete(index);
-    failed.add(index);
+    const key = image.dataset.slideKey;
+    if (!key) return;
+    loaded.delete(key);
+    failed.add(key);
     preloadNext();
     refreshPlayback();
   }
 }
-const slides = [
-  {
-    src: "/assets/images/banners/ginkgo_leaves.jpg",
-    captionKey: "home.hero.photos.ginkgo",
-    year: 2023,
-  },
-  {
-    src: "/assets/images/banners/bell_tower.jpg",
-    captionKey: "home.hero.photos.bellTower",
-    year: 2023,
-  },
-  {
-    src: "/assets/images/banners/pavilion.jpg",
-    captionKey: "home.hero.photos.pavilion",
-    year: 2023,
-  },
-  {
-    src: "/assets/images/banners/observatory.jpg",
-    captionKey: "home.hero.photos.observatory",
-    year: 2023,
-  },
-  {
-    src: "/assets/images/banners/lake_side.jpg",
-    captionKey: "home.hero.photos.lakeSide",
-    year: 2023,
-  },
-  {
-    src: "/assets/images/banners/playground_lawn.jpg",
-    captionKey: "home.hero.photos.playgroundLawn",
-    year: 2023,
-  },
-  {
-    src: "/assets/images/banners/university_road.jpg",
-    captionKey: "home.hero.photos.universityRoad",
-    year: 2023,
-  },
-  {
-    src: "/assets/images/banners/a_corner_of_zhongshan_park.jpg",
-    captionKey: "home.hero.photos.zhongshanPark",
-    year: 2024,
-  },
-  {
-    src: "/assets/images/banners/beijing_hutong.jpg",
-    captionKey: "home.hero.photos.beijingHutong",
-    year: 2024,
-  },
-  {
-    src: "/assets/images/banners/bfsu_library.jpg",
-    captionKey: "home.hero.photos.bfsuLibrary",
-    year: 2026,
-  },
-  {
-    src: "/assets/images/banners/boating_in_beihai_park.jpg",
-    captionKey: "home.hero.photos.beihaiBoating",
-    year: 2024,
-  },
-  {
-    src: "/assets/images/banners/pavilion_in_jingshan_park.jpg",
-    captionKey: "home.hero.photos.jingshanPavilion",
-    year: 2024,
-  },
-  {
-    src: "/assets/images/banners/tiananmen_slogans.jpg",
-    captionKey: "home.hero.photos.tiananmenSlogans",
-    year: 2024,
-  },
-  {
-    src: "/assets/images/banners/white_pagoda_in_beihai_park.jpg",
-    captionKey: "home.hero.photos.beihaiPagoda",
-    year: 2024,
-  },
-];
-const pad = (value) => String(value).padStart(2, "0");
-const localClock = computed(() => {
-  const now = localNow.value;
-  if (!now)
-    return {
-      datetime: undefined,
-      date: "—",
-      time: "--:--:--",
-      hours: 0,
-      minutes: 0,
-      seconds: 0,
-      period: "",
-    };
-  const year = now.getFullYear();
-  const month = now.getMonth();
-  const day = pad(now.getDate());
-  const time = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-  const hours = now.getHours() % 12 || 12;
-  const period = now.getHours() < 12 ? "AM" : "PM";
-  const offset = -now.getTimezoneOffset();
-  const zone = `${offset < 0 ? "-" : "+"}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`;
-  return {
-    datetime: `${year}-${pad(month + 1)}-${day}T${time}${zone}`,
-    date: formatLocalizedDate(now),
-    time: `${pad(hours)}:${pad(now.getMinutes())}:${pad(now.getSeconds())} ${period}`,
-    hours,
-    period,
-    minutes: now.getMinutes(),
-    seconds: now.getSeconds(),
-  };
-});
+
 let dispose = () => {};
 
 onMounted(() => {
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const stopClock = startClock();
   let active = true;
   let inView = false;
   let timer;
-  let clockTimer;
   let preloadIdle;
   let preloadTimer;
   let displayFrame;
-  let shownIndex;
-  let waitingIndex;
-  let timeLeft = 6000;
+  let shownKey;
+  let waitingKey;
+  let timeLeft = intervalMs.value;
   let startedAt;
+  let previousKey = currentKey.value;
+
   function shuffle(indices) {
     for (let index = indices.length - 1; index > 0; index--) {
       const other = Math.floor(Math.random() * (index + 1));
@@ -331,20 +278,40 @@ onMounted(() => {
     }
     return indices;
   }
-  // The opening ginkgo photo has already occupied the first round's first slot.
-  let remaining = shuffle(slides.map((_, index) => index).slice(1));
+
+  function buildQueue(excludeCurrent = true) {
+    const list = slides.value;
+    if (list.length <= 1) return [];
+    const cur = activeIndex.value;
+    if (playbackOrder.value === "sequential") {
+      const ordered = [];
+      for (let step = 1; step <= list.length; step++) {
+        const index = (cur + step) % list.length;
+        if (excludeCurrent && index === cur) continue;
+        if (!failed.has(slideKey(list[index]))) ordered.push(index);
+      }
+      return ordered;
+    }
+    const candidates = list
+      .map((slide, index) => ({ index, key: slideKey(slide) }))
+      .filter(({ index, key }) => (!excludeCurrent || index !== cur) && !failed.has(key))
+      .map(({ index }) => index);
+    const shuffled = shuffle(candidates);
+    if (shuffled.length > 1 && shuffled[0] === cur) shuffled.push(shuffled.shift());
+    return shuffled;
+  }
+
+  let remaining = buildQueue(true);
 
   function nextSlide() {
-    remaining = remaining.filter((index) => !failed.has(index));
+    const list = slides.value;
+    const cur = activeIndex.value;
+    remaining = remaining.filter((index) => index < list.length && !failed.has(slideKey(list[index])));
     if (!remaining.length) {
-      remaining = shuffle(
-        slides.map((_, index) => index).filter((index) => !failed.has(index)),
-      );
-      if (remaining.length > 1 && remaining[0] === current.value) {
-        remaining.push(remaining.shift());
-      }
+      remaining = buildQueue(false);
     }
-    return remaining[0] !== current.value ? remaining[0] : undefined;
+    const next = remaining[0];
+    return next !== undefined && next !== cur ? next : undefined;
   }
 
   function cancelPreload() {
@@ -355,25 +322,27 @@ onMounted(() => {
   }
 
   function schedulePreload() {
+    const curKey = currentKey.value;
     if (
       !active ||
       !inView ||
       document.hidden ||
       reducedMotion.matches ||
       document.readyState !== "complete" ||
-      (!loaded.has(current.value) && !failed.has(current.value)) ||
+      (!loaded.has(curKey) && !failed.has(curKey)) ||
       preloadIdle !== undefined ||
       preloadTimer !== undefined
     )
       return;
     const next = nextSlide();
-    if (next === undefined || requested.has(next)) return;
+    if (next === undefined) return;
+    const nextKey = slideKey(slides.value[next]);
+    if (requested.has(nextKey)) return;
     const load = () => {
       preloadIdle = undefined;
       preloadTimer = undefined;
-      if (!active || !inView || document.hidden || reducedMotion.matches)
-        return;
-      requested.add(next);
+      if (!active || !inView || document.hidden || reducedMotion.matches) return;
+      requested.add(nextKey);
     };
     if (window.requestIdleCallback) {
       preloadIdle = window.requestIdleCallback(load, { timeout: 1500 });
@@ -383,19 +352,14 @@ onMounted(() => {
   }
   preloadNext = schedulePreload;
 
-  function syncClock() {
-    clearTimeout(clockTimer);
-    if (!active || document.hidden) return;
-    localNow.value = new Date();
-    if (inView) clockTimer = setTimeout(syncClock, 1000 - (Date.now() % 1000));
+  function hydrateCompletedImages() {
+    slideshow.value?.querySelectorAll("img[data-slide-key]").forEach((image) => {
+      if (!image.complete) return;
+      if (image.naturalWidth) handleSlideLoad({ currentTarget: image });
+      else handleSlideError({ currentTarget: image });
+    });
   }
-  syncClock();
-
-  slideshow.value.querySelectorAll("img[data-slide-index]").forEach((image) => {
-    if (!image.complete) return;
-    if (image.naturalWidth) handleSlideLoad({ currentTarget: image });
-    else handleSlideError({ currentTarget: image });
-  });
+  hydrateCompletedImages();
 
   function pausePlayback() {
     clearTimeout(timer);
@@ -405,18 +369,21 @@ onMounted(() => {
     }
   }
 
-  function waitForDisplay(index) {
-    if (waitingIndex === index) return;
-    waitingIndex = index;
+  function findSlideImage(key) {
+    return Array.from(slideshow.value?.querySelectorAll("img[data-slide-key]") || [])
+      .find((image) => image.dataset.slideKey === key);
+  }
+
+  function waitForDisplay(key) {
+    if (waitingKey === key) return;
+    waitingKey = key;
     nextTick(() => {
-      if (!active || current.value !== index) return;
+      if (!active || currentKey.value !== key) return;
       displayFrame = requestAnimationFrame(() => {
         displayFrame = undefined;
-        const image = slideshow.value?.querySelector(
-          `img[data-slide-index="${index}"]`,
-        );
+        const image = findSlideImage(key);
         if (!image) {
-          if (waitingIndex === index) waitingIndex = undefined;
+          if (waitingKey === key) waitingKey = undefined;
           return;
         }
         const animations = [image.parentElement, image].flatMap((element) =>
@@ -425,10 +392,10 @@ onMounted(() => {
         Promise.allSettled(
           animations.map((animation) => animation.finished),
         ).then(() => {
-          if (!active || current.value !== index) return;
-          waitingIndex = undefined;
-          if (!loaded.has(index)) return;
-          shownIndex = index;
+          if (!active || currentKey.value !== key) return;
+          waitingKey = undefined;
+          if (!loaded.has(key)) return;
+          shownKey = key;
           syncPlayback();
         });
       });
@@ -443,24 +410,32 @@ onMounted(() => {
     }
     schedulePreload();
     if (slideshow.value.matches(":hover, :focus-within")) return;
-    if (!failed.has(current.value)) {
-      if (!loaded.has(current.value)) return;
-      if (shownIndex !== current.value) {
-        waitForDisplay(current.value);
+    const curKey = currentKey.value;
+    if (!failed.has(curKey)) {
+      if (!loaded.has(curKey)) return;
+      if (shownKey !== curKey) {
+        waitForDisplay(curKey);
         return;
       }
     }
-    if (timeLeft <= 0 || failed.has(current.value)) {
+    if (slides.value.length <= 1) return;
+    if (timeLeft <= 0 || failed.has(curKey)) {
       const next = nextSlide();
-      if (next === undefined || !loaded.has(next)) {
+      if (next === undefined) {
+        schedulePreload();
+        return;
+      }
+      const nextKey = slideKey(slides.value[next]);
+      if (!loaded.has(nextKey)) {
         schedulePreload();
         return;
       }
       remaining.shift();
       current.value = next;
-      timeLeft = 6000;
-      shownIndex = undefined;
-      waitingIndex = undefined;
+      previousKey = nextKey;
+      timeLeft = intervalMs.value;
+      shownKey = undefined;
+      waitingKey = undefined;
       syncPlayback();
       return;
     }
@@ -473,10 +448,49 @@ onMounted(() => {
   }
   refreshPlayback = syncPlayback;
 
+  const stopSlidesWatch = watch(slidesSignature, () => {
+    const list = slides.value;
+    const firstKey = slideKey(list[0]);
+    if (firstKey === previousKey) {
+      current.value = 0;
+    } else {
+      const existing = current.value > 0
+        ? list.findIndex((slide) => slideKey(slide) === previousKey)
+        : -1;
+      if (existing >= 0) {
+        current.value = existing;
+      } else {
+        current.value = 0;
+        shownKey = undefined;
+        waitingKey = undefined;
+        timeLeft = intervalMs.value;
+      }
+    }
+    previousKey = currentKey.value;
+    requested.add(previousKey);
+    cancelPreload();
+    remaining = buildQueue(true);
+    nextTick(() => {
+      hydrateCompletedImages();
+      syncPlayback();
+    });
+  });
+
+  const stopOrderWatch = watch(playbackOrder, () => {
+    cancelPreload();
+    remaining = buildQueue(true);
+    syncPlayback();
+  });
+
+  const stopIntervalWatch = watch(intervalMs, (nextMs) => {
+    timeLeft = Math.min(timeLeft, nextMs);
+    syncPlayback();
+  });
+
   const observer = new IntersectionObserver(([entry]) => {
     inView = entry.isIntersecting;
     syncPlayback();
-    syncClock();
+    setClockInView(inView);
   });
   observer.observe(slideshow.value);
   const element = slideshow.value;
@@ -484,24 +498,23 @@ onMounted(() => {
   const syncAfterFocus = () => queueMicrotask(syncPlayback);
   events.forEach((event) => element.addEventListener(event, syncAfterFocus));
   document.addEventListener("visibilitychange", syncPlayback);
-  document.addEventListener("visibilitychange", syncClock);
   reducedMotion.addEventListener("change", syncPlayback);
   window.addEventListener("load", schedulePreload, { once: true });
 
   dispose = () => {
     active = false;
+    stopClock();
+    stopSlidesWatch();
+    stopOrderWatch();
+    stopIntervalWatch();
     preloadNext = () => {};
     refreshPlayback = () => {};
     cancelPreload();
     pausePlayback();
     cancelAnimationFrame(displayFrame);
-    clearTimeout(clockTimer);
     observer.disconnect();
-    events.forEach((event) =>
-      element.removeEventListener(event, syncAfterFocus),
-    );
+    events.forEach((event) => element.removeEventListener(event, syncAfterFocus));
     document.removeEventListener("visibilitychange", syncPlayback);
-    document.removeEventListener("visibilitychange", syncClock);
     reducedMotion.removeEventListener("change", syncPlayback);
     window.removeEventListener("load", schedulePreload);
   };
