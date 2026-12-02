@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { createIndex } from "pagefind";
@@ -22,44 +20,11 @@ import { sanitizeMarkdownHtml } from "../../src/utils/markdown/sanitize-html.js"
 import { COMMENT_MARKDOWN } from "../../src/utils/comments/comment-markdown.js";
 import { MARKDOWN_MODE_CUSTOM, renderMarkdown } from "../../src/utils/markdown/render-markdown.js";
 
-registerHooks({
-  resolve(specifier, context, next) {
-    return specifier === "cloudflare:workers"
-      ? { url: "data:text/javascript,export class WorkerEntrypoint { constructor(ctx, env) { this.env = env } }; export class DurableObject {}", shortCircuit: true }
-      : next(specifier, context);
-  },
-});
+import { database, registerWorkerHooks } from "../lib/check-workers.mjs";
+
+registerWorkerHooks();
 const { default: auth, SiteAuth, CommentAuth } = await import("../../workers/auth/index.js");
 const { CommentsInternal } = await import("../../workers/api-entry.js");
-
-function database() {
-  const sqlite = new DatabaseSync(":memory:");
-  return {
-    sqlite,
-    prepare(sql) {
-      return { bind(...args) {
-        const statement = sqlite.prepare(sql);
-        return {
-          first: async () => statement.get(...args) ?? null,
-          all: async () => ({ results: statement.all(...args) }),
-          run: async () => statement.run(...args),
-        };
-      } };
-    },
-    async batch(statements) {
-      sqlite.exec("BEGIN IMMEDIATE");
-      try {
-        const results = [];
-        for (const statement of statements) results.push(await statement.all());
-        sqlite.exec("COMMIT");
-        return results;
-      } catch (error) {
-        sqlite.exec("ROLLBACK");
-        throw error;
-      }
-    },
-  };
-}
 
 const start = "https://komori.cc";
 const center = "https://auth.komori.cc";
@@ -69,6 +34,10 @@ const cookieToken = (header) => header.slice(header.indexOf("=") + 1);
 test("Mori OAuth, credential refresh, binding authorization and logout", async () => {
   const db = database();
   db.sqlite.exec(await readFile("migrations/auth/0001_auth.sql", "utf8"));
+  db.sqlite.exec(await readFile("migrations/auth/0002_admin_features.sql", "utf8"));
+  db.sqlite.exec(await readFile("migrations/auth/0003_user_roles.sql", "utf8"));
+  db.sqlite.exec(await readFile("migrations/auth/0004_user_profiles_and_uid.sql", "utf8"));
+  db.sqlite.exec(await readFile("migrations/auth/0005_account_self_service.sql", "utf8"));
   const secret = Buffer.alloc(32, 7).toString("base64");
   const env = { AUTH_DB: db, GITHUB_CLIENT_ID: "test-id", GITHUB_CLIENT_SECRET: "test-secret", TOKEN_ENCRYPTION_KEY: secret };
   env.MORI_AUTH = new SiteAuth(null, env);
@@ -113,6 +82,7 @@ test("Mori OAuth, credential refresh, binding authorization and logout", async (
     const github = new URL(response.headers.get("Location"));
     pkce = github.searchParams.get("code_challenge");
     assert.equal(github.searchParams.get("code_challenge_method"), "S256");
+    assert.equal(github.searchParams.get("prompt"), "select_account");
     const callback = center + "/callback/github?" + new URLSearchParams({
       state: github.searchParams.get("state"), code: "test-code",
     });
@@ -158,7 +128,7 @@ test("Mori OAuth, credential refresh, binding authorization and logout", async (
     assert.equal((await response.json()).profile.id, session.id);
 
     const protectedURL = start + "/api/novel/" + "a".repeat(64) + "/chapters/book.md";
-    db.sqlite.exec("UPDATE users SET can_read_novel=0");
+    db.sqlite.exec("UPDATE users SET role='user', can_read_novel=0");
     assert.equal((await website.fetch(new Request(protectedURL, { headers: { Cookie: app } }), env)).status, 403);
     const logoutURL = start + "/api/auth/logout";
     response = await website.fetch(new Request(logoutURL, { method: "POST", headers: { Cookie: app, Origin: center } }), env);
@@ -179,9 +149,123 @@ test("Mori OAuth, credential refresh, binding authorization and logout", async (
   }
 });
 
+test("OAuth prompt=select_account, switch account and reauthorize semantics", async () => {
+  const db = database();
+  db.sqlite.exec(await readFile("migrations/auth/0001_auth.sql", "utf8"));
+  db.sqlite.exec(await readFile("migrations/auth/0002_admin_features.sql", "utf8"));
+  db.sqlite.exec(await readFile("migrations/auth/0003_user_roles.sql", "utf8"));
+  db.sqlite.exec(await readFile("migrations/auth/0004_user_profiles_and_uid.sql", "utf8"));
+  db.sqlite.exec(await readFile("migrations/auth/0005_account_self_service.sql", "utf8"));
+  const env = {
+    AUTH_DB: db,
+    GITHUB_CLIENT_ID: "test-id",
+    GITHUB_CLIENT_SECRET: "test-secret",
+    TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 9).toString("base64"),
+  };
+  env.MORI_AUTH = new SiteAuth(null, env);
+  let activeGithubUser = { id: 42, login: "first-user", name: "First User", avatar_url: "https://avatars.githubusercontent.com/u/42" };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).startsWith("https://github.com/login/oauth/access_token")) {
+      return Response.json({ access_token: "acc", expires_in: 120, refresh_token: "ref", refresh_token_expires_in: 10000 });
+    }
+    if (String(url) === "https://api.github.com/user") return Response.json(activeGithubUser);
+    throw new Error("Unexpected fetch: " + url);
+  };
+  try {
+    // 1. 首次无会话登录带 prompt=select_account
+    let res = await website.fetch(new Request(start + "/auth/login?return=/admin"), env);
+    let flow = cookie(res, COOKIE.flow);
+    res = await auth.fetch(new Request(res.headers.get("Location")), env);
+    let oauth = cookie(res, COOKIE.oauth);
+    let github = new URL(res.headers.get("Location"));
+    assert.equal(github.searchParams.get("prompt"), "select_account");
+    assert.equal(github.searchParams.get("login"), null);
+    res = await auth.fetch(new Request(center + "/callback/github?state=" + github.searchParams.get("state") + "&code=c1", { headers: { Cookie: oauth } }), env);
+    const firstCentral = cookie(res, COOKIE.center);
+    res = await website.fetch(new Request(res.headers.get("Location"), { headers: { Cookie: flow } }), env);
+    const firstSite = cookie(res, COOKIE.site);
+
+    // 2. 已有 central 会话直接登录走静默续期，不跳转 GitHub
+    res = await website.fetch(new Request(start + "/auth/login?return=/admin"), env);
+    res = await auth.fetch(new Request(res.headers.get("Location"), { headers: { Cookie: firstCentral } }), env);
+    assert.match(res.headers.get("Location"), /^https:\/\/komori\.cc\/auth\/complete\?grant=/);
+
+    // 3. reauthorize=1 跳过静默复用，但原号续权不附带 prompt=select_account，而是提示原账号 login
+    res = await website.fetch(new Request(start + "/auth/login?return=/blog&reauthorize=1"), env);
+    res = await auth.fetch(new Request(res.headers.get("Location"), { headers: { Cookie: firstCentral } }), env);
+    github = new URL(res.headers.get("Location"));
+    assert.equal(github.searchParams.get("prompt"), null);
+    assert.equal(github.searchParams.get("login"), "first-user");
+
+    // 4. switch=1 跳过静默复用并强制附带 prompt=select_account；取消授权不破坏原会话
+    res = await website.fetch(new Request(start + "/auth/login?return=/admin&switch=1"), env);
+    flow = cookie(res, COOKIE.flow);
+    res = await auth.fetch(new Request(res.headers.get("Location"), { headers: { Cookie: firstCentral } }), env);
+    oauth = cookie(res, COOKIE.oauth);
+    github = new URL(res.headers.get("Location"));
+    assert.equal(github.searchParams.get("prompt"), "select_account");
+    res = await auth.fetch(new Request(center + "/callback/github?state=" + github.searchParams.get("state") + "&error=access_denied", {
+      headers: { Cookie: [oauth, firstCentral].join("; ") },
+    }), env);
+    assert.match(res.headers.get("Location"), /auth_error=denied/);
+    assert.ok(await findSession(env, cookieToken(firstSite)));
+    assert.ok(await findSession(env, cookieToken(firstCentral), "auth"));
+
+    // 5. 选定第二个 GitHub 账号后自动撤销旧会话家族并切换为新账号
+    activeGithubUser = { id: 99, login: "second-user", name: "Second User", avatar_url: "https://avatars.githubusercontent.com/u/99" };
+    res = await website.fetch(new Request(start + "/auth/login?return=/admin&switch=1"), env);
+    flow = cookie(res, COOKIE.flow);
+    res = await auth.fetch(new Request(res.headers.get("Location"), { headers: { Cookie: firstCentral } }), env);
+    oauth = cookie(res, COOKIE.oauth);
+    github = new URL(res.headers.get("Location"));
+    assert.equal(github.searchParams.get("prompt"), "select_account");
+    res = await auth.fetch(new Request(center + "/callback/github?state=" + github.searchParams.get("state") + "&code=c2", {
+      headers: { Cookie: [oauth, firstCentral].join("; ") },
+    }), env);
+    const secondCentral = cookie(res, COOKIE.center);
+    res = await website.fetch(new Request(res.headers.get("Location"), {
+      headers: { Cookie: [flow, firstSite].join("; ") },
+    }), env);
+    const secondSite = cookie(res, COOKIE.site);
+    assert.equal(await findSession(env, cookieToken(firstSite)), null);
+    assert.equal(await findSession(env, cookieToken(firstCentral), "auth"), null);
+    const switched = await findSession(env, cookieToken(secondSite));
+    assert.equal(switched.login, "second-user");
+    assert.equal(switched.uid, 52);
+    assert.ok(await findSession(env, cookieToken(secondCentral), "auth"));
+    const firstRow = db.sqlite.prepare("SELECT uid, last_login_at FROM users WHERE id IN (SELECT user_id FROM identities WHERE login = 'first-user')").get();
+    assert.equal(firstRow.uid, 51);
+    assert.ok(firstRow.last_login_at > 0);
+    // 自定义昵称与自定义头像不会被后续 OAuth 登录覆盖
+    db.sqlite.prepare("UPDATE users SET nickname = '自定义昵称', avatar_url = 'https://komori.cc/custom.webp', avatar_source = 'custom' WHERE id = ?").run(switched.id);
+    res = await website.fetch(new Request(start + "/auth/login?return=/admin&reauthorize=1"), env);
+    flow = cookie(res, COOKIE.flow);
+    res = await auth.fetch(new Request(res.headers.get("Location"), { headers: { Cookie: secondCentral } }), env);
+    oauth = cookie(res, COOKIE.oauth);
+    github = new URL(res.headers.get("Location"));
+    res = await auth.fetch(new Request(center + "/callback/github?state=" + github.searchParams.get("state") + "&code=c3", {
+      headers: { Cookie: [oauth, secondCentral].join("; ") },
+    }), env);
+    const thirdCentral = cookie(res, COOKIE.center);
+    const afterRelogin = db.sqlite.prepare("SELECT nickname, avatar_url, avatar_source FROM users WHERE id = ?").get(switched.id);
+    assert.equal(afterRelogin.nickname, "自定义昵称");
+    assert.equal(afterRelogin.avatar_url, "https://komori.cc/custom.webp");
+    assert.equal(afterRelogin.avatar_source, "custom");
+    assert.ok(await findSession(env, cookieToken(thirdCentral), "auth"));
+  } finally {
+    globalThis.fetch = originalFetch;
+    db.sqlite.close();
+  }
+});
+
 test("test Preview keeps OAuth on its own origin and uses test permissions", async () => {
   const db = database();
   db.sqlite.exec(await readFile("migrations/auth/0001_auth.sql", "utf8"));
+  db.sqlite.exec(await readFile("migrations/auth/0002_admin_features.sql", "utf8"));
+  db.sqlite.exec(await readFile("migrations/auth/0003_user_roles.sql", "utf8"));
+  db.sqlite.exec(await readFile("migrations/auth/0004_user_profiles_and_uid.sql", "utf8"));
+  db.sqlite.exec(await readFile("migrations/auth/0005_account_self_service.sql", "utf8"));
   const authEnv = {
     AUTH_DB: db, MORI_ENV: "test", MORI_TEST_READER_IDS: "42",
     MORI_SITE_ORIGIN: testOrigin, MORI_AUTH_ORIGIN: "https://auth-test.komori.cc",
@@ -226,6 +310,7 @@ test("test Preview keeps OAuth on its own origin and uses test permissions", asy
     assert.equal(session.headers.get("Location"), testOrigin + "/novel");
     const token = cookieToken(cookie(session, COOKIE.site));
     assert.equal((await env.MORI_AUTH.verify(token)).canReadNovel, true);
+    assert.equal((await env.MORI_AUTH.verify(token)).isAdmin, false);
     assert.equal((await send("https://another.dev.komori.cc" + testCallback)).status, 404);
   } finally {
     globalThis.fetch = originalFetch;

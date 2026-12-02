@@ -5,6 +5,7 @@ import { run } from "../lib/commands.mjs";
 import { loadLocalAnnouncements } from "./announcement.mjs";
 import { writeStaticChangelog } from "./changelog-content.mjs";
 import { deploymentConfigs } from "./environment.mjs";
+import { syncHomeSlideMedia } from "./sync-media.mjs";
 
 const [action, target, ...extra] = process.argv.slice(2);
 if (!["--dry-run", "--apply"].includes(action) ||
@@ -79,6 +80,7 @@ try {
     }
     if (targets.includes("api")) {
       await syncTestApiKv(configs.api, root, env);
+      await syncHomeSlideMedia({ mode: "test", env });
     }
   }
   for (const name of targets)

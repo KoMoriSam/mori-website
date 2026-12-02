@@ -105,6 +105,8 @@ try {
       services: [
         { binding: "MORI_AUTH", service: "mori-auth-test", entrypoint: "SiteAuth" },
         { binding: "TEST_AUTH", service: "mori-auth-test" },
+        { binding: "MORI_ADMIN_AUTH", service: "mori-auth-test", entrypoint: "AdminAuth" },
+        { binding: "ADMIN_API", service: "mori-api-test", entrypoint: "AdminInternal" },
         { binding: "COMMENTS", service: "mori-api-test", entrypoint: "CommentsInternal" },
         { binding: "PUBLIC_API", service: "mori-api-test" },
       ],

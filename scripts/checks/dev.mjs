@@ -118,6 +118,111 @@ assert.equal(updated.replies.totalCount, 1);
 assert.equal(updated.reactionGroups.find(({ content }) => content === "HEART").viewerHasReacted, true);
 assert.equal(await counts(), initialCount + 2);
 assert.equal((await write("remove", { id, reaction: "HEART" })).status, 200);
+const admin = await signIn("admin");
+const adminSession = await fetchLocal("/api/auth/session", { headers: { Cookie: admin } }).then((response) => response.json());
+assert.equal(adminSession.isAdmin, true);
+
+// 本地开发测试账号列表、新建、复选登录与删除清理
+const localAccountsInitial = await fetchLocal("/auth/local/accounts");
+assert.equal(localAccountsInitial.status, 200);
+const initialAccountsData = await localAccountsInitial.json();
+assert.deepEqual(initialAccountsData.presets.map((item) => item.fixture), ["admin", "staff", "reader", "restricted"]);
+assert.ok(["user", "member"].includes(initialAccountsData.defaultRole));
+const createdRes = await fetchLocal("/auth/local/accounts", {
+  method: "POST",
+  headers: { Origin: origin, "Content-Type": "application/json" },
+  body: JSON.stringify({ name: "本地测试员", role: "user" }),
+});
+assert.equal(createdRes.status, 201);
+const { account: createdAccount } = await createdRes.json();
+assert.equal(createdAccount.name, "本地测试员");
+assert.equal(createdAccount.role, "user");
+assert.match(createdAccount.fixture, /^guest-[a-z0-9]{1,12}$/);
+const listedAfterCreate = await fetchLocal("/auth/local/accounts").then((response) => response.json());
+assert.ok(listedAfterCreate.custom.some((item) => item.fixture === createdAccount.fixture));
+const createdCookie = await signIn(createdAccount.fixture);
+const createdSession = await fetchLocal("/api/auth/session", { headers: { Cookie: createdCookie } }).then((response) => response.json());
+assert.equal(createdSession.profile.name, "本地测试员");
+assert.equal(createdSession.role, "user");
+assert.equal(createdSession.canReadNovel, false);
+assert.equal((await fetchLocal("/auth/local/accounts/admin", { method: "DELETE", headers: { Origin: origin, Cookie: admin } })).status, 400);
+assert.equal((await fetchLocal("/auth/local/accounts/" + createdAccount.fixture, { method: "DELETE", headers: { Origin: origin, Cookie: createdCookie } })).status, 409);
+assert.equal((await fetchLocal("/auth/local/accounts/" + createdAccount.fixture, { method: "DELETE", headers: { Origin: origin, Cookie: admin } })).status, 200);
+const listedAfterDelete = await fetchLocal("/auth/local/accounts").then((response) => response.json());
+assert.ok(!listedAfterDelete.custom.some((item) => item.fixture === createdAccount.fixture));
+const adminResource = (path, session = admin) => fetchLocal("/api/admin/" + path, { headers: { Cookie: session } });
+for (const path of ["users", "comments", "media", "system", "audit"]) {
+  assert.equal((await adminResource(path, cookie)).status, 403, path + " forbidden");
+}
+for (const path of ["announcements", "users", "site-config", "analytics?days=7", "comments", "media", "system", "audit"]) {
+  const response = await adminResource(path);
+  assert.equal(response.status, 200, path);
+  assert.equal(response.headers.get("Cache-Control"), "private, no-store");
+}
+
+// 公开媒体桶默认轮播照片读取与后台上传/清理闭环
+const defaultSlide = await fetchLocal("/api/media/slides/ginkgo.webp");
+assert.equal(defaultSlide.status, 200, "default slide from local R2");
+assert.equal(defaultSlide.headers.get("Content-Type"), "image/webp");
+assert.equal(defaultSlide.headers.get("X-Content-Type-Options"), "nosniff");
+assert.ok((await defaultSlide.arrayBuffer()).byteLength > 1000);
+const initialMedia = await adminResource("media").then((response) => response.json());
+assert.ok(initialMedia.totalCount >= 14, "seeded slide count");
+assert.equal(initialMedia.items.find((item) => item.key === "slides/ginkgo.webp")?.inUse, true);
+const sampleWebp = Uint8Array.from([0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20, ...Array.from(randomUUID(), (c) => c.charCodeAt(0))]);
+const uploadedMediaRes = await fetchLocal("/api/admin/media", {
+  method: "POST",
+  headers: {
+    Origin: origin,
+    Cookie: admin,
+    "Content-Type": "image/webp",
+    "X-Media-Name": "dev-check.webp",
+    "X-Media-Size": String(sampleWebp.byteLength),
+  },
+  body: sampleWebp,
+});
+assert.equal(uploadedMediaRes.status, 201, "upload slide to local R2");
+const uploadedMedia = await uploadedMediaRes.json();
+const fetchedUploaded = await fetchLocal(uploadedMedia.url);
+assert.equal(fetchedUploaded.status, 200);
+assert.deepEqual(new Uint8Array(await fetchedUploaded.arrayBuffer()), sampleWebp);
+const deletedMedia = await fetchLocal("/api/admin/media/" + encodeURIComponent(uploadedMedia.key.slice("slides/".length)), {
+  method: "DELETE",
+  headers: { Origin: origin, Cookie: admin, "Content-Type": "application/json" },
+  body: "{}",
+});
+assert.equal(deletedMedia.status, 200, "delete temporary uploaded slide");
+const configuration = await adminResource("site-config").then((response) => response.json());
+const adminWrite = (path, method, data) => fetchLocal("/api/admin/" + path, {
+  method,
+  headers: { Origin: origin, Cookie: admin, "Content-Type": "application/json" },
+  body: JSON.stringify(data),
+});
+const configWrites = await Promise.all([1, 2].map((number) => adminWrite("site-config", "PUT", {
+  expectedUpdatedAt: configuration.updatedAt,
+  overrides: { ...configuration.overrides, site: { ...configuration.overrides.site, footerCopyright: "Local " + number } },
+})));
+assert.deepEqual(configWrites.map((response) => response.status).sort(), [200, 409]);
+const updatedConfig = await configWrites.find((response) => response.ok).json();
+const { backups } = await adminResource("site-config/backups").then((response) => response.json());
+const restoredConfig = await adminWrite("site-config/backups/" + backups[0].id + "/restore", "POST", {
+  expectedUpdatedAt: updatedConfig.updatedAt,
+});
+assert.equal(restoredConfig.status, 200);
+assert.deepEqual((await restoredConfig.json()).overrides, configuration.overrides);
+
+const locked = await write("lock", { reason: "RESOLVED" }, admin);
+assert.equal(locked.status, 200);
+assert.equal((await thread(admin)).discussion.locked, true);
+assert.equal((await write("unlock", {}, admin)).status, 200);
+assert.equal((await thread(admin)).discussion.locked, false);
+assert.equal((await write("minimize", { id, reason: "SPAM" }, admin)).status, 200);
+const hidden = (await thread(admin)).discussion.comments.nodes.find((node) => node.id === id);
+assert.equal(hidden.isMinimized, true);
+assert.equal(hidden.viewerCanUnminimize, true);
+assert.equal(hidden.body, "");
+assert.equal((await write("unminimize", { id }, admin)).status, 200);
+assert.equal((await thread(admin)).discussion.comments.nodes.find((node) => node.id === id).isMinimized, false);
 assert.equal((await write("delete", { id })).status, 200);
 assert.equal(await counts(), initialCount);
 for (const endpoint of ["announcements", "changelog"]) {
@@ -129,4 +234,4 @@ for (const endpoint of ["announcements", "changelog"]) {
 }
 assert.equal((await fetchLocal("/api/auth/logout", { method: "POST", headers: { Origin: origin, Cookie: cookie } })).status, 200);
 assert.equal((await fetchLocal(path, { headers: { Cookie: cookie } })).status, 401);
-console.log("检查通过：本地登录、评论读写与计数、公告和更新日志、小说权限与退出。");
+console.log("检查通过：本地登录、管理员、评论治理、公告、统计、站点配置、小说权限与退出。");

@@ -9,6 +9,8 @@ import { discussionScopes } from "../../shared/discussions.js";
 import { handleCommentAttachment } from "../github/comment-attachments.js";
 import { localAttachment, storeLocalAttachment } from "./comment-attachments.js";
 
+export { AdminInternal } from "../admin/internal.js";
+export { AdminContent } from "../admin/content.js";
 export { GameRoom } from "../api.js";
 
 const threadKey = (id) => "thread:" + id;
@@ -51,7 +53,9 @@ function commentFields(comment, viewer) {
   const owns = Boolean(viewer && (author.id ? viewer.id === author.id : viewer.name === author.login));
   return {
     id, author, body, createdAt, lastEditedAt, isMinimized, minimizedReason,
-    viewerCanUpdate: owns, viewerCanDelete: owns, ...reactionFields(comment, viewer),
+    viewerCanUpdate: owns, viewerCanDelete: owns,
+    viewerCanMinimize: Boolean(viewer?.isAdmin && !isMinimized),
+    viewerCanUnminimize: Boolean(viewer?.isAdmin && isMinimized), ...reactionFields(comment, viewer),
   };
 }
 
@@ -113,6 +117,9 @@ function localGithub(env, repository, target, viewer) {
       switch (operation) {
         case "DiscussionRepository":
           return { repository: { id: repo.id, hasDiscussionsEnabled: true } };
+
+        case "DiscussionModerationPermission":
+          return { repository: { id: repo.id, viewerPermission: viewer?.isAdmin ? "ADMIN" : "READ" } };
 
         case "SearchDiscussion": {
           const thread = await targetThread();
@@ -303,6 +310,26 @@ function localGithub(env, repository, target, viewer) {
           siblings.splice(siblings.indexOf(comment), 1);
           await save(thread);
           return {};
+        }
+
+        case "lockLockable":
+        case "unlockLockable": {
+          const thread = await targetThread();
+          if (!viewer?.isAdmin || input.lockableId !== thread?.id) throw new Error("Discussion moderation forbidden");
+          thread.locked = operation === "lockLockable";
+          await save(thread);
+          return { [operation]: { clientMutationId: input.clientMutationId } };
+        }
+
+        case "minimizeComment":
+        case "unminimizeComment": {
+          const thread = await targetThread();
+          const { comment } = findComment(thread, input.subjectId);
+          if (!viewer?.isAdmin || !comment) throw new Error("Comment moderation forbidden");
+          comment.isMinimized = operation === "minimizeComment";
+          comment.minimizedReason = comment.isMinimized ? input.classifier.toLowerCase().replaceAll("_", "-") : null;
+          await save(thread);
+          return { [operation]: { clientMutationId: input.clientMutationId } };
         }
 
         case "addReaction":

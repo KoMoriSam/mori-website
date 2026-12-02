@@ -134,7 +134,7 @@ const responseJson = async (request, env) => {
   assert.equal(body.schemaVersion, 1);
   assert.ok(Number.isFinite(Date.parse(body.serverTime)));
   assert.equal(response.headers.get("Access-Control-Allow-Origin"), ORIGIN);
-  assert.match(response.headers.get("Cache-Control"), /s-maxage=300/);
+  assert.match(response.headers.get("Cache-Control"), /s-maxage=60/);
 }
 
 {

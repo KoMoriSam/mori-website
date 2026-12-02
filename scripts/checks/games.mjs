@@ -10,6 +10,14 @@ import {
   roomView,
   ROOM_TTL,
 } from "../../workers/games/state.js";
+import {
+  adminRoomView,
+  applyAdminEndRound,
+  applyAdminKick,
+  applyAdminResetLobby,
+  applyAdminTransferHost,
+  roomSummary,
+} from "../../workers/games/admin-state.js";
 import { QUEST_TEAMS } from "../../workers/avalon/rules.js";
 let checks = 0;
 const check = (actual, expected) => {
@@ -443,7 +451,11 @@ const bundle = await build({
         if (url.pathname === '/__test/lobby') { await stub.advanceLobby(); return new Response('ok'); }
         if (url.pathname === '/__test/fog-debt') { await stub.fogDebt(); return new Response('ok'); }
       }
-      return worker.fetch(request, env);
+      const mockAuth = {
+        verify: async (token) =>
+          token === 'a'.repeat(43) ? { isAdmin: true } : token === 'b'.repeat(43) ? { isAdmin: false } : null,
+      };
+      return worker.fetch(request, { ...env, MORI_AUTH: mockAuth });
     } };
   `,
     resolveDir: process.cwd(),
@@ -464,6 +476,7 @@ const runtimeOptions = {
   durableObjects: {
     GAME_ROOMS: { className: "TestedGameRoom", useSQLite: true },
   },
+  kvNamespaces: ["SITE_CONFIG_KV"],
   bindings: { GAMES_ALLOWED_ORIGINS: "https://komori.cc" },
   cf: false,
 };
@@ -479,6 +492,7 @@ async function http(
     method = "POST",
     body,
     token,
+    cookie,
     origin = "https://komori.cc",
     ip = "127.0.0.1",
   } = {},
@@ -490,6 +504,7 @@ async function http(
       "CF-Connecting-IP": ip,
       ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(cookie ? { Cookie: cookie } : {}),
     },
     ...(body === undefined
       ? {}
@@ -1391,6 +1406,162 @@ try {
   check(
     fogRecovered.events.state.players.every((p) => !p.ready),
     true,
+  );
+  // 维护停用拦截：禁止创建/加入停用游戏房间，保留已入座玩家重连
+  const siteConfigKv = await mf.getKVNamespace("SITE_CONFIG_KV");
+  await siteConfigKv.put(
+    "site-config:v1",
+    JSON.stringify({
+      schemaVersion: 1,
+      updatedAt: new Date().toISOString(),
+      overrides: {
+        modules: {
+          avalon: { enabled: false, notice: "维护测试" },
+        },
+      },
+    }),
+  );
+  const blockedAvalon = await http("/games/rooms", {
+    body: { gameType: "avalon", nickname: "Blocked" },
+    ip: "9.9.9.1",
+  });
+  check(blockedAvalon.status, 503);
+  check(await blockedAvalon.json(), { error: "MODULE_DISABLED" });
+  const blockedUserAvalon = await http("/games/rooms", {
+    body: { gameType: "avalon", nickname: "RegularUser" },
+    cookie: `__Host-mori-session=${"b".repeat(43)}`,
+    ip: "9.9.9.5",
+  });
+  check(blockedUserAvalon.status, 503);
+  check(await blockedUserAvalon.json(), { error: "MODULE_DISABLED" });
+  const adminAvalon = await http("/games/rooms", {
+    body: { gameType: "avalon", nickname: "AdminHost" },
+    cookie: `__Host-mori-session=${"a".repeat(43)}`,
+    ip: "9.9.9.6",
+  });
+  check(adminAvalon.status, 201);
+  const adminAvalonSeat = await adminAvalon.json();
+  const adminAvalonJoin = await http(`/games/rooms/${adminAvalonSeat.code}/join`, {
+    body: { gameType: "avalon", nickname: "AdminPeer" },
+    cookie: `__Host-mori-session=${"a".repeat(43)}`,
+    ip: "9.9.9.7",
+  });
+  check(adminAvalonJoin.status, 201);
+  const activeFog = await http("/games/rooms", {
+    body: { gameType: "fogport", nickname: "ActiveFog" },
+    ip: "9.9.9.2",
+  });
+  check(activeFog.status, 201);
+  const activeFogSeat = await activeFog.json();
+  await siteConfigKv.put(
+    "site-config:v1",
+    JSON.stringify({
+      schemaVersion: 1,
+      updatedAt: new Date().toISOString(),
+      overrides: {
+        modules: {
+          fogport: { enabled: false, notice: "雾港维护中" },
+        },
+      },
+    }),
+  );
+  const blockedFogJoin = await http(`/games/rooms/${activeFogSeat.code}/join`, {
+    body: { gameType: "fogport", nickname: "LateJoin" },
+    ip: "9.9.9.3",
+  });
+  check(blockedFogJoin.status, 503);
+  check(await blockedFogJoin.json(), { error: "MODULE_DISABLED" });
+  const existingFogConnect = await http(
+    `/games/rooms/${activeFogSeat.code}/connect`,
+    { token: activeFogSeat.token, ip: "9.9.9.2" },
+  );
+  check(existingFogConnect.status, 200);
+  await siteConfigKv.put(
+    "site-config:v1",
+    JSON.stringify({
+      schemaVersion: 1,
+      updatedAt: new Date().toISOString(),
+      overrides: {},
+    }),
+  );
+  const restoredAvalon = await http("/games/rooms", {
+    body: { gameType: "avalon", nickname: "Restored" },
+    ip: "9.9.9.4",
+  });
+  check(restoredAvalon.status, 201);
+
+  // 后台游戏房间运维：纯状态转换、隐私隔离（无底牌泄露）与实时 DO 索引/操作
+  let adminUnitRoom = createRoom(
+    "ADMINTST",
+    "counter",
+    { ...participants[0], ready: true, online: true },
+    1000,
+    resolveCounter,
+  );
+  adminUnitRoom.players.push({ ...participants[1], ready: true, online: true, seat: 1 });
+  adminUnitRoom = applyRoomAction(
+    adminUnitRoom,
+    adminUnitRoom.hostId,
+    cmd(adminUnitRoom, "start"),
+    1200,
+    undefined,
+    resolveCounter,
+  ).room;
+  const inspectedUnit = adminRoomView(adminUnitRoom, 1300, resolveCounter);
+  check("gameState" in inspectedUnit, false);
+  check("tokenHash" in inspectedUnit.players[0], false);
+  check(inspectedUnit.players.length, 2);
+  check(roomSummary(adminUnitRoom).onlineCount, 2);
+  assert.throws(
+    () => applyAdminKick(adminUnitRoom, adminUnitRoom.players[1].id, 1300, resolveCounter),
+    (error) => error.code === "PHASE",
+  );
+  checks++;
+  const transferred = applyAdminTransferHost(adminUnitRoom, adminUnitRoom.players[1].id, 1350);
+  check(transferred.room.hostId, adminUnitRoom.players[1].id);
+  const endedUnit = applyAdminEndRound(transferred.room, 1400, resolveCounter);
+  check(endedUnit.status, "finished");
+  const resetUnit = applyAdminResetLobby(endedUnit, 1450);
+  check(resetUnit.status, "lobby");
+  check(resetUnit.players.every((p) => !p.ready), true);
+  const kickedHost = applyAdminKick(resetUnit, resetUnit.hostId, 1500, resolveCounter);
+  check(kickedHost.room.players.length, 1);
+  check(kickedHost.room.hostId, adminUnitRoom.players[0].id);
+  const kickedLast = applyAdminKick(kickedHost.room, kickedHost.room.hostId, 1550, resolveCounter);
+  check(kickedLast.room, null);
+
+  const restoredSeat = await restoredAvalon.json();
+  const roomNs = await mf.getDurableObjectNamespace("GAME_ROOMS");
+  const registryStub = roomNs.get(roomNs.idFromName("registry"));
+  const indexedRooms = await registryStub.listRooms();
+  check(
+    indexedRooms.some((item) => item.code === restoredSeat.code && item.gameType === "avalon"),
+    true,
+  );
+  const fogAdminRoom = await http("/games/rooms", {
+    body: { gameType: "fogport", nickname: "FogAdminA" },
+    ip: "9.9.9.8",
+  }).then((res) => res.json());
+  const fogAdminPeer = await http(`/games/rooms/${fogAdminRoom.code}/join`, {
+    body: { gameType: "fogport", nickname: "FogAdminB" },
+    ip: "9.9.9.9",
+  }).then((res) => res.json());
+  const fogStub = roomNs.get(roomNs.idFromName(`room:${fogAdminRoom.code}`));
+  const inspectedFog = await fogStub.adminInspect();
+  check(inspectedFog.code, fogAdminRoom.code);
+  check(inspectedFog.players.length, 2);
+  const hostSwitch = await fogStub.adminTransferHost(fogAdminPeer.playerId);
+  check(hostSwitch.room.hostId, fogAdminPeer.playerId);
+  const kickPeer = await fogStub.adminKick(fogAdminPeer.playerId);
+  check(kickPeer.dissolved, false);
+  check(kickPeer.room.hostId, fogAdminRoom.playerId);
+  const dissolveOutcome = await fogStub.adminDissolve();
+  check(dissolveOutcome.dissolved, true);
+  check(await fogStub.adminInspect(), null);
+  const afterDissolveList = await registryStub.listRooms();
+  check(
+    afterDissolveList.some((item) => item.code === fogAdminRoom.code),
+    false,
   );
   console.log(`检查通过：多人对局、房间连接与数据保存，共 ${checks} 项。`);
 } finally {

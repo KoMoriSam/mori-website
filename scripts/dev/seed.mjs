@@ -14,15 +14,19 @@ import {
   LOCAL_NOVEL_IMAGES,
 } from "./novel-fixtures.mjs";
 import { loadLocalAnnouncements } from "../release/announcement.mjs";
+import { seedAdminAnalytics, seedAdminData } from "./admin-data.mjs";
 import { writeStaticChangelog } from "../release/changelog-content.mjs";
+import { syncHomeSlideMedia } from "../release/sync-media.mjs";
 
+const emptyImageManifest = { version: 1, images: {} };
+const adminSeedRevision = "2";
 const digest = (body) => createHash("sha256").update(body).digest("hex");
 const json = async (path, value) => {
   await mkdir(resolve(path, ".."), { recursive: true });
   await writeFile(path, JSON.stringify(value));
 };
 
-async function seedPublicData(env) {
+async function seedPublicData(env, resetAnnouncements) {
   const entries = await loadLocalAnnouncements();
   const items = entries.map(({ announcement }) => announcement);
   const sampleDate = "2026-01-01T00:00:00.000Z";
@@ -36,7 +40,7 @@ async function seedPublicData(env) {
   const changelog = resolve(directory, "assets/changelog.json");
   await writeStaticChangelog(null, changelog);
   for (const [binding, key, path] of [
-    ["ANNOUNCEMENTS_KV", "announcements:v1", file],
+    ...(resetAnnouncements ? [["ANNOUNCEMENTS_KV", "announcements:v1", file]] : []),
     ["CHANGELOG_KV", "changelog:v1", changelog],
   ]) await run(["wrangler", "kv", "key", "put", key, "--path", path, "--binding", binding,
     "--local", "--persist-to", persist, "--config", apiConfig], { env });
@@ -46,9 +50,21 @@ export async function seed(env, { force = false } = {}) {
   await run(["node", "scripts/build/mock-articles.mjs"], { env });
   for (const [config, name] of [[authConfig, "mori-auth-local"], [apiConfig, "mori-analytics-local"]])
     await run(["wrangler", "d1", "migrations", "apply", name, "--local", "--persist-to", persist, "--config", config], { env });
-  await seedPublicData(env);
+  const marker = resolve(persist, ".admin-data-initialized");
+  const seeded = await readFile(marker, "utf8").catch((error) => {
+    if (error.code !== "ENOENT") throw error;
+    return null;
+  });
+  await seedPublicData(env, force || seeded === null);
+  await syncHomeSlideMedia({ mode: "local", force, env });
   const articles = JSON.parse(await readFile("mock/article/index.json", "utf8"));
+  if (force || seeded === null) await seedAdminData(env, articles);
+  if (force || seeded !== adminSeedRevision) {
+    await seedAdminAnalytics(env, articles);
+    await writeFile(marker, adminSeedRevision);
+  }
   const assets = resolve(directory, "assets");
+  await json(resolve(assets, "mock/novel/images/_optimized/manifest.json"), emptyImageManifest);
   const fonts = resolve(assets, "content/kaiming");
   await mkdir(fonts, { recursive: true });
   await writeFile(resolve(fonts, "index.css"), "/* Local preview uses installed fallback fonts. */\n");
@@ -102,7 +118,7 @@ export async function seed(env, { force = false } = {}) {
   for (const [imagePath, svg] of Object.entries(LOCAL_NOVEL_IMAGES)) {
     add(`assets/${imagePath}`, svg);
   }
-  add("assets/images/_optimized/manifest.json", '{"version":1,"images":{}}');
+  add("assets/images/_optimized/manifest.json", JSON.stringify(emptyImageManifest));
   for (const entry of await readdir(search, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue;
     const file = resolve(entry.parentPath, entry.name);

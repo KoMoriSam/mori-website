@@ -20,6 +20,7 @@ const paths = files
     (path) =>
       !["/404", "/home"].includes(path) &&
       !path.startsWith("/test") &&
+      !/^\/(?:admin|account)(?:\/|$)/.test(path) &&
       !path.startsWith("/archive/") &&
       !path.startsWith("/novel/") &&
       (!path.startsWith("/blog/") || /^\/blog\/page\/\d+$/.test(path)),

@@ -22,12 +22,12 @@ export async function configure(port) {
     ...(migrations && { migrations_dir: resolve("migrations", migrations) }),
   });
   const apiKvBindings = (api.kv_namespaces || []).map((entry) => entry.binding);
-  const kvBindings = Array.from(new Set(["LOCAL_COMMENTS", ...apiKvBindings]));
+  const kvBindings = Array.from(new Set(["LOCAL_COMMENTS", ...apiKvBindings, "SITE_CONFIG_KV"]));
   const entries = [
     [authConfig, {
       name: "mori-auth-local", main: resolve("workers/dev/auth.js"),
       d1_databases: [d1("AUTH_DB", "mori-auth-local", 1, "auth")],
-      vars: { MORI_SITE_ORIGIN: origin, MORI_AUTH_ORIGIN: origin },
+      vars: { MORI_SITE_ORIGIN: origin, MORI_AUTH_ORIGIN: origin, MORI_ENV: "local", MORI_ADMIN_GITHUB_IDS: "local-admin" },
     }],
     [apiConfig, {
       name: "api-local", main: resolve("workers/dev/api.js"),
@@ -36,9 +36,13 @@ export async function configure(port) {
         GAMES_ALLOWED_ORIGINS: origin, MORI_SITE_ORIGIN: origin,
         MORI_ATTACHMENT_PAID_VIDEO_REPOS: api.vars?.MORI_ATTACHMENT_PAID_VIDEO_REPOS || "",
       },
-      services: [service("MORI_COMMENT_AUTH", "mori-auth-local", "CommentAuth")],
+      services: [
+        service("MORI_COMMENT_AUTH", "mori-auth-local", "CommentAuth"),
+        service("MORI_AUTH", "mori-auth-local", "SiteAuth"),
+      ],
       ratelimits: api.ratelimits || [],
       d1_databases: [d1("ANALYTICS_DB", "mori-analytics-local", 2, "analytics")],
+      r2_buckets: [{ binding: "MEDIA_BUCKET", bucket_name: "mori-media-local" }],
       kv_namespaces: kvBindings.map((binding, index) => ({
         binding,
         id: String(index + 1).padStart(32, "0"),
@@ -51,6 +55,8 @@ export async function configure(port) {
       vars: { MORI_SITE_ORIGIN: origin, MORI_AUTH_ORIGIN: origin },
       services: [
         service("MORI_AUTH", "mori-auth-local", "SiteAuth"),
+        service("MORI_ADMIN_AUTH", "mori-auth-local", "AdminAuth"),
+        service("ADMIN_API", "api-local", "AdminInternal"),
         service("LOCAL_AUTH", "mori-auth-local"),
         service("LOCAL_API", "api-local"),
         service("COMMENTS", "api-local", "CommentsInternal"),

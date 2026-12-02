@@ -5,13 +5,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { createInterface } from "node:readline/promises";
 
 import frontMatter from "front-matter";
-import yaml from "js-yaml";
 
 import {
   ANNOUNCEMENT_PRIORITIES,
   ANNOUNCEMENT_TEXT_LIMITS,
   ANNOUNCEMENT_TONES,
   ANNOUNCEMENTS_SCHEMA_VERSION,
+  formatAnnouncementMarkdown,
+  validateAnnouncementInput,
 } from "../../shared/announcements.js";
 import { PROJECT_ROOT, run } from "../lib/commands.mjs";
 import {
@@ -68,64 +69,25 @@ const normalizeAnnouncement = (attributes, body) => ({
     : { endsAt: normalizeDateValue(attributes.endsAt) }),
 });
 
+const invalidFields = {
+  ...Object.fromEntries(Object.entries(ANNOUNCEMENT_TEXT_LIMITS).map(([field, limit]) =>
+    [field, `${field} 必须是非空字符串，且不能超过 ${limit} 个字符`])),
+  revision: "revision 必须是大于等于 1 的整数",
+  tone: "tone 必须是 info、warning 或 error",
+  priority: "priority 必须是 normal 或 important",
+  pinned: "pinned 必须是 true 或 false",
+  startsAt: "startsAt 必须是有效的 ISO 日期时间",
+  endsAt: "endsAt 必须是有效的 ISO 日期时间",
+  endBeforeStart: "endsAt 必须晚于 startsAt",
+};
+
 export const validateAnnouncement = (announcement, source = "公告") => {
-  announcement = {
-    ...announcement,
-    pinned: announcement.pinned ?? false,
-  };
-  const errors = [];
-  const requireText = (field, limit) => {
-    const value = announcement[field];
-    if (typeof value !== "string" || !value.trim()) {
-      errors.push(`${field} 必须是非空字符串`);
-    } else if (value.length > limit) {
-      errors.push(`${field} 不能超过 ${limit} 个字符`);
-    }
-  };
-
-  requireText("id", ANNOUNCEMENT_TEXT_LIMITS.id);
-  requireText("title", ANNOUNCEMENT_TEXT_LIMITS.title);
-  requireText("summary", ANNOUNCEMENT_TEXT_LIMITS.summary);
-  requireText("body", ANNOUNCEMENT_TEXT_LIMITS.body);
-
-  if (!Number.isSafeInteger(announcement.revision) || announcement.revision < 1) {
-    errors.push("revision 必须是大于等于 1 的整数");
+  try {
+    return validateAnnouncementInput(announcement);
+  } catch (error) {
+    if (error.message !== "INVALID_ANNOUNCEMENT") throw error;
+    throw new Error(`${source} 校验失败：${invalidFields[error.cause]}`, { cause: error });
   }
-  if (!ANNOUNCEMENT_TONES.has(announcement.tone)) {
-    errors.push("tone 必须是 info、warning 或 error");
-  }
-  if (!ANNOUNCEMENT_PRIORITIES.has(announcement.priority)) {
-    errors.push("priority 必须是 normal 或 important");
-  }
-  if (typeof announcement.pinned !== "boolean") {
-    errors.push("pinned 必须是 true 或 false");
-  }
-
-  const startsAt =
-    typeof announcement.startsAt === "string"
-      ? Date.parse(announcement.startsAt)
-      : NaN;
-  if (!Number.isFinite(startsAt)) {
-    errors.push("startsAt 必须是有效的 ISO 日期时间");
-  }
-
-  if (announcement.endsAt != null) {
-    const endsAt =
-      typeof announcement.endsAt === "string"
-        ? Date.parse(announcement.endsAt)
-        : NaN;
-    if (!Number.isFinite(endsAt)) {
-      errors.push("endsAt 必须是有效的 ISO 日期时间");
-    } else if (Number.isFinite(startsAt) && endsAt <= startsAt) {
-      errors.push("endsAt 必须晚于 startsAt");
-    }
-  }
-
-  if (errors.length) {
-    throw new Error(`${source} 校验失败：\n- ${errors.join("\n- ")}`);
-  }
-
-  return announcement;
 };
 
 export const parseAnnouncementMarkdown = (content, source = "公告文件") => {
@@ -142,27 +104,7 @@ export const parseAnnouncementMarkdown = (content, source = "公告文件") => {
 export const parseAnnouncementsJson = (content) =>
   JSON.parse(String(content || "").replace(/^\uFEFF/, ""));
 
-const orderedMetadata = (announcement) => ({
-  id: announcement.id,
-  revision: announcement.revision,
-  title: announcement.title,
-  summary: announcement.summary,
-  tone: announcement.tone,
-  priority: announcement.priority,
-  pinned: announcement.pinned,
-  startsAt: announcement.startsAt,
-  ...(announcement.endsAt ? { endsAt: announcement.endsAt } : {}),
-});
-
-export const renderAnnouncementMarkdown = (announcement) => {
-  validateAnnouncement(announcement);
-  const metadata = yaml.dump(orderedMetadata(announcement), {
-    lineWidth: -1,
-    noRefs: true,
-    sortKeys: false,
-  });
-  return `---\n${metadata}---\n\n${announcement.body.trim()}\n`;
-};
+export const renderAnnouncementMarkdown = formatAnnouncementMarkdown;
 
 const safeFilename = (id) => {
   const normalized = id
@@ -515,6 +457,7 @@ export const publishAnnouncements = async ({ dryRun = false, yes = false } = {})
   const remote = await getRemotePayload();
   const remoteItems = validatePayload(remote.payload, "远端 KV");
   const diff = diffAnnouncements(localItems, remoteItems);
+  if (diff.removed.length) console.warn("本地缺少远端公告。请先运行 pnpm release announcement pull 同步在线改动。");
   const revisionRollback = findRevisionRollback(localItems, remoteItems);
   if (revisionRollback) {
     throw new Error(
@@ -540,7 +483,10 @@ export const publishAnnouncements = async ({ dryRun = false, yes = false } = {})
     return { published: false };
   }
 
-  const updatedAt = formatLocalIso();
+  const latest = await getRemotePayload();
+  if (latest.payload.updatedAt !== remote.payload.updatedAt)
+    throw new Error("远端公告在确认期间已更新。请先运行 pnpm release announcement pull。");
+  const updatedAt = new Date(Math.max(Date.now(), (Date.parse(latest.payload.updatedAt) || 0) + 1)).toISOString();
   const payload = {
     schemaVersion: ANNOUNCEMENTS_SCHEMA_VERSION,
     updatedAt,

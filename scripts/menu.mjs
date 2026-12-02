@@ -242,7 +242,7 @@ async function singleCheckOptions() {
     .sort();
   const remaining = new Set([...names, "changelog"]);
   const categories = [
-    ["认证与联调", ["dev", "github-access", "github-profile", "env"]],
+    ["认证与联调", ["admin", "dev", "github-access", "github-profile", "env"]],
     [
       "博客与正文",
       [
@@ -309,14 +309,14 @@ const generateOptions = (...targets) =>
 const groups = [
   submenu("本地开发", "日常开发、刷新本地测试数据与游戏服务", [
     action("启动本地网站", "日常开发，自动启动前端 + 本地 API/认证/小说", "dev"),
-    action("刷新本地测试数据", "改了 mock/公告/测试小说后手动刷新", "dev", "seed"),
+    action("刷新本地测试数据", "刷新 mock、公告、站点配置、轮播媒体与测试小说", "dev", "seed"),
     action("仅启动多人游戏服务", "只调试游戏房间 WebSocket 时用", "dev", "games"),
   ]),
 
   submenu("测试环境", "部署到 test.dev.komori.cc 及测试后端", [
     action(
       "一键更新全部测试环境",
-      "推荐：认证 + API + D1/KV + 测试小说桶 + 预览站",
+      "推荐：认证 + API + D1/KV + 小说/媒体桶 + 预览站",
       "deploy",
       "test-all",
     ),
@@ -328,7 +328,7 @@ const groups = [
     ),
     action(
       "仅更新测试 API",
-      "改了 workers/api、评论、游戏后端时点（含 D1 迁移与 KV）",
+      "改了 workers/api、评论、游戏、媒体桶后端时点（含 D1/KV/R2）",
       "deploy",
       "test-api",
     ),
@@ -398,7 +398,7 @@ const groups = [
   ]),
 
   submenu("运行检查", "按模块一键回归，或展开排查单项", [
-    action("检查：认证与联调", "env + dev + github", "check", "auth-dev"),
+    action("检查：认证与联调", "env + dev + admin + github", "check", "auth-dev"),
     action("检查：博客与正文", "博客翻译/构建 + Markdown + 许可 + RSS", "check", "content"),
     action("检查：多语言与翻译", "文案 + 加载 + 数量 + 运行时", "check", "i18n-all"),
     action("检查：多人游戏", "房间 + 阿瓦隆 + 雾港全部规则", "check", "games-all"),
@@ -408,6 +408,12 @@ const groups = [
   ]),
 
   submenu("发布正式后端", "正式网站由 GitHub 自动发版，这里仅手动发 Worker", [
+    action(
+      "同步正式公开媒体桶",
+      "创建/同步 mori-media R2 轮播照片（首次发 API 前或更新默认图时用）",
+      "deploy",
+      "media",
+    ),
     action("发布正式 API", "部署 mori-api（改了接口/评论/游戏后端时用）", "deploy", "api"),
     action("发布正式认证", "部署 mori-auth（改了登录认证时用）", "deploy", "auth"),
     action(

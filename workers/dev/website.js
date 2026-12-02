@@ -4,11 +4,15 @@ import fixtures from "../../.tmp/mori-dev/novel.json";
 
 let seed;
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.origin !== env.MORI_SITE_ORIGIN || url.hostname !== "localhost") return json({}, 404);
     if (url.pathname === "/auth/local/login" || url.pathname === "/auth/local/logout") {
       url.pathname = url.pathname.endsWith("/login") ? "/login/github" : "/logout";
+      return env.LOCAL_AUTH.fetch(new Request(url, request));
+    }
+    if (url.pathname === "/auth/local/accounts" || url.pathname.startsWith("/auth/local/accounts/")) {
+      url.pathname = url.pathname.slice("/auth/local".length);
       return env.LOCAL_AUTH.fetch(new Request(url, request));
     }
     if (url.pathname.startsWith("/api/comments/attachments/local/")) {
@@ -30,6 +34,6 @@ export default {
     return site.fetch(request, {
       ...env,
       PUBLIC_API: env.PUBLIC_API || env.LOCAL_API,
-    });
+    }, ctx);
   },
 };

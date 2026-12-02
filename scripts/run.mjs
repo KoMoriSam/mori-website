@@ -36,6 +36,7 @@ const deployments = {
   "test-api": [script("release/bootstrap-test.mjs", "--apply", "--api-only")],
   "test-auth": [script("release/bootstrap-test.mjs", "--apply", "--auth-only")],
   website: [script("build/deploy.mjs", "website")],
+  media: [script("release/sync-media.mjs", "--production")],
   api: [
     ["wrangler", "deploy", "--config", "wrangler.api.jsonc", "--keep-vars"],
   ],
@@ -159,7 +160,7 @@ async function main() {
     );
     tasks.games.push(script("checks/room-dissolution.mjs"));
     tasks["site-perf"].unshift(assets);
-    tasks["auth-dev"] = ["env", "dev", "github-access", "github-profile"].map(
+    tasks["auth-dev"] = ["env", "dev", "admin", "github-access", "github-profile"].map(
       (name) => script(`checks/${name}.mjs`),
     );
     tasks.content = [
