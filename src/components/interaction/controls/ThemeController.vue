@@ -8,7 +8,7 @@
           <label
             v-for="style in themeList"
             :key="style.value"
-            class="focus-within:outline-primary relative flex min-h-14 items-center gap-2 rounded-box border p-3 pr-8 transition-colors focus-within:outline-2 focus-within:outline-offset-2 max-lg:min-h-12 max-lg:gap-1.5 max-lg:p-2"
+            class="focus-within:outline-primary relative flex min-h-14 items-center gap-2 rounded-box border p-3 pr-8 transition-colors focus-within:outline-2 focus-within:outline-offset-2 max-lg:min-h-12 max-lg:gap-1.5 max-lg:py-2 max-lg:pl-2 max-lg:pr-7"
             :class="themeOptionClass(style)"
           >
             <input

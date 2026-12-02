@@ -1,6 +1,6 @@
 <template>
   <div class="min-w-0">
-    <span class="label">{{ translate("image.iconPicker") }}</span>
+    <span v-if="showLabel" class="label">{{ label || translate("common.iconPicker.label") }}</span>
     <button
       class="select max-sm:select-sm w-full justify-start font-normal"
       :popovertarget="popoverId"
@@ -24,16 +24,16 @@
           v-model.trim="iconSearch"
           class="input input-sm w-full"
           type="search"
-          :placeholder="translate('image.iconSearch')"
-          :aria-label="translate('image.iconSearchLabel')"
+          :placeholder="translate('common.iconPicker.search')"
+          :aria-label="translate('common.iconPicker.searchLabel')"
         />
         <select
           v-model="remixIconCategory"
           class="select select-sm w-full"
-          :aria-label="translate('image.iconCategories')"
+          :aria-label="translate('common.iconPicker.categories')"
         >
           <option value="all">
-            {{ translate("image.allCategories") }}
+            {{ translate("common.iconPicker.allCategories") }}
           </option>
           <option
             v-for="category in remixIconCategories"
@@ -48,7 +48,7 @@
         <div
           class="grid max-h-52 grid-cols-6 gap-1 overflow-x-hidden overflow-y-auto overscroll-contain"
           role="listbox"
-          :aria-label="translate('image.icons')"
+          :aria-label="translate('common.iconPicker.icons')"
         >
           <Tooltip
             v-for="(icon, index) in filteredRemixIcons"
@@ -75,7 +75,7 @@
         </div>
       </ScrollableContainer>
       <p v-else class="py-4 text-center text-sm text-base-content/55">
-        {{ translate("image.noMatchingIcons") }}
+        {{ translate("common.iconPicker.noMatches") }}
       </p>
     </div>
   </div>
@@ -89,7 +89,7 @@ import remixIconTags from "@/data/remixicon-tags.json";
 import { useLocale } from "@/i18n";
 import { walkDocumentStyleRules } from "@/utils/dom/stylesheets";
 
-const FEATURED_REMIX_ICONS = [
+const DEFAULT_FEATURED_ICONS = [
   "ri-image-line",
   "ri-copyright-line",
   "ri-leaf-line",
@@ -105,26 +105,26 @@ const FEATURED_REMIX_ICONS = [
 ];
 
 const REMIX_ICON_CATEGORY_META = {
-  Arrows: { key: "image.arrows" },
-  Buildings: { key: "image.buildings" },
-  Business: { key: "image.business" },
-  Communication: { key: "image.communication" },
-  Design: { key: "image.design" },
-  Development: { key: "image.development" },
-  Device: { key: "image.devices" },
-  Document: { key: "common.documents" },
-  Editor: { key: "image.editing" },
-  Finance: { key: "image.finance" },
-  Food: { key: "image.foodDrink" },
-  "Game & Sports": { key: "image.gamesSports" },
-  "Health & Medical": { key: "image.healthMedical" },
-  Logos: { key: "image.brandLogos" },
-  Map: { key: "image.maps" },
-  Media: { key: "image.media" },
-  System: { key: "image.system" },
-  "User & Faces": { key: "image.usersEmoji" },
-  Weather: { key: "image.weather" },
-  Others: { key: "changelog.other" },
+  Arrows: "common.iconPicker.groups.arrows",
+  Buildings: "common.iconPicker.groups.buildings",
+  Business: "common.iconPicker.groups.business",
+  Communication: "common.iconPicker.groups.communication",
+  Design: "common.iconPicker.groups.design",
+  Development: "common.iconPicker.groups.development",
+  Device: "common.iconPicker.groups.devices",
+  Document: "common.documents",
+  Editor: "common.iconPicker.groups.editing",
+  Finance: "common.iconPicker.groups.finance",
+  Food: "common.iconPicker.groups.foodDrink",
+  "Game & Sports": "common.iconPicker.groups.gamesSports",
+  "Health & Medical": "common.iconPicker.groups.healthMedical",
+  Logos: "common.iconPicker.groups.brandLogos",
+  Map: "common.iconPicker.groups.maps",
+  Media: "common.iconPicker.groups.media",
+  System: "common.iconPicker.groups.system",
+  "User & Faces": "common.iconPicker.groups.usersEmoji",
+  Weather: "common.iconPicker.groups.weather",
+  Others: "common.iconPicker.groups.other",
 };
 
 const REMIX_ICON_TAG_INDEX = new Map();
@@ -139,25 +139,29 @@ for (const [category, icons] of Object.entries(remixIconTags)) {
 
 const selectedIcon = defineModel({ type: String, required: true });
 
-defineProps({
+const props = defineProps({
   disabled: { type: Boolean, default: false },
+  showLabel: { type: Boolean, default: true },
+  label: { type: String, default: "" },
+  featuredIcons: { type: Array, default: null },
 });
 
 const { t: translate } = useLocale();
 const componentId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-const popoverId = `watermark-icon-picker-${componentId}`;
+const popoverId = `remix-icon-picker-${componentId}`;
 const anchorName = `--${popoverId}`;
 
 const iconPicker = ref(null);
 const iconSearch = ref("");
 const remixIconCategory = ref("all");
-const remixIcons = ref([...FEATURED_REMIX_ICONS]);
+const featuredList = computed(() => props.featuredIcons?.length ? props.featuredIcons : DEFAULT_FEATURED_ICONS);
+const remixIcons = ref([...featuredList.value]);
 
 const remixIconCategories = computed(() =>
   Object.keys(remixIconTags).map((value) => ({
     value,
     label: REMIX_ICON_CATEGORY_META[value]
-      ? translate(REMIX_ICON_CATEGORY_META[value].key)
+      ? translate(REMIX_ICON_CATEGORY_META[value])
       : value,
   })),
 );
@@ -180,7 +184,7 @@ const filteredRemixIcons = computed(() => {
     .toLocaleLowerCase()
     .replace(/^ri-/, "")
     .trim();
-  if (!query && remixIconCategory.value === "all") return FEATURED_REMIX_ICONS;
+  if (!query && remixIconCategory.value === "all") return featuredList.value;
   const terms = query.split(/\s+/).filter(Boolean);
   return remixIconCatalog.value
     .filter(
@@ -194,7 +198,7 @@ const filteredRemixIcons = computed(() => {
 });
 
 function collectRemixIcons() {
-  const names = new Set(FEATURED_REMIX_ICONS);
+  const names = new Set([...DEFAULT_FEATURED_ICONS, ...featuredList.value]);
   walkDocumentStyleRules((rule) => {
     for (const match of (rule.selectorText || "").matchAll(
       /\.ri-([\w-]+):{1,2}before/g,

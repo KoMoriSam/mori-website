@@ -81,7 +81,7 @@ const githubIssueUrl = computed(() => `https://github.com/KoMoriSam/mori-website
     body: translate('sinhala.notes.feedbackTemplate'),
   },
 )}`);
-const emailFeedbackUrl = computed(() => `mailto:wishwaluo@gmail.com?${new URLSearchParams({
+const emailFeedbackUrl = computed(() => `mailto:issue@komori.cc?${new URLSearchParams({
   get subject() { return translate('sinhala.notes.emailSubject'); },
   body: translate('sinhala.notes.feedbackTemplate'),
 })}`);

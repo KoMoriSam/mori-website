@@ -13,29 +13,6 @@
       </template>
     </template>
 
-    <section
-      v-if="error && totalVersions"
-      class="alert alert-warning alert-soft my-6 sm:alert-horizontal"
-      role="status"
-    >
-      <i class="ri-cloud-off-line text-xl" aria-hidden="true"></i>
-      <div class="min-w-0 flex-1">
-        <h2 class="font-semibold">{{ translate('changelog.remoteUnavailable') }}</h2>
-        <p class="text-sm opacity-80">
-          {{ translate('changelog.staticFallback') }}{{ errorMessage }}
-        </p>
-      </div>
-      <button type="button" class="btn btn-sm" @click="refreshChangelog">
-        <span
-          v-if="refreshing"
-          class="loading loading-spinner loading-xs"
-          aria-hidden="true"
-        ></span>
-        <i v-else class="ri-refresh-line" aria-hidden="true"></i>
-        {{ translate('announcements.reload') }}
-      </button>
-    </section>
-
     <div
       v-if="loading && !totalVersions"
       class="space-y-8 py-8"
@@ -314,16 +291,18 @@
 import { useLocale } from '@/i18n';
 const { t: translate, text: localizeText, date: formatLocalizedDate } = useLocale();
 
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 
 import ContentPage from "@/components/layout/ContentPage.vue";
 import Renderer from "@/components/markdown/Renderer.vue";
+import { useToast } from "@/composables/useToast";
 import { useChangelogStore } from "@/stores/changelog";
 import { typeText } from "@/utils/type-changelog";
 
 const route = useRoute();
 const store = useChangelogStore();
+const toast = useToast({ soft: true });
 const openYears = ref(new Set());
 const latestOpenedYear = ref("");
 
@@ -333,7 +312,6 @@ if (!store.items.length && route.meta.pageData?.changelog) {
 
 const releases = computed(() => store.items);
 const loading = computed(() => store.loading);
-const refreshing = computed(() => store.refreshing);
 const error = computed(() => store.error);
 const latestVersion = computed(() => store.latestVersion);
 const totalVersions = computed(() => store.totalVersions);
@@ -403,6 +381,42 @@ const openHashTarget = async () => {
 
 const refreshChangelog = () => store.fetchChangelog({ force: true });
 
+let fallbackToast = null;
+
+function clearFallbackToast() {
+  if (!fallbackToast) return;
+  toast.remove(fallbackToast.id, fallbackToast.position);
+  fallbackToast = null;
+}
+
+function syncFallbackToast() {
+  if (!error.value || !totalVersions.value) {
+    clearFallbackToast();
+    return;
+  }
+  if (fallbackToast) return;
+  fallbackToast = toast.warning(
+    `${translate("changelog.remoteUnavailable")} ${translate("changelog.staticFallback")}`,
+    {
+      duration: 0,
+      actions: [
+        {
+          label: translate("announcements.reload"),
+          onClick: () => {
+            clearFallbackToast();
+            void refreshChangelog();
+          },
+        },
+      ],
+      onDismiss: () => {
+        fallbackToast = null;
+      },
+    },
+  );
+}
+
+watch(() => [Boolean(error.value), totalVersions.value], syncFallbackToast);
+
 watch(
   () => groupedLogs.value[0]?.year || "",
   (year) => {
@@ -416,7 +430,9 @@ watch(
 watch(() => [route.hash, releases.value], openHashTarget, { flush: "post" });
 
 onMounted(async () => {
+  syncFallbackToast();
   await store.fetchChangelog();
   await openHashTarget();
 });
+onBeforeUnmount(clearFallbackToast);
 </script>

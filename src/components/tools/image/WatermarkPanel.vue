@@ -324,7 +324,7 @@
 import { ref } from "vue";
 import "@/assets/font/reader-fonts.css";
 import FontSelect from "@/components/interaction/controls/FontSelect.vue";
-import RemixIconPicker from "./RemixIconPicker.vue";
+import RemixIconPicker from "@/components/interaction/controls/RemixIconPicker.vue";
 import { FONTS } from "@/constants/reader";
 import { useLocale } from "@/i18n";
 import {

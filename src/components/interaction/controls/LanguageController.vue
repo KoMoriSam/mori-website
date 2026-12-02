@@ -57,6 +57,7 @@
 <script setup>
 import { ref } from "vue";
 import { useLocale, LOCALES } from "@/i18n";
+const emit = defineEmits(["change"]);
 const { t, locale, switchLocale } = useLocale();
 const error = ref(false);
 let request = 0;
@@ -65,6 +66,7 @@ const select = async (code) => {
   error.value = false;
   try {
     await switchLocale(code);
+    if (current === request) emit("change", code);
   } catch {
     if (current === request) error.value = true;
   }

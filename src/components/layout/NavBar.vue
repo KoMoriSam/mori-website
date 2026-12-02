@@ -1,7 +1,7 @@
 <template>
   <header
     ref="navbar"
-    class="navbar relative z-40 h-(--navbar-height) min-h-(--navbar-height) bg-base-100/70 px-2 py-0 shadow-sm backdrop-blur-md"
+    class="navbar relative z-40 h-(--navbar-height) min-h-(--navbar-height) bg-base-100/90 shadow-sm backdrop-blur-md"
     :class="
       overlayNavbar
         ? [
@@ -44,7 +44,7 @@
       <SiteLogo class="lg:hidden" />
       <div class="hidden h-full items-center lg:flex [&>.tabs>.tab]:gap-2">
         <div
-          class="tabs tabs-border h-full flex-nowrap [--tab-height:var(--navbar-height)]"
+          class="tabs tabs-border h-full flex-nowrap"
         >
           <NavLinks />
         </div>

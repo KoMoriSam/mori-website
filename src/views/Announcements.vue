@@ -1,5 +1,9 @@
 <template>
   <ContentPage eyebrow="Site Updates" :title="translate('announcements.title')">
+    <template v-if="moriSession.isAdmin" #actions>
+      <RouterLink :to="{ name: 'admin-announcements', query: { create: '1' } }" class="btn btn-primary btn-sm"><i class="ri-add-line" aria-hidden="true"></i>{{ translate("auth.newAnnouncement") }}</RouterLink>
+      <RouterLink :to="{ name: 'admin-announcements' }" class="btn btn-ghost btn-sm"><i class="ri-settings-3-line" aria-hidden="true"></i>{{ translate("auth.manageAnnouncements") }}</RouterLink>
+    </template>
     <template #meta>
       <span v-if="updatedAt" class="inline-flex items-center gap-1">
         <i class="ri-refresh-line" aria-hidden="true"></i>
@@ -29,23 +33,6 @@
     </section>
 
     <template v-else>
-      <div
-        v-if="error"
-        class="alert alert-warning alert-soft my-6"
-        role="status"
-      >
-        <i class="ri-error-warning-line" aria-hidden="true"></i>
-        <span>{{ translate('announcements.refreshFailed') }}</span>
-        <button
-          type="button"
-          class="btn btn-sm"
-          :disabled="loading"
-          @click="store.fetchAnnouncements({ force: true })"
-        >
-          {{ translate('announcements.retry') }}
-        </button>
-      </div>
-
       <section
         v-for="group in announcementGroups"
         :key="group.key"
@@ -138,6 +125,11 @@
             <div
               class="collapse-content border-t border-base-300 px-5 py-5 sm:px-6"
             >
+              <div v-if="moriSession.isAdmin" class="mb-3 flex gap-2">
+                <RouterLink :to="{ name: 'admin-announcements', query: { edit: announcement.id } }" class="btn btn-soft btn-sm"><i class="ri-edit-line" aria-hidden="true"></i>{{ translate("auth.editAnnouncement") }}</RouterLink>
+                <RouterLink v-if="announcement.active" :to="{ name: 'admin-announcements', query: { expire: announcement.id } }"
+                  class="btn btn-ghost btn-sm"><i class="ri-timer-line" aria-hidden="true"></i>{{ translate("auth.expireAnnouncement") }}</RouterLink>
+              </div>
               <Renderer
                 :content="announcement.body"
                 :content-id="`announcement-${announcement.id}-${announcement.revision}`"
@@ -155,19 +147,22 @@
 </template>
 
 <script setup>
+import { moriSession } from "@/composables/auth/useMoriAuth";
 import { useLocale } from '@/i18n';
 const { t: translate, locale: uiLocale } = useLocale();
 
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 
 import NoticeTitle from "@/components/announcement/display/NoticeTitle.vue";
 import ContentPage from "@/components/layout/ContentPage.vue";
 import Renderer from "@/components/markdown/Renderer.vue";
+import { useToast } from "@/composables/useToast";
 import { useAnnouncementStore } from "@/stores/announcements";
 import { formatAnnouncementDate } from "@/utils/announcement/format";
 
 const store = useAnnouncementStore();
+const toast = useToast({ soft: true });
 const {
   activeAnnouncements,
   error,
@@ -179,6 +174,38 @@ const {
 } = storeToRefs(store);
 const initialLoading = computed(() => loading.value && !loaded.value);
 const pageActiveAnnouncements = ref([]);
+let refreshErrorToast = null;
+
+function clearRefreshErrorToast() {
+  if (!refreshErrorToast) return;
+  toast.remove(refreshErrorToast.id, refreshErrorToast.position);
+  refreshErrorToast = null;
+}
+
+function syncRefreshErrorToast() {
+  if (!loaded.value || !error.value) {
+    clearRefreshErrorToast();
+    return;
+  }
+  if (refreshErrorToast) return;
+  refreshErrorToast = toast.warning(translate("announcements.refreshFailed"), {
+    duration: 0,
+    actions: [
+      {
+        label: translate("announcements.retry"),
+        onClick: () => {
+          clearRefreshErrorToast();
+          void store.fetchAnnouncements({ force: true });
+        },
+      },
+    ],
+    onDismiss: () => {
+      refreshErrorToast = null;
+    },
+  });
+}
+
+watch(() => [loaded.value, error.value], syncRefreshErrorToast);
 
 watch(
   items,
@@ -222,6 +249,8 @@ const handleAnnouncementToggle = (event, announcement, markRead) => {
 };
 
 onMounted(() => {
+  syncRefreshErrorToast();
   void store.fetchAnnouncements();
 });
+onBeforeUnmount(clearRefreshErrorToast);
 </script>

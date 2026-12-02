@@ -45,6 +45,7 @@
         />
       </div>
       <MarkdownToolbar
+        :label="(action) => t('comments.toolbar.' + action)"
         v-if="!preview"
         v-model="monospace"
         :disabled="!isAuthenticated || loading"
@@ -222,7 +223,7 @@ import { useLocale } from "@/i18n";
 import { COMMENT_MARKDOWN } from "@/utils/comments/comment-markdown";
 import { editMarkdown } from "@/utils/markdown/edit-markdown";
 import { COMMENT_THREAD_CONTEXT } from "../context";
-import MarkdownToolbar from "./MarkdownToolbar.vue";
+import MarkdownToolbar from "@/components/markdown/MarkdownToolbar.vue";
 
 const Renderer = defineAsyncComponent(
   () => import("@/components/markdown/Renderer.vue"),

@@ -23,6 +23,38 @@ export function createHttpError(code, message = code, status = 400) {
   return error;
 }
 
+export async function readBoundedBytes(request, maxBytes) {
+  const reader = request.body?.getReader();
+  if (!reader) return { error: "MEDIA_INVALID_FILE", status: 400 };
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return { error: "MEDIA_TOO_LARGE", status: 413 };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    await reader.cancel().catch(() => {});
+    return { error: "MEDIA_INVALID_FILE", status: 400 };
+  } finally {
+    reader.releaseLock();
+  }
+  if (!total) return { error: "MEDIA_INVALID_FILE", status: 400 };
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { bytes };
+}
+
 export async function readJsonObject(
   request,
   {

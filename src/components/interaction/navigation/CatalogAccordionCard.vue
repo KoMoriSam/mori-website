@@ -26,16 +26,35 @@
       />
     </template>
 
+    <template v-if="$slots.tags" #tags="slotProps">
+      <slot name="tags" v-bind="slotProps"></slot>
+    </template>
+
+    <template v-if="$slots.description" #description>
+      <slot name="description"></slot>
+    </template>
+
     <template v-if="$slots.meta" #meta>
       <slot name="meta"></slot>
     </template>
 
+    <template v-if="$slots.action" #action>
+      <slot name="action"></slot>
+    </template>
+
     <template #overlay>
       <RouterLink
-        v-if="expanded"
+        v-if="expanded && to"
         :to="to"
         :aria-label="title"
         class="absolute inset-0 z-30 focus-visible:outline-none"
+      />
+      <button
+        v-else-if="expanded"
+        type="button"
+        :aria-label="title"
+        class="absolute inset-0 z-30 cursor-pointer focus-visible:outline-none"
+        @click="$emit('activate')"
       />
     </template>
   </CatalogCard>
@@ -51,7 +70,7 @@ const props = defineProps({
   expanded: Boolean,
   groupName: { type: String, required: true },
   value: { type: String, required: true },
-  to: { type: [String, Object], required: true },
+  to: { type: [String, Object], default: null },
   title: { type: String, default: "" },
   titleTag: {
     type: String,
@@ -64,7 +83,7 @@ const props = defineProps({
   cover: { type: [String, Object], default: "" },
 });
 
-defineEmits(["select"]);
+defineEmits(["select", "activate"]);
 
 provide(CATALOG_CARD_INTERACTION_KEY, {
   interactiveOverlay: true,

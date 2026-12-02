@@ -20,7 +20,9 @@
 }
 
 @utility viewport-section {
-  min-height: calc(100dvh - var(--viewport-section-offset, var(--navbar-height)));
+  min-height: calc(
+    100dvh - var(--viewport-section-offset, var(--navbar-height))
+  );
 }
 
 @utility fade-in-background {
@@ -79,8 +81,18 @@
 
 @layer utilities {
   /* 输入验证相关样式 */
-  .validator:has(:user-invalid) ~ .label-hint {
-    @apply text-error hidden;
+  :is(
+      .validator:user-invalid,
+      .validator:has(:user-invalid),
+      .validator[aria-invalid]:not([aria-invalid="false"]),
+      .validator:has([aria-invalid]:not([aria-invalid="false"]))
+    )
+    ~ .label-hint {
+    @apply hidden;
+  }
+
+  .validator-hint {
+    @apply mt-0;
   }
 
   .btn i {

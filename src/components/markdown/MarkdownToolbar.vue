@@ -3,7 +3,7 @@
     ref="toolbar"
     class="relative flex min-w-0 items-center gap-1"
     role="group"
-    :aria-label="t('comments.toolbar.label')"
+    :aria-label="label('label')"
   >
     <div
       v-for="(group, index) in visibleGroups"
@@ -38,6 +38,7 @@
     </div>
 
     <ActionMenu
+      v-if="overflowGroups.length"
       :label="label('more')"
       :disabled="disabled"
       :groups="overflowGroups"
@@ -61,19 +62,21 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { useLocale } from "@/i18n";
 import ActionMenu from "@/components/display/menu/ActionMenu.vue";
 import Tooltip from "@/components/display/Tooltip.vue";
 
 const monospace = defineModel({ type: Boolean, required: true });
-const props = defineProps({ disabled: Boolean });
+const props = defineProps({
+  disabled: Boolean,
+  label: { type: Function, required: true },
+  exclude: { type: Array, default: () => [] },
+});
 const emit = defineEmits(["format"]);
-const { t } = useLocale();
 const toolbar = ref(null);
 const buttonSize = ref(null);
 const dividerSize = ref(null);
-const label = (action) => t("comments.toolbar." + action);
-const formatGroups = [
+const label = (action) => props.label(action);
+const allFormatGroups = [
   [
     ["heading", "ri-h-2"],
     ["bold", "ri-bold"],
@@ -100,8 +103,12 @@ const formatGroups = [
   ],
   [["monospace", "ri-font-mono"]],
 ];
-const actions = formatGroups.flat();
-const priority = [
+const excluded = computed(() => new Set(props.exclude));
+const formatGroups = computed(() => allFormatGroups
+  .map((group) => group.filter(([action]) => !excluded.value.has(action)))
+  .filter((group) => group.length));
+const actions = computed(() => formatGroups.value.flat());
+const allPriority = [
   "bold",
   "italic",
   "code",
@@ -120,19 +127,20 @@ const priority = [
   "math",
   "monospace",
 ];
-const groupByAction = new Map(
-  formatGroups.flatMap((group, index) =>
+const priority = computed(() => allPriority.filter((action) => !excluded.value.has(action)));
+const groupByAction = computed(() => new Map(
+  formatGroups.value.flatMap((group, index) =>
     group.map(([action]) => [action, index]),
   ),
-);
+));
 const visible = ref(new Set());
 const visibleGroups = computed(() =>
-  formatGroups
+  formatGroups.value
     .map((group) => group.filter(([action]) => visible.value.has(action)))
     .filter((group) => group.length),
 );
 const overflowGroups = computed(() =>
-  formatGroups
+  formatGroups.value
     .map((group) => ({
       items: group
         .filter(([action]) => !visible.value.has(action))
@@ -142,7 +150,8 @@ const overflowGroups = computed(() =>
           label: label(action),
           checked: action === "monospace" ? monospace.value : undefined,
         })),
-    })),
+    }))
+    .filter((group) => group.items.length),
 );
 let observer;
 
@@ -169,10 +178,10 @@ function updateToolbar() {
   if (!button) return;
 
   if (
-    actions.length * button + (formatGroups.length - 1) * groupSpace <=
+    actions.value.length * button + (formatGroups.value.length - 1) * groupSpace <=
     width
   ) {
-    showActions(new Set(priority));
+    showActions(new Set(priority.value));
     return;
   }
 
@@ -180,9 +189,9 @@ function updateToolbar() {
   let used = button + gap;
   const groups = new Set();
   const fitted = new Set();
-  for (const action of priority) {
+  for (const action of priority.value) {
     if (used + button > width) break;
-    const group = groupByAction.get(action);
+    const group = groupByAction.value.get(action);
     const extra = groups.size && !groups.has(group) ? groupSpace : 0;
     if (used + button + extra > width) continue;
     used += button + extra;

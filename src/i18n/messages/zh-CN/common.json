@@ -92,7 +92,11 @@
     }
   },
   "common": {
-    "chat": { "sending": "发送中", "delivered": "已送达", "read": "已读" },
+    "chat": {
+      "sending": "发送中",
+      "delivered": "已送达",
+      "read": "已读"
+    },
     "actions": {
       "paste": "从剪贴板粘贴",
       "confirm": "确认"
@@ -353,6 +357,86 @@
     },
     "language": "语言",
     "languageLoadFailed": "语言加载失败，请重试",
+    "cookies": {
+      "title": "Cookie 与存储",
+      "bannerText": "本站使用必要 Cookie 保障登录与基本功能，匿名访问统计仅在你同意后启用。",
+      "customize": "自定义设置",
+      "essentialOnly": "仅必要存储",
+      "acceptAll": "全部接受",
+      "saveSelection": "保存偏好",
+      "footerLink": "Cookie 设置",
+      "modalTitle": "Cookie 与存储设置",
+      "essentialTitle": "必要存储",
+      "essentialDesc": "用于保持登录状态、安全校验及保存此项设置。",
+      "alwaysActive": "始终启用",
+      "functionalTitle": "功能偏好",
+      "functionalDesc": "记住主题、语言、阅读设置与互动偏好。",
+      "localOnlyBadge": "仅存本地",
+      "analyticsTitle": "匿名访问统计",
+      "analyticsDesc": "仅统计访问与阅读量，不关联个人账号。",
+      "viewStorageList": "查看具体存储项",
+      "items": {
+        "session": "站点登录会话",
+        "center": "跨站登录会话",
+        "oauthFlow": "登录安全校验",
+        "consent": "Cookie 偏好记录",
+        "globalInfo": "主题与界面语言",
+        "reader": "阅读排版与进度",
+        "announcements": "公告已读状态",
+        "interaction": "评论与桌游偏好",
+        "analytics": "匿名统计会话"
+      }
+    },
+    "preferencesSync": {
+      "conflict": "本地与云端偏好不一致",
+      "keepLocal": "保持本地",
+      "useCloud": "改用云端",
+      "keptLocal": "已同步本地偏好至云端",
+      "switchedToCloud": "已改用云端偏好",
+      "syncFailed": "同步至云端失败，请稍后重试"
+    },
+    "moduleUnavailable": "此功能暂未开放或正在维护中。",
+    "moduleMaintenance": {
+      "badge": "维护中",
+      "viewDetails": "查看说明",
+      "modalTitle": "{name} · 维护中",
+      "guestHint": "如需了解详情或恢复进度，可查看站点公告或联系站长；管理员请登录后进入。",
+      "userHint": "如需了解详情或恢复进度，可查看站点公告或联系站长。",
+      "adminLogin": "登录管理员账号",
+      "viewAnnouncements": "查看站点公告",
+      "contactOwner": "联系站长",
+      "manage": "前往模块配置"
+    },
+    "iconPicker": {
+      "label": "图标选择器",
+      "search": "搜索名称或关键词",
+      "searchLabel": "搜索 Remix Icon 名称或关键词",
+      "categories": "Remix Icon 分类",
+      "allCategories": "全部分类",
+      "icons": "Remix Icon 图标",
+      "noMatches": "没有匹配的图标",
+      "groups": {
+        "arrows": "箭头",
+        "buildings": "建筑",
+        "business": "商务",
+        "communication": "沟通",
+        "design": "设计",
+        "development": "开发",
+        "devices": "设备",
+        "editing": "编辑",
+        "finance": "金融",
+        "foodDrink": "餐饮",
+        "gamesSports": "游戏与运动",
+        "healthMedical": "健康与医疗",
+        "brandLogos": "品牌标志",
+        "maps": "地图",
+        "media": "媒体",
+        "system": "系统",
+        "usersEmoji": "用户与表情",
+        "weather": "天气",
+        "other": "其他"
+      }
+    },
     "errors": {
       "rateLimit": "操作过于频繁，请稍后再试！",
       "unknown": "未知错误"
@@ -589,7 +673,19 @@
     "reauthorize": "请重新授权 GitHub 后继续评论。",
     "forbidden": "GitHub 拒绝了此操作。",
     "rateLimited": "请求过于频繁，请稍后重试。",
-    "duplicate": "已收到此请求，请刷新讨论查看结果。"
+    "duplicate": "已收到此请求，请刷新讨论查看结果。",
+    "moderation": {
+      "lock": "锁定讨论",
+      "unlock": "解锁讨论",
+      "minimize": "折叠评论",
+      "unminimize": "取消折叠",
+      "confirm": "确认操作",
+      "reason": "原因",
+      "chooseReason": "请选择原因",
+      "noReason": "不填写原因",
+      "tooHeated": "讨论过于激烈",
+      "confirmAction": "确定要执行这项操作吗？"
+    }
   },
   "reader": {
     "contextMenu": {
@@ -629,12 +725,14 @@
   "auth": {
     "login": "使用 GitHub 登录",
     "logout": "退出",
+    "switchAccount": "切换账号",
     "retry": "重新确认",
     "guest": "游客",
     "loadingProfile": "正在读取 GitHub 资料",
     "checking": "正在确认 GitHub 登录状态…",
     "novelGate": "登录后可阅读章节和搜索小说正文。",
-    "novelForbidden": "当前账户没有小说阅读权限。",
+    "novelForbiddenTitle": "暂未开通阅读权限",
+    "novelForbidden": "当前账号暂未开通小说阅读权限，如需开通请联系站长。",
     "close": "关闭",
     "githubProfile": "使用 GitHub 头像",
     "customProfile": "自定义昵称和默认头像",
@@ -668,6 +766,52 @@
       "api": "登录确认接口暂不可用，请重新确认。",
       "timeout": "登录确认超时，状态未知，请重新确认。",
       "storage": "无法读取或清理登录缓存，请允许浏览器存储后重试。"
-    }
+    },
+    "administrator": "管理员",
+    "roles": {
+      "owner": "站长",
+      "admin": "管理员",
+      "member": "受邀成员",
+      "user": "普通用户"
+    },
+    "devSwitcher": {
+      "title": "本地测试账号",
+      "current": "当前",
+      "disabled": "已禁用",
+      "switchTab": "切换账号",
+      "createTab": "新建账号",
+      "presetsGroup": "预设账号",
+      "customGroup": "已创建测试账号",
+      "noCustom": "暂无已创建的测试账号",
+      "goCreate": "去新建",
+      "deleteAccount": "删除测试账号",
+      "nameLabel": "账号名称（可选）",
+      "namePlaceholder": "留空自动生成，如：测试读者 A",
+      "roleLabel": "初始角色",
+      "followDefault": "跟随默认策略（当前：{role}）",
+      "createAndLogin": "创建并登录",
+      "createOnly": "仅创建",
+      "createdToast": "已创建测试账号「{name}」",
+      "deletedToast": "已删除测试账号「{name}」",
+      "loadFailed": "无法读取本地账号列表，仅显示内置预设",
+      "actionFailed": "操作失败，请稍后重试"
+    },
+    "accountSettings": "账户设置",
+    "sessions": {
+      "oauthStatus": "GitHub OAuth 凭证",
+      "oauthConnected": "已授权",
+      "oauthDisconnected": "未授权",
+      "unknownDevice": "未知设备",
+      "currentSession": "当前设备",
+      "sessionDates": "登录于 {created} · 到期于 {expires}",
+      "revokeDevice": "下线此设备",
+      "empty": "暂无活跃会话"
+    },
+    "adminPanel": "站点管理",
+    "editSiteConfig": "编辑站点配置",
+    "newAnnouncement": "新建公告",
+    "manageAnnouncements": "管理公告",
+    "editAnnouncement": "编辑公告",
+    "expireAnnouncement": "下线公告"
   }
 }

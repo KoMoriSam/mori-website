@@ -110,7 +110,9 @@
       "loading": "Chargement de la page…",
       "failed": "Impossible d’ouvrir la page. Vérifiez votre connexion et réessayez.",
       "retry": "Réessayer",
-      "reload": "Recharger"
+      "reload": "Recharger",
+      "retryHint": "Réessayer d’ouvrir la page cible sans actualiser la page actuelle.",
+      "reloadHint": "Actualiser la page à l’adresse de destination."
     },
     "badges": {
       "pinned": "Épinglé",
@@ -355,6 +357,86 @@
     },
     "language": "Langue",
     "languageLoadFailed": "Impossible de charger la langue. Réessayez.",
+    "cookies": {
+      "title": "Cookies et stockage",
+      "bannerText": "Ce site utilise les cookies nécessaires à la connexion et au fonctionnement ; les statistiques anonymes ne sont activées qu’avec votre accord.",
+      "customize": "Préférences",
+      "essentialOnly": "Essentiels uniquement",
+      "acceptAll": "Tout accepter",
+      "saveSelection": "Enregistrer",
+      "footerLink": "Paramètres des cookies",
+      "modalTitle": "Paramètres des cookies et du stockage",
+      "essentialTitle": "Stockage essentiel",
+      "essentialDesc": "Maintient votre connexion, sécurise l’authentification et enregistre ce choix.",
+      "alwaysActive": "Toujours actif",
+      "functionalTitle": "Préférences fonctionnelles",
+      "functionalDesc": "Mémorise le thème, la langue, la mise en page de lecture et vos préférences d’interaction.",
+      "localOnlyBadge": "Local uniquement",
+      "analyticsTitle": "Statistiques anonymes",
+      "analyticsDesc": "Compte les visites et lectures sans lien avec votre compte.",
+      "viewStorageList": "Voir les clés stockées",
+      "items": {
+        "session": "Session de connexion du site",
+        "center": "Session de connexion inter-sites",
+        "oauthFlow": "Vérification de sécurité de connexion",
+        "consent": "Préférences de cookies",
+        "globalInfo": "Thème et langue",
+        "reader": "Mise en page et progression de lecture",
+        "announcements": "État de lecture des annonces",
+        "interaction": "Préférences de commentaires et de jeux",
+        "analytics": "Session statistique anonyme"
+      }
+    },
+    "preferencesSync": {
+      "conflict": "Préférences locales et cloud différentes",
+      "keepLocal": "Garder locales",
+      "useCloud": "Utiliser cloud",
+      "keptLocal": "Préférences locales synchronisées",
+      "switchedToCloud": "Préférences cloud appliquées",
+      "syncFailed": "Échec de synchronisation vers le cloud"
+    },
+    "moduleUnavailable": "Cette fonctionnalité est temporairement indisponible ou en maintenance.",
+    "moduleMaintenance": {
+      "badge": "Maintenance",
+      "viewDetails": "Voir les détails",
+      "modalTitle": "{name} · En maintenance",
+      "guestHint": "Consultez les annonces ou contactez le propriétaire pour plus d’informations. Les administrateurs peuvent se connecter pour accéder au module.",
+      "userHint": "Consultez les annonces ou contactez le propriétaire du site pour plus d’informations.",
+      "adminLogin": "Connexion administrateur",
+      "viewAnnouncements": "Voir les annonces",
+      "contactOwner": "Contacter le propriétaire",
+      "manage": "Gérer les modules"
+    },
+    "iconPicker": {
+      "label": "Sélecteur d’icônes",
+      "search": "Rechercher un nom ou des mots-clés",
+      "searchLabel": "Rechercher des noms ou mots-clés Remix Icon",
+      "categories": "Catégories Remix Icon",
+      "allCategories": "Toutes les catégories",
+      "icons": "Icônes Remix Icon",
+      "noMatches": "Aucune icône correspondante",
+      "groups": {
+        "arrows": "Flèches",
+        "buildings": "Bâtiments",
+        "business": "Entreprise",
+        "communication": "Communication",
+        "design": "Design",
+        "development": "Développement",
+        "devices": "Appareils",
+        "editing": "Édition",
+        "finance": "Finance",
+        "foodDrink": "Alimentation et boissons",
+        "gamesSports": "Jeux et sports",
+        "healthMedical": "Santé et médecine",
+        "brandLogos": "Logos de marques",
+        "maps": "Cartes",
+        "media": "Médias",
+        "system": "Système",
+        "usersEmoji": "Utilisateurs et émojis",
+        "weather": "Météo",
+        "other": "Autres"
+      }
+    },
     "errors": {
       "rateLimit": "Trop d’actions. Patientez avant de réessayer !",
       "unknown": "Erreur inconnue"
@@ -591,7 +673,19 @@
     "reauthorize": "Reconnectez GitHub pour continuer à commenter.",
     "forbidden": "GitHub a refusé cette action.",
     "rateLimited": "Trop de requêtes. Réessayez dans un instant.",
-    "duplicate": "Cette demande a déjà été reçue. Rechargez la discussion pour vérifier le résultat."
+    "duplicate": "Cette demande a déjà été reçue. Rechargez la discussion pour vérifier le résultat.",
+    "moderation": {
+      "lock": "Verrouiller la discussion",
+      "unlock": "Déverrouiller la discussion",
+      "minimize": "Masquer le commentaire",
+      "unminimize": "Réafficher le commentaire",
+      "confirm": "Confirmer l’action",
+      "reason": "Motif",
+      "chooseReason": "Choisir un motif",
+      "noReason": "Aucun motif",
+      "tooHeated": "Discussion trop vive",
+      "confirmAction": "Confirmer cette action ?"
+    }
   },
   "reader": {
     "contextMenu": {
@@ -631,12 +725,14 @@
   "auth": {
     "login": "Se connecter avec GitHub",
     "logout": "Se déconnecter",
+    "switchAccount": "Changer de compte",
     "retry": "Revérifier",
     "guest": "Invité",
     "loadingProfile": "Chargement du profil GitHub",
     "checking": "Vérification de la session GitHub…",
     "novelGate": "Connectez-vous pour lire les chapitres et rechercher dans le roman.",
-    "novelForbidden": "Ce compte ne dispose pas de l’accès au roman.",
+    "novelForbiddenTitle": "Accès au roman requis",
+    "novelForbidden": "Ce compte ne dispose pas encore de l’accès au roman. Contactez le propriétaire du site pour demander l’accès.",
     "close": "Fermer",
     "githubProfile": "Utiliser l’avatar GitHub",
     "customProfile": "Nom personnalisé et avatar par défaut",
@@ -670,6 +766,52 @@
       "api": "Le service de vérification de connexion est indisponible. Revérifiez.",
       "timeout": "La vérification de connexion a expiré. L’état est inconnu. Revérifiez.",
       "storage": "Impossible de lire ou d’effacer les données de connexion. Autorisez le stockage du navigateur et réessayez."
-    }
+    },
+    "administrator": "Administrateur",
+    "roles": {
+      "owner": "Propriétaire",
+      "admin": "Administrateur",
+      "member": "Membre",
+      "user": "Utilisateur"
+    },
+    "devSwitcher": {
+      "title": "Comptes de test locaux",
+      "current": "Actif",
+      "disabled": "Désactivé",
+      "switchTab": "Changer",
+      "createTab": "Nouveau",
+      "presetsGroup": "Comptes prédéfinis",
+      "customGroup": "Comptes de test créés",
+      "noCustom": "Aucun compte de test créé",
+      "goCreate": "Créer",
+      "deleteAccount": "Supprimer le compte de test",
+      "nameLabel": "Nom affiché (facultatif)",
+      "namePlaceholder": "Laisser vide pour générer automatiquement",
+      "roleLabel": "Rôle initial",
+      "followDefault": "Suivre le défaut ({role})",
+      "createAndLogin": "Créer et connecter",
+      "createOnly": "Créer seul",
+      "createdToast": "Compte de test « {name} » créé",
+      "deletedToast": "Compte de test « {name} » supprimé",
+      "loadFailed": "Impossible de charger les comptes locaux ; préréglages affichés",
+      "actionFailed": "Échec de l’opération, veuillez réessayer."
+    },
+    "accountSettings": "Paramètres du compte",
+    "sessions": {
+      "oauthStatus": "Jeton GitHub OAuth",
+      "oauthConnected": "Connecté",
+      "oauthDisconnected": "Non connecté",
+      "unknownDevice": "Appareil inconnu",
+      "currentSession": "Cet appareil",
+      "sessionDates": "Connecté le {created} · Expire le {expires}",
+      "revokeDevice": "Déconnecter l’appareil",
+      "empty": "Aucune session active"
+    },
+    "adminPanel": "Administration du site",
+    "editSiteConfig": "Modifier les paramètres du site",
+    "newAnnouncement": "Nouvelle annonce",
+    "manageAnnouncements": "Gérer les annonces",
+    "editAnnouncement": "Modifier l’annonce",
+    "expireAnnouncement": "Clôturer l’annonce"
   }
 }

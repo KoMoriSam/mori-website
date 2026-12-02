@@ -2,7 +2,8 @@
   <dialog
     v-if="rendered"
     ref="dialogRef"
-    class="modal modal-bottom sm:modal-middle"
+    class="modal"
+    :class="placementClass"
     @cancel="handleNativeCancel"
     @keydown.esc.capture="handleEscapeKeydown"
   >
@@ -10,92 +11,106 @@
       ref="modalRef"
       class="modal-box relative scrollbar-thin"
       :class="[panelClass, {
-        'flex max-h-[82dvh] flex-col overflow-hidden p-0': scrollContent,
+        'flex flex-col overflow-hidden p-0': scrollContent,
+        'max-h-[82dvh]': scrollContent && !isSidePlacement,
+        'h-full': scrollContent && isSidePlacement,
       }]"
     >
-      <header
-        :class="{
-          'mb-4': !scrollContent,
-          'shrink-0 border-b border-base-300 px-5 py-4': scrollContent,
-        }"
-      >
-        <div class="flex min-w-0 items-center gap-2">
-          <button
-            v-if="hasBack"
-            type="button"
-            class="btn btn-ghost btn-circle btn-sm shrink-0"
-            :aria-label="resolvedBackLabel"
-            @click="emit('back')"
-          >
-            <i class="ri-arrow-left-line text-lg" aria-hidden="true"></i>
-          </button>
-
-          <div class="min-w-0 flex-1">
-            <slot name="title">
-              <h3 class="font-serif text-lg font-bold">{{ localizeText(title) }}</h3>
-            </slot>
-          </div>
-
-          <button
-            v-if="buttonMode === 'close'"
-            class="btn btn-sm btn-circle btn-ghost shrink-0"
-            type="button"
-            :aria-label="translate('common.modal.close')"
-            @click="close"
-          >
-            <i class="ri-close-line text-lg" aria-hidden="true"></i>
-          </button>
-        </div>
-
-        <slot name="header-details"></slot>
-      </header>
-      <ScrollableContainer :class="{ 'flex-1': scrollContent }">
-        <section
+      <slot v-if="$slots.default" />
+      <template v-else>
+        <header
           :class="{
-            'min-h-0 flex-1 p-5': scrollContent,
-            'scrollbar-thin overflow-y-auto': scrollContent === true,
-            'flex flex-col': scrollContent === 'nested',
+            'mb-4': !scrollContent,
+            'shrink-0 border-b border-base-300 px-5 py-4': scrollContent,
           }"
         >
-          <slot name="description">
-            {{ localizeText(description) || translate('common.modal.defaultDescription') }}
-          </slot>
-        </section>
-      </ScrollableContainer>
-      <form
-        v-if="isConfirm"
-        method="dialog"
-        class="modal-action"
-        :class="{
-          'm-0 shrink-0 border-t border-base-300 px-5 py-4': scrollContent,
-        }"
-      >
-        <slot name="leading-action"></slot>
-        <button class="btn btn-primary" type="button" @click="handleSubmit">
-          {{ localizeText(buttonText) }}
-        </button>
-        <button
-          v-if="hasCancel"
-          class="btn"
-          type="button"
-          @click="handleCancel"
+          <div class="flex min-w-0 items-center gap-2">
+            <button
+              v-if="hasBack"
+              type="button"
+              class="btn btn-ghost btn-circle btn-sm shrink-0"
+              :aria-label="resolvedBackLabel"
+              @click="emit('back')"
+            >
+              <i class="ri-arrow-left-line text-lg" aria-hidden="true"></i>
+            </button>
+
+            <div class="min-w-0 flex-1">
+              <slot name="title">
+                <h3 class="font-serif text-lg font-bold">{{ localizeText(title) }}</h3>
+              </slot>
+            </div>
+
+            <button
+              v-if="buttonMode === 'close'"
+              class="btn btn-sm btn-circle btn-ghost shrink-0"
+              type="button"
+              :aria-label="translate('common.modal.close')"
+              @click="close"
+            >
+              <i class="ri-close-line text-lg" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          <slot name="header-details"></slot>
+        </header>
+        <ScrollableContainer :class="{ 'flex-1': scrollContent }">
+          <section
+            :class="{
+              'min-h-0 flex-1 p-5': scrollContent,
+              'scrollbar-thin overflow-y-auto': scrollContent === true,
+              'flex flex-col': scrollContent === 'nested',
+            }"
+          >
+            <slot name="description">
+              {{ localizeText(description) || translate('common.modal.defaultDescription') }}
+            </slot>
+          </section>
+        </ScrollableContainer>
+        <footer
+          v-if="$slots.actions"
+          class="modal-action flex-wrap"
+          :class="{
+            'm-0 shrink-0 border-t border-base-300 px-5 py-4': scrollContent,
+          }"
         >
-          {{ resolvedCancelText }}
-        </button>
-      </form>
-      <form
-        v-else-if="buttonMode === 'footer'"
-        method="dialog"
-        class="modal-action"
-        :class="{
-          'm-0 shrink-0 border-t border-base-300 px-5 py-4': scrollContent,
-        }"
-      >
-        <slot name="leading-action"></slot>
-        <button class="btn" type="button" @click="handleSubmit">
-          {{ localizeText(buttonText) }}
-        </button>
-      </form>
+          <slot name="actions"></slot>
+        </footer>
+        <form
+          v-else-if="isConfirm"
+          method="dialog"
+          class="modal-action"
+          :class="{
+            'm-0 shrink-0 border-t border-base-300 px-5 py-4': scrollContent,
+          }"
+        >
+          <slot name="leading-action"></slot>
+          <button class="btn btn-primary" type="button" @click="handleSubmit">
+            {{ localizeText(buttonText) }}
+          </button>
+          <button
+            v-if="hasCancel"
+            class="btn"
+            type="button"
+            @click="handleCancel"
+          >
+            {{ resolvedCancelText }}
+          </button>
+        </form>
+        <form
+          v-else-if="buttonMode === 'footer'"
+          method="dialog"
+          class="modal-action"
+          :class="{
+            'm-0 shrink-0 border-t border-base-300 px-5 py-4': scrollContent,
+          }"
+        >
+          <slot name="leading-action"></slot>
+          <button class="btn" type="button" @click="handleSubmit">
+            {{ localizeText(buttonText) }}
+          </button>
+        </form>
+      </template>
     </section>
   </dialog>
 </template>
@@ -112,6 +127,17 @@ import {
 } from "@/utils/layout/modal-history";
 
 const MODAL_EXIT_DURATION_MS = 300;
+const PLACEMENT_CLASSES = {
+  default: "modal-bottom sm:modal-middle",
+  top: "modal-top",
+  middle: "modal-middle",
+  bottom: "modal-bottom",
+  start: "modal-start",
+  end: "modal-end",
+  "bottom-start": "modal-bottom lg:modal-start",
+  "bottom-end": "modal-bottom lg:modal-end",
+};
+const SIDE_PLACEMENTS = new Set(["start", "end", "bottom-start", "bottom-end"]);
 const { t: translate, text: localizeText } = useLocale();
 
 const props = defineProps({
@@ -146,6 +172,21 @@ const props = defineProps({
     default: false,
     validator: (value) => typeof value === "boolean" || value === "nested",
   },
+  placement: {
+    type: String,
+    default: "default",
+    validator: (value) =>
+      [
+        "default",
+        "top",
+        "middle",
+        "bottom",
+        "start",
+        "end",
+        "bottom-start",
+        "bottom-end",
+      ].includes(value),
+  },
   panelClass: { type: [String, Array], default: undefined },
   showBack: {
     type: [Boolean, String],
@@ -164,6 +205,10 @@ const dialogRef = ref(null);
 const rendered = ref(props.visible);
 let closeTimer = 0;
 
+const placementClass = computed(
+  () => PLACEMENT_CLASSES[props.placement] ?? PLACEMENT_CLASSES.default,
+);
+const isSidePlacement = computed(() => SIDE_PLACEMENTS.has(props.placement));
 const isConfirm = computed(() => props.buttonMode === "confirm");
 const hasBack = computed(() => Boolean(props.showBack));
 const resolvedBackLabel = computed(() =>
@@ -240,6 +285,8 @@ const handleSubmit = () => {
 
 const handleDismiss = () => {
   if (!dialogRef.value?.open) return;
+  const openDialogs = [...document.querySelectorAll("dialog[open]")];
+  if (openDialogs.length && openDialogs.at(-1) !== dialogRef.value) return;
   if (isConfirm.value) return indicateBlockedDismiss();
   if (hasBack.value) return emit("back");
   close();
