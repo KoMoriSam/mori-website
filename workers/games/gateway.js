@@ -1,8 +1,18 @@
 import { isOriginAllowed } from '../lib/cors.js';
 import { readJsonObject } from '../lib/http.js';
+import { COOKIE, readCookie } from '../auth/http.js';
+import { getModuleConfig } from '../api/site-config.js';
 import { ensure, randomInt } from './utils.js';
 import { getGame } from './registry.js';
 import { hashToken } from './room.js';
+
+async function ensureModuleAllowed(request, env, gameType) {
+  const moduleConfig = await getModuleConfig(env, gameType);
+  if (moduleConfig.enabled) return;
+  const token = readCookie(request, COOKIE.site);
+  const session = token && env.MORI_AUTH?.verify ? await env.MORI_AUTH.verify(token) : null;
+  ensure(session?.isAdmin, 'MODULE_DISABLED', 503);
+}
 
 const PREFIX = '/games/rooms';
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -43,6 +53,7 @@ export async function handleGames(request, env) {
     if (operation === 'create') {
       const body = await readBody(request);
       getGame(body?.gameType);
+      await ensureModuleAllowed(request, env, body.gameType);
       for (let attempt = 0; attempt < 3; attempt++) {
         const code = Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
         try { return json(await env.GAME_ROOMS.getByName(`room:${code}`).create(code, body.gameType, body?.nickname, body?.profile), 201); }
@@ -52,15 +63,19 @@ export async function handleGames(request, env) {
     const code = match[1];
     const room = env.GAME_ROOMS.getByName(`room:${code}`);
     if (operation === 'socket') return await room.fetch(request);
-    if (operation === 'join') { const body = await readBody(request); return json(await room.join(body?.nickname, body?.gameType, body?.profile), 201); }
+    if (operation === 'join') {
+      const body = await readBody(request);
+      if (body?.gameType) await ensureModuleAllowed(request, env, body.gameType);
+      return json(await room.join(body?.nickname, body?.gameType, body?.profile), 201);
+    }
     const token = request.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
     ensure(token, 'UNAUTHORIZED', 401);
     return json(await room.ticket(token));
   } catch (error) {
     // RPC preserves message, but does not preserve a custom Error prototype/status.
     const code = error?.code || error?.message;
-    const known = ['INVALID', 'NICKNAME', 'NICKNAME_TAKEN', 'NOT_FOUND', 'EXPIRED', 'UNAUTHORIZED', 'ORIGIN', 'UNAVAILABLE', 'RATE_LIMIT', 'ROOM_LOCKED', 'ROOM_FULL', 'CONFLICT', 'GAME_TYPE', 'GAME_MISMATCH'];
-    const status = error?.status || ({ NOT_FOUND: 404, EXPIRED: 410, UNAUTHORIZED: 401, ORIGIN: 403, UNAVAILABLE: 503, RATE_LIMIT: 429, ROOM_LOCKED: 409, ROOM_FULL: 409, CONFLICT: 409, GAME_MISMATCH: 409 }[code] ?? 400);
+    const known = ['INVALID', 'NICKNAME', 'NICKNAME_TAKEN', 'NOT_FOUND', 'EXPIRED', 'UNAUTHORIZED', 'ORIGIN', 'UNAVAILABLE', 'MODULE_DISABLED', 'RATE_LIMIT', 'ROOM_LOCKED', 'ROOM_FULL', 'CONFLICT', 'GAME_TYPE', 'GAME_MISMATCH'];
+    const status = error?.status || ({ NOT_FOUND: 404, EXPIRED: 410, UNAUTHORIZED: 401, ORIGIN: 403, UNAVAILABLE: 503, MODULE_DISABLED: 503, RATE_LIMIT: 429, ROOM_LOCKED: 409, ROOM_FULL: 409, CONFLICT: 409, GAME_MISMATCH: 409 }[code] ?? 400);
     return json({ error: known.includes(code) ? code : 'SERVER' }, known.includes(code) ? status : 500);
   }
 }

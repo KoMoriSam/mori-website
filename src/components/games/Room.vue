@@ -51,8 +51,11 @@
         :actions-end="!!room"
         hide-mobile-footer
       >
-        <template v-if="$slots['page-notice'] && room" #header-notice>
-          <slot name="page-notice"></slot>
+        <template v-if="$slots.notice || ($slots['page-notice'] && room)" #header-notice>
+          <div class="space-y-2">
+            <slot name="notice"></slot>
+            <slot v-if="room" name="page-notice"></slot>
+          </div>
         </template>
         <template #meta>
           <template v-if="!room">
@@ -216,22 +219,6 @@
             </Tooltip>
           </div>
         </template>
-        <div
-          v-if="room && error"
-          role="alert"
-          class="alert alert-error alert-soft alert-vertical mb-4 sm:alert-horizontal"
-        >
-          <span class="min-w-0 flex-1 text-sm">{{ errorText }}</span>
-          <button
-            v-if="canReconnect && connection !== 'online'"
-            type="button"
-            class="btn btn-sm"
-            @click="confirmReconnect"
-          >
-            <i class="ri-cloud-line" aria-hidden="true"></i>
-            {{ t("games.reconnect") }}
-          </button>
-        </div>
         <p
           v-if="room && !storageAvailable"
           role="status"
@@ -369,7 +356,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, useId, useSlots, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, useId, useSlots, watch } from "vue";
 import Tooltip from "@/components/display/Tooltip.vue";
 import ContentPage from "@/components/layout/ContentPage.vue";
 import Footer from "@/components/layout/Footer.vue";
@@ -388,7 +375,9 @@ import { usePlayerAvatarColors } from "@/composables/games/usePlayerAvatarColors
 import { useGameAudio } from "@/composables/games/useGameAudio";
 import { useGameRoomActivity } from "@/composables/games/useGameRoomActivity";
 import { useModal } from "@/composables/useModal";
+import { useToast } from "@/composables/useToast";
 import { useLocale } from "@/i18n";
+import { usePreferenceSyncStore } from "@/stores/preference-sync";
 import { findGame } from "@/games/catalog";
 
 const props = defineProps({
@@ -401,6 +390,8 @@ const slots = useSlots();
 const definition = findGame(props.gameType);
 const { t, i18n } = useLocale();
 const modal = useModal();
+const toast = useToast({ soft: true });
+const preferenceSync = usePreferenceSyncStore();
 
 const roomRoot = ref(null);
 const contentPage = ref(null);
@@ -440,9 +431,13 @@ usePlayerAvatarColors(room, code);
 const {
   enabled: audioEnabled,
   observe: observeAudio,
-  toggle: toggleAudio,
+  toggle: toggleRoomAudio,
   playActivity,
 } = useGameAudio(props.gameType);
+function toggleAudio() {
+  toggleRoomAudio();
+  preferenceSync.refreshGamePreferences();
+}
 const roomActivity = useGameRoomActivity((kind) => {
   playActivity(kind);
   emit("room-activity", kind);
@@ -491,6 +486,54 @@ useEntryFeedback({
   notice: () => props.entryNotice,
 });
 
+const roomMounted = ref(false);
+let roomErrorToast = null;
+let roomErrorKey = "";
+
+function clearRoomErrorToast() {
+  if (!roomErrorToast) return;
+  toast.remove(roomErrorToast.id, roomErrorToast.position);
+  roomErrorToast = null;
+  roomErrorKey = "";
+}
+
+watch(
+  () => [
+    roomMounted.value && Boolean(room.value),
+    error.value ? errorText.value : "",
+    canReconnect.value && connection.value !== "online",
+  ],
+  ([active, message, showReconnect]) => {
+    if (!active || !message) {
+      clearRoomErrorToast();
+      return;
+    }
+    const nextKey = `${message}:${showReconnect}`;
+    if (roomErrorToast && roomErrorKey === nextKey) return;
+    clearRoomErrorToast();
+    roomErrorKey = nextKey;
+    roomErrorToast = toast.error(message, {
+      duration: showReconnect ? 0 : 6000,
+      actions: showReconnect
+        ? [
+            {
+              label: t("games.reconnect"),
+              onClick: () => {
+                clearRoomErrorToast();
+                confirmReconnect();
+              },
+            },
+          ]
+        : [],
+      onDismiss: () => {
+        roomErrorToast = null;
+        roomErrorKey = "";
+      },
+    });
+  },
+);
+onBeforeUnmount(clearRoomErrorToast);
+
 const canAct = computed(() => connection.value === "online" && !sending.value);
 const selfPlayer = computed(() =>
   room.value?.players.find((p) => p.id === room.value.selfId),
@@ -520,6 +563,7 @@ const { freezeCodeLayout, restoreCodeLayout } = useEntryTransition(
   entryMode,
 );
 onMounted(() => {
+  roomMounted.value = true;
   if (code.value) entryMode.value = "join";
 });
 

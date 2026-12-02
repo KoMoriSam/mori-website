@@ -75,6 +75,7 @@ export function createRoom(
     stage: 1,
     revision: 1,
     round: 0,
+    createdAt: now,
     lastActivityAt: now,
     gameState: null,
     gameConfig: definition.normalizeConfig?.() ?? null,

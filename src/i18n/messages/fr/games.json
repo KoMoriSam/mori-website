@@ -26,6 +26,7 @@
       "UNAUTHORIZED": "Votre identifiant de place est invalide. Rejoignez la salle à nouveau.",
       "ORIGIN": "L’origine de ce site n’est pas autorisée à se connecter au service de jeu.",
       "UNAVAILABLE": "Le serveur de jeu n’est pas configuré.",
+      "MODULE_DISABLED": "Ce jeu est en maintenance : la création et l’accès aux salles sont temporairement suspendus.",
       "RATE_LIMIT": "Trop de requêtes. Réessayez dans un instant.",
       "ROOM_LOCKED": "La partie a commencé. Aucun nouveau joueur ne peut rejoindre la salle.",
       "ROOM_FULL": "La salle a atteint la limite de joueurs du jeu.",

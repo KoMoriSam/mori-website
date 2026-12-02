@@ -26,6 +26,7 @@
       "UNAUTHORIZED": "座位凭证无效，请重新加入。",
       "ORIGIN": "当前网址不允许连接游戏服务。",
       "UNAVAILABLE": "游戏后端尚未配置。",
+      "MODULE_DISABLED": "该游戏当前正在维护中，暂不支持创建或加入房间。",
       "RATE_LIMIT": "操作过于频繁，请稍后重试。",
       "ROOM_LOCKED": "游戏已开始，不能中途加入。",
       "ROOM_FULL": "房间人数已达到该游戏的上限。",

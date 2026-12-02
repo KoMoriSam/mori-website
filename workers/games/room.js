@@ -13,10 +13,19 @@ import {
   syncLobbyStart,
   transferHost,
 } from "./state.js";
+import {
+  adminRoomView,
+  applyAdminEndRound,
+  applyAdminKick,
+  applyAdminResetLobby,
+  applyAdminTransferHost,
+  roomSummary,
+} from "./admin-state.js";
 import { sha256Hex } from "../lib/crypto.js";
 import { getGame } from "./registry.js";
 
 export const hashToken = sha256Hex;
+export const REGISTRY_NAME = "registry";
 const secret = () =>
   crypto.randomUUID().replaceAll("-", "") +
   crypto.randomUUID().replaceAll("-", "");
@@ -41,7 +50,121 @@ export class GameRoom extends DurableObject {
     this.ctx.storage.sql.exec(
       "CREATE TABLE IF NOT EXISTS limits (key TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL)",
     );
+    this.ctx.storage.sql.exec(
+      "CREATE TABLE IF NOT EXISTS rooms_index (code TEXT PRIMARY KEY, game_type TEXT NOT NULL, status TEXT NOT NULL, round INTEGER NOT NULL, host_name TEXT NOT NULL, player_count INTEGER NOT NULL, online_count INTEGER NOT NULL, created_at INTEGER NOT NULL, last_activity_at INTEGER NOT NULL)",
+    );
     this.storageDeleted = false;
+  }
+  async syncRegistry(room) {
+    if (!room?.code || !this.env?.GAME_ROOMS?.getByName) return;
+    try {
+      await this.env.GAME_ROOMS.getByName(REGISTRY_NAME).registerRoom(
+        roomSummary(room),
+      );
+    } catch (error) {
+      console.error(
+        JSON.stringify({
+          event: "game_registry_sync_failed",
+          code: room.code,
+          error: String(error?.message || error),
+        }),
+      );
+    }
+  }
+  async removeRegistry(code) {
+    if (!code || !this.env?.GAME_ROOMS?.getByName) return;
+    try {
+      await this.env.GAME_ROOMS.getByName(REGISTRY_NAME).unregisterRoom(code);
+    } catch (error) {
+      console.error(
+        JSON.stringify({
+          event: "game_registry_remove_failed",
+          code,
+          error: String(error?.message || error),
+        }),
+      );
+    }
+  }
+  registerRoom(summary) {
+    if (this.storageDeleted) this.initializeStorage();
+    this.ctx.storage.sql.exec(
+      "INSERT OR REPLACE INTO rooms_index (code, game_type, status, round, host_name, player_count, online_count, created_at, last_activity_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      summary.code,
+      summary.gameType,
+      summary.status,
+      summary.round,
+      summary.hostName,
+      summary.playerCount,
+      summary.onlineCount,
+      summary.createdAt,
+      summary.lastActivityAt,
+    );
+  }
+  unregisterRoom(code) {
+    if (this.storageDeleted) return;
+    this.ctx.storage.sql.exec("DELETE FROM rooms_index WHERE code = ?", code);
+  }
+  listRooms() {
+    if (this.storageDeleted) return [];
+    const now = Date.now();
+    this.ctx.storage.sql.exec(
+      "DELETE FROM rooms_index WHERE last_activity_at + ? <= ?",
+      ROOM_TTL,
+      now,
+    );
+    return this.ctx.storage.sql
+      .exec(
+        "SELECT code, game_type AS gameType, status, round, host_name AS hostName, player_count AS playerCount, online_count AS onlineCount, created_at AS createdAt, last_activity_at AS lastActivityAt FROM rooms_index ORDER BY last_activity_at DESC",
+      )
+      .toArray()
+      .map((row) => ({
+        ...row,
+        expiresAt: row.lastActivityAt + ROOM_TTL,
+      }));
+  }
+  kickPlayerSockets(playerId) {
+    this.ctx.storage.sql.exec(
+      "DELETE FROM tickets WHERE player_id = ?",
+      playerId,
+    );
+    for (const target of this.sockets(playerId)) {
+      target.serializeAttachment({
+        ...target.deserializeAttachment(),
+        superseded: true,
+      });
+      try {
+        target.send(
+          JSON.stringify({ type: "error", id: null, error: "KICKED" }),
+        );
+        target.close(4003, "kicked");
+      } catch {
+        /* A disconnected client can no longer receive kick notifications. */
+      }
+    }
+  }
+  async destroyRoom(code, initiator = null) {
+    await this.ctx.blockConcurrencyWhile(async () => {
+      await this.ctx.storage.deleteAlarm();
+      await this.ctx.storage.deleteAll();
+      this.storageDeleted = true;
+      // Closing sockets must not recreate the deleted room through disconnect().
+      for (const client of this.ctx.getWebSockets()) {
+        client.serializeAttachment({
+          ...client.deserializeAttachment(),
+          superseded: true,
+        });
+        if (client.readyState !== 1) continue;
+        try {
+          if (initiator && client === initiator.ws)
+            client.send(JSON.stringify({ type: "ack", id: initiator.actionId }));
+          client.send(JSON.stringify({ type: "closed", reason: "DISSOLVED" }));
+          client.close(4005, "dissolved");
+        } catch {
+          /* A disconnected client can no longer access the deleted room. */
+        }
+      }
+    });
+    await this.removeRegistry(code);
   }
   read(required = true) {
     if (this.storageDeleted) {
@@ -126,6 +249,7 @@ export class GameRoom extends DurableObject {
     const room = createRoom(code, gameType, player);
     this.save(room);
     await this.schedule(room);
+    await this.syncRegistry(room);
     return { code, gameType, token, playerId: player.id };
   }
   async join(nickname, gameType, profile) {
@@ -162,6 +286,7 @@ export class GameRoom extends DurableObject {
     this.save(room);
     this.broadcast(room);
     await this.schedule(room);
+    await this.syncRegistry(room);
     return {
       code: room.code,
       gameType: room.gameType,
@@ -254,6 +379,7 @@ export class GameRoom extends DurableObject {
       this.save(room);
       this.broadcast(room);
       await this.schedule(room);
+      await this.syncRegistry(room);
       return new Response(null, {
         status: 101,
         webSocket: client,
@@ -294,47 +420,12 @@ export class GameRoom extends DurableObject {
         action,
       );
       if (!room && action.type === "dissolve") {
-        await this.ctx.blockConcurrencyWhile(async () => {
-          await this.ctx.storage.deleteAlarm();
-          await this.ctx.storage.deleteAll();
-          this.storageDeleted = true;
-          // Closing sockets must not recreate the deleted room through disconnect().
-          for (const client of this.ctx.getWebSockets()) {
-            client.serializeAttachment({
-              ...client.deserializeAttachment(),
-              superseded: true,
-            });
-            if (client.readyState !== 1) continue;
-            try {
-              if (client === ws)
-                client.send(JSON.stringify({ type: "ack", id: action.id }));
-              client.send(
-                JSON.stringify({ type: "closed", reason: "DISSOLVED" }),
-              );
-              client.close(4005, "dissolved");
-            } catch {
-              /* A disconnected client can no longer access the deleted room. */
-            }
-          }
-        });
+        await this.destroyRoom(current.code, { ws, actionId: action.id });
         return;
       }
       if (!duplicate) this.save(room);
       if (!duplicate && action.type === "kick") {
-        this.ctx.storage.sql.exec(
-          "DELETE FROM tickets WHERE player_id = ?",
-          action.targetId,
-        );
-        for (const target of this.sockets(action.targetId)) {
-          target.serializeAttachment({
-            ...target.deserializeAttachment(),
-            superseded: true,
-          });
-          target.send(
-            JSON.stringify({ type: "error", id: null, error: "KICKED" }),
-          );
-          target.close(4003, "kicked");
-        }
+        this.kickPlayerSockets(action.targetId);
       }
       ws.send(JSON.stringify({ type: "ack", id: action.id }));
       this.broadcast(room);
@@ -346,6 +437,7 @@ export class GameRoom extends DurableObject {
         ws.close(4002, "left");
       }
       await this.schedule(room);
+      if (!duplicate) await this.syncRegistry(room);
     } catch (error) {
       ws.send(
         JSON.stringify({
@@ -389,6 +481,7 @@ export class GameRoom extends DurableObject {
     this.save(room);
     this.broadcast(room);
     await this.schedule(room);
+    await this.syncRegistry(room);
   }
   async webSocketClose(ws, code) {
     ws.close(code);
@@ -412,6 +505,7 @@ export class GameRoom extends DurableObject {
       for (const ws of this.sockets()) ws.close(4004, "expired");
       this.ctx.storage.sql.exec("DELETE FROM room");
       this.ctx.storage.sql.exec("DELETE FROM tickets");
+      await this.removeRegistry(room.code);
       return;
     }
     const advanced = advanceRoomTime(room);
@@ -421,7 +515,68 @@ export class GameRoom extends DurableObject {
     if (advanced.changed || hostChanged) {
       this.save(room);
       this.broadcast(room);
+      await this.syncRegistry(room);
     }
     await this.schedule(room);
+  }
+  async commitRoom(room) {
+    this.save(room);
+    this.broadcast(room);
+    await this.schedule(room);
+    await this.syncRegistry(room);
+    return adminRoomView(room);
+  }
+  async adminInspect() {
+    let room = this.read(false);
+    if (!room) return null;
+    if (Date.now() >= room.lastActivityAt + ROOM_TTL) {
+      await this.removeRegistry(room.code);
+      return null;
+    }
+    const advanced = advanceRoomTime(room);
+    if (advanced.changed) {
+      room = advanced.room;
+      this.save(room);
+      this.broadcast(room);
+    }
+    await this.syncRegistry(room);
+    return adminRoomView(room);
+  }
+  async adminDissolve() {
+    const room = this.read(false);
+    if (!room) return { dissolved: false, reason: "NOT_FOUND" };
+    const { code, gameType } = room;
+    const disconnectedPlayers = room.players.filter((p) => p.online).length;
+    await this.destroyRoom(code);
+    return { dissolved: true, code, gameType, disconnectedPlayers };
+  }
+  async adminEndRound() {
+    const room = applyAdminEndRound(this.read());
+    return this.commitRoom(room);
+  }
+  async adminResetLobby() {
+    const room = applyAdminResetLobby(this.read());
+    return this.commitRoom(room);
+  }
+  async adminKick(playerId) {
+    const current = this.read();
+    const { room, kickedNickname } = applyAdminKick(current, playerId);
+    this.kickPlayerSockets(playerId);
+    if (!room) {
+      await this.destroyRoom(current.code);
+      return { dissolved: true, code: current.code, kickedNickname };
+    }
+    return {
+      dissolved: false,
+      kickedNickname,
+      room: await this.commitRoom(room),
+    };
+  }
+  async adminTransferHost(playerId) {
+    const { room, hostNickname } = applyAdminTransferHost(
+      this.read(),
+      playerId,
+    );
+    return { hostNickname, room: await this.commitRoom(room) };
   }
 }

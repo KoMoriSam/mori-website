@@ -26,6 +26,7 @@
       "UNAUTHORIZED": "Your seat credential is invalid. Join again.",
       "ORIGIN": "This website origin cannot connect to the game service.",
       "UNAVAILABLE": "The game backend is not configured.",
+      "MODULE_DISABLED": "This game is under maintenance and currently does not accept new rooms or joins.",
       "RATE_LIMIT": "Too many requests. Please try again shortly.",
       "ROOM_LOCKED": "The game has started. New players cannot join.",
       "ROOM_FULL": "The room has reached this game’s player limit.",
