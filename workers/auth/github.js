@@ -85,6 +85,23 @@ async function revokeCredentials(env, userId, generation) {
   ).bind(userId, provider, generation).run();
 }
 
+export async function userGithubProfile(env, userId) {
+  try {
+    const credential = await getAccess(env, userId);
+    if (!credential) return { status: 409, error: "GITHUB_REAUTHORIZE" };
+    try {
+      const { data } = await githubClient(credential.access).rest("/user");
+      return { data };
+    } catch (error) {
+      if (error.status !== 401) throw error;
+      await revokeCredentials(env, userId, credential.generation);
+      return { status: 409, error: "GITHUB_REAUTHORIZE" };
+    }
+  } catch (error) {
+    return { status: error.status || 502, error: "GITHUB_UNAVAILABLE" };
+  }
+}
+
 export async function userGraphql(env, userId, query, variables) {
   try {
     const credential = await getAccess(env, userId);

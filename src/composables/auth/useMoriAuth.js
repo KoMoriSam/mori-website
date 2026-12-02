@@ -1,4 +1,5 @@
 import { computed, reactive, readonly } from "vue";
+import { capabilitiesForRole, hasCapability, normalizeRole } from "../../../shared/roles.js";
 
 const signalKey = "mori:auth:changed";
 const positionKey = "mori:auth:return";
@@ -6,7 +7,8 @@ const recheckAfter = 120_000;
 
 export function createMoriAuth() {
   const state = reactive({
-    authenticated: false, canReadNovel: false, hasSession: false,
+    authenticated: false, canReadNovel: false, isAdmin: false, isOwner: false,
+    role: "user", capabilities: [], hasSession: false,
     status: "unknown", profile: null, error: "", checking: true, revision: 0,
   });
   let request = 0;
@@ -15,11 +17,29 @@ export function createMoriAuth() {
   let pending;
   let stop;
 
-  function apply(profile, status, error = "", canReadNovel = false) {
+  function apply(profile, status, error = "", canReadNovel = false, isAdmin = false, role = null, capabilities = null) {
+    const resolvedRole = profile
+      ? (role ? normalizeRole(role) : (isAdmin ? "owner" : (canReadNovel ? "member" : "user")))
+      : "user";
+    const resolvedCapabilities = profile
+      ? (Array.isArray(capabilities) ? capabilities : capabilitiesForRole(resolvedRole))
+      : [];
+    const resolvedIsAdmin = Boolean(profile && (isAdmin || hasCapability(resolvedRole, "admin.access")));
+    const resolvedIsOwner = Boolean(profile && resolvedRole === "owner");
     const changed = state.profile?.id !== profile?.id ||
-      state.profile?.expiresAt !== profile?.expiresAt || state.canReadNovel !== canReadNovel;
+      state.profile?.uid !== profile?.uid ||
+      state.profile?.name !== profile?.name ||
+      state.profile?.username !== profile?.username ||
+      state.profile?.avatarUrl !== profile?.avatarUrl ||
+      state.profile?.locale !== profile?.locale ||
+      JSON.stringify(state.profile?.preferences ?? null) !== JSON.stringify(profile?.preferences ?? null) ||
+      state.profile?.expiresAt !== profile?.expiresAt ||
+      state.canReadNovel !== canReadNovel ||
+      state.isAdmin !== resolvedIsAdmin ||
+      state.role !== resolvedRole;
     Object.assign(state, {
-      authenticated: Boolean(profile), canReadNovel,
+      authenticated: Boolean(profile), canReadNovel, isAdmin: resolvedIsAdmin, isOwner: resolvedIsOwner,
+      role: resolvedRole, capabilities: resolvedCapabilities,
       hasSession: Boolean(profile) || status === "error",
       profile, status, error, checking: false,
     });
@@ -51,9 +71,9 @@ export function createMoriAuth() {
           return;
         }
         if (!response.ok) throw new Error("AUTH_UNAVAILABLE");
-        const { profile, canReadNovel } = await response.json();
+        const { profile, canReadNovel, isAdmin, role, capabilities } = await response.json();
         if (id !== request) return;
-        apply(profile || null, profile ? "authenticated" : "anonymous", "", Boolean(canReadNovel));
+        apply(profile || null, profile ? "authenticated" : "anonymous", "", Boolean(canReadNovel), isAdmin === true, role, capabilities);
       } catch {
         if (id === request) apply(null, "error", "network");
       } finally {
@@ -71,15 +91,20 @@ export function createMoriAuth() {
   }
 
   function login(options = {}) {
-    const url = new URL(window.location.href);
+    const returnTo = typeof options?.returnTo === "string" && options.returnTo.startsWith("/") && !options.returnTo.startsWith("//")
+      ? options.returnTo
+      : "";
+    const url = new URL(returnTo || window.location.href, window.location.origin);
     url.searchParams.delete("auth_error");
     if (options?.hash) url.hash = options.hash;
     const target = url.pathname + url.search + url.hash;
     try {
-      window.sessionStorage.setItem(positionKey, JSON.stringify({ path: target, y: window.scrollY }));
+      window.sessionStorage.setItem(positionKey, JSON.stringify({ path: target, y: returnTo ? 0 : window.scrollY }));
     } catch { /* The return URL still includes the route and anchor. */ }
     const params = new URLSearchParams({ return: target });
+    if (import.meta.env.DEV && options.fixture) params.set("fixture", options.fixture);
     if (options?.reauthorize) params.set("reauthorize", "1");
+    if (options?.switchAccount) params.set("switch", "1");
     window.location.assign("/auth/login?" + params);
   }
 
@@ -170,7 +195,8 @@ export function createMoriAuth() {
     return stop;
   }
 
-  return { state: readonly(state), login, logout, retry, invalidate, start };
+  const can = (capability) => state.authenticated && state.capabilities.includes(capability);
+  return { state: readonly(state), can, login, logout, retry, invalidate, start };
 }
 
 const client = createMoriAuth();
@@ -179,6 +205,9 @@ export function useMoriAuth() {
   return {
     ...client,
     authenticated: computed(() => client.state.authenticated),
+    isAdmin: computed(() => client.state.isAdmin),
+    isOwner: computed(() => client.state.isOwner),
+    role: computed(() => client.state.role),
     profile: computed(() => client.state.profile),
   };
 }

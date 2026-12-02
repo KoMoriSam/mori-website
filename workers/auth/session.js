@@ -1,25 +1,89 @@
+import { capabilitiesForRole, hasCapability, normalizeStoredRole } from "../../shared/roles.js";
+import { OWNER_UID, parseStoredProfileMeta, resolveDisplayName } from "../../shared/users.js";
 import { hash, randomToken } from "./crypto.js";
 import { opaque, returnPath } from "./http.js";
 
 export const SESSION_SECONDS = 30 * 86400;
 export const GRANT_SECONDS = 60;
 
+export function ownerIdentityIds(env) {
+  if (env.MORI_ENV === "local" && env.MORI_ADMIN_GITHUB_IDS === "local-admin") {
+    return ["local-admin"];
+  }
+  return (env.MORI_ADMIN_GITHUB_IDS || "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter((id) => /^[1-9]\d*$/.test(id));
+}
+
+export function isAdminIdentity(env, providerUserId) {
+  if (providerUserId === "local-admin")
+    return env.MORI_ENV === "local" && env.MORI_ADMIN_GITHUB_IDS === providerUserId;
+  return /^[1-9]\d*$/.test(providerUserId || "") &&
+    (env.MORI_ADMIN_GITHUB_IDS || "").split(",").some((id) => id.trim() === providerUserId);
+}
+
+export function resolveUserRole(env, providerUserId, storedRole, canReadNovel = 1) {
+  if (isAdminIdentity(env, providerUserId)) return "owner";
+  return normalizeStoredRole(storedRole, canReadNovel ? "member" : "user");
+}
+
 export async function findSession(env, token, audience = "website") {
   if (!opaque(token)) return null;
-  return env.AUTH_DB.prepare(`
-    SELECT s.family, s.expires_at, u.id, u.name, u.avatar_url AS avatarUrl,
-      u.can_read_novel AS canReadNovel, i.login
+  const session = await env.AUTH_DB.prepare(`
+    SELECT s.family, s.expires_at, u.id, u.uid, u.name, u.nickname, u.username,
+      u.username_updated_at AS usernameUpdatedAt,
+      u.avatar_url AS avatarUrl, u.avatar_source AS avatarSource, u.oauth_avatar_url AS oauthAvatarUrl,
+      u.bio, u.website, u.location, u.locale, u.profile_meta AS profileMeta,
+      u.created_at AS createdAt, u.role AS storedRole, u.can_read_novel AS canReadNovel,
+      i.login, i.provider_user_id AS providerUserId
     FROM sessions s JOIN users u ON u.id = s.user_id
     LEFT JOIN identities i ON i.user_id = u.id AND i.provider = 'github'
     WHERE s.hash = ? AND s.audience = ? AND s.revoked_at IS NULL
       AND s.expires_at > ? AND u.status = 'active'
   `).bind(await hash(token), audience, Date.now()).first();
+  if (!session) return null;
+  if (session.uid == null && session.providerUserId && session.providerUserId === ownerIdentityIds(env)[0]) {
+    const claimed = await env.AUTH_DB.prepare(`
+      UPDATE users
+      SET uid = ?, updated_at = CASE WHEN updated_at = 0 THEN created_at ELSE updated_at END
+      WHERE id = ? AND uid IS NULL
+        AND NOT EXISTS (SELECT 1 FROM users WHERE uid = ?)
+      RETURNING uid
+    `).bind(OWNER_UID, session.id, OWNER_UID).first();
+    if (claimed?.uid) session.uid = claimed.uid;
+  }
+  const role = resolveUserRole(env, session.providerUserId, session.storedRole, session.canReadNovel);
+  const capabilities = capabilitiesForRole(role);
+  return {
+    ...session,
+    role,
+    capabilities,
+    canReadNovel: hasCapability(role, "novel.read") ? 1 : 0,
+    isAdmin: hasCapability(role, "admin.access"),
+    isOwner: role === "owner",
+  };
 }
 
 export function profile(session) {
+  const meta = parseStoredProfileMeta(session.profileMeta);
   return {
-    id: session.id, login: session.login, name: session.name,
-    avatarUrl: session.avatarUrl, expiresAt: session.expires_at,
+    id: session.id,
+    uid: session.uid ?? null,
+    login: session.login,
+    username: session.username || null,
+    nickname: session.nickname || null,
+    name: resolveDisplayName(session),
+    githubName: session.name,
+    avatarUrl: session.avatarUrl,
+    avatarSource: session.avatarSource || "oauth",
+    bio: session.bio || "",
+    website: session.website || "",
+    location: session.location || "",
+    locale: session.locale || null,
+    preferences: meta.preferences,
+    createdAt: session.createdAt,
+    expiresAt: session.expires_at,
   };
 }
 

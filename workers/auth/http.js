@@ -39,7 +39,7 @@ export function returnPath(value) {
       value.startsWith("//") || /[\\\s\u0000-\u001f]/u.test(value)) return "/";
   const url = new URL(value, SITE);
   if (url.origin !== SITE ||
-      !/^\/(?:$|(?:home|blog|novel|changelog|announcements|licenses|tools|games|kaiming|test)(?:\/|$))/u.test(url.pathname)) return "/";
+      !/^\/(?:$|(?:home|blog|novel|changelog|announcements|admin|account|licenses|tools|games|kaiming|test)(?:\/|$))/u.test(url.pathname)) return "/";
   if (url.searchParams.has("giscus")) url.searchParams.delete("giscus");
   return url.pathname + url.search + url.hash;
 }

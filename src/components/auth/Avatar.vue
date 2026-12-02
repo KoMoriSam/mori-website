@@ -5,14 +5,15 @@
     :aria-label="name || translate('auth.guest')"
   >
     <div
-      class="bg-base-200 text-base-content/60 flex size-9 items-center justify-center overflow-hidden rounded-full"
-      :class="
+      class="bg-base-200 text-base-content/60 flex items-center justify-center overflow-hidden rounded-full"
+      :class="[
+        sizeClass,
         ring
           ? ringDashed
             ? 'outline-2 outline-dotted outline-offset-2'
             : 'ring-offset-base-100 ring-2 ring-offset-2'
-          : ''
-      "
+          : '',
+      ]"
       :style="{
         '--tw-ring-color': ringColor,
         outlineColor: ring && ringDashed ? ringColor : undefined,
@@ -23,16 +24,18 @@
         v-if="src && !failed"
         :src="src"
         :alt="name"
+        class="h-full w-full object-cover"
         referrerpolicy="no-referrer"
         @error="failed = true"
       />
       <span
         v-else-if="initial"
-        class="select-none text-lg font-serif font-black"
+        class="select-none font-serif font-black"
+        :class="textClass"
         aria-hidden="true"
         >{{ initial }}</span
       >
-      <i v-else class="ri-user-line text-xl" aria-hidden="true"></i>
+      <i v-else class="ri-user-line" :class="textClass" aria-hidden="true"></i>
     </div>
   </div>
 </template>
@@ -52,6 +55,8 @@ const playerColors = inject(playerAvatarColorsKey, null);
 const props = defineProps({
   src: { type: String, default: "" },
   name: { type: String, default: "" },
+  sizeClass: { type: String, default: "size-9" },
+  textClass: { type: String, default: "text-lg" },
   ring: Boolean,
   ringDashed: Boolean,
 });

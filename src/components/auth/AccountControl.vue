@@ -86,7 +86,9 @@
                     v-if="panelState.profile"
                     class="wrap-anywhere text-xs leading-4 text-base-content/55"
                   >
-                    @{{ panelState.profile.login }}
+                    <span v-if="panelState.profile.uid != null" class="font-mono tabular-nums">{{ formatUid(panelState.profile.uid) }}</span>
+                    <span v-if="panelState.profile.uid != null"> · </span>@{{ panelState.profile.username || panelState.profile.login }}
+                    <span v-if="panelState.isAdmin" class="badge badge-xs">{{ t("auth.roles." + (panelState.role || "admin")) }}</span>
                   </p>
                 </hgroup>
               </div>
@@ -94,16 +96,36 @@
                 v-if="accountAction === 'login'"
                 class="btn-sm ml-auto h-auto min-h-9 min-w-0 max-w-full shrink-0 wrap-anywhere px-3 py-2 leading-relaxed [&>i]:shrink-0"
               />
-              <button
+              <div
                 v-if="panelState.hasSession || panelState.authenticated"
-                type="button"
-                class="btn btn-sm btn-ghost h-auto min-h-9 shrink-0 gap-1.5 px-2 py-1.5 leading-5"
+                class="flex shrink-0 items-center gap-1"
                 :class="panelState.profile ? 'self-start' : 'self-center'"
-                @click="signOut"
               >
-                <i class="ri-logout-box-r-line shrink-0" aria-hidden="true"></i>
-                <span class="whitespace-nowrap">{{ t("auth.logout") }}</span>
-              </button>
+                <Tooltip
+                  v-if="panelState.authenticated && !isDev"
+                  adaptive
+                  placement="bottom"
+                  align="end"
+                  :text="t('auth.switchAccount')"
+                >
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-ghost btn-square h-auto min-h-9 shrink-0"
+                    :aria-label="t('auth.switchAccount')"
+                    @click="switchAccount"
+                  >
+                    <i class="ri-user-shared-line text-base" aria-hidden="true"></i>
+                  </button>
+                </Tooltip>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-ghost h-auto min-h-9 shrink-0 gap-1.5 px-2 py-1.5 leading-5"
+                  @click="signOut"
+                >
+                  <i class="ri-logout-box-r-line shrink-0" aria-hidden="true"></i>
+                  <span class="whitespace-nowrap">{{ t("auth.logout") }}</span>
+                </button>
+              </div>
             </div>
             <p
               v-if="panelState.checking"
@@ -141,6 +163,14 @@
               <i class="ri-refresh-line shrink-0" aria-hidden="true"></i>
               <span class="min-w-0 wrap-anywhere">{{ t("auth.retry") }}</span>
             </button>
+            <div v-if="panelState.authenticated" class="flex gap-2">
+              <RouterLink to="/account" class="btn btn-sm flex-1" @click="close">
+                <i class="ri-user-settings-line" aria-hidden="true"></i>{{ t("auth.accountSettings") }}
+              </RouterLink>
+              <RouterLink v-if="panelState.isAdmin" to="/admin" class="btn btn-sm flex-1" @click="close">
+                <i class="ri-settings-3-line" aria-hidden="true"></i>{{ t("auth.adminPanel") }}
+              </RouterLink>
+            </div>
           </header>
           <div
             ref="accordion"
@@ -258,6 +288,34 @@
                 </div>
               </div>
             </details>
+            <details
+              v-if="isDev"
+              class="collapse collapse-arrow shrink-0 rounded-box"
+              @toggle="devAccountsOpen = $event.target.open"
+            >
+              <summary
+                class="collapse-title flex min-h-11 items-center gap-2 py-3 pl-3 pr-9 text-sm font-medium"
+              >
+                <i class="ri-user-shared-line text-primary" aria-hidden="true"></i
+                >{{ t("auth.devSwitcher.title") }}
+                <span class="badge badge-soft badge-warning badge-xs ml-auto">DEV</span>
+              </summary>
+              <div
+                class="collapse-content flex min-h-0 flex-col overflow-hidden px-3 pb-2"
+              >
+                <div
+                  data-accordion-window
+                  class="relative -mx-1 flex min-h-0 min-w-0 flex-1 flex-col px-1"
+                >
+                  <div
+                    data-accordion-content
+                    class="flex min-h-0 min-w-0 flex-col overflow-visible"
+                  >
+                    <DevAccountSwitcher :active="open && devAccountsOpen" @select="close" />
+                  </div>
+                </div>
+              </div>
+            </details>
           </div>
         </div>
       </div>
@@ -267,7 +325,7 @@
 <script setup>
 import Tooltip from "@/components/display/Tooltip.vue";
 
-import { computed, ref, shallowRef, watch } from "vue";
+import { computed, defineAsyncComponent, ref, shallowRef, watch } from "vue";
 import Avatar from "./Avatar.vue";
 import LoginButton from "./LoginButton.vue";
 import LanguageController from "@/components/interaction/controls/LanguageController.vue";
@@ -278,7 +336,10 @@ import { useThemeStore } from "@/stores/theme";
 import { useMoriAuth } from "@/composables/auth/useMoriAuth";
 import { useAccordionTransition } from "@/composables/layout/useAccordionTransition";
 import { useLocale, LOCALES } from "@/i18n";
-const { state, logout, retry } = useMoriAuth();
+import { formatUid } from "../../../shared/users.js";
+const isDev = import.meta.env.DEV;
+const DevAccountSwitcher = isDev ? defineAsyncComponent(() => import("./DevAccountSwitcher.vue")) : null;
+const { state, login, logout, retry } = useMoriAuth();
 const { t, locale } = useLocale();
 const announcements = useAnnouncementStore();
 const themes = useThemeStore();
@@ -294,6 +355,7 @@ const panelViewport = ref(null);
 const panelHeight = ref(null);
 const open = ref(false);
 const noticesOpen = ref(true);
+const devAccountsOpen = ref(false);
 const panelState = shallowRef({ ...state });
 const accountAction = computed(() => {
   const { authenticated, hasSession, checking, error } = panelState.value;
@@ -324,6 +386,8 @@ const handleBeforeToggle = (event) => {
 watch(
   () => [
     state.authenticated,
+    state.isAdmin,
+    state.role,
     state.hasSession,
     state.profile,
     state.checking,
@@ -340,6 +404,10 @@ const close = () => {
 const signOut = () => {
   close();
   logout();
+};
+const switchAccount = () => {
+  close();
+  login({ switchAccount: true });
 };
 const refreshNotices = (event) => {
   noticesOpen.value = event.target.open;
