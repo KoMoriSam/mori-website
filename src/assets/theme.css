@@ -151,6 +151,10 @@
 
 @utility radio {
   corner-shape: round;
+
+  &::before {
+    corner-shape: round;
+  }
 }
 
 @utility toggle {
@@ -180,6 +184,61 @@
 
 @utility status {
   corner-shape: round;
+}
+
+@utility avatar-group {
+  & .avatar {
+    corner-shape: round;
+  }
+}
+
+@utility avatar-online {
+  &::before {
+    corner-shape: round;
+  }
+}
+
+@utility avatar-offline {
+  &::before {
+    corner-shape: round;
+  }
+}
+
+@utility steps {
+  & .step > .step-icon,
+  & .step::after {
+    corner-shape: round;
+  }
+}
+
+@utility dock {
+  & > :not(:where(script, style, template))::after {
+    corner-shape: round;
+  }
+}
+
+@utility diff-item-2 {
+  &::after {
+    corner-shape: round;
+  }
+}
+
+@utility mockup-code {
+  &::before {
+    corner-shape: round;
+  }
+}
+
+@utility mockup-window {
+  &::before {
+    corner-shape: round;
+  }
+}
+
+@utility mockup-browser {
+  & .mockup-browser-toolbar::before {
+    corner-shape: round;
+  }
 }
 
 :root,
