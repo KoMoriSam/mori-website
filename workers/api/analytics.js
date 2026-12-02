@@ -27,7 +27,7 @@ function readAnalyticsJsonBody(request) {
   });
 }
 
-function getAnalyticsDateKey(env, date = new Date()) {
+export function getAnalyticsDateKey(env, date = new Date()) {
   const timeZone = String(env.ANALYTICS_TIME_ZONE || "Asia/Shanghai").trim();
   let formatter;
 
@@ -397,7 +397,7 @@ export async function handleAnalyticsEvents(request, env, corsOrigin) {
 }
 
 export async function cleanupAnalyticsEvents(env) {
-  if (!env.ANALYTICS_DB) return;
+  if (!env.ANALYTICS_DB) return 0;
 
   const cutoff = Date.now() - ANALYTICS_EVENT_RETENTION_MS;
   const result = await env.ANALYTICS_DB.prepare(
@@ -413,10 +413,12 @@ export async function cleanupAnalyticsEvents(env) {
     .bind(cutoff, ANALYTICS_CLEANUP_LIMIT)
     .run();
 
+  const deleted = normalizeAnalyticsCount(result.meta?.changes);
   console.log(
     JSON.stringify({
       message: "analytics event cleanup completed",
-      changes: normalizeAnalyticsCount(result.meta?.changes),
+      changes: deleted,
     }),
   );
+  return deleted;
 }

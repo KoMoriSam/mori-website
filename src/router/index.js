@@ -64,6 +64,41 @@ export const routes = [
     meta: { title: "站点公告 | 远方之森", localeGroups: ["announcements"] },
   },
   {
+    path: "/admin",
+    component: () => import("@/views/Admin.vue"),
+    meta: {
+      title: "站点管理 | 远方之森",
+      adminLayout: true,
+      hideToTop: true,
+      localeGroups: ["admin", "announcements", "home"],
+    },
+    children: [
+      { path: "", name: "admin" },
+      { path: "announcements", name: "admin-announcements" },
+      { path: "users", name: "admin-users" },
+      { path: "site-config", name: "admin-site-config" },
+      { path: "analytics", name: "admin-analytics" },
+      { path: "comments", name: "admin-comments" },
+      { path: "games", name: "admin-games" },
+      { path: "system", name: "admin-system" },
+      { path: "audit", name: "admin-audit" },
+    ],
+  },
+  {
+    path: "/account",
+    component: () => import("@/views/Account.vue"),
+    meta: {
+      title: "账户设置 | 远方之森",
+      localeGroups: ["account", "reader"],
+    },
+    children: [
+      { path: "", name: "account" },
+      { path: "preferences", name: "preferences" },
+      { path: "privacy", name: "privacy" },
+      { path: "security", name: "security" },
+    ],
+  },
+  {
     path: "/licenses",
     name: "licenses",
     component: () => import("@/views/Licenses.vue"),
@@ -143,6 +178,7 @@ export const routes = [
     meta: {
       title: "Minecraft 服务器状态 | 远方之森",
       navName: "tools",
+      moduleId: "server-status",
       localeGroups: ["server-status"],
     },
   },
@@ -153,6 +189,7 @@ export const routes = [
     meta: {
       title: "僧伽罗字体编码转换器 | 远方之森",
       navName: "tools",
+      moduleId: "sinhala-font-converter",
       localeGroups: ["sinhala-font-converter"],
     },
   },
@@ -163,6 +200,7 @@ export const routes = [
     meta: {
       title: "图片格式转换 | 远方之森",
       navName: "tools",
+      moduleId: "image-converter",
       localeGroups: ["image-converter"],
     },
   },

@@ -1,26 +1,70 @@
 {
-  "$schema": "./node_modules/wrangler/config-schema.json",
-
-  "name": "mori-website",
-  "account_id": "a7542d1886208ba43b733c56517b605a",
-
-  "compatibility_date": "2026-07-20",
-
-  "main": "./workers/website.js",
-  "workers_dev": false,
-  "preview_urls": false,
-  "version_metadata": { "binding": "WEBSITE_VERSION" },
-  "services": [
-    { "binding": "MORI_AUTH", "service": "mori-auth", "entrypoint": "SiteAuth" },
-    { "binding": "COMMENTS", "service": "mori-api", "entrypoint": "CommentsInternal" },
-    { "binding": "PUBLIC_API", "service": "mori-api" }
-  ],
-  "r2_buckets": [{ "binding": "NOVEL_VAULT", "bucket_name": "novel-vault" }],
-  "assets": {
-    "binding": "ASSETS",
-    "run_worker_first": ["/content", "/content/*", "/api", "/api/*", "/auth", "/auth/*", "/pagefind-novel", "/pagefind-novel/*", "/archive/article", "/archive/article/*"],
-    "directory": "./dist",
-    "html_handling": "auto-trailing-slash",
-    "not_found_handling": "404-page"
-  },
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "mori-website",
+	"account_id": "a7542d1886208ba43b733c56517b605a",
+	"compatibility_date": "2026-07-20",
+	"main": "./workers/website.js",
+	"workers_dev": false,
+	"preview_urls": false,
+	"version_metadata": {
+		"binding": "WEBSITE_VERSION"
+	},
+	"services": [
+		{
+			"binding": "MORI_AUTH",
+			"service": "mori-auth",
+			"entrypoint": "SiteAuth"
+		},
+		{
+			"binding": "MORI_ADMIN_AUTH",
+			"service": "mori-auth",
+			"entrypoint": "AdminAuth"
+		},
+		{
+			"binding": "ADMIN_API",
+			"service": "mori-api",
+			"entrypoint": "AdminInternal"
+		},
+		{
+			"binding": "COMMENTS",
+			"service": "mori-api",
+			"entrypoint": "CommentsInternal"
+		},
+		{
+			"binding": "PUBLIC_API",
+			"service": "mori-api"
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "NOVEL_VAULT",
+			"bucket_name": "novel-vault"
+		},
+		{
+			"bucket_name": "mori-media-test",
+			"binding": "mori_media_test",
+			"remote": true
+		}
+	],
+	"assets": {
+		"binding": "ASSETS",
+		"run_worker_first": [
+			"/admin",
+			"/admin/*",
+			"/admin.html",
+			"/content",
+			"/content/*",
+			"/api",
+			"/api/*",
+			"/auth",
+			"/auth/*",
+			"/pagefind-novel",
+			"/pagefind-novel/*",
+			"/archive/article",
+			"/archive/article/*"
+		],
+		"directory": "./dist",
+		"html_handling": "auto-trailing-slash",
+		"not_found_handling": "404-page"
+	},
 }

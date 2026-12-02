@@ -15,7 +15,7 @@ const normalizeBoundedText = (value, maxLength) => {
   return text && text.length <= maxLength ? text : "";
 };
 
-export const normalizeAnnouncement = (value, { now } = {}) => {
+export const normalizeAnnouncement = (value, { now, onInvalid } = {}) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
 
   const id = normalizeBoundedText(value.id, ANNOUNCEMENT_TEXT_LIMITS.id);
@@ -45,22 +45,22 @@ export const normalizeAnnouncement = (value, { now } = {}) => {
   const endsAtTimestamp = endsAt === null ? null : Date.parse(endsAt);
   const evaluateAtNow = Number.isFinite(now);
 
-  if (
-    !id ||
-    !title ||
-    !summary ||
-    !body ||
-    !Number.isSafeInteger(revision) ||
-    revision < 1 ||
-    !ANNOUNCEMENT_TONES.has(tone) ||
-    !ANNOUNCEMENT_PRIORITIES.has(priority) ||
-    typeof pinned !== "boolean" ||
-    !Number.isFinite(startsAtTimestamp) ||
-    (endsAtTimestamp !== null &&
-      (!Number.isFinite(endsAtTimestamp) ||
-        endsAtTimestamp <= startsAtTimestamp)) ||
-    (!evaluateAtNow && typeof value.active !== "boolean")
-  ) {
+  const invalid = [
+    ["id", !id],
+    ["title", !title],
+    ["summary", !summary],
+    ["body", !body],
+    ["revision", !Number.isSafeInteger(revision) || revision < 1],
+    ["tone", !ANNOUNCEMENT_TONES.has(tone)],
+    ["priority", !ANNOUNCEMENT_PRIORITIES.has(priority)],
+    ["pinned", typeof pinned !== "boolean"],
+    ["startsAt", !Number.isFinite(startsAtTimestamp)],
+    ["endsAt", endsAtTimestamp !== null && !Number.isFinite(endsAtTimestamp)],
+    ["endBeforeStart", endsAtTimestamp !== null && endsAtTimestamp <= startsAtTimestamp],
+    ["active", !evaluateAtNow && typeof value.active !== "boolean"],
+  ].find(([, invalid]) => invalid);
+  if (invalid) {
+    onInvalid?.(invalid[0]);
     return null;
   }
 
@@ -158,3 +158,24 @@ export const normalizeAnnouncementsPayload = (
     items,
   };
 };
+
+export const announcementStatus = (item, now = Date.now()) =>
+  Date.parse(item.startsAt) > now ? "scheduled"
+    : item.endsAt && Date.parse(item.endsAt) <= now ? "expired" : "active";
+
+export function validateAnnouncementInput(value) {
+  const item = normalizeAnnouncement({ ...value, active: false }, {
+    onInvalid(field) { throw new TypeError("INVALID_ANNOUNCEMENT", { cause: field }); },
+  });
+  const { active, ...announcement } = item;
+  return announcement;
+}
+
+export function formatAnnouncementMarkdown(item) {
+  const { id, revision, title, summary, tone, priority, pinned, startsAt, endsAt, body } =
+    validateAnnouncementInput(item);
+  const metadata = { id, revision, title, summary, tone, priority, pinned, startsAt,
+    ...(endsAt && { endsAt }) };
+  const lines = Object.entries(metadata).map(([key, value]) => `${key}: ${JSON.stringify(value)}`);
+  return `---\n${lines.join("\n")}\n---\n\n${body}\n`;
+}

@@ -3,7 +3,7 @@ import { handleKvJsonResource } from "../lib/kv-json.js";
 
 const ANNOUNCEMENTS_KV_KEY = "announcements:v1";
 const ANNOUNCEMENTS_CACHE_CONTROL =
-  "public, max-age=60, s-maxage=300, stale-while-revalidate=300";
+  "public, max-age=30, s-maxage=60, stale-while-revalidate=120";
 
 export function handleAnnouncements(request, env, corsOrigin) {
   return handleKvJsonResource(request, env, corsOrigin, {

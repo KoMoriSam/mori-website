@@ -3,9 +3,11 @@ import {
   handleAnalyticsEvents,
   handleAnalyticsStats,
 } from "./api/analytics.js";
+import { handleSiteConfig } from "./api/site-config.js";
 import { handleAnnouncements } from "./api/announcements.js";
 import { handleChangelog } from "./api/changelog.js";
 import { handleRandomHero } from "./api/hero.js";
+import { handlePublicMedia } from "./api/media.js";
 import { handleGames } from "./games/gateway.js";
 import { routeGithubRequest } from "./github/routes.js";
 import { buildCorsHeaders, resolveCorsOrigin } from "./lib/cors.js";
@@ -50,6 +52,10 @@ function handleServiceInfo(corsOrigin) {
           method: "GET",
           path: "/changelog",
         },
+        media: {
+          method: "GET",
+          path: "/media/slides/:file",
+        },
       },
     },
     200,
@@ -58,7 +64,7 @@ function handleServiceInfo(corsOrigin) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const corsOrigin = resolveCorsOrigin(request, env);
     const url = new URL(request.url);
     const pathname = url.pathname.replace(/\/+$/, "") || "/";
@@ -71,6 +77,10 @@ export default {
         status: 204,
         headers: buildCorsHeaders(corsOrigin),
       });
+    }
+
+    if (pathname.startsWith("/media/")) {
+      return handlePublicMedia(request, env, ctx);
     }
 
     if (pathname === "/") {
@@ -101,6 +111,7 @@ export default {
       return handleAnalyticsEvents(request, env, corsOrigin);
     }
 
+    if (pathname === "/site-config") return handleSiteConfig(request, env, corsOrigin);
     if (pathname === "/announcements") {
       return handleAnnouncements(request, env, corsOrigin);
     }

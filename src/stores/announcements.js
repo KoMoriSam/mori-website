@@ -1,6 +1,7 @@
 import { computed, ref } from "vue";
 import { defineStore } from "pinia";
 
+import { moriSession } from "@/composables/auth/useMoriAuth";
 import { fetchAnnouncements as requestAnnouncements } from "@/services/api-announcements";
 import {
   announcementKey,
@@ -142,7 +143,11 @@ export const useAnnouncementStore = defineStore("announcements", () => {
 
   const fetchAnnouncements = async ({ force = false } = {}) => {
     if (typeof window === "undefined") return null;
-    if (requestPromise) return requestPromise;
+    if (requestPromise) {
+      if (!force) return requestPromise;
+      await requestPromise;
+      return fetchAnnouncements({ force });
+    }
     if (
       !force &&
       loaded.value &&
@@ -153,7 +158,7 @@ export const useAnnouncementStore = defineStore("announcements", () => {
 
     loading.value = true;
     error.value = null;
-    requestPromise = requestAnnouncements({ force })
+    requestPromise = requestAnnouncements({ force, sameOrigin: force && moriSession.isAdmin })
       .then((payload) => {
         if (!payload) return null;
         items.value = payload.items;

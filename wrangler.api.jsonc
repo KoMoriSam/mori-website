@@ -10,16 +10,28 @@
 		"MORI_ATTACHMENT_PAID_VIDEO_REPOS": "KoMoriSam/mori-blog-discussions,KoMoriSam/mori-novel-discussions,KoMoriSam/mori-test-discussions"
 	},
 	"services": [
+		{ "binding": "MORI_AUTH", "service": "mori-auth", "entrypoint": "SiteAuth" },
 		{ "binding": "MORI_COMMENT_AUTH", "service": "mori-auth", "entrypoint": "CommentAuth" }
 	],
 	"ratelimits": [
 		{ "name": "COMMENT_READ_LIMIT", "namespace_id": "1101", "simple": { "limit": 90, "period": 60 } },
-		{ "name": "COMMENT_WRITE_LIMIT", "namespace_id": "1102", "simple": { "limit": 12, "period": 60 } }
+		{ "name": "COMMENT_WRITE_LIMIT", "namespace_id": "1102", "simple": { "limit": 12, "period": 60 } },
+		{ "name": "MEDIA_UPLOAD_LIMIT", "namespace_id": "1104", "simple": { "limit": 20, "period": 60 } },
+		{ "name": "MEDIA_READ_LIMIT", "namespace_id": "1105", "simple": { "limit": 120, "period": 60 } }
+	],
+	"r2_buckets": [
+		{ "binding": "MEDIA_BUCKET", "bucket_name": "mori-media" }
 	],
 	"durable_objects": {
-		"bindings": [{ "name": "GAME_ROOMS", "class_name": "GameRoom" }]
+		"bindings": [
+			{ "name": "GAME_ROOMS", "class_name": "GameRoom" },
+			{ "name": "ADMIN_CONTENT", "class_name": "AdminContent" }
+		]
 	},
-	"migrations": [{ "tag": "games-v1", "new_sqlite_classes": ["GameRoom"] }],
+	"migrations": [
+		{ "tag": "games-v1", "new_sqlite_classes": ["GameRoom"] },
+		{ "tag": "admin-content-v1", "new_sqlite_classes": ["AdminContent"] }
+	],
 	"kv_namespaces": [
 		{
 			"binding": "RATE_LIMIT_KV",

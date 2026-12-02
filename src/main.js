@@ -21,12 +21,14 @@ export {
 } from "./utils/images/responsive-images";
 export { normalizeArticleDate } from "./utils/blog/article-fields";
 import { installPageData } from "./utils/ssg/page-data";
+import { useMoriAuth } from "./composables/auth/useMoriAuth";
 import { useNovelStore } from "./stores/novel";
+import { useSiteConfigStore } from "./stores/site-config";
 import { rememberBlogListScroll } from "./utils/blog/list-scroll";
 
 export const includedRoutes = (paths) => [
   ...new Set([
-    ...paths.filter((path) => !path.includes(":") && !path.includes("*")),
+    ...paths.filter((path) => !path.includes(":") && !path.includes("*") && !path.startsWith("/admin/") && !path.startsWith("/account/")),
     ...generatedBlogPagePaths,
   ]),
 ];
@@ -59,9 +61,31 @@ function configureApp(articles, snapshot) {
       const localeService = createLocaleService();
       localeService.install(app);
       let loadingRoute = null;
-      router.beforeResolve((to) => {
+      router.beforeResolve(async (to) => {
         loadingRoute = to;
-        return localeService.loadRoute(to);
+        const siteConfig = useSiteConfigStore(pinia);
+        const tasks = [localeService.loadRoute(to)];
+        if (!import.meta.env.SSR && to.meta.moduleId) {
+          tasks.push(siteConfig.load());
+        }
+        await Promise.all(tasks);
+        if (
+          !import.meta.env.SSR &&
+          to.meta.moduleId &&
+          !siteConfig.isModuleEnabled(to.meta.moduleId)
+        ) {
+          const auth = useMoriAuth();
+          if (auth.state.status === "unknown" || auth.state.checking) {
+            await auth.retry();
+          }
+          if (!auth.state.isAdmin) {
+            siteConfig.notifyModuleMaintenance(to.meta.moduleId, to.fullPath);
+            return {
+              name: to.meta.navName === "games" ? "games" : "tools",
+              replace: true,
+            };
+          }
+        }
       });
       const restoreRoute = (to) => {
         if (to === loadingRoute) {
@@ -83,6 +107,7 @@ function configureApp(articles, snapshot) {
     {
       hydration:
         !import.meta.env.SSR &&
+        !/^\/(?:admin|account)\/.+/.test(window.location.pathname) &&
         document.getElementById("app")?.hasAttribute("data-server-rendered"),
     },
   );

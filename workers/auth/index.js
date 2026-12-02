@@ -1,10 +1,34 @@
 import { testAuthPrefix, testCallback, testOrigin } from "../../shared/test-preview.js";
+import { hasCapability } from "../../shared/roles.js";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { normalizeGithubImageUrl } from "../lib/http.js";
 import { AUTH, SITE, COOKIE, json, opaque, readCookie, redirect, returnPath, sessionCookie } from "./http.js";
 import { credentials, exchange, githubClient, userGraphql } from "./github.js";
 import { hash, randomToken } from "./crypto.js";
 import { findSession, issueGrant, profile, redeemGrant, revokeFamily, SESSION_SECONDS } from "./session.js";
+
+import { deleteAccount, handleAccount, resetUserAvatar, setUserAvatar, syncGithubAvatar } from "./account.js";
+import { handleAdminUsers } from "./admin.js";
+import { pruneAuditStatements, recordAuditEntry } from "./audit.js";
+import { createUserWithUid, ensureOwnerUid } from "./uid.js";
+
+async function cleanupExpiredAuth(db, now = Date.now()) {
+  const results = await db.batch([
+    db.prepare("DELETE FROM sessions WHERE expires_at <= ? RETURNING hash").bind(now),
+    db.prepare("DELETE FROM oauth_transactions WHERE expires_at <= ? RETURNING state_hash").bind(now),
+    db.prepare("DELETE FROM login_grants WHERE expires_at <= ? RETURNING hash").bind(now),
+    db.prepare("DELETE FROM comment_requests WHERE created_at <= ? RETURNING id").bind(now - 86400_000),
+    db.prepare("DELETE FROM comment_locks WHERE expires_at <= ? RETURNING target").bind(now),
+    ...pruneAuditStatements(db, now),
+  ]);
+  return {
+    sessions: results[0].results.length,
+    transactions: results[1].results.length,
+    grants: results[2].results.length,
+    requests: results[3].results.length,
+    locks: results[4].results.length,
+  };
+}
 
 const transactionSeconds = 600;
 const testPaths = new Map([
@@ -34,8 +58,10 @@ async function login(request, env, url) {
   const challenge = url.searchParams.get("challenge");
   if (!opaque(challenge)) return json({ error: "INVALID_LOGIN" }, 400);
   const target = returnPath(url.searchParams.get("return"));
+  const reauthorize = url.searchParams.get("reauthorize") === "1";
+  const switchAccount = url.searchParams.get("switch") === "1";
   const central = await findSession(env, readCookie(request, COOKIE.center), "auth");
-  if (central && url.searchParams.get("reauthorize") !== "1") {
+  if (central && !reauthorize && !switchAccount) {
     return grantRedirect(env, await issueGrant(env, central.family, randomToken(), challenge, target));
   }
   if (!env.GITHUB_CLIENT_ID) throw new Error("OAuth initialization failed");
@@ -50,13 +76,19 @@ async function login(request, env, url) {
     Date.now() + transactionSeconds * 1000).run();
 
   const authorize = new URL("https://github.com/login/oauth/authorize");
-  authorize.search = new URLSearchParams({
+  const params = new URLSearchParams({
     client_id: env.GITHUB_CLIENT_ID,
     redirect_uri: callback(env),
     state,
     code_challenge: await hash(verifier),
     code_challenge_method: "S256",
   });
+  if (reauthorize && !switchAccount) {
+    if (central?.login) params.set("login", central.login);
+  } else {
+    params.set("prompt", "select_account");
+  }
+  authorize.search = params;
   return redirect(authorize.href, [sessionCookie(COOKIE.oauth, browser, transactionSeconds)]);
 }
 
@@ -90,24 +122,20 @@ async function complete(request, env, url, requestId) {
     const now = Date.now();
     const identityId = String(user.id);
     stage = "database";
-    const [, , identity] = await db.batch([
-      db.prepare(`
-        INSERT INTO users (id, name, avatar_url, created_at)
-        SELECT ?, ?, ?, ? WHERE NOT EXISTS (
-          SELECT 1 FROM identities WHERE provider = 'github' AND provider_user_id = ?
-        )
-      `).bind(userId, name, avatarUrl, now, identityId),
-      db.prepare(`
-        INSERT INTO identities (provider, provider_user_id, user_id, login)
-        SELECT 'github', ?, id, ? FROM users WHERE id = ?
-        ON CONFLICT (provider, provider_user_id) DO NOTHING
-      `).bind(identityId, user.login, userId),
-      db.prepare("SELECT user_id FROM identities WHERE provider = 'github' AND provider_user_id = ?").bind(identityId),
-    ]);
-    const id = identity.results[0].user_id;
+    const { userId: id, created } = await createUserWithUid(env, {
+      id: userId,
+      name,
+      avatarUrl,
+      provider: "github",
+      providerUserId: identityId,
+      login: user.login,
+      now,
+    });
+    if (!created) await ensureOwnerUid(env, id, identityId);
     if (env.MORI_ENV === "test") {
       const allowed = (env.MORI_TEST_READER_IDS || "").split(",").includes(identityId);
-      await db.prepare("UPDATE users SET can_read_novel = ? WHERE id = ?").bind(Number(allowed), id).run();
+      await db.prepare("UPDATE users SET role = ?, can_read_novel = ? WHERE id = ? AND role != 'admin'")
+        .bind(allowed ? "member" : "user", Number(allowed), id).run();
     }
     stage = "session";
     const encrypted = await credentials(env, id, access);
@@ -115,7 +143,15 @@ async function complete(request, env, url, requestId) {
     const family = crypto.randomUUID();
     const old = await findSession(env, readCookie(request, COOKIE.center), "auth");
     const [, , session] = await db.batch([
-      db.prepare("UPDATE users SET name = ?, avatar_url = ? WHERE id = ?").bind(name, avatarUrl, id),
+      db.prepare(`
+        UPDATE users
+        SET name = ?,
+            oauth_avatar_url = ?,
+            avatar_url = CASE WHEN avatar_source = 'oauth' THEN ? ELSE avatar_url END,
+            last_login_at = ?,
+            updated_at = CASE WHEN updated_at = 0 THEN created_at ELSE updated_at END
+        WHERE id = ?
+      `).bind(name, avatarUrl, avatarUrl, now, id),
       db.prepare("UPDATE identities SET login = ? WHERE provider = 'github' AND user_id = ?").bind(user.login, id),
       db.prepare(`
         INSERT INTO sessions (hash, user_id, family, audience, device, created_at, expires_at)
@@ -151,7 +187,14 @@ async function complete(request, env, url, requestId) {
 export class SiteAuth extends WorkerEntrypoint {
   async verify(token) {
     const session = await findSession(this.env, token);
-    return session && { profile: profile(session), canReadNovel: Boolean(session.canReadNovel) };
+    return session && {
+      profile: profile(session),
+      role: session.role,
+      capabilities: session.capabilities,
+      canReadNovel: Boolean(session.canReadNovel),
+      isAdmin: session.isAdmin,
+      isOwner: session.isOwner,
+    };
   }
 
   redeem(grant, browser, device, previous) {
@@ -165,12 +208,74 @@ export class SiteAuth extends WorkerEntrypoint {
     ).bind(await hash(token)).first();
     await revokeFamily(this.env, session);
   }
+
+  account(request, token, input) {
+    return handleAccount(this.env, request, token, input);
+  }
+
+  setAvatar(token, url) {
+    return setUserAvatar(this.env, token, url);
+  }
+
+  resetAvatar(token) {
+    return resetUserAvatar(this.env, token);
+  }
+
+  syncGithubAvatar(token) {
+    return syncGithubAvatar(this.env, token);
+  }
+
+  deleteAccount(token, input) {
+    return deleteAccount(this.env, token, input);
+  }
+}
+
+export class AdminAuth extends WorkerEntrypoint {
+  handle(request, token, input) {
+    return handleAdminUsers(this.env, request, token, input);
+  }
+
+  async recordAudit(token, entry) {
+    const operator = await findSession(this.env, token);
+    if (!operator?.isAdmin) return false;
+    await recordAuditEntry(this.env, operator, entry);
+    return true;
+  }
+
+  async health(token) {
+    const operator = await findSession(this.env, token);
+    if (!operator || !hasCapability(operator.role, "admin.system")) return null;
+    const now = Date.now();
+    const db = this.env.AUTH_DB;
+    const [row] = (await db.batch([
+      db.prepare(`SELECT
+        (SELECT count(*) FROM users) AS users,
+        (SELECT count(*) FROM sessions WHERE audience = 'website' AND revoked_at IS NULL AND expires_at > ?) AS activeSessions,
+        (SELECT count(*) FROM sessions WHERE expires_at <= ?) AS expiredSessions,
+        (SELECT count(*) FROM login_grants WHERE expires_at <= ?) AS expiredGrants,
+        (SELECT count(*) FROM comment_locks WHERE expires_at <= ?) AS expiredLocks,
+        (SELECT count(*) FROM admin_audit_logs) AS auditLogs
+      `).bind(now, now, now, now),
+    ]))[0].results;
+    return { ok: true, ...row };
+  }
+
+  async cleanup(token) {
+    const operator = await findSession(this.env, token);
+    if (!operator || !hasCapability(operator.role, "admin.system")) return null;
+    const cleaned = await cleanupExpiredAuth(this.env.AUTH_DB);
+    await recordAuditEntry(this.env, operator, {
+      action: "cleanup-auth", resource: "system",
+      summary: `sessions=${cleaned.sessions}, grants=${cleaned.grants}, locks=${cleaned.locks}`,
+    });
+    return cleaned;
+  }
 }
 
 export class CommentAuth extends WorkerEntrypoint {
   async user(token) {
     const session = await findSession(this.env, token);
-    return session && profile(session);
+    return session && { ...profile(session), role: session.role, isAdmin: session.isAdmin };
   }
 
   async graphql(token, query, variables) {
@@ -249,14 +354,6 @@ export default {
     }
   },
   async scheduled(_event, env) {
-    const db = env.AUTH_DB;
-    const now = Date.now();
-    await db.batch([
-      db.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now),
-      db.prepare("DELETE FROM oauth_transactions WHERE expires_at <= ?").bind(now),
-      db.prepare("DELETE FROM login_grants WHERE expires_at <= ?").bind(now),
-      db.prepare("DELETE FROM comment_requests WHERE created_at <= ?").bind(now - 86400_000),
-      db.prepare("DELETE FROM comment_locks WHERE expires_at <= ?").bind(now),
-    ]);
+    await cleanupExpiredAuth(env.AUTH_DB);
   },
 };

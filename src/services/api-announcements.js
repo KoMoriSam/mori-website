@@ -9,10 +9,12 @@ const ENDPOINT = normalizeEndpoint(
 );
 const REQUEST_TIMEOUT_MS = 6000;
 
-export async function fetchAnnouncements({ force = false } = {}) {
+export async function fetchAnnouncements({ force = false, sameOrigin = false } = {}) {
   if (typeof window === "undefined") return null;
 
-  const payload = await fetchJson(ENDPOINT, {
+  const url = new URL(sameOrigin ? "/api/announcements" : ENDPOINT, window.location.origin);
+  if (force) url.searchParams.set("refresh", Date.now());
+  const payload = await fetchJson(url, {
     cache: force ? "reload" : "default",
     headers: { Accept: "application/json" },
     mode: "cors",

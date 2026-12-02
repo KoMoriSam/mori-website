@@ -1,0 +1,151 @@
+<template>
+  <div class="divide-y divide-base-300/70">
+    <!-- 社交主页与邮箱 -->
+    <div class="grid gap-4 pb-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-8">
+      <div class="space-y-1">
+        <h3 class="font-serif text-base font-semibold">{{ t("admin.socialGroups.profiles") }}</h3>
+      </div>
+      <ul class="list min-w-0 divide-y divide-base-300/60">
+        <li v-for="key in socialKeys" :key="key" class="py-3.5 first:pt-0 last:pb-0">
+          <div class="flex items-center gap-3">
+            <span
+              class="grid size-9 shrink-0 place-items-center rounded-field transition-colors"
+              :class="socials[key].enabled ? 'bg-base-200/80 text-base-content' : 'bg-base-200/40 text-base-content/40'"
+            >
+              <i :class="icons[key]" class="text-lg leading-none" aria-hidden="true"></i>
+            </span>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="truncate text-sm font-medium" :class="{ 'text-base-content/55': !socials[key].enabled }">
+                  {{ labels[key] }}
+                </span>
+                <span class="badge badge-sm" :class="socials[key].enabled ? 'badge-soft badge-success' : 'badge-ghost'">
+                  {{ t(socials[key].enabled ? "admin.statusOn" : "admin.statusOff") }}
+                </span>
+              </div>
+            </div>
+            <input
+              v-model="socials[key].enabled"
+              type="checkbox"
+              class="toggle toggle-primary shrink-0"
+              :aria-label="labels[key]"
+            />
+          </div>
+          <div v-if="socials[key].enabled" class="mt-2.5 flex items-start gap-2 ps-12">
+            <div v-if="key === 'email'" class="min-w-0 flex-1">
+              <label class="input validator w-full">
+                <span class="label font-mono">mailto:</span>
+                <input
+                  v-model.trim="socials[key].href"
+                  type="email"
+                  :aria-label="labels[key]"
+                  placeholder="name@example.com"
+                  maxlength="320"
+                />
+              </label>
+              <p class="validator-hint hidden">{{ t("admin.emailHint") }}</p>
+            </div>
+            <div v-else class="min-w-0 flex-1">
+              <label class="input validator w-full">
+                <span class="label font-mono">https://</span>
+                <input
+                  :value="stripHttpsPrefix(socials[key].href)"
+                  type="text"
+                  inputmode="url"
+                  :pattern="HTTPS_HOST_PATTERN"
+                  :aria-label="labels[key]"
+                  :placeholder="placeholders[key]"
+                  maxlength="2048"
+                  @input="socials[key].href = applyHttpsPrefix($event.target.value)"
+                />
+              </label>
+              <p class="validator-hint hidden">{{ t("admin.urlHint") }}</p>
+            </div>
+            <a
+              v-if="key !== 'email' && /^https?:\/\//i.test(socials[key].href)"
+              :href="socials[key].href"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-ghost btn-square shrink-0"
+              :aria-label="t('admin.openLink') + ' · ' + labels[key]"
+              :title="t('admin.openLink')"
+            >
+              <i class="ri-external-link-line text-base" aria-hidden="true"></i>
+            </a>
+          </div>
+        </li>
+      </ul>
+    </div>
+
+    <!-- 微信联系 -->
+    <div class="grid gap-4 pt-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-8">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2">
+          <h3 class="font-serif text-base font-semibold">{{ t("admin.wechat") }}</h3>
+          <span class="badge badge-sm" :class="wechat.enabled ? 'badge-soft badge-success' : 'badge-ghost'">
+            {{ t(wechat.enabled ? "admin.statusOn" : "admin.statusOff") }}
+          </span>
+        </div>
+      </div>
+      <div class="min-w-0 space-y-3">
+        <div class="flex items-center gap-3">
+          <span
+            class="grid size-9 shrink-0 place-items-center rounded-field transition-colors"
+            :class="wechat.enabled ? 'bg-base-200/80 text-base-content' : 'bg-base-200/40 text-base-content/40'"
+          >
+            <i class="ri-wechat-line text-lg leading-none" aria-hidden="true"></i>
+          </span>
+          <span class="min-w-0 flex-1 text-sm font-medium">{{ t("admin.wechat") }}</span>
+          <input
+            v-model="wechat.enabled"
+            type="checkbox"
+            class="toggle toggle-primary shrink-0"
+            :aria-label="t('admin.wechat')"
+          />
+        </div>
+        <div v-if="wechat.enabled" class="ps-12">
+          <label class="input w-full">
+            <span class="label">{{ t("admin.wechatHint") }}</span>
+            <input
+              v-model.trim="wechat.hint"
+              maxlength="200"
+              :aria-label="t('admin.wechatHint')"
+              :placeholder="t('admin.wechatHintPlaceholder')"
+            />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed } from "vue";
+import { useLocale } from "@/i18n";
+import { HTTPS_HOST_PATTERN, applyHttpsPrefix, stripHttpsPrefix } from "@/utils/prefix-input";
+import { socialKeys } from "../../../../shared/site-config.js";
+
+const { t } = useLocale();
+const socials = defineModel({ type: Object, required: true });
+const wechat = defineModel("wechat", { type: Object, required: true });
+const icons = {
+  github: "ri-github-fill",
+  bilibili: "ri-bilibili-line",
+  weibo: "ri-weibo-fill",
+  qq: "ri-qq-line",
+  email: "ri-mail-line",
+};
+const placeholders = {
+  github: "github.com/username",
+  bilibili: "space.bilibili.com/...",
+  weibo: "weibo.com/u/...",
+  qq: "qm.qq.com/...",
+};
+const labels = computed(() => ({
+  github: "GitHub",
+  bilibili: "Bilibili",
+  weibo: t("admin.weibo"),
+  qq: "QQ",
+  email: t("common.footer.email"),
+}));
+</script>

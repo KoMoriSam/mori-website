@@ -108,6 +108,8 @@ export function useSiteHead() {
   });
   const isIndexable = computed(
     () =>
+      !routeName.value.startsWith("admin") &&
+      !routeName.value.startsWith("account") &&
       !["NotFound", "test", "novel-reader"].includes(routeName.value) &&
       !articlePage.value?.unavailable &&
       (!/^\/blog\/[^/]+(?:\/[^/]+)?$/.test(route.path) ||
@@ -120,6 +122,8 @@ export function useSiteHead() {
       return `${translate(routeGame.value.titleKey)} | ${SITE_NAME}`;
     if (routeName.value === "games")
       return `${translate("games.title")} | ${SITE_NAME}`;
+    if (routeName.value.startsWith("account"))
+      return `${translate("account.title")} | ${SITE_NAME}`;
     if (routeName.value === "home") return localizeText(DEFAULT_TITLE);
     if (routeName.value === "novel-reader") return novelTitle.value;
     if (route.meta.blogList) {
