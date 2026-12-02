@@ -75,6 +75,13 @@
         <router-link class="link link-hover" to="/licenses">
           {{ translate("licenses.title") }}
         </router-link>
+        <button
+          type="button"
+          class="link link-hover text-left"
+          @click="cookieConsent.openModal()"
+        >
+          {{ translate("common.cookies.footerLink") }}
+        </button>
         <small class="mt-1 text-xs text-base-content/50">
           {{ translate("common.footer.oldSiteHint") }}
           <a
@@ -120,7 +127,7 @@
           {{ translate("common.footer.discussions") }}
           <i class="ri-external-link-line" aria-hidden="true"></i>
         </a>
-        <a class="link link-hover" href="mailto:wishwaluo@gmail.com">
+        <a v-if="email.enabled && email.href" class="link link-hover" :href="`mailto:${email.href}`">
           <i class="ri-mail-line" aria-hidden="true"></i>
           {{ translate("common.footer.email") }}
         </a>
@@ -140,22 +147,14 @@
         <p>
           {{ translate("site.title") }}
           <br />
-          © 2025–2026 KoMoriSam
+          {{ siteConfig.config.site.footerCopyright }}
         </p>
       </aside>
       <nav class="md:place-self-center md:justify-self-end">
         <div class="grid grid-flow-col gap-4">
-          <a class="hover:text-primary" href="https://github.com/KoMoriSam">
-            <i class="ri-github-fill text-2xl"></i>
-          </a>
-          <a
-            class="hover:text-primary"
-            href="https://space.bilibili.com/71104942"
-          >
-            <i class="ri-bilibili-fill text-2xl"></i>
-          </a>
-          <a class="hover:text-primary" href="https://weibo.com/u/5281976456">
-            <i class="ri-weibo-fill text-2xl"></i>
+          <a v-for="social in footerSocials" :key="social.id" class="hover:text-primary"
+            :href="social.href" :aria-label="social.label">
+            <i :class="`ri-${social.id}-fill text-2xl`" aria-hidden="true"></i>
           </a>
         </div>
       </nav>
@@ -172,9 +171,17 @@ const { t: translate, locale: uiLocale, number: formatNumber } = useLocale();
 import { computed } from "vue";
 import { storeToRefs } from "pinia";
 
+import { useSiteConfigStore } from "@/stores/site-config";
 import { useAnalyticsStore } from "@/stores/analytics";
+import { useCookieConsentStore } from "@/stores/cookie-consent";
 
 const analyticsStore = useAnalyticsStore();
+const cookieConsent = useCookieConsentStore();
+const siteConfig = useSiteConfigStore();
+const email = computed(() => siteConfig.config.socials.email);
+const footerSocials = computed(() => [
+  { id: "github", label: "GitHub" }, { id: "bilibili", label: "Bilibili" }, { id: "weibo", label: "Weibo" },
+].map((item) => ({ ...item, ...siteConfig.config.socials[item.id] })).filter(({ enabled, href }) => enabled && href));
 const {
   analyticsAvailable,
   globalStatus,

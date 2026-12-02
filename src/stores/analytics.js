@@ -1,4 +1,4 @@
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { defineStore } from "pinia";
 
 import {
@@ -6,6 +6,7 @@ import {
   hasAnalyticsApi,
   recordAnalyticsEvent,
 } from "@/services/api-analytics";
+import { useCookieConsentStore } from "@/stores/cookie-consent";
 
 const SESSION_STORAGE_KEY = "ANALYTICS_SESSION_V1";
 const SESSION_IDLE_MS = 30 * 60 * 1000;
@@ -46,6 +47,7 @@ const mergeCumulativeCount = (currentValue, nextValue) =>
     : nextValue;
 
 export const useAnalyticsStore = defineStore("analytics", () => {
+  const consent = useCookieConsentStore();
   const todayVisits = ref(null);
   const totalVisits = ref(null);
   const totalReads = ref(null);
@@ -142,6 +144,21 @@ export const useAnalyticsStore = defineStore("analytics", () => {
 
     localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
     lastPersistedAt = session.lastActivity;
+  };
+
+  const clearSessionStorage = () => {
+    currentSession = null;
+    sessionId.value = "";
+    lastPersistedAt = 0;
+    visitedSessions.clear();
+    recordedReads.clear();
+    if (typeof localStorage !== "undefined") {
+      try {
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+      } catch {
+        /* Storage removal is best-effort. */
+      }
+    }
   };
 
   const ensureSession = () => {
@@ -298,6 +315,10 @@ export const useAnalyticsStore = defineStore("analytics", () => {
       return null;
     }
 
+    if (!consent.analyticsAllowed) {
+      return globalStatus.value === "idle" ? loadStats() : null;
+    }
+
     const session = ensureSession();
     const payload = await recordVisitForSession(session.id);
     if (!payload && globalStatus.value === "error") {
@@ -307,7 +328,13 @@ export const useAnalyticsStore = defineStore("analytics", () => {
   };
 
   const recordRead = async (contentType, contentId) => {
-    if (!hasAnalyticsApi || typeof document === "undefined") return false;
+    if (
+      !hasAnalyticsApi ||
+      typeof document === "undefined" ||
+      !consent.analyticsAllowed
+    ) {
+      return false;
+    }
 
     const key = getContentKey(contentType, contentId);
     if (!key) return false;
@@ -341,10 +368,21 @@ export const useAnalyticsStore = defineStore("analytics", () => {
   };
 
   const handleActivity = () => {
-    if (document.visibilityState === "hidden") return;
+    if (!consent.analyticsAllowed || document.visibilityState === "hidden") return;
     const session = ensureSession();
     if (session.isNew) void recordVisitForSession(session.id);
   };
+
+  watch(
+    () => consent.analyticsAllowed,
+    (allowed) => {
+      if (allowed) {
+        if (trackingStarted) void trackVisit();
+      } else {
+        clearSessionStorage();
+      }
+    },
+  );
 
   const handleVisibilityChange = () => {
     if (document.visibilityState === "visible") handleActivity();
@@ -424,6 +462,7 @@ export const useAnalyticsStore = defineStore("analytics", () => {
     recordRead,
     startTracking,
     stopTracking,
+    clearSessionStorage,
     getContentReads,
     getContentStatus,
     getContentTypeReads,
