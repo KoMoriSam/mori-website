@@ -90,3 +90,6 @@ export function discussionTarget(registry, scope, value, env) {
 export function legacyDiscussionQuery(target) {
   return `repo:${target.repo.name.toLowerCase()} category:${JSON.stringify(target.category.name)} in:title ${JSON.stringify(target.term)}`;
 }
+
+export const discussionLockReasons = ["OFF_TOPIC", "RESOLVED", "SPAM", "TOO_HEATED"];
+export const discussionMinimizeReasons = ["SPAM", "ABUSE", "OFF_TOPIC", "OUTDATED", "DUPLICATE", "RESOLVED"];

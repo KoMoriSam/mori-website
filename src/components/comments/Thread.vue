@@ -22,6 +22,11 @@
           :disabled="busy || (permissions && !discussion?.viewerCanReact)"
           @react="react(null, $event)"
         />
+        <button v-if="moriSession.isAdmin && discussion?.viewerCanLock" type="button"
+          class="btn btn-sm" :disabled="busy" @click="openModeration(discussion.locked ? 'unlock' : 'lock')">
+          <i :class="discussion.locked ? 'ri-lock-unlock-line' : 'ri-lock-line'" aria-hidden="true"></i>
+          {{ t(discussion.locked ? "comments.moderation.unlock" : "comments.moderation.lock") }}
+        </button>
         <a
           v-if="discussionUrl"
           :href="discussionUrl"
@@ -278,6 +283,7 @@
         @submit="submitEditor"
       />
     </Teleport>
+    <ModerationModal v-if="moderation" :action="moderation.action" @confirm="submitModeration" @close="moderation = null" />
   </section>
 </template>
 
@@ -310,6 +316,7 @@ import { MARKDOWN_RESOURCE_OVERRIDES } from "@/constants/markdown";
 import { COMMENT_THREAD_CONTEXT } from "./context";
 import CommentEntry from "./display/CommentEntry.vue";
 import ReactionButtons from "./display/ReactionButtons.vue";
+import ModerationModal from "./interaction/ModerationModal.vue";
 import CommentEditor from "./interaction/CommentEditor.vue";
 
 const props = defineProps({
@@ -352,6 +359,14 @@ const sortGroup = useId();
 const threadElement = ref(null);
 const topEditorTarget = ref(null);
 const discussion = ref(null);
+const moderation = ref(null);
+function openModeration(action, id) {
+  if (moriSession.isAdmin && !busy.value) moderation.value = { action, id };
+}
+async function submitModeration(reason) {
+  const { action, id } = moderation.value;
+  await mutate(action, { id, reason });
+}
 const discussionUrl = computed(() =>
   githubDiscussionUrl(discussion.value?.url),
 );
@@ -398,6 +413,8 @@ provide(COMMENT_THREAD_CONTEXT, {
   loadHistory: loadEditHistory,
   historyRevision: computed(() => moriSession.revision),
   permissions,
+  isAdmin: computed(() => moriSession.isAdmin),
+  openModeration,
   authenticated: computed(() => Boolean(moriSession.authenticated)),
   busy,
   editorBusy: computed(() => Boolean(busy.value || moriSession.checking)),
@@ -790,7 +807,13 @@ async function mutate(action, options) {
     );
     submission = null;
     if (!active || revision !== moriSession.revision) return false;
-    if (action === "reply") {
+    if (action === "minimize" || action === "unminimize") {
+      for (const [parentId, replies] of postedReplies) {
+        if (!replies.some(({ id }) => id === options.id)) continue;
+        postedReplies.set(parentId, replies.filter(({ id }) => id !== options.id));
+        break;
+      }
+    } else if (action === "reply") {
       replyVisibility.set(options.id, true);
       if (result.reply?.id) {
         const previous = postedReplies.get(options.id) || [];

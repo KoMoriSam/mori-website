@@ -7,6 +7,8 @@ import { countDiscussion, updateDiscussionCount } from "./discussions.js";
 import { discussionGithub } from "./installation.js";
 import { deleteGithubCache, readGithubCache, writeGithubCache } from "./cache.js";
 
+import { canLockDiscussion, isModerationAction, moderateComment, moderationFields, validateModeration } from "./comment-moderation.js";
+
 const reactions = new Set(["THUMBS_UP", "THUMBS_DOWN", "LAUGH", "HOORAY", "CONFUSED", "HEART", "ROCKET", "EYES"]);
 const discussionFields = "id title url locked repository { id isPrivate } category { id }";
 const reactionFields = "viewerCanReact reactionGroups { content viewerHasReacted users { totalCount } }";
@@ -161,9 +163,8 @@ async function rankComments(github, id) {
   throw error(422, "COMMENT_RANKING_TOO_LARGE");
 }
 
-async function getTopThread(github, discussion, input, includePermissions, replies) {
+async function getTopThread(github, discussion, input, includePermissions, replies, fields) {
   const id = discussion.id;
-  const fields = commentFields + (discussion.repository.isPrivate ? " bodyHTML" : "");
   const start = input.cursor == null ? 0 : Number(/^top-(\d{1,4})$/u.exec(input.cursor)?.[1]);
   if (!Number.isInteger(start)) throw error(400, "INVALID_COMMENT");
   const ranking = await rankComments(github, id);
@@ -229,9 +230,10 @@ async function getEditHistory(github, discussion, input) {
   };
 }
 
-async function getThread(github, discussion, input, includePermissions) {
+async function getThread(github, discussion, input, includePermissions, isAdmin = false) {
   const id = discussion.id;
-  const fields = commentFields + (discussion.repository.isPrivate ? " bodyHTML" : "");
+  const fields = [commentFields, discussion.repository.isPrivate ? "bodyHTML" : "",
+    isAdmin ? moderationFields : ""].join(" ");
   const after = cursor(input.cursor);
   const newest = input.sort === "newest";
   if (input.parent) {
@@ -253,7 +255,7 @@ async function getThread(github, discussion, input, includePermissions) {
   const replies = input.replySummary === "1"
     ? "replies(first: 1) { totalCount }"
     : `replies(first: ${replyLimit}) { ${pageInfo} totalCount nodes { ${fields} } }`;
-  if (input.sort === "top") return getTopThread(github, discussion, input, includePermissions, replies);
+  if (input.sort === "top") return getTopThread(github, discussion, input, includePermissions, replies, fields);
   const { node } = await github.graphql(`
     query ${newest ? "NewestComments" : "OldestComments"}($id: ID!, $after: String) {
       node(id: $id) { ... on Discussion {
@@ -277,7 +279,9 @@ async function getThread(github, discussion, input, includePermissions) {
 
 async function writeComment(github, user, auth, createClient, env, target, input) {
   const { action, requestId } = input;
-  if ((action !== "discussion" && !Object.hasOwn(mutations, action)) || !(typeof requestId === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestId))) throw error(400, "INVALID_COMMENT");
+  const moderating = isModerationAction(action);
+  if ((action !== "discussion" && !moderating && !Object.hasOwn(mutations, action)) || !(typeof requestId === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestId))) throw error(400, "INVALID_COMMENT");
+  if (moderating) validateModeration(input, user.isAdmin);
   const body = typeof input.body === "string" ? input.body.trim() : "";
   if (["post", "reply", "edit"].includes(action) && (!body || body.length > 10000))
     throw error(400, "INVALID_COMMENT_BODY");
@@ -309,12 +313,19 @@ async function writeComment(github, user, auth, createClient, env, target, input
         query DiscussionCommentById($id: ID!) {
           node(id: $id) { ... on DiscussionComment {
             id discussion { id } replyTo { id } isMinimized
-            viewerCanUpdate viewerCanDelete viewerCanReact replies { totalCount }
+            viewerCanUpdate viewerCanDelete viewerCanReact ${moderating ? moderationFields : ""} replies { totalCount }
           } }
         }
       `, { id: input.id });
-      if (node?.discussion?.id !== id || node.isMinimized) throw error(404, "INVALID_COMMENT");
+      if (node?.discussion?.id !== id || (node.isMinimized && action !== "unminimize")) throw error(404, "INVALID_COMMENT");
       subject = node;
+    }
+    if (moderating) {
+      const result = await moderateComment(user, target, discussion, subject, input);
+      if (subject && !subject.replyTo) await deleteGithubCache(rankingKey(id));
+      return { ...result, audit: {
+        action, resource: "comments", targetId: subject?.id || target.term, summary: input.reason || "",
+      } };
     }
     const mutation = { clientMutationId: requestId };
     let delta = 0;
@@ -382,15 +393,16 @@ export async function handleComments(request, env, token, target, {
         })
       : Object.fromEntries(new URL(request.url).searchParams);
     const github = await createClient(env, target.repo.name);
-    const user = signedIn && { token, async graphql(query, variables) {
+    const user = signedIn && { token, isAdmin: signedIn.isAdmin === true, async graphql(query, variables) {
       if (userGraphql) return userGraphql(signedIn, query, variables);
       const result = await auth.graphql(token, query, variables);
       if (!result.data) throw error(result.status, result.error || "GITHUB_REQUEST_FAILED", result.retryAt);
       return result.data;
     } };
     let body;
+    let audit;
     if (write) {
-      body = await writeComment(github, user, auth, createClient, env, target, input);
+      ({ audit, ...body } = await writeComment(github, user, auth, createClient, env, target, input));
     } else {
       const discussion = await resolveDiscussion(github, auth, target);
       if (Object.hasOwn(input, "history")) {
@@ -400,14 +412,16 @@ export async function handleComments(request, env, token, target, {
       if (!discussion) return { status: 200, body: { discussion: null, count: 0, commentCount: 0, replyCount: 0 } };
       let thread;
       try {
-        thread = await getThread(user || github, discussion, input, Boolean(user));
+        thread = await getThread(user || github, discussion, input, Boolean(user), user?.isAdmin);
+        if (user?.isAdmin && thread.discussion)
+          thread.discussion.viewerCanLock = await canLockDiscussion(user, target);
       } catch (failure) {
         if (!user || ![401, 403, 409].includes(failure.status)) throw failure;
         thread = await getThread(github, discussion, input, false);
       }
       body = input.parent ? thread : { ...thread, ...await totals(github, discussion.id) };
     }
-    return { status: 200, body };
+    return { status: 200, body, ...(audit && { audit }) };
   } catch (failure) {
     const status = failure.status || 503;
     return {

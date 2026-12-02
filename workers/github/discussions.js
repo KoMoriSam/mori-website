@@ -204,6 +204,17 @@ export async function countDiscussion(github, discussionId) {
   return { commentCount, replyCount, count: commentCount + replyCount };
 }
 
+export async function purgeDiscussionCountsCache(env) {
+  const scopes = [
+    ["article", "content"], ["article", "paragraph"],
+    ["novel", "chapter"], ["novel", "paragraph"],
+  ];
+  await Promise.all(scopes.map(([sourceType, scope]) =>
+    deleteGithubCache(countsCacheKey(getSourceConfig(env, sourceType, scope))),
+  ));
+  return { purged: scopes.length };
+}
+
 export async function updateDiscussionCount(env, target, title, count) {
   const key = countsCacheKey(getSourceConfig(env, target.sourceType, target.countScope));
   const cached = await readGithubCache(key);

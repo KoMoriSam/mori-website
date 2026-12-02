@@ -369,6 +369,7 @@ function measureBodyPreview() {
 }
 function chooseAction(action) {
   if (action === "copyLink") void copyLink();
+  else if (action === "minimize" || action === "unminimize") threadContext.openModeration(action, props.comment.id);
   else emit(action);
 }
 const minimizedMessage = computed(() => {
@@ -461,6 +462,12 @@ const canDeleteComment = computed(
     !props.comment.isMinimized &&
     props.comment.viewerCanDelete,
 );
+const moderationAction = computed(() => {
+  if (!threadContext.isAdmin.value || !permissions.value) return null;
+  const { isMinimized, viewerCanMinimize, viewerCanUnminimize } = props.comment;
+  if (isMinimized) return viewerCanUnminimize ? "unminimize" : null;
+  return viewerCanMinimize ? "minimize" : null;
+});
 const actionGroups = computed(() => [
   {
     items: [
@@ -471,6 +478,10 @@ const actionGroups = computed(() => [
   {
     items: [
       canEditComment.value && { id: "edit", label: t("comments.edit") },
+      moderationAction.value && {
+        id: moderationAction.value,
+        label: t("comments.moderation." + moderationAction.value),
+      },
       canDeleteComment.value && {
         id: "delete",
         label: t("comments.delete"),
