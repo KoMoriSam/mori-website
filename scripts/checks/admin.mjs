@@ -451,7 +451,8 @@ test("评论治理动作验证本人身份、GitHub 权限和操作原因", asyn
     assert.deepEqual(await moderateComment(user, target, discussion, item, input), { ok: true });
   }
   assert.deepEqual(calls.map(([name]) => name), ["lockLockable", "unlockLockable", "minimizeComment", "unminimizeComment"]);
-  assert.equal(calls[0][1].lockReason, "SPAM");
+  assert.equal(calls[0][1].lockableId, "thread");
+  assert.equal(Object.hasOwn(calls[0][1], "lockReason"), false);
   assert.equal(calls[2][1].classifier, "ABUSE");
   await assert.rejects(moderateComment(user, target, discussion, { ...subject, viewerCanMinimize: false }, { action: "minimize" }), { status: 403 });
 });
@@ -542,7 +543,7 @@ test("站点扩展配置校验：顶部横幅、微信展示与模块开关", as
 });
 
 test("评论治理中心聚合列表、筛选与锁定折叠", async () => {
-  const { request, env } = await fixture();
+  const { request, env, flush } = await fixture();
   const { configuredDiscussionScopes } = await import("../../shared/discussions.js");
   const articleScope = configuredDiscussionScopes(env).article;
   const now = new Date().toISOString();
@@ -612,6 +613,10 @@ test("评论治理中心聚合列表、筛选与锁定折叠", async () => {
   });
   assert.equal(batchUnlock.status, 200);
   assert.equal((await request("/api/admin/comments?scope=locked").then((r) => r.json())).discussions.length, 0);
+  await flush();
+  const { logs } = await request("/api/admin/audit?resource=comments").then((r) => r.json());
+  assert.equal(logs.find(({ action }) => action === "lock")?.summary, "RESOLVED");
+  assert.equal(logs.find(({ action }) => action === "batch-lock")?.summary, "OFF_TOPIC");
 });
 
 test("系统运维健康状态、清理动作与操作审计日志", async () => {
@@ -728,9 +733,16 @@ test("测试环境动态解析讨论仓库：评论治理、配额查询与清�
   const { handleAdminComments } = await import("../../workers/admin/comments.js");
   const { handleAdminSystem } = await import("../../workers/admin/system.js");
   const { env } = await fixture();
+  const resolveAuthors = async (actors) => {
+    assert.deepEqual(actors, [{ providerUserId: "123", login: "tester" }]);
+    return { "id:123": { displayName: "测试作者" } };
+  };
+  // Worker RPC exposes the method directly and does not implement Function.prototype.call.
+  Object.defineProperty(resolveAuthors, "call", { value: undefined });
   const testEnv = {
     ...env,
     LOCAL_COMMENTS: undefined,
+    MORI_COMMENT_AUTH: { resolveAuthors },
     MORI_ENV: "test",
     MORI_TEST_DISCUSSION_REPO: "KoMoriSam/mori-test-discussions",
   };
@@ -774,7 +786,7 @@ test("测试环境动态解析讨论仓库：评论治理、配额查询与清�
                       createdAt: "2026-11-26T00:00:00.000Z",
                       isMinimized: false,
                       minimizedReason: null,
-                      author: { login: "tester", avatarUrl: "" },
+                      author: { databaseId: 123, login: "tester", avatarUrl: "" },
                     }],
                   },
                 }],
@@ -805,6 +817,7 @@ test("测试环境动态解析讨论仓库：评论治理、配额查询与清�
   assert.equal(listData.mode, "github");
   assert.equal(listData.counts.all, 1);
   assert.equal(listData.discussions[0].repo, "KoMoriSam/mori-test-discussions");
+  assert.equal(listData.discussions[0].comments[0].displayName, "测试作者");
 
   const modRes = await handleAdminComments(
     testEnv, "POST", ["moderate"], new URL("https://test.dev.komori.cc/api/admin/comments/moderate"), "tok",

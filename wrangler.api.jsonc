@@ -7,7 +7,7 @@
 		"nodejs_compat"
 	],
 	"vars": {
-		"MORI_ATTACHMENT_PAID_VIDEO_REPOS": "KoMoriSam/mori-blog-discussions,KoMoriSam/mori-novel-discussions,KoMoriSam/mori-test-discussions"
+		"MORI_ATTACHMENT_PAID_VIDEO_REPOS": "KoMoriSam/mori-blog-discussions,KoMoriSam/mori-novel-discussions,Mori-Miao/mori-test-discussions"
 	},
 	"services": [
 		{ "binding": "MORI_AUTH", "service": "mori-auth", "entrypoint": "SiteAuth" },

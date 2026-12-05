@@ -325,6 +325,59 @@ export class CommentAuth extends WorkerEntrypoint {
       ON CONFLICT (target) DO UPDATE SET discussion_id = excluded.discussion_id
     `).bind(target, id).run();
   }
+
+  async resolveAuthors(actors = []) {
+    if (!Array.isArray(actors) || !actors.length) return {};
+    const ids = new Set();
+    const logins = new Set();
+    for (const actor of actors) {
+      if (!actor || typeof actor !== "object") continue;
+      if (actor.providerUserId != null) {
+        const id = String(actor.providerUserId).trim();
+        if (id && id.length <= 64) ids.add(id);
+      }
+      if (typeof actor.login === "string") {
+        const login = actor.login.trim().toLowerCase();
+        if (login && login.length <= 100) logins.add(login);
+      }
+      if (ids.size >= 100 && logins.size >= 100) break;
+    }
+    const idList = [...ids].slice(0, 100);
+    const loginList = [...logins].slice(0, 100);
+    if (!idList.length && !loginList.length) return {};
+
+    const conditions = [];
+    const params = [];
+    if (idList.length) {
+      conditions.push(`i.provider_user_id IN (${idList.map(() => "?").join(", ")})`);
+      params.push(...idList);
+    }
+    if (loginList.length) {
+      conditions.push(`LOWER(i.login) IN (${loginList.map(() => "?").join(", ")})`);
+      params.push(...loginList);
+    }
+
+    const { results } = await this.env.AUTH_DB.prepare(`
+      SELECT i.provider_user_id AS providerUserId,
+             i.login AS githubLogin,
+             u.nickname,
+             u.username,
+             u.avatar_url AS avatarUrl
+      FROM identities i
+      JOIN users u ON u.id = i.user_id
+      WHERE i.provider = 'github' AND (${conditions.join(" OR ")})
+    `).bind(...params).all();
+
+    const resolved = {};
+    for (const row of results || []) {
+      const displayName = (row.nickname || "").trim() || (row.username || "").trim() || "";
+      const avatarUrl = (row.avatarUrl || "").trim();
+      const entry = { displayName, avatarUrl };
+      if (row.providerUserId) resolved[`id:${row.providerUserId}`] = entry;
+      if (row.githubLogin) resolved[`login:${row.githubLogin.toLowerCase()}`] = entry;
+    }
+    return resolved;
+  }
 }
 
 export default {

@@ -1,23 +1,18 @@
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { discussionRegistry, testDiscussionRepository } from "../../shared/discussions.js";
-import { testOrigin, testPreviewName } from "../../shared/test-preview.js";
+import { discussionRegistry } from "../../shared/discussions.js";
+import { testPreviewName } from "../../shared/test-preview.js";
 import { novelVersionPattern, releaseFile } from "../../shared/novel-release.js";
 import { getArticlePath } from "../../src/utils/blog/article-versions.js";
 import { deployEnvironment } from "../lib/build-environment.mjs";
 import { run } from "../lib/commands.mjs";
 import { readWorkerConfig } from "../lib/worker-config.mjs";
-import { testNovelBucket } from "../release/environment.mjs";
+import { testNovelBucket, testWorkerVars } from "../release/environment.mjs";
 
 const source = resolve(".output/preview");
 const fixtures = resolve(".tmp/mori-dev/assets");
 const novelFixtureFile = resolve(".tmp/mori-dev/novel.json");
-const vars = {
-  MORI_ENV: "test",
-  MORI_SITE_ORIGIN: testOrigin,
-  MORI_TEST_DISCUSSION_REPO: process.env.MORI_TEST_DISCUSSION_REPO || "KoMoriSam/mori-test-discussions",
-};
-testDiscussionRepository(vars);
+const vars = testWorkerVars();
 
 const config = await readWorkerConfig();
 if (config.name !== "mori-website" || config.assets?.directory !== "./dist")

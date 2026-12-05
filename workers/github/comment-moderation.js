@@ -37,8 +37,8 @@ export async function moderateComment(user, target, discussion, subject, { actio
   let permitted;
   if (action === "lock" || action === "unlock") {
     permitted = await canLockDiscussion(user, target);
+    // GitHub supports lockReason for issues and pull requests. Discussion reasons belong in the site audit log.
     args.lockableId = discussion.id;
-    if (reason) args.lockReason = reason;
   } else {
     permitted = action === "minimize"
       ? subject?.viewerCanMinimize && !subject.isMinimized

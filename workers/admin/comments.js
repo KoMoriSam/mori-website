@@ -18,11 +18,17 @@ function inferScope(scopes, repoName, categoryId, title) {
   return match?.[0] ?? "article";
 }
 
-function summarizeComment(comment) {
+function summarizeComment(comment, resolved = null) {
+  const author = comment.author;
+  const site =
+    (author?.databaseId != null && resolved?.[`id:${author.databaseId}`]) ||
+    (author?.login && resolved?.[`login:${author.login.toLowerCase()}`]) ||
+    null;
   return {
     id: comment.id,
-    author: comment.author?.login ?? "ghost",
-    avatarUrl: comment.author?.avatarUrl ?? "",
+    author: author?.login ?? "ghost",
+    displayName: site?.displayName || "",
+    avatarUrl: site?.avatarUrl || author?.avatarUrl || "",
     body: comment.isMinimized ? "" : String(comment.body || ""),
     createdAt: comment.createdAt,
     isMinimized: Boolean(comment.isMinimized),
@@ -30,6 +36,20 @@ function summarizeComment(comment) {
     viewerCanMinimize: comment.viewerCanMinimize ?? !comment.isMinimized,
     viewerCanUnminimize: comment.viewerCanUnminimize ?? Boolean(comment.isMinimized),
   };
+}
+
+async function resolveDiscussionAuthors(env, rawComments) {
+  const auth = env.MORI_COMMENT_AUTH;
+  if (!auth || !rawComments.length) return {};
+  const actors = rawComments
+    .map((comment) => comment?.author)
+    .filter(Boolean)
+    .map((author) => ({
+      providerUserId: author.databaseId != null ? String(author.databaseId) : "",
+      login: author.login || "",
+    }));
+  if (!actors.length) return {};
+  return auth.resolveAuthors(actors);
 }
 
 function countByScope(discussions) {
@@ -50,14 +70,18 @@ function filterDiscussions(discussions, scope, query) {
     if (scope === "locked" && !item.locked) return false;
     if (!key) return true;
     return item.title.toLowerCase().includes(key) ||
-      item.comments.some((c) => c.author.toLowerCase().includes(key) || c.body.toLowerCase().includes(key));
+      item.comments.some((c) =>
+        c.author.toLowerCase().includes(key) ||
+        (c.displayName && c.displayName.toLowerCase().includes(key)) ||
+        c.body.toLowerCase().includes(key),
+      );
   });
 }
 
 async function listLocalDiscussions(env, scopes) {
   const listed = await env.LOCAL_COMMENTS.list({ prefix: "thread:" });
   const threads = (await Promise.all(listed.keys.map(({ name }) => env.LOCAL_COMMENTS.get(name, "json")))).filter(Boolean);
-  return threads.map((thread) => {
+  const prepared = threads.map((thread) => {
     const repoEntry = Object.values(scopes).find(({ repo }) => repo.id === thread.repository?.id);
     const repoName = repoEntry?.repo.name ?? "";
     const allComments = [];
@@ -68,6 +92,13 @@ async function listLocalDiscussions(env, scopes) {
     const latest = allComments
       .toSorted((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0))
       .slice(0, RECENT_COMMENTS_LIMIT);
+    return { thread, repoName, totalCount: allComments.length, latest };
+  });
+  const resolved = await resolveDiscussionAuthors(
+    env,
+    prepared.flatMap((entry) => entry.latest),
+  );
+  return prepared.map(({ thread, repoName, totalCount, latest }) => {
     const updatedAt = latest[0]?.createdAt ?? new Date(0).toISOString();
     return {
       id: thread.id,
@@ -78,15 +109,15 @@ async function listLocalDiscussions(env, scopes) {
       scope: inferScope(scopes, repoName, thread.category?.id, thread.title),
       locked: Boolean(thread.locked),
       updatedAt,
-      commentCount: allComments.length,
-      comments: latest.map(summarizeComment),
+      commentCount: totalCount,
+      comments: latest.map((comment) => summarizeComment(comment, resolved)),
     };
   }).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 }
 
 async function listGithubDiscussions(env, scopes, createClient) {
   const uniqueRepos = [...new Map(Object.values(scopes).map(({ repo }) => [repo.name.toLowerCase(), repo])).values()];
-  const results = await Promise.all(uniqueRepos.map(async (repo) => {
+  const rawGroups = await Promise.all(uniqueRepos.map(async (repo) => {
     const github = await createClient(env, repo.name);
     const [owner, name] = repo.name.split("/");
     const data = await github.graphql(`
@@ -100,7 +131,7 @@ async function listGithubDiscussions(env, scopes, createClient) {
                 totalCount
                 nodes {
                   id body createdAt isMinimized minimizedReason
-                  author { login avatarUrl }
+                  author { login avatarUrl ... on User { databaseId } }
                 }
               }
             }
@@ -109,19 +140,28 @@ async function listGithubDiscussions(env, scopes, createClient) {
       }
     `, { owner, name });
     return (data.repository?.discussions?.nodes || []).map((node) => ({
-      id: node.id,
-      title: node.title,
-      url: node.url,
-      repo: repo.name,
-      category: node.category?.name ?? "",
-      scope: inferScope(scopes, repo.name, node.category?.id, node.title),
-      locked: Boolean(node.locked),
-      updatedAt: node.updatedAt,
-      commentCount: node.comments?.totalCount ?? 0,
-      comments: (node.comments?.nodes || []).toReversed().map(summarizeComment),
+      repoName: repo.name,
+      node,
+      comments: (node.comments?.nodes || []).toReversed(),
     }));
   }));
-  return results.flat().sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  const flat = rawGroups.flat();
+  const resolved = await resolveDiscussionAuthors(
+    env,
+    flat.flatMap((entry) => entry.comments),
+  );
+  return flat.map(({ repoName, node, comments }) => ({
+    id: node.id,
+    title: node.title,
+    url: node.url,
+    repo: repoName,
+    category: node.category?.name ?? "",
+    scope: inferScope(scopes, repoName, node.category?.id, node.title),
+    locked: Boolean(node.locked),
+    updatedAt: node.updatedAt,
+    commentCount: node.comments?.totalCount ?? 0,
+    comments: comments.map((comment) => summarizeComment(comment, resolved)),
+  })).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 }
 
 async function moderateLocal(env, { discussionId, commentId, action, reason }) {

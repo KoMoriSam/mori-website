@@ -74,6 +74,8 @@ export async function handleCommentAttachment(request, env, token, target, {
   upload,
   fixedLength = (size) => new FixedLengthStream(size),
 } = {}) {
+  let stage = "request";
+  let upstreamStatus;
   try {
     const configured = configuredDiscussionScopes(env)[target.scope];
     if (configured?.repo.name !== target.repo.name || configured.repo.id !== target.repo.id || configured.category.id !== target.category.id)
@@ -109,15 +111,20 @@ export async function handleCommentAttachment(request, env, token, target, {
 
     let repositoryId;
     if (!upload) {
-      const repo = await githubResponse(await fetchGithub(`https://api.github.com/repos/${target.repo.name}`, {
+      stage = "repository";
+      const response = await fetchGithub(`https://api.github.com/repos/${target.repo.name}`, {
         headers: headersFor(secret), redirect: "manual", signal: AbortSignal.timeout(15_000),
-      }));
+      });
+      upstreamStatus = response.status;
+      const repo = await githubResponse(response);
       if (repo.node_id !== target.repo.id || repo.full_name?.toLowerCase() !== target.repo.name.toLowerCase() ||
           repo.private !== Boolean(target.privateRepository) || !repo.permissions?.push || !Number.isSafeInteger(repo.id) || repo.id <= 0)
         throw failure(503, "ATTACHMENT_AUTHORIZATION_FAILED");
       repositoryId = repo.id;
     }
     const stream = await attachmentBody(request, name, size);
+    stage = "upload";
+    upstreamStatus = undefined;
     let result;
     if (upload) {
       result = await upload({ name, size, ...type, body: stream });
@@ -139,6 +146,7 @@ export async function handleCommentAttachment(request, env, token, target, {
           method: "POST", headers: { ...headersFor(secret), "Content-Type": "application/octet-stream" },
           body: counted.readable, redirect: "manual", signal,
         });
+        upstreamStatus = response.status;
         result = await githubResponse(response);
         await sending;
       } catch (error) {
@@ -151,8 +159,13 @@ export async function handleCommentAttachment(request, env, token, target, {
     if (!isGithubAttachmentAsset(result?.url) && !upload) throw failure(502, "ATTACHMENT_INVALID_RESPONSE");
     return { status: 201, body: { name, size, ...type, url: result.url } };
   } catch (error) {
+    const status = error.status || 502;
+    const code = typeof error.code === "string" ? error.code : "ATTACHMENT_UPLOAD_FAILED";
+    if (status >= 500) {
+      console.error(JSON.stringify({ event: "comment_attachment_failed", stage, status, code, upstreamStatus }));
+    }
     return {
-      status: error.status || 502, body: { error: typeof error.code === "string" ? error.code : "ATTACHMENT_UPLOAD_FAILED" },
+      status, body: { error: code },
       ...(error.status === 429 && { headers: { "Retry-After": error.retryAfter || "60" } }),
     };
   }

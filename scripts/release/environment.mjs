@@ -26,17 +26,21 @@ async function configuration(root, target) {
   return config;
 }
 
+export function testWorkerVars() {
+  const vars = {
+    MORI_ENV: "test",
+    MORI_SITE_ORIGIN: testOrigin,
+    MORI_TEST_DISCUSSION_REPO: process.env.MORI_TEST_DISCUSSION_REPO || "Mori-Miao/mori-test-discussions",
+  };
+  testDiscussionRepository(vars);
+  return vars;
+}
+
 export async function deploymentConfigs(root) {
   const configs = {};
   for (const name of Object.keys(files)) configs[name] = await configuration(root, name);
   const { auth, api } = configs;
-  const vars = {
-    MORI_ENV: "test",
-    MORI_SITE_ORIGIN: testOrigin,
-    MORI_AUTH_ORIGIN: authTestOrigin,
-    MORI_TEST_DISCUSSION_REPO: process.env.MORI_TEST_DISCUSSION_REPO || "KoMoriSam/mori-test-discussions",
-  };
-  testDiscussionRepository(vars);
+  const vars = { ...testWorkerVars(), MORI_AUTH_ORIGIN: authTestOrigin };
   const readers = process.env.MORI_TEST_READER_IDS || "58881688";
   if (!/^\d+(?:,\d+)*$/.test(readers)) throw new Error("Configure MORI_TEST_READER_IDS");
   const admins = process.env.MORI_TEST_ADMIN_IDS || readers;
@@ -75,7 +79,7 @@ export async function deploymentConfigs(root) {
   auth.routes = [{ pattern: new URL(authTestOrigin).hostname, custom_domain: true }];
   api.routes = [{ pattern: new URL(apiTestOrigin).hostname, custom_domain: true }];
   api.vars = {
-    ...vars, GAMES_ALLOWED_ORIGINS: testOrigin, GITHUB_APP_ID: "5721939", GITHUB_INSTALLATION_ID: "181096518",
+    ...vars, GAMES_ALLOWED_ORIGINS: testOrigin, GITHUB_APP_ID: "5721939", GITHUB_INSTALLATION_ID: "189267491",
     MORI_ATTACHMENT_PAID_VIDEO_REPOS: api.vars?.MORI_ATTACHMENT_PAID_VIDEO_REPOS || "",
   };
   auth.vars = { ...vars, MORI_TEST_READER_IDS: readers, MORI_ADMIN_GITHUB_IDS: admins };
