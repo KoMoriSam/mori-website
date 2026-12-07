@@ -24,7 +24,7 @@
 | -------------------------- | -------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `wrangler.jsonc`           | `mori-website` | `workers/website.js`    | 站点静态资源（`dist/`）+ 同源网关代理（`/api/*`、`/auth/*`）+ 小说鉴权读取（R2 `NOVEL_VAULT`）+ 评论目标解析                                                                                                           |
 | `wrangler.api.jsonc`       | `mori-api`     | `workers/api-entry.js`  | 公告/更新日志/站点配置（KV、`AdminInternal` RPC）、公开媒体（R2 `MEDIA_BUCKET` `slides/` + `avatars/` 前缀与 `/api/media/*` 边缘缓存、后台与用户头像上传/清理）、访问/阅读统计（D1 `ANALYTICS_DB` + Cron）、GitHub 公开资源与评论（RPC `CommentsInternal` + 限流）、多人桌游房间（Durable Object `GameRoom` + SQLite）、Pixabay 代理 |
-| `wrangler.auth.jsonc`      | `mori-auth`    | `workers/auth/index.js` | 独立认证域名 `auth.komori.cc`；GitHub OAuth2+PKCE、D1 `AUTH_DB` 会话/授权码/评论锁存储，向站点与 API 暴露 `SiteAuth` / `AdminAuth` / `CommentAuth` RPC                                                                 |
+| `wrangler.auth.jsonc`      | `mori-auth`    | `workers/auth/index.js` | 独立认证中心 `auth.komori.cc`（`.output/auth/` 独立 SPA + `nodejs_compat`）；支持本站邮箱密码（`scrypt`）、Passkey（WebAuthn `rpID: komori.cc`）、可插拔发信层与统一第三方 OAuth/OIDC 接入（GitHub、Google、Discord、Apple、Microsoft、QQ、微信按运行时 Secret 自动启用）、浏览器多账号会话池（最多 5 个账号）与账号选择器、老用户渐进完善、D1 `AUTH_DB`（`users`/`identities`/`passkeys`/`auth_challenges`/`sessions`），向站点与 API 暴露 `SiteAuth` / `AdminAuth` / `CommentAuth` RPC |
 | `wrangler.content.jsonc`   | `mori-content` | `workers/content.js`    | 遗留 `raw.komori.cc` 公开静态内容分发（`.output/content/`）                                                                                                                                                            |
 | `wrangler.games-dev.jsonc` | `games-local`  | `workers/api.js`        | 本地独立调试游戏 Durable Object（端口 `8787`）                                                                                                                                                                         |
 
@@ -51,22 +51,22 @@ pnpm release ...              # 管理更新日志草稿、公告发布与正式
 
 ```text
 mori-website/
-├── index.html / vite.config.js / vite.dev.config.js / wrangler*.jsonc
+├── auth.html / index.html / vite.auth.config.js / vite.config.js / vite.dev.config.js / wrangler*.jsonc
 ├── AGENTS.MD / REPO_OVERVIEW.md
 ├── migrations/                 # D1 SQL 迁移脚本（analytics/、auth/）
 ├── assets/home-slides/         # 默认首页轮播原图源（不随 dist 打包，经 sync-media.mjs 转 WebP 同步至 R2 MEDIA_BUCKET）
 ├── changelog/releases/         # 版本更新日志 Markdown 源（推送有效草稿至 main 自动触发发版）
 ├── mock/article/               # 本地开发用博客 Mock 文章与多语言样本
 ├── shared/                     # 跨前端(src/)、Workers(workers/)、脚本(scripts/)共享契约与游戏纯引擎
-│   ├── admin.js / media.js / roles.js / users.js / site-config.js / announcements.js / changelog.js / comment-attachments.js / discussions.js / novel-release.js / test-preview.js
-│   └── games/{messages.js, avalon/*, fogport/*}
+│   ├── admin.js / auth-providers.js / password.js / media.js / roles.js / users.js / site-config.js / announcements.js / changelog.js / comment-attachments.js / discussions.js / novel-release.js / test-preview.js
+│   └── games/{identity.js, messages.js, avalon/*, fogport/*}
 ├── workers/                    # Cloudflare Workers 边缘后端
 │   ├── website.js / novel.js   # 站点主网关与 R2 小说内容分发
 │   ├── api-entry.js / api.js   # API 入口（RPC + 公共 REST 路由 + DO 导出）
 │   ├── api/                    # 公共与用户 API 业务模块（announcements、changelog、analytics、hero、site-config、media、avatar）
 │   ├── admin/                  # 站点管理边缘模块（gateway、AdminInternal RPC、AdminContent DO 及各域处理器）
 │   ├── lib/                    # Worker 公共基础库（http、cors、crypto、kv-json）
-│   ├── auth/                   # 独立认证中心（OAuth2、Session、加密、RPC）
+│   ├── auth/                   # 独立认证中心（密码 scrypt、可插拔发信、Passkey WebAuthn、一等账号 API、OAuth 登录/绑定、Session、Account Security、RPC）
 │   ├── github/                 # GitHub App JWT、GraphQL 评论、附件直传、SWR 缓存
 │   ├── games/                  # 通用房间网关、GameRoom DO、房间状态机、游戏注册表
 │   ├── avalon/ & fogport/      # 各游戏服务端规则适配器（avalon 拆分为 rules/config/engine/view）
@@ -134,12 +134,14 @@ flowchart LR
    - 浏览器加载后，`src/main.js` 通过 `installPageData` 消费首屏数据，按路由 `meta.localeGroups` 懒加载 `vue-i18n` 文案包；`useHydratedStorage` 延迟持久化监听至 `onMounted`，避免 SSR 默认值覆盖用户 `localStorage`。
 2. **统一认证、账户中心与小说私域访问（Mori Auth）**
    - 前端单例 `useMoriAuth`（`moriSession`）管理会话状态与跨标签页 `storage` 同步。
-   - `/auth/login` → `mori-website` 生成 PKCE `flow` Cookie 并跳转 `auth.komori.cc/login/github` → 回调换取一次性 `grant` → `/auth/complete` 经 `MORI_AUTH.redeem` 写入同源 HttpOnly 会话 Cookie。
-   - `/account`（`preferences` / `privacy` / `security` 共 4 分区，共用 `dist/account.html` 私有 `noindex` 壳子）采用原生 DaisyUI 5 组件架构；通过 `/api/account/*`（`SiteAuth.account` / `deleteAccount`）编辑个人资料（30 天改名冷却期、社交链接与 `profile_meta` 云端偏好同步、GitHub 资料草稿导入）、导出脱敏 JSON 个人数据与本地阅读备份/恢复、管理解析后的活跃设备与近期登录记录、主动撤销 GitHub OAuth 凭证及自助注销账号（站长 `#1` 受保护、`51+` UID 永久退役）；通过 `/api/account/avatar` 与 `/api/account/avatar/sync-github`（`AdminInternal`）支持前端裁切上传自定义头像至 R2 `MEDIA_BUCKET` `avatars/`（每日 5 次限额与单活旧对象清理）及实时同步最新 GitHub 头像。
+   - `/auth/login` 与 `/auth/register` → `mori-website` 生成 PKCE `flow` Cookie 并跳转 `auth.komori.cc`（本地开发由 Vite HMR 挂载于 `/auth-center/*`）→ 支持邮箱+密码、Passkey（WebAuthn Conditional UI）、第三方一键登录与 `/complete` 分步引导 → 签发一次性 `grant` → `/auth/complete` 经 `MORI_AUTH.redeem` 写入同源 HttpOnly 会话 Cookie；`/auth/link/:provider` 校验登录态后经一次性 `oauth_link` 意图绑定第三方账号。
+   - `workers/auth/oauth-onboarding.js` 将首次第三方授权暂存于浏览器 Cookie 绑定的 D1 challenge 中。用户可验证已有账号后关联，或在提交用户名时创建账号和分配 UID。第三方邮箱用于预填，须通过本站验证码才能成为已验证的登录邮箱。绑定结果随续跳传给主站或认证中心，复用全站通知。历史账号仅在缺少用户名时进入补齐流程。
+   - 评论区（`Thread.vue` / `workers/github/comments.js`）保持原生 GitHub Discussions 架构不侵入；评论写入与附件上传要求已验证登录邮箱并绑定 GitHub，缺少绑定时暂存草稿并弹窗引导，绑定 GitHub 后自动跳回原锚点。
+   - `/account`（`preferences` / `privacy` / `security` 共 4 分区，共用 `dist/account.html` 私有 `noindex` 壳子）采用原生 DaisyUI 5 组件架构；`/account` 专注公开资料、头像裁剪上传与同步；`/account/security` 集中管理登录邮箱与验证、登录密码（须先验证邮箱）、Passkey 通行密钥、7 平台第三方关联账号（解绑最后一个第三方身份前须验证邮箱，并保留至少一种可用登录方式）、活跃设备、近期登录记录与自助注销（站长 `is_owner` 持久化受保护）。
    - 全站 Cookie 与本地存储偏好收口于 `src/stores/cookie-consent.js`（`mori:cookie-consent`），首次访问展示底部轻量确认条、页脚与 `/account/privacy` 共用 `CookieConsentModal`；匿名统计（`src/stores/analytics.js`）严格实行 Opt-in，未同意或关闭时不写 `ANALYTICS_SESSION_V1` 且不上报写入事件。
    - `/api/novel/*` 经 `mori-website` 校验 `canReadNovel` 后从 R2 `NOVEL_VAULT` 按内容哈希对象分发章节与受保护搜索索引（`pagefind-novel`）。
 3. **站点管理**
-   - `/admin` 与 7 个子路由（`announcements` / `site-config` / `comments` / `users` / `analytics` / `system` / `audit`）共用 `dist/admin.html`，各子页面位于 `src/views/admin/`。用户权限按 `shared/roles.js` 分为四级（`user` / `member` / `admin` / `owner`），站点 Worker 经 `workers/admin/gateway.js` 按路由能力矩阵校验同源写入与会话角色（`site-config` / `system` 仅限站长 `owner`，其 GitHub 数字 ID 由 `MORI_ADMIN_GITHUB_IDS` 锁定），并通过专用 RPC 分发 `/api/admin/*`。
+   - `/admin` 与 7 个子路由（`announcements` / `site-config` / `comments` / `users` / `analytics` / `system` / `audit`）共用 `dist/admin.html`，各子页面位于 `src/views/admin/`。用户权限按 `shared/roles.js` 分为四级（`user` / `member` / `admin` / `owner`），站点 Worker 经 `workers/admin/gateway.js` 按路由能力矩阵校验同源写入与会话角色（`site-config` / `system` 仅限站长 `owner`，其 GitHub 数字 ID 由 `MORI_ADMIN_GITHUB_IDS` 锁定），并通过专用 RPC 分发 `/api/admin/*`。后台要求已验证登录邮箱，仅未配置邮件服务时豁免主站长。
    - `AdminAuth` 读写 `AUTH_DB`，负责用户专属 UID（`1` 预留给主站长、`2–50` 预留给站长手动分配、`51+` 新用户自动递增，老用户保留待站长指定）与站内用户资料字段（`username`/`nickname`/`email`/`bio`/`website`/`location`/`locale`/`avatar_source`/`profile_meta`/`admin_note` 等，内部主键 `users.id` 与 `identities.login` 保持不变）、用户分级管理（新用户默认角色策略 `auth_settings`、按层级约束单条与批量角色/状态/会话操作、右侧抽屉统一承载资料/预留号池/单设备会话管理）与操作审计日志（`admin_audit_logs`，所有后台写操作与页内评论管理自动留痕）。
    - `AdminInternal`（`workers/admin/internal.js`）再校验会话与能力：公告（含批量置顶/下线/删除）和站点配置（含顶部横幅、主页近况、微信展示与工具/桌游模块开关及维护提示）经 `AdminContent`（`workers/admin/content.js`）串行处理版本冲突与最近 20 条快照；评论治理以表格聚合博客与小说讨论（本地模式读 `LOCAL_COMMENTS`，线上走 GitHub App GraphQL）支持批量锁定与单条折叠；系统运维聚合运行版本、KV/D1/R2 绑定健康度、GitHub API 配额与运维清理动作；访问统计支持全目录检索、按小说卷汇总与 CSV 导出。
    - 公开端点从 KV 读取。配置优先使用 `SITE_CONFIG_KV`，未配置独立绑定时使用 `ANNOUNCEMENTS_KV` 内的独立键。管理路由使用单按钮抽屉侧栏与粘性顶栏，表格批量操作统一复用 `useBatchSelection` 与置底粘性 `BatchBar`（`src/components/admin/BatchBar.vue`），挂载后拉取 `/api/site-config` 并应用公开配置（SSG 使用静态默认值）。
@@ -148,7 +150,7 @@ flowchart LR
    - 小说：`Novel.vue` 经 `ReadingGate` 鉴权守卫后进入 `NovelDetail` / `NovelReader`；桌面端走 `Renderer`，移动端支持 CSS 分栏分页模式（`PagedReader`，配合 `usePagedGeometry`、`align-mobile-baselines.js`、`measure-mobile-pages.js` 与 `mobile-reader-events.js` 事件契约）与滚动模式（`ScrollReader`）。
    - 评论：`Thread.vue` 请求 `/api/comments` → `mori-website` 校验 `site-data/discussion-targets.json` 白名单 → `mori-api#CommentsInternal` 代理 GitHub Discussions 读写与附件直传。
 5. **多人实时桌游链路（Avalon / Fogport）**
-   - 客户端 `useGameRoom` 经 `/api/games/rooms` 建房/加入获取短期 `ticket`，建立 WebSocket 连接至对应 `GameRoom` Durable Object。
+   - 客户端 `useGameRoom` 经同源 `/api/games/rooms` 建房、加入、大厅切换身份（`/profile`）与获取短期 `ticket`，建立 WebSocket 连接至对应 `GameRoom` Durable Object；实名与匿名身份由 `shared/games/identity.js` 与 `workers/games/gateway.js` 经 `MORI_AUTH` 服务端权威校验（前台 `roomView` 剥离账号溯源字段，管理后台 `adminRoomView` 保留已登录玩家溯源信息并禁止同账号同房多开）。
    - `GameRoom` 将房间状态持久化到 DO 内置 SQLite，通过 `workers/games/state.js` 与游戏适配器（`avalon/rules.js` 或 `shared/games/fogport/engine.js`）推进状态机，并向每位玩家广播个性化脱敏视角（`roomView`）。
 6. **自动发版链路**
    - 通过 `pnpm menu` 撰写 `changelog/releases/X.Y.Z.md` 草稿并推送 `main` → `.github/workflows/release.yml` 自动定稿版本号、合并 `production` 并打 Tag → Cloudflare Workers Builds 执行 `scripts/build/version.mjs` 增量构建、发布小说版本、灰度校验 `mori-website` 并同步 `CHANGELOG_KV`。

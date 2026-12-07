@@ -1,3 +1,5 @@
+import { OPTIONAL_OAUTH_SECRETS } from "../../shared/auth-providers.js";
+
 const runtime = /^(?:PATH|PATHEXT|SYSTEMROOT|WINDIR|COMSPEC|USERPROFILE|LOCALAPPDATA|APPDATA|HOME|TEMP|TMP|TMPDIR|NODE_PATH|ESBUILD_BINARY_PATH|LD_LIBRARY_PATH|LANG|LC_\w+|CI|TZ|TERM|NO_COLOR|MINIFLARE_WORKERD_PATH)$/i;
 const publicVite = /^VITE_(?:BLOG_RAW|NOVEL_RAW|COMMENT_COUNTS_API|GISCUS_CSS_RAW|RANDOM_HERO_API|ANALYTICS_API|SERVER_ADDRESS|GAMES_API|ANNOUNCEMENTS_API|CHANGELOG_API|GITHUB_PROFILE_API|GITHUB_REPOSITORY_API|SSG)$/;
 
@@ -6,7 +8,14 @@ export const workerSecrets = {
   api: ["GITHUB_APP_PRIVATE_KEY", "GITHUB_TOKEN", "GITHUB_ATTACHMENTS_TOKEN", "PIXABAY_API_KEY"],
 };
 
-const runtimeOnly = new Set([...Object.values(workerSecrets).flat(), "GITHUB_APP_ID", "GITHUB_INSTALLATION_ID"]);
+const runtimeOnly = new Set([
+  ...Object.values(workerSecrets).flat(),
+  ...OPTIONAL_OAUTH_SECRETS,
+  "GITHUB_APP_ID",
+  "GITHUB_INSTALLATION_ID",
+  "PASSWORD_PEPPER",
+  "RESEND_API_KEY",
+]);
 const retiredRelease = /^(?:RELEASE_(?:R2_|CONTROL_R2_)\w+|RELEASE_APPROVAL_KEY)$/;
 
 export function unusedBuildVariables(source = process.env) {

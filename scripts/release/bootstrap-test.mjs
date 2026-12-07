@@ -2,6 +2,7 @@ import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { deployEnvironment } from "../lib/build-environment.mjs";
 import { run } from "../lib/commands.mjs";
+import { AUTH_OUTPUT_DIR, buildAuthCenter } from "../build/auth-center.mjs";
 import { loadLocalAnnouncements } from "./announcement.mjs";
 import { writeStaticChangelog } from "./changelog-content.mjs";
 import { deploymentConfigs } from "./environment.mjs";
@@ -63,13 +64,20 @@ async function syncTestApiKv(apiConfig, root, env) {
 }
 
 const env = deployEnvironment();
+const targets = target === "--auth-only" ? ["auth"] : target === "--api-only" ? ["api"] : ["auth", "api"];
+if (targets.includes("auth")) {
+  await buildAuthCenter(env);
+}
 await mkdir(".tmp", { recursive: true });
 const root = await mkdtemp(resolve(".tmp/test-backends-"));
 try {
   for (const name of ["workers", "shared", "migrations", "wrangler.auth.jsonc", "wrangler.api.jsonc"])
     await cp(name, resolve(root, name), { recursive: true });
+  if (targets.includes("auth")) {
+    await mkdir(resolve(root, ".output"), { recursive: true });
+    await cp(AUTH_OUTPUT_DIR, resolve(root, ".output/auth"), { recursive: true });
+  }
   const configs = await deploymentConfigs(root);
-  const targets = target === "--auth-only" ? ["auth"] : target === "--api-only" ? ["api"] : ["auth", "api"];
   const migrations = { auth: "AUTH_DB", api: "ANALYTICS_DB" };
   if (action === "--apply") {
     for (const name of targets) {

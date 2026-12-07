@@ -41,7 +41,11 @@ const deployments = {
     ["wrangler", "deploy", "--config", "wrangler.api.jsonc", "--keep-vars"],
   ],
   content: [script("build/deploy.mjs", "content")],
-  auth: [["wrangler", "deploy", "--config", "wrangler.auth.jsonc"]],
+  auth: [
+    script("build/auth-center.mjs"),
+    ["wrangler", "d1", "migrations", "apply", "AUTH_DB", "--remote", "--config", "wrangler.auth.jsonc"],
+    ["wrangler", "deploy", "--config", "wrangler.auth.jsonc"],
+  ],
 };
 
 async function sequence(steps, args = []) {
@@ -160,7 +164,7 @@ async function main() {
     );
     tasks.games.push(script("checks/room-dissolution.mjs"));
     tasks["site-perf"].unshift(assets);
-    tasks["auth-dev"] = ["env", "dev", "admin", "github-access", "github-profile"].map(
+    tasks["auth-dev"] = ["env", "dev", "auth", "admin", "github-access", "github-profile"].map(
       (name) => script(`checks/${name}.mjs`),
     );
     tasks.content = [

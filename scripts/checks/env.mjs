@@ -12,7 +12,7 @@ const mediaBucket = api.r2_buckets?.find(({ binding }) => binding === "MEDIA_BUC
 const database = auth.d1_databases?.find(({ binding }) => binding === "AUTH_DB");
 const service = (config, binding, name, entrypoint) =>
   config.services?.some((item) => item.binding === binding && item.service === name && item.entrypoint === entrypoint);
-if (!vault || !mediaBucket || !database?.database_id || site.assets?.binding !== "ASSETS" || raw.assets?.binding !== "ASSETS" ||
+if (!vault || !mediaBucket || !database?.database_id || site.assets?.binding !== "ASSETS" || auth.assets?.binding !== "ASSETS" || raw.assets?.binding !== "ASSETS" ||
     !service(site, "MORI_AUTH", auth.name, "SiteAuth") || !service(site, "COMMENTS", api.name, "CommentsInternal") ||
     !service(site, "PUBLIC_API", api.name, undefined) || !service(api, "MORI_COMMENT_AUTH", auth.name, "CommentAuth") ||
     !api.d1_databases?.find(({ binding }) => binding === "ANALYTICS_DB")?.database_id)

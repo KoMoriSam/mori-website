@@ -23,7 +23,7 @@ export const descriptions = {
     content:
       "检查公开内容部署包（--dry-run）或上传兼容外链的新版本（--upload）",
     api: "发布正式 API 服务（mori-api）",
-    auth: "发布正式认证服务（mori-auth）",
+    auth: "构建认证中心、执行 D1 迁移并发布正式认证服务（mori-auth）",
   },
   check: {
     "auth-dev": "认证与本地联调（全套）",
@@ -50,6 +50,7 @@ export const descriptions = {
     "game-room-client": "游戏房间连接与音效",
     games: "多人房间与服务端对局",
     github: "GitHub 登录与资料读取",
+    auth: "本站一等账号、密码、Passkey、第三方绑定与评论鉴权",
     admin: "站长权限、公告、用户、配置、统计与评论治理",
     "github-access": "GitHub 登录、原生评论与媒体附件",
     "github-profile": "GitHub 公开资料读取",

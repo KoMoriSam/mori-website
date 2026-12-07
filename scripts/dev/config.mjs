@@ -26,8 +26,16 @@ export async function configure(port) {
   const entries = [
     [authConfig, {
       name: "mori-auth-local", main: resolve("workers/dev/auth.js"),
+      compatibility_flags: ["nodejs_compat"],
       d1_databases: [d1("AUTH_DB", "mori-auth-local", 1, "auth")],
-      vars: { MORI_SITE_ORIGIN: origin, MORI_AUTH_ORIGIN: origin, MORI_ENV: "local", MORI_ADMIN_GITHUB_IDS: "local-admin" },
+      r2_buckets: [{ binding: "MEDIA_BUCKET", bucket_name: "mori-media-local" }],
+      vars: {
+        MORI_SITE_ORIGIN: origin,
+        MORI_AUTH_ORIGIN: origin,
+        MORI_ENV: "local",
+        MORI_LOCAL_MOCK_OAUTH: "1",
+        MORI_ADMIN_GITHUB_IDS: "local-admin",
+      },
     }],
     [apiConfig, {
       name: "api-local", main: resolve("workers/dev/api.js"),

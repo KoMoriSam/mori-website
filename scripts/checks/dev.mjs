@@ -126,8 +126,19 @@ assert.equal(adminSession.isAdmin, true);
 const localAccountsInitial = await fetchLocal("/auth/local/accounts");
 assert.equal(localAccountsInitial.status, 200);
 const initialAccountsData = await localAccountsInitial.json();
-assert.deepEqual(initialAccountsData.presets.map((item) => item.fixture), ["admin", "staff", "reader", "restricted"]);
+assert.deepEqual(initialAccountsData.presets.map((item) => item.fixture), ["admin", "staff", "reader", "site", "restricted"]);
 assert.ok(["user", "member"].includes(initialAccountsData.defaultRole));
+// 本站独立账号（未绑定 GitHub）登录与评论未绑定拦截校验
+const siteCookie = await signIn("site");
+const siteSession = await fetchLocal("/api/auth/session", { headers: { Cookie: siteCookie } }).then((response) => response.json());
+assert.equal(siteSession.profile.githubLinked, false);
+assert.equal(siteSession.profile.hasPassword, true);
+const unlinkedAttachment = await fetchLocal(attachmentEndpoint, { headers: { Cookie: siteCookie } });
+assert.equal(unlinkedAttachment.status, 409);
+assert.equal((await unlinkedAttachment.json()).error, "GITHUB_NOT_LINKED");
+const authBootstrap = await fetchLocal("/auth-center/api/bootstrap");
+assert.equal(authBootstrap.status, 200);
+assert.ok(Array.isArray((await authBootstrap.json()).providers));
 const createdRes = await fetchLocal("/auth/local/accounts", {
   method: "POST",
   headers: { Origin: origin, "Content-Type": "application/json" },

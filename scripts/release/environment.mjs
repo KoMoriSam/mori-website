@@ -30,6 +30,7 @@ export function testWorkerVars() {
   const vars = {
     MORI_ENV: "test",
     MORI_SITE_ORIGIN: testOrigin,
+    MORI_AUTH_ORIGIN: authTestOrigin,
     MORI_TEST_DISCUSSION_REPO: process.env.MORI_TEST_DISCUSSION_REPO || "Mori-Miao/mori-test-discussions",
   };
   testDiscussionRepository(vars);
@@ -40,7 +41,7 @@ export async function deploymentConfigs(root) {
   const configs = {};
   for (const name of Object.keys(files)) configs[name] = await configuration(root, name);
   const { auth, api } = configs;
-  const vars = { ...testWorkerVars(), MORI_AUTH_ORIGIN: authTestOrigin };
+  const vars = testWorkerVars();
   const readers = process.env.MORI_TEST_READER_IDS || "58881688";
   if (!/^\d+(?:,\d+)*$/.test(readers)) throw new Error("Configure MORI_TEST_READER_IDS");
   const admins = process.env.MORI_TEST_ADMIN_IDS || readers;
@@ -56,6 +57,7 @@ export async function deploymentConfigs(root) {
   const authId = bind("AUTH_D1_ID", uuid);
   const analyticsId = bind("ANALYTICS_D1_ID", uuid);
   auth.d1_databases = auth.d1_databases.map((entry) => ({ ...entry, database_name: "mori-auth-test", database_id: authId }));
+  auth.r2_buckets = [{ binding: "MEDIA_BUCKET", bucket_name: testMediaBucket }];
   api.d1_databases = api.d1_databases.map(({ remote, ...entry }) =>
     ({ ...entry, database_name: "mori-analytics-test", database_id: analyticsId }));
   api.kv_namespaces = api.kv_namespaces.map(({ remote, ...entry }) =>

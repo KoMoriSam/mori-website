@@ -242,7 +242,7 @@ async function singleCheckOptions() {
     .sort();
   const remaining = new Set([...names, "changelog"]);
   const categories = [
-    ["认证与联调", ["admin", "dev", "github-access", "github-profile", "env"]],
+    ["认证与联调", ["auth", "admin", "dev", "github-access", "github-profile", "env"]],
     [
       "博客与正文",
       [
@@ -398,7 +398,7 @@ const groups = [
   ]),
 
   submenu("运行检查", "按模块一键回归，或展开排查单项", [
-    action("检查：认证与联调", "env + dev + admin + github", "check", "auth-dev"),
+    action("检查：认证与联调", "env + dev + auth + admin + github", "check", "auth-dev"),
     action("检查：博客与正文", "博客翻译/构建 + Markdown + 许可 + RSS", "check", "content"),
     action("检查：多语言与翻译", "文案 + 加载 + 数量 + 运行时", "check", "i18n-all"),
     action("检查：多人游戏", "房间 + 阿瓦隆 + 雾港全部规则", "check", "games-all"),
@@ -415,7 +415,7 @@ const groups = [
       "media",
     ),
     action("发布正式 API", "部署 mori-api（改了接口/评论/游戏后端时用）", "deploy", "api"),
-    action("发布正式认证", "部署 mori-auth（改了登录认证时用）", "deploy", "auth"),
+    action("发布正式认证", "构建 auth.komori.cc + D1 迁移 + 部署 mori-auth", "deploy", "auth"),
     action(
       "同步兼容外链内容",
       "上传 mori-content（仅 raw.komori.cc 需要更新时用）",

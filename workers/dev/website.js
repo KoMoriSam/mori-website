@@ -15,6 +15,10 @@ export default {
       url.pathname = url.pathname.slice("/auth/local".length);
       return env.LOCAL_AUTH.fetch(new Request(url, request));
     }
+    if (/^\/auth-center\/(?:api|oauth|callback|logout|dev)(?:\/|$)/.test(url.pathname)) {
+      url.pathname = url.pathname.slice("/auth-center".length);
+      return env.LOCAL_AUTH.fetch(new Request(url, request));
+    }
     if (url.pathname.startsWith("/api/comments/attachments/local/")) {
       if (!await env.MORI_AUTH.verify(readCookie(request, COOKIE.site))) return json({ error: "LOGIN_REQUIRED" }, 401);
       url.pathname = url.pathname.slice(4);
