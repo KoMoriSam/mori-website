@@ -1,339 +1,281 @@
 <template>
   <div class="space-y-6">
     <section :aria-label="t('account.profile.title')">
-      <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 min-h-9">
         <h2 class="text-lg font-semibold">{{ t("account.profile.title") }}</h2>
-        <button
-          v-if="oauth?.connected"
-          type="button"
-          class="btn btn-sm"
-          :disabled="syncingGithubProfile || savingProfile"
-          @click="importFromGithub"
+        <span
+          class="badge badge-soft badge-sm tabular-nums"
+          :class="
+            profileCompleteness === 100 ? 'badge-success' : 'badge-primary'
+          "
         >
-          <span
-            v-if="syncingGithubProfile"
-            class="loading loading-spinner loading-xs"
-            aria-hidden="true"
-          ></span>
-          <i v-else class="ri-github-line text-base" aria-hidden="true"></i>
-          {{ t("account.profile.importGithub") }}
-        </button>
+          {{
+            t("account.profile.completeness", { percent: profileCompleteness })
+          }}
+        </span>
       </div>
 
-      <div class="mt-4 flex flex-col-reverse gap-8 md:flex-row md:items-start">
-        <form class="min-w-0 flex-1 space-y-4" @submit.prevent="submit">
-          <div class="grid items-start gap-4 sm:grid-cols-2">
-            <fieldset class="fieldset">
-              <legend class="fieldset-legend">
-                {{ t("account.profile.nickname") }}
-              </legend>
-              <input
-                v-model="draft.nickname"
-                type="text"
-                maxlength="40"
-                class="input w-full"
-                :placeholder="user.name || user.login"
-                :disabled="savingProfile"
-              />
-            </fieldset>
-
-            <fieldset class="fieldset">
-              <legend class="fieldset-legend">
-                {{ t("account.profile.username") }}
-              </legend>
-              <label
-                class="input w-full"
-                :class="usernameLocked ? 'input-disabled' : 'validator'"
-              >
-                <span class="label font-mono">@</span>
-                <input
-                  ref="usernameInput"
-                  v-model.trim="draft.username"
-                  type="text"
-                  maxlength="32"
-                  :pattern="USERNAME_INPUT_PATTERN"
-                  :placeholder="user.login"
-                  autocomplete="off"
-                  spellcheck="false"
-                  :disabled="savingProfile || usernameLocked"
-                  @input="syncUsernameValidity"
-                />
-              </label>
-              <p v-if="!usernameLocked" class="validator-hint hidden">
-                {{ usernameHint }}
-              </p>
-              <p v-if="usernameLocked" class="label whitespace-normal">
-                <i class="ri-time-line shrink-0" aria-hidden="true"></i>
-                <span>{{
-                  t("account.profile.usernameCooldownUntil", {
-                    date: formatDateTime(user.usernameNextChangeAt),
-                  })
-                }}</span>
-              </p>
-              <p v-else class="label label-hint whitespace-normal">
-                {{
-                  t("account.profile.usernameCooldownHint", {
-                    days: cooldownDays,
-                  })
-                }}
-              </p>
-            </fieldset>
-          </div>
-
-          <div class="grid items-start gap-4 sm:grid-cols-2">
-            <fieldset class="fieldset">
-              <legend class="fieldset-legend">
-                {{ t("account.profile.email") }}
-              </legend>
-              <input
-                v-model.trim="draft.email"
-                type="email"
-                maxlength="254"
-                placeholder="name@example.com"
-                class="input validator w-full"
-                :disabled="savingProfile"
-              />
-              <p class="validator-hint hidden">
-                {{ t("account.profile.emailHint") }}
-              </p>
-            </fieldset>
-
-            <fieldset class="fieldset">
-              <legend class="fieldset-legend">
-                {{ t("account.profile.location") }}
-              </legend>
-              <input
-                v-model="draft.location"
-                type="text"
-                maxlength="80"
-                :placeholder="t('account.profile.locationPlaceholder')"
-                class="input w-full"
-                :disabled="savingProfile"
-              />
-            </fieldset>
-          </div>
+      <form class="mt-4 space-y-4" @submit.prevent="submit">
+        <div class="grid items-start gap-4 sm:grid-cols-2">
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">
+              {{ t("account.profile.nickname") }}
+            </legend>
+            <input
+              v-model="draft.nickname"
+              type="text"
+              maxlength="40"
+              class="input w-full"
+              :placeholder="user.username || user.name || user.login"
+              :disabled="savingProfile"
+            />
+          </fieldset>
 
           <fieldset class="fieldset">
             <legend class="fieldset-legend">
-              {{ t("account.profile.website") }}
+              {{ t("account.profile.username") }}
             </legend>
-            <label class="input validator w-full">
-              <span class="label font-mono">https://</span>
+            <label
+              class="input w-full"
+              :class="usernameLocked ? 'input-disabled' : 'validator'"
+            >
+              <span class="label">
+                <i class="ri-at-line" aria-hidden="true"></i>
+              </span>
               <input
-                :value="stripHttpsPrefix(draft.website)"
+                ref="usernameInput"
+                v-model.trim="draft.username"
                 type="text"
-                inputmode="url"
-                maxlength="200"
-                :pattern="HTTPS_HOST_PATTERN"
-                placeholder="example.com"
-                :disabled="savingProfile"
-                @input="draft.website = applyHttpsPrefix($event.target.value)"
+                :required="Boolean(user.username)"
+                minlength="3"
+                maxlength="32"
+                :pattern="USERNAME_INPUT_PATTERN"
+                :placeholder="user.login"
+                autocomplete="off"
+                spellcheck="false"
+                :disabled="savingProfile || usernameLocked"
+                @input="syncUsernameValidity"
               />
             </label>
-            <p class="validator-hint hidden">
-              {{ t("account.profile.urlHint") }}
+            <p v-if="!usernameLocked" class="validator-hint hidden">
+              {{ usernameHint }}
+            </p>
+            <p v-if="usernameLocked" class="label whitespace-normal">
+              <i class="ri-time-line shrink-0" aria-hidden="true"></i>
+              <span>{{
+                t("account.profile.usernameCooldownUntil", {
+                  date: formatDateTime(user.usernameNextChangeAt),
+                })
+              }}</span>
+            </p>
+            <p
+              v-else-if="user.role !== 'owner'"
+              class="label label-hint whitespace-normal"
+            >
+              {{
+                t("account.profile.usernameCooldownHint", {
+                  days: cooldownDays,
+                })
+              }}
             </p>
           </fieldset>
+        </div>
 
+        <div class="grid items-start gap-4 sm:grid-cols-2">
           <fieldset class="fieldset">
             <legend class="fieldset-legend">
-              {{ t("account.profile.bio") }}
+              {{ t("account.profile.email") }}
             </legend>
-            <textarea
-              v-model="draft.bio"
-              rows="3"
-              maxlength="300"
-              :placeholder="t('account.profile.bioPlaceholder')"
-              class="textarea w-full"
-              :disabled="savingProfile"
-            ></textarea>
+            <label class="input w-full">
+              <input
+                :value="user.email || t('account.security.emailUnset')"
+                type="text"
+                class="grow font-mono text-base-content/75"
+                readonly
+              />
+              <RouterLink
+                :to="
+                  user.email
+                    ? { name: 'security' }
+                    : { name: 'security', query: { verifyEmail: '1' } }
+                "
+                class="link link-primary link-hover shrink-0 text-xs font-medium"
+              >
+                {{
+                  t(
+                    user.email
+                      ? "account.profile.manageEmailInSecurity"
+                      : "account.security.setEmail",
+                  )
+                }}
+              </RouterLink>
+            </label>
+            <label
+              v-if="user.email"
+              class="label cursor-pointer justify-between gap-3 pt-1"
+            >
+              <span class="text-xs">{{
+                t("account.profile.emailPublic")
+              }}</span>
+              <input
+                v-model="draft.emailPublic"
+                type="checkbox"
+                class="toggle toggle-sm"
+                :disabled="savingProfile"
+              />
+            </label>
           </fieldset>
 
           <fieldset class="fieldset">
             <legend class="fieldset-legend">
-              {{ t("account.profile.socialLinks") }}
+              {{ t("account.profile.location") }}
             </legend>
-            <div class="space-y-2">
-              <div
-                v-for="(_, index) in draft.links"
-                :key="index"
-                class="flex items-start gap-2"
-              >
-                <div class="min-w-0 flex-1">
-                  <label class="input validator w-full">
-                    <span class="label font-mono">https://</span>
-                    <input
-                      :value="stripHttpsPrefix(draft.links[index])"
-                      type="text"
-                      inputmode="url"
-                      maxlength="200"
-                      :pattern="HTTPS_HOST_PATTERN"
-                      placeholder="github.com/..."
-                      :disabled="savingProfile"
-                      @input="
-                        draft.links[index] = applyHttpsPrefix(
-                          $event.target.value,
-                        )
-                      "
-                    />
-                    <i
-                      v-if="draft.links[index]"
-                      :class="resolveSocialLinkIcon(draft.links[index])"
-                      class="shrink-0 text-base opacity-55"
-                      aria-hidden="true"
-                    ></i>
-                  </label>
-                  <p class="validator-hint hidden">
-                    {{ t("account.profile.urlHint") }}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-square btn-sm mt-1 shrink-0"
-                  :disabled="savingProfile"
-                  :aria-label="t('account.profile.removeSocialLink')"
-                  @click="removeLink(index)"
-                >
-                  <i class="ri-close-line text-base" aria-hidden="true"></i>
-                </button>
+            <input
+              v-model="draft.location"
+              type="text"
+              maxlength="80"
+              :placeholder="t('account.profile.locationPlaceholder')"
+              class="input w-full"
+              :disabled="savingProfile"
+            />
+          </fieldset>
+        </div>
+
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">
+            {{ t("account.profile.website") }}
+          </legend>
+          <label class="input validator w-full">
+            <span class="label font-mono">https://</span>
+            <input
+              :value="stripHttpsPrefix(draft.website)"
+              type="text"
+              inputmode="url"
+              maxlength="200"
+              :pattern="HTTPS_HOST_PATTERN"
+              placeholder="example.com"
+              :disabled="savingProfile"
+              @input="draft.website = applyHttpsPrefix($event.target.value)"
+            />
+          </label>
+          <p class="validator-hint hidden">
+            {{ t("account.profile.urlHint") }}
+          </p>
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">
+            {{ t("account.profile.bio") }}
+          </legend>
+          <textarea
+            v-model="draft.bio"
+            rows="3"
+            maxlength="300"
+            :placeholder="t('account.profile.bioPlaceholder')"
+            class="textarea w-full"
+            :disabled="savingProfile"
+          ></textarea>
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">
+            {{ t("account.profile.socialLinks") }}
+          </legend>
+          <div class="space-y-2">
+            <div
+              v-for="(_, index) in draft.links"
+              :key="index"
+              class="flex items-start gap-2"
+            >
+              <div class="min-w-0 flex-1">
+                <label class="input validator w-full">
+                  <span class="label font-mono">https://</span>
+                  <input
+                    :value="stripHttpsPrefix(draft.links[index])"
+                    type="text"
+                    inputmode="url"
+                    maxlength="200"
+                    :pattern="HTTPS_HOST_PATTERN"
+                    placeholder="github.com/..."
+                    :disabled="savingProfile"
+                    @input="
+                      draft.links[index] = applyHttpsPrefix($event.target.value)
+                    "
+                  />
+                  <i
+                    v-if="draft.links[index]"
+                    :class="resolveSocialLinkIcon(draft.links[index])"
+                    class="shrink-0 text-base opacity-55"
+                    aria-hidden="true"
+                  ></i>
+                </label>
+                <p class="validator-hint hidden">
+                  {{ t("account.profile.urlHint") }}
+                </p>
               </div>
               <button
-                v-if="draft.links.length < MAX_SOCIAL_LINKS"
                 type="button"
-                class="btn btn-ghost btn-sm"
+                class="btn btn-ghost btn-square btn-sm mt-1 shrink-0"
                 :disabled="savingProfile"
-                @click="addLink"
+                :aria-label="t('account.profile.removeSocialLink')"
+                @click="removeLink(index)"
               >
-                <i class="ri-add-line text-base" aria-hidden="true"></i>
-                {{ t("account.profile.addSocialLink") }}
+                <i class="ri-close-line text-base" aria-hidden="true"></i>
               </button>
             </div>
-          </fieldset>
-
-          <div class="flex flex-wrap items-center gap-2 pt-2">
             <button
-              type="submit"
-              class="btn btn-primary"
-              :disabled="savingProfile || !dirty"
-            >
-              <span
-                v-if="savingProfile"
-                class="loading loading-spinner loading-sm"
-                aria-hidden="true"
-              ></span>
-              {{ t("account.save") }}
-            </button>
-            <button
+              v-if="draft.links.length < MAX_SOCIAL_LINKS"
               type="button"
-              class="btn btn-ghost"
-              :disabled="savingProfile || !dirty"
-              @click="resetDraft"
+              class="btn btn-ghost btn-sm"
+              :disabled="savingProfile"
+              @click="addLink"
             >
-              {{ t("account.reset") }}
+              <i class="ri-add-line text-base" aria-hidden="true"></i>
+              {{ t("account.profile.addSocialLink") }}
             </button>
-          </div>
-        </form>
-
-        <fieldset class="fieldset shrink-0 md:w-48">
-          <legend class="fieldset-legend">
-            {{ t("account.avatar.title") }}
-          </legend>
-          <input
-            ref="fileInput"
-            type="file"
-            accept="image/webp,image/jpeg,image/png,.webp,.jpg,.jpeg,.png"
-            class="hidden"
-            @change="onFileChange"
-          />
-          <div
-            class="relative w-fit rounded-full transition-shadow"
-            :class="
-              dragActive
-                ? 'ring-2 ring-primary ring-offset-2 ring-offset-base-100'
-                : ''
-            "
-            @dragenter.prevent="dragActive = true"
-            @dragover.prevent="dragActive = true"
-            @dragleave.self="dragActive = false"
-            @drop.prevent="onDrop"
-          >
-            <Avatar
-              :src="user.avatarUrl"
-              :name="user.displayName"
-              size-class="size-36 sm:size-40"
-              text-class="text-5xl"
-            />
-            <ActionMenu
-              :label="t('account.avatar.edit')"
-              :groups="avatarMenuGroups"
-              :disabled="savingAvatar"
-              placement="bottom"
-              align="start"
-              trigger-class="btn btn-sm absolute bottom-1 left-0 shadow-sm"
-              panel-class="min-w-44"
-              @select="onAvatarMenuSelect"
-            >
-              <template #trigger>
-                <span
-                  v-if="savingAvatar"
-                  class="loading loading-spinner loading-xs"
-                  aria-hidden="true"
-                ></span>
-                <i v-else class="ri-pencil-line text-sm" aria-hidden="true"></i>
-                {{ t("account.avatar.edit") }}
-              </template>
-            </ActionMenu>
           </div>
         </fieldset>
-      </div>
+
+        <div class="flex flex-wrap items-center gap-2 pt-2">
+          <button
+            type="submit"
+            class="btn btn-primary"
+            :disabled="savingProfile || !dirty"
+          >
+            <span
+              v-if="savingProfile"
+              class="loading loading-spinner loading-sm"
+              aria-hidden="true"
+            ></span>
+            {{ t("account.save") }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost"
+            :disabled="savingProfile || !dirty"
+            @click="resetDraft"
+          >
+            {{ t("account.reset") }}
+          </button>
+        </div>
+      </form>
     </section>
 
     <div class="divider"></div>
 
-    <section class="space-y-3" :aria-label="t('account.profile.metaTitle')">
-      <h2 class="text-lg font-semibold">
-        {{ t("account.profile.metaTitle") }}
-      </h2>
-      <div
-        class="stats stats-vertical sm:stats-horizontal border border-base-300 bg-base-100 w-full"
-      >
-        <div v-if="showDistinctGithub" class="stat min-w-0">
-          <div class="stat-title">GitHub</div>
-          <div class="stat-value font-mono text-base font-medium wrap-anywhere">
-            @{{ user.login }}
-          </div>
-        </div>
-        <div class="stat min-w-0">
-          <div class="stat-title">{{ t("account.profile.registered") }}</div>
-          <div class="stat-value text-base font-medium tabular-nums">
-            {{ formatDate(user.createdAt) }}
-          </div>
-        </div>
-        <div class="stat min-w-0">
-          <div class="stat-title">{{ t("account.profile.lastLogin") }}</div>
-          <div class="stat-value text-base font-medium tabular-nums">
-            {{ user.lastLoginAt ? formatDate(user.lastLoginAt) : "—" }}
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <AvatarCropModal
-      :visible="cropOpen"
-      :file="pendingFile"
-      :saving="savingAvatar"
-      @close="closeCrop"
-      @reselect="openFilePicker"
-      @save="handleCropSave"
+    <OverviewStats
+      :user="user"
+      :security="security"
+      :security-notice-level="securityNoticeLevel"
+      :passkeys="passkeys"
+      :identities="identities"
     />
   </div>
 </template>
 
 <script setup>
 import { computed, reactive, ref, watch } from "vue";
-import Avatar from "@/components/auth/Avatar.vue";
-import ActionMenu from "@/components/display/menu/ActionMenu.vue";
-import { useToast } from "@/composables/useToast";
+import OverviewStats from "@/components/account/OverviewStats.vue";
 import { useLocale } from "@/i18n";
 import { resolveSocialLinkIcon } from "@/utils/account/social-links";
 import {
@@ -347,47 +289,27 @@ import {
   USERNAME_INPUT_PATTERN,
   normalizeUsername,
 } from "../../../shared/users.js";
-import AvatarCropModal from "@/components/account/AvatarCropModal.vue";
 
-const ALLOWED_FILE_TYPES = new Set(["image/webp", "image/jpeg", "image/png"]);
-const MAX_SOURCE_BYTES = 15 * 1024 * 1024;
-const PROFILE_FIELDS = [
-  "nickname",
-  "username",
-  "email",
-  "location",
-  "website",
-  "bio",
-];
+const PROFILE_FIELDS = ["nickname", "username", "location", "website", "bio"];
 
 const props = defineProps({
   user: { type: Object, required: true },
-  oauth: { type: Object, default: null },
+  security: { type: Object, default: null },
+  securityNoticeLevel: String,
+  passkeys: { type: Array, default: () => [] },
+  identities: { type: Array, default: () => [] },
   limits: { type: Object, default: null },
   savingProfile: Boolean,
-  savingAvatar: Boolean,
-  syncingGithubProfile: Boolean,
-  requestGithubProfile: { type: Function, default: null },
 });
-const emit = defineEmits([
-  "save-profile",
-  "upload-avatar",
-  "reset-avatar",
-  "sync-github-avatar",
-]);
+const emit = defineEmits(["save-profile"]);
 
 const { t, locale } = useLocale();
-const toast = useToast({ soft: true });
 
-const fileInput = ref(null);
 const usernameInput = ref(null);
-const dragActive = ref(false);
-const cropOpen = ref(false);
-const pendingFile = ref(null);
 
 const usernameIssue = computed(() => {
   const value = draft.username.trim();
-  if (!value) return null;
+  if (!value) return props.user.username ? "length" : null;
   const check = normalizeUsername(value, {
     isOwner: props.user.role === "owner",
   });
@@ -410,42 +332,11 @@ function syncUsernameValidity() {
   );
 }
 
-const avatarMenuGroups = computed(() => {
-  const groups = [
-    {
-      items: [
-        {
-          id: "upload",
-          label: t("account.avatar.upload"),
-          icon: "ri-upload-2-line",
-        },
-        {
-          id: "sync-github",
-          label: t("account.avatar.syncGithub"),
-          icon: "ri-github-line",
-        },
-      ],
-    },
-  ];
-  if (props.user.avatarSource === "custom") {
-    groups.push({
-      items: [
-        {
-          id: "remove-custom",
-          label: t("account.avatar.removeCustom"),
-          icon: "ri-delete-bin-line",
-          destructive: true,
-        },
-      ],
-    });
-  }
-  return groups;
-});
-
 const draft = reactive({
   nickname: "",
   username: "",
   email: "",
+  emailPublic: false,
   location: "",
   website: "",
   bio: "",
@@ -456,10 +347,18 @@ const storedLinks = computed(() =>
   (props.user.profileMeta?.links || []).map((item) => item.url),
 );
 
+const storedEmailPublic = computed(
+  () =>
+    props.user.emailPublic === true ||
+    props.user.profileMeta?.emailPublic === true,
+);
+
 function syncDraft(user) {
   draft.nickname = user.nickname || "";
   draft.username = user.username || "";
   draft.email = user.email || "";
+  draft.emailPublic =
+    user.emailPublic === true || user.profileMeta?.emailPublic === true;
   draft.location = user.location || "";
   draft.website = user.website || "";
   draft.bio = user.bio || "";
@@ -473,6 +372,8 @@ watch(
     props.user.nickname,
     props.user.username,
     props.user.email,
+    props.user.emailPublic,
+    props.user.profileMeta?.emailPublic,
     props.user.location,
     props.user.website,
     props.user.bio,
@@ -485,18 +386,32 @@ watch(
 const cooldownDays = computed(
   () => props.limits?.usernameCooldownDays ?? USERNAME_COOLDOWN_DAYS,
 );
-const usernameLocked = computed(() => Boolean(props.user.usernameNextChangeAt));
-const showDistinctGithub = computed(() =>
-  Boolean(
-    props.user.login &&
-    props.user.username &&
-    props.user.username.toLowerCase() !== props.user.login.toLowerCase(),
-  ),
+const usernameLocked = computed(
+  () => props.user.role !== "owner" && Boolean(props.user.usernameNextChangeAt),
 );
 
 const normalizedDraftLinks = computed(() =>
   draft.links.map((item) => item.trim()).filter(Boolean),
 );
+
+const profileCompleteness = computed(() => {
+  const checks = [
+    Boolean(props.user.avatarUrl),
+    Boolean(draft.nickname.trim()),
+    Boolean(draft.username.trim()),
+    Boolean(props.user.email),
+    Boolean(draft.location.trim()),
+    Boolean(draft.website.trim()),
+    Boolean(draft.bio.trim()),
+    normalizedDraftLinks.value.length > 0,
+  ];
+
+  const passed = checks.filter(Boolean).length;
+  const total = checks.length;
+  const percent = Math.round((passed / total) * 100);
+
+  return `${percent}% (${passed}/${total})`;
+});
 
 const linksDirty = computed(() => {
   const next = normalizedDraftLinks.value;
@@ -506,9 +421,14 @@ const linksDirty = computed(() => {
   );
 });
 
+const emailPublicDirty = computed(
+  () => draft.emailPublic !== storedEmailPublic.value,
+);
+
 const dirty = computed(
   () =>
     linksDirty.value ||
+    emailPublicDirty.value ||
     PROFILE_FIELDS.some((key) => {
       if (key === "username" && usernameLocked.value) return false;
       return draft[key].trim() !== (props.user[key] || "").trim();
@@ -529,27 +449,6 @@ function resetDraft() {
   syncDraft(props.user);
 }
 
-async function importFromGithub() {
-  if (!props.requestGithubProfile) return;
-  const result = await props.requestGithubProfile();
-  if (!result?.ok || !result.profile) return;
-  let imported = 0;
-  for (const key of ["nickname", "bio", "website", "location"]) {
-    const incoming = result.profile[key];
-    if (incoming && incoming !== draft[key]) {
-      draft[key] = incoming;
-      imported++;
-    }
-  }
-  toast.success(
-    t(
-      imported > 0
-        ? "account.profile.githubImported"
-        : "account.profile.githubUpToDate",
-    ),
-  );
-}
-
 function submit() {
   if (!dirty.value) return;
   const payload = {};
@@ -559,9 +458,12 @@ function submit() {
       payload[key] = draft[key];
     }
   }
-  if (linksDirty.value) {
+  if (linksDirty.value || emailPublicDirty.value) {
     payload.profileMeta = {
-      links: normalizedDraftLinks.value.map((url) => ({ url })),
+      ...(linksDirty.value && {
+        links: normalizedDraftLinks.value.map((url) => ({ url })),
+      }),
+      ...(emailPublicDirty.value && { emailPublic: draft.emailPublic }),
     };
   }
   if (Object.keys(payload).length) {
@@ -569,64 +471,6 @@ function submit() {
   }
 }
 
-function openFilePicker() {
-  fileInput.value?.click();
-}
-
-function onAvatarMenuSelect(id) {
-  if (id === "upload") openFilePicker();
-  else if (id === "sync-github") emit("sync-github-avatar");
-  else if (id === "remove-custom") emit("reset-avatar");
-}
-
-function acceptFile(file) {
-  if (!file) return;
-  const ext = file.name.split(".").at(-1)?.toLowerCase();
-  const validExt = ["webp", "jpg", "jpeg", "png"].includes(ext);
-  if (
-    (file.type && !ALLOWED_FILE_TYPES.has(file.type)) ||
-    (!file.type && !validExt)
-  ) {
-    toast.error(t("account.errors.mediaUnsupportedType"), { duration: 4000 });
-    return;
-  }
-  if (file.size > MAX_SOURCE_BYTES) {
-    toast.error(t("account.errors.mediaTooLarge"), { duration: 4000 });
-    return;
-  }
-  pendingFile.value = file;
-  cropOpen.value = true;
-}
-
-function onFileChange(event) {
-  const file = event.target.files?.[0];
-  event.target.value = "";
-  acceptFile(file);
-}
-
-function onDrop(event) {
-  dragActive.value = false;
-  if (props.savingAvatar) return;
-  acceptFile(event.dataTransfer?.files?.[0]);
-}
-
-function closeCrop() {
-  cropOpen.value = false;
-  pendingFile.value = null;
-}
-
-function handleCropSave({ blob, name }) {
-  emit("upload-avatar", {
-    blob,
-    name,
-    done: () => closeCrop(),
-  });
-}
-
-const formatDate = (value) =>
-  new Intl.DateTimeFormat(locale.value, { dateStyle: "medium" }).format(
-    new Date(value),
-  );
 const formatDateTime = (value) =>
   new Intl.DateTimeFormat(locale.value, {
     dateStyle: "medium",

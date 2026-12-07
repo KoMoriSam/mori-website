@@ -1,107 +1,46 @@
 <template>
-  <div class="space-y-6">
-    <section class="space-y-3" :aria-label="t('account.security.githubTitle')">
-      <h2 class="text-lg font-semibold">
-        {{ t("account.security.githubTitle") }}
-      </h2>
+  <div class="space-y-8">
+    <EmailVerificationForm
+      ref="emailFormRef"
+      :security="security"
+      :busy="busySecurity"
+      :on-send-verify="onSendEmailVerify"
+      :on-confirm-verify="onConfirmEmailVerify"
+      :on-change-email="onChangeEmail"
+      :on-cancel-change="onCancelEmailChange"
+    />
 
-      <ul class="list rounded-box border border-base-300 bg-base-100">
-        <li class="list-row items-center">
-          <div class="avatar avatar-placeholder shrink-0" aria-hidden="true">
-            <div class="bg-base-200 text-base-content/75 w-10 rounded-field">
-              <i class="ri-github-fill text-xl"></i>
-            </div>
-          </div>
+    <div class="divider"></div>
 
-          <div class="list-col-grow min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-              <span
-                v-if="user.login"
-                class="font-mono text-sm font-semibold wrap-anywhere"
-              >
-                @{{ user.login }}
-              </span>
-              <span
-                class="badge badge-soft badge-sm"
-                :class="oauth?.connected ? 'badge-success' : 'badge-ghost'"
-              >
-                {{
-                  t(
-                    oauth?.connected
-                      ? "auth.sessions.oauthConnected"
-                      : "auth.sessions.oauthDisconnected",
-                  )
-                }}
-              </span>
-            </div>
-            <p class="mt-0.5 text-xs opacity-60">
-              <template v-if="oauth?.connected && oauth.refreshExpires">
-                {{
-                  t("account.security.oauthExpiresAt", {
-                    date: formatDate(oauth.refreshExpires),
-                  })
-                }}
-              </template>
-              <template v-else-if="user.name">{{ user.name }}</template>
-            </p>
-          </div>
+    <PasswordForm
+      ref="passwordFormRef"
+      :user="user"
+      :security="security"
+      :busy="busySecurity"
+      :on-save-password="onSavePassword"
+      @verify-email="openEmailVerification(true)"
+    />
 
-          <button
-            type="button"
-            class="btn btn-ghost btn-sm shrink-0"
-            @click="logout"
-          >
-            <i class="ri-logout-box-r-line text-base" aria-hidden="true"></i>
-            {{ t("auth.logout") }}
-          </button>
+    <div class="divider"></div>
 
-          <div
-            class="list-col-wrap col-start-1 col-span-3 flex flex-wrap items-center gap-2 border-t border-base-300/60 pt-3"
-          >
-            <button
-              v-if="!isDev"
-              type="button"
-              class="btn btn-sm"
-              @click="
-                login({ reauthorize: true, returnTo: '/account/security' })
-              "
-            >
-              <i class="ri-refresh-line text-base" aria-hidden="true"></i>
-              {{ t("account.security.reauthorize") }}
-            </button>
-            <button
-              v-if="!isDev"
-              type="button"
-              class="btn btn-sm"
-              @click="
-                login({ switchAccount: true, returnTo: '/account/security' })
-              "
-            >
-              <i class="ri-user-shared-line text-base" aria-hidden="true"></i>
-              {{ t("auth.switchAccount") }}
-            </button>
-            <a
-              href="https://github.com/settings/applications"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="btn btn-ghost btn-sm"
-            >
-              {{ t("account.security.githubApps") }}
-              <i class="ri-external-link-line text-sm" aria-hidden="true"></i>
-            </a>
-            <button
-              v-if="oauth?.connected"
-              type="button"
-              class="btn btn-ghost btn-sm text-error"
-              :disabled="revokingOauth"
-              @click="confirmRevokeOauthOpen = true"
-            >
-              {{ t("account.security.revokeOauth") }}
-            </button>
-          </div>
-        </li>
-      </ul>
-    </section>
+    <PasskeyList
+      :passkeys="passkeys"
+      :auth-method-count="security.authMethodCount"
+      :busy="busySecurity"
+      :on-register="onRegisterPasskey"
+      :on-rename="onRenamePasskey"
+      :on-delete="onDeletePasskey"
+    />
+
+    <div class="divider"></div>
+
+    <ConnectedAccounts
+      :email-verified="hasVerifiedEmail"
+      :identities="identities"
+      :auth-method-count="security.authMethodCount"
+      :busy="busySecurity"
+      :on-unlink="onUnlinkIdentity"
+    />
 
     <div class="divider"></div>
 
@@ -109,39 +48,52 @@
       class="space-y-3"
       :aria-label="t('account.security.sessionsTitle')"
     >
-      <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 min-h-9">
         <h2 class="text-lg font-semibold">
           {{ t("account.security.sessionsTitle") }}
         </h2>
-        <button
-          v-if="otherSessionsCount > 0"
-          type="button"
-          class="btn btn-error btn-soft btn-sm"
-          :disabled="busy"
-          @click="confirmRevokeOpen = true"
-        >
-          <i class="ri-logout-circle-r-line text-base" aria-hidden="true"></i>
-          {{ t("account.security.revokeOthers") }}
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            v-if="otherSessionsCount > 0"
+            type="button"
+            class="btn btn-error btn-sm"
+            :disabled="busy"
+            @click="confirmRevokeOpen = true"
+          >
+            {{ t("account.security.revokeOthers") }}
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" @click="logout">
+            <i class="ri-logout-box-r-line text-base" aria-hidden="true"></i>
+            {{ t("auth.logout") }}
+          </button>
+        </div>
       </div>
 
       <SessionDeviceList
         :sessions="sessions"
-        :oauth="oauth"
-        :show-oauth="false"
-        bordered
         :busy="busy"
         @revoke="emit('revoke', $event)"
-      />
+      >
+        <template #empty>
+          <p class="py-4 text-sm opacity-65">
+            {{ t("account.security.noSessions") }}
+          </p>
+        </template>
+      </SessionDeviceList>
 
       <details
         v-if="parsedHistory.length"
-        class="collapse collapse-arrow border border-base-300 bg-base-100"
+        class="collapse collapse-arrow rounded-box border border-base-300 bg-base-100"
       >
-        <summary class="collapse-title text-sm font-medium">
-          {{ t("account.security.sessionHistoryTitle") }}
+        <summary
+          class="collapse-title flex items-center gap-2 text-sm font-medium"
+        >
+          <span>{{ t("account.security.sessionHistoryTitle") }}</span>
+          <span class="badge badge-ghost badge-xs tabular-nums">
+            {{ parsedHistory.length }}
+          </span>
         </summary>
-        <div class="collapse-content overflow-x-auto">
+        <div class="collapse-content overflow-x-auto px-0 pb-2">
           <table class="table table-sm">
             <thead>
               <tr>
@@ -151,11 +103,8 @@
               </tr>
             </thead>
             <tbody>
-              <tr
-                v-for="(item, index) in parsedHistory"
-                :key="`${item.createdAt}-${index}`"
-              >
-                <td>
+              <tr v-for="(item, index) in parsedHistory" :key="index">
+                <td class="max-w-60 truncate">
                   <span
                     class="inline-flex items-center gap-2"
                     :title="item.parsed.raw || undefined"
@@ -195,25 +144,25 @@
         class="space-y-3"
         :aria-label="t('account.security.dangerZoneTitle')"
       >
-        <h2 class="text-lg font-semibold text-error">
+        <h2 class="text-lg font-semibold text-error min-h-9">
           {{ t("account.security.dangerZoneTitle") }}
         </h2>
 
-        <ul class="list rounded-box border border-error/40 bg-base-100">
+        <ul class="list rounded-box border border-error/40 bg-error/5">
           <li
             class="list-row items-center max-sm:flex max-sm:flex-col max-sm:items-start"
           >
             <div class="list-col-grow min-w-0">
-              <div class="text-sm font-semibold">
+              <div class="text-sm text-error font-semibold">
                 {{ t("account.security.deleteAccount") }}
               </div>
-              <div class="mt-0.5 text-xs opacity-70">
+              <div class="mt-0.5 text-xs text-error opacity-70">
                 {{ t("account.security.deleteAccountDesc") }}
               </div>
             </div>
             <button
               type="button"
-              class="btn btn-error btn-soft btn-sm shrink-0"
+              class="btn btn-error btn-sm shrink-0"
               :disabled="deleting"
               @click="openDeleteModal"
             >
@@ -236,17 +185,6 @@
       :cancel-text="t('common.modal.cancel')"
       :on-submit="confirmRevokeOthers"
       @close="confirmRevokeOpen = false"
-    />
-
-    <Modal
-      :visible="confirmRevokeOauthOpen"
-      :title="t('account.security.revokeOauth')"
-      :description="t('account.security.revokeOauthConfirm')"
-      button-mode="confirm"
-      :button-text="t('account.security.revokeOauth')"
-      :cancel-text="t('common.modal.cancel')"
-      :on-submit="confirmRevokeOauth"
-      @close="confirmRevokeOauthOpen = false"
     />
 
     <Modal
@@ -280,7 +218,7 @@
               }}
             </legend>
             <label class="input validator w-full">
-              <span class="label font-mono">@</span>
+              <span v-if="hasAtHandle" class="label font-mono">@</span>
               <input
                 ref="confirmInputEl"
                 v-model.trim="confirmInput"
@@ -329,7 +267,12 @@
 </template>
 
 <script setup>
-import { computed, ref, useId } from "vue";
+import { computed, ref, useId, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import ConnectedAccounts from "@/components/account/ConnectedAccounts.vue";
+import EmailVerificationForm from "@/components/account/EmailVerificationForm.vue";
+import PasskeyList from "@/components/account/PasskeyList.vue";
+import PasswordForm from "@/components/account/PasswordForm.vue";
 import SessionDeviceList from "@/components/auth/SessionDeviceList.vue";
 import Modal from "@/components/interaction/overlay/Modal.vue";
 import { useMoriAuth } from "@/composables/auth/useMoriAuth";
@@ -338,30 +281,66 @@ import { parseSessionDevice } from "@/utils/auth/session-device";
 
 const props = defineProps({
   user: { type: Object, required: true },
+  security: { type: Object, required: true },
+  passkeys: { type: Array, default: () => [] },
+  identities: { type: Array, default: () => [] },
   sessions: { type: Array, default: () => [] },
   sessionHistory: { type: Array, default: () => [] },
-  oauth: { type: Object, default: null },
   busy: Boolean,
-  revokingOauth: Boolean,
+  busySecurity: Boolean,
   deleting: Boolean,
+  onSavePassword: { type: Function, required: true },
+  onChangeEmail: { type: Function, required: true },
+  onCancelEmailChange: { type: Function, required: true },
+  onSendEmailVerify: { type: Function, required: true },
+  onConfirmEmailVerify: { type: Function, required: true },
+  onRegisterPasskey: { type: Function, required: true },
+  onRenamePasskey: { type: Function, required: true },
+  onDeletePasskey: { type: Function, required: true },
+  onUnlinkIdentity: { type: Function, required: true },
 });
-const emit = defineEmits([
-  "revoke",
-  "revoke-others",
-  "revoke-oauth",
-  "delete-account",
-]);
+const emit = defineEmits(["revoke", "revoke-others", "delete-account"]);
 
-const isDev = import.meta.env.DEV;
 const { t, locale } = useLocale();
-const { login, logout } = useMoriAuth();
+const { logout } = useMoriAuth();
+const route = useRoute();
+const router = useRouter();
 
+const emailFormRef = ref(null);
+const passwordFormRef = ref(null);
 const deleteFormId = `account-delete-${useId()}`;
 const confirmRevokeOpen = ref(false);
-const confirmRevokeOauthOpen = ref(false);
 const deleteModalOpen = ref(false);
 const confirmInput = ref("");
 const confirmInputEl = ref(null);
+
+const hasVerifiedEmail = computed(() =>
+  Boolean(props.security.email && props.security.emailVerifiedAt),
+);
+
+function openEmailVerification(forPassword = false) {
+  if (!forPassword && props.security.pendingEmail) {
+    void emailFormRef.value?.openPendingCode();
+  } else {
+    emailFormRef.value?.openChangeModal(forPassword ? "password" : "verify");
+  }
+}
+
+watch([() => route.query.verifyEmail, emailFormRef], async ([requested, form]) => {
+  if (requested !== "1" || !form) return;
+  const query = { ...route.query };
+  delete query.verifyEmail;
+  await router.replace({ query, hash: route.hash });
+  if ((!hasVerifiedEmail.value || props.security.pendingEmail) && emailFormRef.value === form) {
+    openEmailVerification();
+  }
+}, { flush: "post" });
+
+function openPasswordForm() {
+  passwordFormRef.value?.openModal();
+}
+
+defineExpose({ openEmailVerification, openPasswordForm });
 
 const isOwner = computed(() => props.user.role === "owner");
 const otherSessionsCount = computed(
@@ -373,8 +352,15 @@ const parsedHistory = computed(() =>
     parsed: parseSessionDevice(item.device),
   })),
 );
+const hasAtHandle = computed(() =>
+  Boolean(props.user.username || props.user.login),
+);
 const expectedHandle = computed(
-  () => props.user.username || props.user.login || "",
+  () =>
+    props.user.username ||
+    props.user.login ||
+    props.user.email ||
+    (props.user.uid != null ? String(props.user.uid) : ""),
 );
 const confirmMatches = computed(() => {
   const target = expectedHandle.value.trim().toLowerCase();
@@ -398,10 +384,6 @@ function syncConfirmValidity() {
   );
 }
 
-const formatDate = (value) =>
-  new Intl.DateTimeFormat(locale.value, { dateStyle: "medium" }).format(
-    new Date(value),
-  );
 const formatDateTime = (value) =>
   new Intl.DateTimeFormat(locale.value, {
     dateStyle: "medium",
@@ -421,10 +403,6 @@ function historyStatusLabel(item) {
 
 function confirmRevokeOthers() {
   emit("revoke-others");
-}
-
-function confirmRevokeOauth() {
-  emit("revoke-oauth");
 }
 
 function openDeleteModal() {

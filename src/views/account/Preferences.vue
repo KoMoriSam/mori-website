@@ -4,7 +4,7 @@
       class="space-y-3"
       :aria-label="t('account.preferences.appearanceAndLanguage')"
     >
-      <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 min-h-9">
         <h2 class="text-lg font-semibold">
           {{ t("account.preferences.appearanceAndLanguage") }}
         </h2>
@@ -44,7 +44,7 @@
           class="card card-border card-xs bg-base-100 w-full cursor-pointer items-stretch text-left transition-colors"
           :class="
             isSelectedTheme(item.value)
-              ? 'border-primary bg-primary/5'
+              ? 'outline-primary outline-2 outline-offset-2 border-primary/50 bg-primary/10'
               : 'border-base-300'
           "
           :aria-pressed="isSelectedTheme(item.value)"
@@ -104,7 +104,7 @@
           </div>
           <select
             :value="locale"
-            class="select w-full shrink-0 sm:w-48"
+            class="select select-sm w-full shrink-0 sm:w-32"
             :disabled="switchingLocale"
             :aria-label="t('common.language')"
             @change="onSelectLocale($event.target.value)"
@@ -123,7 +123,7 @@
       class="space-y-3"
       :aria-label="t('account.preferences.readingAndComments')"
     >
-      <h2 class="text-lg font-semibold">
+      <h2 class="text-lg font-semibold min-h-9 leading-9">
         {{ t("account.preferences.readingAndComments") }}
       </h2>
 
@@ -141,7 +141,7 @@
           </div>
           <button
             type="button"
-            class="btn btn-sm shrink-0"
+            class="btn btn-sm btn-ghost shrink-0"
             @click="formatModalOpen = true"
           >
             <i class="ri-font-size-2" aria-hidden="true"></i>
@@ -169,7 +169,7 @@
       class="space-y-3"
       :aria-label="t('account.preferences.gamesTitle')"
     >
-      <h2 class="text-lg font-semibold">
+      <h2 class="text-lg font-semibold min-h-9 leading-9">
         {{ t("account.preferences.gamesTitle") }}
       </h2>
 
@@ -186,58 +186,20 @@
           />
         </li>
 
-        <li
-          class="list-row items-center max-sm:flex max-sm:flex-col max-sm:items-start"
-        >
+        <li class="list-row items-center">
           <div class="list-col-grow min-w-0 text-sm font-medium">
-            {{ t("account.preferences.gameIdentity") }}
-          </div>
-          <div
-            role="tablist"
-            class="tabs tabs-box tabs-xs shrink-0"
-            :aria-label="t('account.preferences.gameIdentity')"
-          >
-            <button
-              type="button"
-              role="tab"
-              class="tab"
-              :class="{
-                'tab-active': preferenceSync.gameProfileSource === 'github',
-              }"
-              :aria-selected="preferenceSync.gameProfileSource === 'github'"
-              @click="preferenceSync.gameProfileSource = 'github'"
-            >
-              {{ t("account.preferences.gameIdentityAccount") }}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              class="tab"
-              :class="{
-                'tab-active': preferenceSync.gameProfileSource === 'guest',
-              }"
-              :aria-selected="preferenceSync.gameProfileSource === 'guest'"
-              @click="preferenceSync.gameProfileSource = 'guest'"
-            >
-              {{ t("account.preferences.gameIdentityCustom") }}
-            </button>
-          </div>
-        </li>
-
-        <li
-          v-if="preferenceSync.gameProfileSource === 'guest'"
-          class="list-row items-center max-sm:flex max-sm:flex-col max-sm:items-stretch"
-        >
-          <div class="list-col-grow min-w-0 text-sm font-medium">
-            {{ t("account.preferences.gameNickname") }}
+            {{ t("account.preferences.gameAnonymous") }}
           </div>
           <input
-            v-model.trim="preferenceSync.gameNickname"
-            type="text"
-            :maxlength="MAX_NICKNAME_LENGTH"
-            class="input w-full shrink-0 sm:w-52"
-            :placeholder="t('auth.guest')"
-            :aria-label="t('account.preferences.gameNickname')"
+            type="checkbox"
+            class="toggle toggle-primary shrink-0"
+            :checked="preferenceSync.gameProfileSource === 'anonymous'"
+            :aria-label="t('account.preferences.gameAnonymous')"
+            @change="
+              preferenceSync.gameProfileSource = $event.target.checked
+                ? 'anonymous'
+                : 'account'
+            "
           />
         </li>
       </ul>
@@ -266,7 +228,6 @@ import { LOCALES, useLocale } from "@/i18n";
 import { usePreferenceSyncStore } from "@/stores/preference-sync";
 import { useReaderStore } from "@/stores/reader";
 import { useThemeStore } from "@/stores/theme";
-import { MAX_NICKNAME_LENGTH } from "@/utils/games/validation";
 
 const { t, text: localizeText, locale, switchLocale } = useLocale();
 const themes = useThemeStore();

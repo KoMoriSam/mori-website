@@ -1,3 +1,4 @@
+import { startRegistration } from "@simplewebauthn/browser";
 import { onBeforeUnmount, ref, shallowRef } from "vue";
 import { useMoriAuth } from "@/composables/auth/useMoriAuth";
 import { useToast } from "@/composables/useToast";
@@ -8,6 +9,8 @@ const ERROR_KEYS = {
   USERNAME_TAKEN: "usernameTaken",
   INVALID_USERNAME: "invalidUsername",
   EMAIL_TAKEN: "emailTaken",
+  INVALID_EMAIL: "invalidEmail",
+  EMAIL_REQUIRED: "emailRequired",
   INVALID_PROFILE: "invalidProfile",
   SELF_ACTION_FORBIDDEN: "selfAction",
   MEDIA_UNAVAILABLE: "mediaUnavailable",
@@ -15,10 +18,26 @@ const ERROR_KEYS = {
   MEDIA_UNSUPPORTED_TYPE: "mediaUnsupportedType",
   MEDIA_INVALID_FILE: "mediaInvalidFile",
   MEDIA_RATE_LIMITED: "mediaRateLimited",
-  GITHUB_REAUTHORIZE: "githubReauthorize",
-  GITHUB_UNAVAILABLE: "githubUnavailable",
   OWNER_CANNOT_DELETE: "ownerCannotDelete",
   CONFIRMATION_MISMATCH: "confirmationMismatch",
+  INVALID_CURRENT_PASSWORD: "invalidCurrentPassword",
+  INVALID_PASSWORD: "invalidPassword",
+  OTP_INVALID: "otpInvalid",
+  OTP_EXPIRED: "otpExpired",
+  OTP_COOLDOWN: "otpCooldown",
+  EMAIL_DELIVERY_UNAVAILABLE: "emailDeliveryUnavailable",
+  EMAIL_QUOTA_EXCEEDED: "emailQuotaExceeded",
+  EMAIL_SEND_FAILED: "emailSendFailed",
+  EMAIL_VERIFICATION_REQUIRED: "emailVerificationRequired",
+  EMAIL_CHANGE_REQUIRES_SECURITY: "emailChangeRequiresSecurity",
+  UNLINK_LAST_IDENTITY_REQUIRES_EMAIL: "unlinkRequiresVerifiedEmail",
+  LAST_AUTH_METHOD: "lastAuthMethod",
+  PASSKEY_CHALLENGE_EXPIRED: "passkeyExpired",
+  PASSKEY_VERIFICATION_FAILED: "passkeyFailed",
+  PASSKEY_ALREADY_REGISTERED: "passkeyAlreadyRegistered",
+  PASSKEY_LIMIT_REACHED: "passkeyLimitReached",
+  INVALID_PASSKEY_NAME: "invalidPasskeyName",
+  AUTH_RATE_LIMITED: "rateLimited",
 };
 
 export function useAccount() {
@@ -30,8 +49,8 @@ export function useAccount() {
   const loading = ref(false);
   const savingProfile = ref(false);
   const savingAvatar = ref(false);
-  const syncingGithubProfile = ref(false);
   const busySession = ref(false);
+  const busySecurity = ref(false);
   const revokingOauth = ref(false);
   const exporting = ref(false);
   const deleting = ref(false);
@@ -59,6 +78,13 @@ export function useAccount() {
       return t("account.errors.avatarDailyLimit", {
         limit: failure.payload?.limit ?? 5,
       });
+    }
+    if (code === "INVALID_PASSWORD") {
+      if (failure.payload?.reason === "too_weak") return t("common.password.hintTooWeak");
+      if (failure.payload?.reason === "needs_variety") return t("common.password.hintNeedsVariety");
+    }
+    if (code === "EMAIL_QUOTA_EXCEEDED") {
+      void load();
     }
     return t("account.errors." + (ERROR_KEYS[code] ?? "failed"));
   }
@@ -116,6 +142,229 @@ export function useAccount() {
       };
     } finally {
       savingProfile.value = false;
+    }
+  }
+
+  async function savePassword(payload) {
+    if (busySecurity.value) return { ok: false };
+    busySecurity.value = true;
+    try {
+      await fetchJson("/api/account/password", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      await load();
+      void auth.retry();
+      toast.success(t("account.security.passwordSaved"));
+      return { ok: true };
+    } catch (failure) {
+      const code = failure?.payload?.error;
+      if (code === "EMAIL_REQUIRED" || code === "EMAIL_VERIFICATION_REQUIRED") {
+        await load();
+        return { ok: false, needsVerifiedEmail: true };
+      }
+      const message = resolveError(failure);
+      toast.error(message, { duration: 4000 });
+      return { ok: false, error: message };
+    } finally {
+      busySecurity.value = false;
+    }
+  }
+
+  async function changeEmail(payload) {
+    if (busySecurity.value) return { ok: false };
+    busySecurity.value = true;
+    try {
+      const data = await fetchJson("/api/account/email/change", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...payload, locale: locale.value }),
+      });
+      await load();
+      void auth.retry();
+      if (data?.verificationSent) {
+        toast.success(t("account.security.emailChangeCodeSent"));
+      } else {
+        toast.success(t("account.saved"));
+      }
+      return {
+        ok: true,
+        verificationSent: Boolean(data?.verificationSent),
+        pendingEmail: data?.pendingEmail || null,
+      };
+    } catch (failure) {
+      const message = resolveError(failure);
+      toast.error(message, { duration: 4000 });
+      return { ok: false, error: message, retryAfter: failure?.payload?.retryAfter };
+    } finally {
+      busySecurity.value = false;
+    }
+  }
+
+  async function cancelPendingEmail() {
+    if (busySecurity.value) return { ok: false };
+    busySecurity.value = true;
+    try {
+      await fetchJson("/api/account/email/change", {
+        method: "DELETE",
+        cache: "no-store",
+      });
+      await load();
+      toast.info(t("account.security.emailChangeCancelled"));
+      return { ok: true };
+    } catch (failure) {
+      const message = resolveError(failure);
+      toast.error(message, { duration: 4000 });
+      return { ok: false, error: message };
+    } finally {
+      busySecurity.value = false;
+    }
+  }
+
+  async function sendEmailVerification(target = "current") {
+    if (busySecurity.value) return { ok: false };
+    busySecurity.value = true;
+    try {
+      await fetchJson("/api/account/email/verify/send", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ locale: locale.value, target }),
+      });
+      toast.success(t("account.security.otpSent"));
+      return { ok: true };
+    } catch (failure) {
+      const message = resolveError(failure);
+      toast.error(message, { duration: 4000 });
+      return { ok: false, retryAfter: failure?.payload?.retryAfter };
+    } finally {
+      busySecurity.value = false;
+    }
+  }
+
+  async function confirmEmailVerification(code, target = "pending") {
+    if (busySecurity.value) return { ok: false };
+    busySecurity.value = true;
+    try {
+      const data = await fetchJson("/api/account/email/verify/confirm", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, target }),
+      });
+      await load();
+      void auth.retry();
+      toast.success(
+        t(data?.changed ? "account.security.emailChanged" : "account.security.emailVerifySuccess"),
+      );
+      return { ok: true };
+    } catch (failure) {
+      const message = resolveError(failure);
+      toast.error(message, { duration: 4000 });
+      return { ok: false, error: message };
+    } finally {
+      busySecurity.value = false;
+    }
+  }
+
+  async function registerPasskey() {
+    if (busySecurity.value) return { ok: false };
+    busySecurity.value = true;
+    try {
+      const { challengeId, options } = await fetchJson("/api/account/passkeys/register/options", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const attestation = await startRegistration({ optionsJSON: options });
+      await fetchJson("/api/account/passkeys/register/verify", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ challengeId, response: attestation }),
+      });
+      await load();
+      void auth.retry();
+      toast.success(t("account.security.passkeyAdded"));
+      return { ok: true };
+    } catch (failure) {
+      if (failure?.name === "NotAllowedError" || failure?.name === "AbortError") {
+        toast.info(t("account.security.passkeyCancelled"));
+        return { ok: false };
+      }
+      const message = resolveError(failure);
+      toast.error(message, { duration: 4500 });
+      return { ok: false, error: message };
+    } finally {
+      busySecurity.value = false;
+    }
+  }
+
+  async function renamePasskey(id, name) {
+    if (busySecurity.value) return { ok: false };
+    busySecurity.value = true;
+    try {
+      await fetchJson(`/api/account/passkeys/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      await load();
+      toast.success(t("account.saved"));
+      return { ok: true };
+    } catch (failure) {
+      const message = resolveError(failure);
+      toast.error(message, { duration: 4000 });
+      return { ok: false, error: message };
+    } finally {
+      busySecurity.value = false;
+    }
+  }
+
+  async function deletePasskey(id) {
+    if (busySecurity.value) return { ok: false };
+    busySecurity.value = true;
+    try {
+      await fetchJson(`/api/account/passkeys/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        cache: "no-store",
+      });
+      await load();
+      void auth.retry();
+      toast.success(t("account.security.passkeyDeleted"));
+      return { ok: true };
+    } catch (failure) {
+      const message = resolveError(failure);
+      toast.error(message, { duration: 4000 });
+      return { ok: false, error: message };
+    } finally {
+      busySecurity.value = false;
+    }
+  }
+
+  async function unlinkIdentity(provider) {
+    if (busySecurity.value) return { ok: false };
+    busySecurity.value = true;
+    try {
+      await fetchJson(`/api/account/identities/${encodeURIComponent(provider)}`, {
+        method: "DELETE",
+        cache: "no-store",
+      });
+      await load();
+      void auth.retry();
+      toast.success(t("account.security.providerUnlinked"));
+      return { ok: true };
+    } catch (failure) {
+      const message = resolveError(failure);
+      toast.error(message, { duration: 4000 });
+      return { ok: false, error: message };
+    } finally {
+      busySecurity.value = false;
     }
   }
 
@@ -186,59 +435,6 @@ export function useAccount() {
     }
   }
 
-  async function syncGithubAvatar() {
-    if (savingAvatar.value) return { ok: false };
-    savingAvatar.value = true;
-    try {
-      const data = await fetchJson("/api/account/avatar/sync-github", {
-        method: "POST",
-        cache: "no-store",
-        timeout: 15_000,
-      });
-      if (account.value?.user) {
-        account.value = {
-          ...account.value,
-          user: {
-            ...account.value.user,
-            avatarUrl: data?.avatarUrl ?? account.value.user.avatarUrl,
-            avatarSource: "oauth",
-            hasOauthAvatar: Boolean(data?.avatarUrl),
-            ...(data?.login ? { login: data.login } : {}),
-            ...(data?.name ? { name: data.name } : {}),
-          },
-        };
-      }
-      void auth.retry();
-      toast.success(t("account.avatar.synced"));
-      return { ok: true };
-    } catch (failure) {
-      const message = resolveError(failure);
-      toast.error(message, { duration: 4500 });
-      return { ok: false, error: message, code: failure?.payload?.error || "" };
-    } finally {
-      savingAvatar.value = false;
-    }
-  }
-
-  async function syncGithubProfile() {
-    if (syncingGithubProfile.value) return { ok: false };
-    syncingGithubProfile.value = true;
-    try {
-      const data = await fetchJson("/api/account/profile/sync-github", {
-        method: "POST",
-        cache: "no-store",
-        timeout: 15_000,
-      });
-      return { ok: true, profile: data?.profile || {} };
-    } catch (failure) {
-      const message = resolveError(failure);
-      toast.error(message, { duration: 4500 });
-      return { ok: false, error: message };
-    } finally {
-      syncingGithubProfile.value = false;
-    }
-  }
-
   async function revokeGithubOauth() {
     if (revokingOauth.value) return { ok: false };
     revokingOauth.value = true;
@@ -247,12 +443,7 @@ export function useAccount() {
         method: "DELETE",
         cache: "no-store",
       });
-      if (account.value) {
-        account.value = {
-          ...account.value,
-          oauth: { connected: false },
-        };
-      }
+      await load();
       toast.success(t("account.security.oauthRevoked"));
       return { ok: true };
     } catch (failure) {
@@ -384,18 +575,25 @@ export function useAccount() {
     loading,
     savingProfile,
     savingAvatar,
-    syncingGithubProfile,
     busySession,
+    busySecurity,
     revokingOauth,
     exporting,
     deleting,
     error,
     load,
     saveProfile,
+    savePassword,
+    changeEmail,
+    cancelPendingEmail,
+    sendEmailVerification,
+    confirmEmailVerification,
+    registerPasskey,
+    renamePasskey,
+    deletePasskey,
+    unlinkIdentity,
     uploadAvatar,
     resetAvatar,
-    syncGithubAvatar,
-    syncGithubProfile,
     revokeGithubOauth,
     revokeSession,
     revokeOtherSessions,

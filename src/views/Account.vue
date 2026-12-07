@@ -1,120 +1,142 @@
 <template>
-  <ContentPage :title="t('account.title')" :show-footer="true">
-    <section
-      v-if="!auth.state.authenticated"
-      class="card card-border card-md mx-auto my-8 max-w-md bg-base-100"
-    >
-      <div class="card-body gap-3">
-        <p
-          v-if="auth.state.checking"
-          role="status"
-          class="flex items-center gap-2 text-sm"
-        >
-          <span
-            class="loading loading-spinner loading-sm"
-            aria-hidden="true"
-          ></span>
-          <span>{{ t("auth.checking") }}</span>
-        </p>
-        <template v-else-if="auth.state.status === 'error'">
-          <p role="alert" class="text-sm text-error">
-            {{ t("account.errors.failed") }}
-          </p>
-          <div class="card-actions">
-            <button type="button" class="btn" @click="auth.retry">
-              {{ t("auth.retry") }}
-            </button>
-          </div>
-        </template>
-        <template v-else>
-          <p class="text-sm opacity-75">
-            {{ t("account.loginRequired") }}
-          </p>
-          <div class="card-actions">
-            <LoginButton />
-          </div>
-          <template v-if="isDev">
-            <div class="divider my-1"></div>
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-semibold opacity-70">
-                {{ t("auth.devSwitcher.title") }}
-              </span>
-              <span class="badge badge-soft badge-warning badge-sm">DEV</span>
-            </div>
-            <DevAccountSwitcher />
-          </template>
-        </template>
-      </div>
-    </section>
-
-    <div v-else class="space-y-6">
+  <ContentPage
+    :title="t('account.title')"
+    :show-footer="true"
+    hide-mobile-footer
+  >
+    <template #actions>
       <header
         v-if="headerUser"
         class="flex flex-wrap items-center justify-between gap-4"
       >
-        <div class="flex min-w-0 items-center gap-3.5">
-          <Avatar
+        <div class="flex min-w-0 items-center gap-3.5 md:flex-row-reverse">
+          <EditableAvatar
             :src="headerUser.avatarUrl"
             :name="headerUser.displayName"
-            size-class="size-12"
+            size-class="size-14 md:size-18"
             text-class="text-xl"
+            :saving="savingAvatar"
+            :disabled="loading && !account"
+            @upload="handleUploadAvatar"
+            @remove="resetAvatar"
+            @invalid-file="handleAvatarInvalidFile"
           />
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-              <h2 class="truncate font-serif text-xl font-bold">
+          <div class="min-w-0 text-start md:text-end">
+            <div
+              class="flex gap-1 items-center justify-start md:flex-row-reverse"
+            >
+              <h2 class="truncate font-serif text-lg md:text-xl font-black">
                 {{ headerUser.displayName }}
               </h2>
-              <button
+              <Tooltip
+                adaptive
                 v-if="headerUser.uid != null"
-                type="button"
-                class="badge badge-soft badge-sm cursor-pointer gap-1 font-mono tabular-nums"
-                :title="t('account.copyUid')"
-                :aria-label="t('account.copyUid')"
-                @click="copyUid"
+                :text="t('account.copyUid')"
+                placement="bottom"
               >
-                {{ formatUid(headerUser.uid) }}
-                <i
-                  class="ri-file-copy-line text-xs opacity-65"
-                  aria-hidden="true"
-                ></i>
-              </button>
+                <button
+                  type="button"
+                  class="badge badge-xs md:badge-sm cursor-pointer hover:badge-soft font-mono"
+                  :title="t('account.copyUid')"
+                  :aria-label="t('account.copyUid')"
+                  @click="copyUid"
+                >
+                  {{ formatUid(headerUser.uid) }}
+                </button>
+              </Tooltip>
             </div>
-            <p class="mt-0.5 truncate font-mono text-sm opacity-60">
-              @{{ headerUser.username || headerUser.login }}
+            <p
+              v-if="headerUser.username || headerUser.login || headerUser.email"
+              class="mt-0.5 truncate text-sm md:text-base opacity-60 font-mono"
+            >
+              {{
+                headerUser.username || headerUser.login
+                  ? `@${headerUser.username || headerUser.login}`
+                  : headerUser.email
+              }}
+            </p>
+            <p
+              v-if="headerUser.email"
+              class="max-md:hidden mt-0.5 truncate text-xs opacity-60"
+            >
+              {{ headerUser.email }}
             </p>
           </div>
         </div>
-
-        <RouterLink v-if="auth.state.isAdmin" to="/admin" class="btn btn-sm">
-          <i class="ri-settings-3-line text-base" aria-hidden="true"></i>
-          {{ t("auth.adminPanel") }}
-        </RouterLink>
       </header>
-
-      <div class="divider"></div>
-
-      <nav
-        role="tablist"
-        class="tabs tabs-border overflow-x-auto lg:hidden"
-        :aria-label="t('account.navigation')"
+    </template>
+    <template #meta>
+      <span
+        v-if="account?.user?.createdAt"
+        class="inline-flex items-center gap-1.5"
       >
-        <RouterLink
-          v-for="item in navItems"
-          :key="item.name"
-          role="tab"
-          class="tab shrink-0 gap-1.5"
-          :to="{ name: item.name }"
-          :active-class="''"
-          exact-active-class="tab-active"
-        >
-          <i :class="item.icon" aria-hidden="true"></i>
-          {{ t(item.labelKey) }}
-        </RouterLink>
-      </nav>
+        <i class="ri-calendar-line" aria-hidden="true"></i>
+        {{ t("account.profile.registered") }}
+        <time :datetime="new Date(account.user.createdAt).toISOString()">
+          {{ formatDate(account.user.createdAt, { dateStyle: "medium" }) }}
+        </time>
+      </span>
+      <span
+        v-if="account?.user?.lastLoginAt"
+        class="inline-flex items-center gap-1.5"
+      >
+        <i class="ri-login-circle-line" aria-hidden="true"></i>
+        {{ t("account.profile.lastLogin") }}
+        <time :datetime="new Date(account.user.lastLoginAt).toISOString()">
+          {{ formatDate(account.user.lastLoginAt, { dateStyle: "medium" }) }}
+        </time>
+      </span>
+      <RouterLink
+        v-if="account?.sessions"
+        :to="{ name: 'security' }"
+        class="inline-flex items-center gap-1.5 transition-colors hover:text-base-content"
+      >
+        <i class="ri-device-line" aria-hidden="true"></i>
+        {{
+          t(
+            "account.profile.activeDevicesCount",
+            { count: account.sessions.length },
+            account.sessions.length,
+          )
+        }}
+      </RouterLink>
+    </template>
+    <div v-if="!auth.state.authenticated" class="flex justify-center py-20">
+      <div
+        v-if="auth.state.status === 'error'"
+        role="alert"
+        class="alert alert-error alert-soft max-w-md sm:alert-horizontal"
+      >
+        <i class="ri-error-warning-line text-lg" aria-hidden="true"></i>
+        <span class="min-w-0 flex-1">{{ t("account.errors.failed") }}</span>
+        <button type="button" class="btn btn-sm" @click="auth.retry">
+          {{ t("auth.retry") }}
+        </button>
+      </div>
+      <div
+        v-else
+        role="status"
+        class="flex items-center gap-2 text-sm opacity-75"
+      >
+        <span
+          class="loading loading-spinner loading-md"
+          aria-hidden="true"
+        ></span>
+        <span>{{ t("auth.checking") }}</span>
+      </div>
+    </div>
 
-      <div class="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
+    <template v-else>
+      <div
+        class="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8 lg:pb-0"
+        :class="
+          securityNotices.length
+            ? 'pb-[calc(10.5rem+env(safe-area-inset-bottom))]'
+            : 'pb-[calc(4rem+env(safe-area-inset-bottom))]'
+        "
+      >
         <aside
-          class="hidden w-56 shrink-0 lg:sticky lg:top-6 lg:block"
+          class="hidden w-56 shrink-0 lg:sticky lg:top-2 lg:block"
           :aria-label="t('account.navigation')"
         >
           <ul class="menu w-full gap-1 p-0">
@@ -128,10 +150,25 @@
                 <span>{{ t(item.labelKey) }}</span>
               </RouterLink>
             </li>
+            <li>
+              <RouterLink
+                v-if="auth.state.isAdmin"
+                to="/admin"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <i class="ri-settings-3-line text-base" aria-hidden="true"></i>
+                {{ t("auth.adminPanel") }}
+                <i
+                  class="ri-external-link-line opacity-60 self-right"
+                  aria-hidden="true"
+                ></i>
+              </RouterLink>
+            </li>
           </ul>
         </aside>
 
-        <div class="min-w-0 max-w-3xl flex-1">
+        <div class="min-w-0 max-w-full flex-1">
           <div
             v-if="loading && !account"
             class="flex justify-center py-12"
@@ -156,6 +193,13 @@
           </div>
 
           <template v-else-if="account">
+            <SecurityNotices
+              :groups="securityNotices"
+              :security="accountSecurity"
+              :busy="busySecurity"
+              @action="handleSecurityNotice"
+            />
+
             <Preferences v-if="route.name === 'preferences'" />
             <Privacy
               v-else-if="route.name === 'privacy'"
@@ -164,64 +208,93 @@
             />
             <Security
               v-else-if="route.name === 'security'"
+              ref="securityView"
               :user="account.user"
+              :security="accountSecurity"
+              :passkeys="account.passkeys || []"
+              :identities="account.identities || []"
               :sessions="account.sessions"
               :session-history="account.sessionHistory || []"
-              :oauth="account.oauth"
               :busy="busySession"
-              :revoking-oauth="revokingOauth"
+              :busy-security="busySecurity"
               :deleting="deleting"
+              :on-save-password="savePassword"
+              :on-change-email="changeEmail"
+              :on-cancel-email-change="cancelPendingEmail"
+              :on-send-email-verify="sendEmailVerification"
+              :on-confirm-email-verify="confirmEmailVerification"
+              :on-register-passkey="registerPasskey"
+              :on-rename-passkey="renamePasskey"
+              :on-delete-passkey="deletePasskey"
+              :on-unlink-identity="unlinkIdentity"
               @revoke="revokeSession"
               @revoke-others="revokeOtherSessions"
-              @revoke-oauth="revokeGithubOauth"
               @delete-account="deleteAccount"
             />
             <Profile
               v-else
               :user="account.user"
-              :oauth="account.oauth"
+              :security="accountSecurity"
+              :security-notice-level="securityNotices[0]?.level"
+              :passkeys="account.passkeys || []"
+              :identities="account.identities || []"
               :limits="account.limits"
               :saving-profile="savingProfile"
-              :saving-avatar="savingAvatar"
-              :syncing-github-profile="syncingGithubProfile"
-              :request-github-profile="syncGithubProfile"
               @save-profile="handleSaveProfile"
-              @upload-avatar="handleUploadAvatar"
-              @reset-avatar="resetAvatar"
-              @sync-github-avatar="syncGithubAvatar"
             />
           </template>
         </div>
       </div>
-    </div>
+
+      <nav
+        class="dock z-20 bg-base-100/95 shadow-sm backdrop-blur-md lg:hidden"
+        :aria-label="t('account.navigation')"
+      >
+        <RouterLink
+          v-for="item in navItems"
+          :key="item.name"
+          class="min-w-0"
+          :to="{ name: item.name }"
+          :active-class="''"
+          exact-active-class="dock-active"
+        >
+          <i
+            :class="item.icon"
+            class="text-xl leading-none"
+            aria-hidden="true"
+          ></i>
+          <span class="dock-label max-w-full truncate">{{
+            t(item.labelKey)
+          }}</span>
+        </RouterLink>
+      </nav>
+    </template>
   </ContentPage>
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, watch } from "vue";
-import { useRoute } from "vue-router";
+import { computed, nextTick, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import Preferences from "@/views/account/Preferences.vue";
 import Privacy from "@/views/account/Privacy.vue";
 import Profile from "@/views/account/Profile.vue";
 import Security from "@/views/account/Security.vue";
-import Avatar from "@/components/auth/Avatar.vue";
-import LoginButton from "@/components/auth/LoginButton.vue";
+import SecurityNotices from "@/components/account/SecurityNotices.vue";
+import EditableAvatar from "@/components/auth/EditableAvatar.vue";
 import ContentPage from "@/components/layout/ContentPage.vue";
 import { useAccount } from "@/composables/account/useAccount";
 import { useMoriAuth } from "@/composables/auth/useMoriAuth";
 import { useToast } from "@/composables/useToast";
 import { useLocale } from "@/i18n";
+import { accountSecurityNotices } from "@/utils/account/security-notices.js";
+import { meetsAdminEmailRequirement } from "../../shared/email-access.js";
 import { formatUid } from "../../shared/users.js";
-
-const isDev = import.meta.env.DEV;
-const DevAccountSwitcher = isDev
-  ? defineAsyncComponent(
-      () => import("@/components/auth/DevAccountSwitcher.vue"),
-    )
-  : null;
+import Tooltip from "@/components/display/Tooltip.vue";
 
 const route = useRoute();
-const { t } = useLocale();
+const router = useRouter();
+const securityView = ref(null);
+const { t, date: formatDate } = useLocale();
 const toast = useToast({ soft: true });
 const auth = useMoriAuth();
 const {
@@ -229,24 +302,64 @@ const {
   loading,
   savingProfile,
   savingAvatar,
-  syncingGithubProfile,
   busySession,
-  revokingOauth,
+  busySecurity,
   exporting,
   deleting,
   error,
   load,
   saveProfile,
+  savePassword,
+  changeEmail,
+  cancelPendingEmail,
+  sendEmailVerification,
+  confirmEmailVerification,
+  registerPasskey,
+  renamePasskey,
+  deletePasskey,
+  unlinkIdentity,
   uploadAvatar,
   resetAvatar,
-  syncGithubAvatar,
-  syncGithubProfile,
-  revokeGithubOauth,
   revokeSession,
   revokeOtherSessions,
   exportAccountData,
   deleteAccount,
 } = useAccount();
+
+const accountSecurity = computed(() => ({
+  hasPassword: Boolean(account.value?.security?.hasPassword),
+  passwordUpdatedAt: account.value?.security?.passwordUpdatedAt ?? null,
+  email: account.value?.security?.email ?? account.value?.user?.email ?? null,
+  emailVerifiedAt:
+    account.value?.security?.emailVerifiedAt ??
+    account.value?.user?.emailVerifiedAt ??
+    null,
+  pendingEmail: account.value?.security?.pendingEmail ?? null,
+  pendingEmailExpiresAt: account.value?.security?.pendingEmailExpiresAt ?? null,
+  emailDeliveryMode: account.value?.security?.emailDeliveryMode ?? "none",
+  emailDeliveryAvailable: Boolean(
+    account.value?.security?.emailDeliveryAvailable,
+  ),
+  emailQuotaPaused: Boolean(account.value?.security?.emailQuotaPaused),
+  emailPausedUntil: account.value?.security?.emailPausedUntil ?? null,
+  authMethodCount: account.value?.security?.authMethodCount ?? 1,
+}));
+
+const securityNotices = computed(() => {
+  if (!account.value) return [];
+  const { email, emailVerifiedAt, emailDeliveryMode } = accountSecurity.value;
+  const adminEmailRequired = auth.state.isAdmin && !meetsAdminEmailRequirement({
+    emailVerified: Boolean(email && emailVerifiedAt),
+    isPrimaryOwner: auth.state.profile?.isPrimaryOwner,
+    emailDeliveryMode,
+  });
+  return accountSecurityNotices({
+    security: accountSecurity.value,
+    passkeys: account.value.passkeys,
+    identities: account.value.identities,
+    adminEmailRequired,
+  });
+});
 
 const navItems = [
   { name: "account", labelKey: "account.nav.profile", icon: "ri-user-3-line" },
@@ -281,6 +394,27 @@ const headerUser = computed(() => {
 });
 
 watch(
+  () => [
+    auth.state.checking,
+    auth.state.authenticated,
+    auth.state.status,
+    auth.state.loggingOut,
+  ],
+  ([checking, authenticated, status, loggingOut]) => {
+    if (
+      !import.meta.env.SSR &&
+      !checking &&
+      !authenticated &&
+      status !== "error" &&
+      !loggingOut
+    ) {
+      auth.login({ replace: true });
+    }
+  },
+  { immediate: true },
+);
+
+watch(
   () => [auth.state.authenticated, auth.state.profile?.id],
   ([authenticated, userId]) => {
     if (authenticated && userId) {
@@ -291,6 +425,24 @@ watch(
   },
   { immediate: true },
 );
+
+async function handleSecurityNotice(action) {
+  if (action === "email") return openEmailVerification();
+  if (action === "passkey") return registerPasskey();
+  if (route.name !== "security") {
+    await router.push({ name: "security" });
+    await nextTick();
+  }
+  securityView.value?.openPasswordForm();
+}
+
+function openEmailVerification() {
+  if (route.name === "security") {
+    securityView.value.openEmailVerification();
+  } else {
+    void router.push({ name: "security", query: { verifyEmail: "1" } });
+  }
+}
 
 async function copyUid() {
   const uid = headerUser.value?.uid;
@@ -310,5 +462,13 @@ async function handleSaveProfile(payload) {
 async function handleUploadAvatar({ blob, name, done }) {
   const result = await uploadAvatar(blob, name);
   if (result.ok) done?.();
+}
+
+function handleAvatarInvalidFile(code) {
+  const key =
+    code === "MEDIA_TOO_LARGE"
+      ? "account.errors.mediaTooLarge"
+      : "account.errors.mediaUnsupportedType";
+  toast.error(t(key), { duration: 4000 });
 }
 </script>
