@@ -6,9 +6,9 @@ import {
   getSourceLocale,
   resolveArticleVersion,
   validateArticleIndex,
-} from "../../src/utils/blog/article-versions.js";
-import { createArticleAssetResolver } from "../../src/utils/resolve-article-assets.js";
-import { createArticleReferenceResolver } from "../../src/utils/blog/article-references.js";
+} from "../../src/features/blog/utils/article-versions.js";
+import { createArticleAssetResolver } from "../../src/core/utils/resolve-content-assets.js";
+import { createArticleReferenceResolver } from "../../src/features/blog/utils/article-references.js";
 import { fetchContent } from "./content-source.mjs";
 import { buildCache, digest } from "./build-cache.mjs";
 

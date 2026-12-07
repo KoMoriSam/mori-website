@@ -22,35 +22,36 @@
 
 <script setup>
 import { h, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { loadImageManifest } from "@/utils/images/responsive-images";
+import { loadImageManifest } from "@/core/media/responsive-images";
 import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 
-import { useAuthNotice } from "@/composables/auth/useAuthNotice";
-import { useSiteConfigStore } from "@/stores/site-config";
-import { useMoriAuth } from "@/composables/auth/useMoriAuth";
-import { TOOLS } from "@/constants/tools";
-import { GAMES } from "@/games/catalog";
-import NavBar from "@/components/layout/NavBar.vue";
-import SiteBanner from "@/components/layout/SiteBanner.vue";
-import CookieConsentBar from "@/components/interaction/overlay/CookieConsentBar.vue";
-import CookieConsentModal from "@/components/interaction/overlay/CookieConsentModal.vue";
-import NavigationFeedback from "@/components/feedback/NavigationFeedback.vue";
-import NoticeDialog from "@/components/announcement/interaction/NoticeDialog.vue";
-import BackToTop from "./components/interaction/navigation/BackToTop.vue";
-import { useAnalyticsStore } from "@/stores/analytics";
-import { useAnnouncementStore } from "@/stores/announcements";
-import { usePreferenceSyncStore } from "@/stores/preference-sync";
-import { useModal } from "@/composables/useModal";
+import { useAuthNotice } from "@/features/auth/composables/useAuthNotice";
+import { useSiteConfigStore } from "@/core/stores/site-config";
+import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
+import { TOOLS } from "@/features/tools/catalog";
+import { GAMES } from "@/features/games/catalog";
+import NavBar from "@/shell/components/NavBar.vue";
+import SiteBanner from "@/shell/components/SiteBanner.vue";
+import CookieConsentBar from "@/shell/components/CookieConsentBar.vue";
+import CookieConsentModal from "@/shell/components/CookieConsentModal.vue";
+import NavigationFeedback from "@/ui/feedback/NavigationFeedback.vue";
+import NoticeDialog from "@/features/announcements/components/NoticeDialog.vue";
+import BackToTop from "./ui/navigation/BackToTop.vue";
+import { useAnalyticsStore } from "@/core/stores/analytics";
+import { useAnnouncementStore } from "@/features/announcements/store";
+import { usePreferenceSyncStore } from "@/features/account/preference-sync";
+import { useModal } from "@/core/composables/useModal";
 
-import { useSearchResultHighlight } from "@/composables/useSearchResultHighlight";
+import { useSearchResultHighlight } from "@/features/search/composables/useSearchResultHighlight";
+import { useParagraphCommentModal } from "@/features/reader/composables/useParagraphCommentModal";
 
-import { useStorageMigration } from "@/composables/storage/useStorageMigration";
+import { useStorageMigration } from "@/core/composables/storage/useStorageMigration";
 import { useLocale } from "@/i18n";
-import { useSiteHead } from "@/composables/layout/useSiteHead";
-import { useThemeTransition } from "@/composables/layout/useThemeTransition";
-import { useGlobalStorage } from "@/composables/storage/useGlobalStorage";
-import { useToast } from "@/composables/useToast";
+import { useSiteHead } from "@/shell/composables/useSiteHead";
+import { useThemeTransition } from "@/core/composables/layout/useThemeTransition";
+import { useGlobalStorage } from "@/core/composables/storage/useGlobalStorage";
+import { useToast } from "@/core/composables/useToast";
 
 const { t: translate, restoreLocale } = useLocale();
 const { GLOBAL_INFO } = useGlobalStorage();
@@ -60,6 +61,7 @@ const showAuthNotice = useAuthNotice();
 const route = useRoute();
 useThemeTransition();
 useSiteHead();
+useParagraphCommentModal();
 const auth = useMoriAuth();
 const siteConfig = useSiteConfigStore();
 const router = useRouter();

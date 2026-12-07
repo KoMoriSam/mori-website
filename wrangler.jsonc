@@ -3,7 +3,7 @@
 	"name": "mori-website",
 	"account_id": "a7542d1886208ba43b733c56517b605a",
 	"compatibility_date": "2026-07-20",
-	"main": "./workers/website.js",
+	"main": "./workers/website/index.js",
 	"workers_dev": false,
 	"preview_urls": false,
 	"version_metadata": {

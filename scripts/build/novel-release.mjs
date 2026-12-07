@@ -1,5 +1,5 @@
 import { discussionRegistry } from "../../shared/discussions.js";
-import { getChapterContextTitle } from "../../src/utils/novel/format-label.js";
+import { getChapterContextTitle } from "../../src/features/novel/utils/format-label.js";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";

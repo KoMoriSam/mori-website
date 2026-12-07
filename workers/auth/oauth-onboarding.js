@@ -8,7 +8,8 @@ import {
   readOpaqueChallenge,
   updateOpaqueChallengeMetadata,
 } from "./challenges.js";
-import { decrypt, encrypt, randomToken } from "./crypto.js";
+import { decrypt, encrypt } from "./crypto.js";
+import { randomToken } from "../lib/crypto.js";
 import { getEmailDeliveryStatus, sendAuthEmail } from "./email.js";
 import {
   authenticatePassword,
@@ -20,7 +21,7 @@ import {
   suggestUsernameFromLogin,
 } from "./first-party-session.js";
 import { credentials } from "./github.js";
-import { COOKIE, json, readCookie, sessionCookie } from "./http.js";
+import { COOKIE, json, readCookie, sessionCookie } from "../lib/auth-http.js";
 import { beginPasskeyAuthentication, finishPasskeyAuthentication } from "./passkey.js";
 import { hashPassword } from "./password.js";
 import { createCenterSession, isAdminIdentity, resolveCenterVault, upsertCenterVault } from "./session.js";

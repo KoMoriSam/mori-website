@@ -9,7 +9,7 @@ const own = (state,id) => state.players.find(player => player.id === id);
 const copyState=state=>JSON.parse(JSON.stringify(state));
 export const tileData = tile => TILE_BY_ID[tile.tileId];
 export const actorId = state => state.phase === 'liquidation' ? state.settlement.playerId : state.phase === 'turn' ? state.order[state.turnIndex] : null;
-export function shuffle(values, rng) {
+function shuffle(values, rng) {
   const result = [...values];
   for (let i=result.length-1;i>0;i--) { const j=rng(i+1); requireRule(Number.isInteger(j) && j>=0 && j<=i,'RANDOM'); [result[i],result[j]]=[result[j],result[i]]; }
   return result;
@@ -222,7 +222,7 @@ export function previewAction(source,id,action) {
   }
 }
 // Equivalent-cost free sources need no user choice to decide target availability.
-export function actionAvailable(state,id,action) {
+function actionAvailable(state,id,action) {
   const candidate={...action,resources:[]};
   for(let step=0;step<100;step++) {
     const preview=previewAction(state,id,candidate);

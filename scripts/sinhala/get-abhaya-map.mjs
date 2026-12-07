@@ -1,7 +1,7 @@
 import {
   FM_ABHAYA_LEGACY_MAPPINGS,
   fmToUnicode,
-} from "../../src/utils/sinhala/converter.js";
+} from "../../src/features/tools/sinhala/utils/converter.js";
 
 // Complete semantic sequences are produced by the same converter module used
 // by the application, so text conversion and font GSUB generation cannot drift.

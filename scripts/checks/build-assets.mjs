@@ -114,7 +114,7 @@ try {
     optimizeDeps: { noDiscovery: true, include: [] },
   });
   try {
-    const { default: LicensePage } = await server.ssrLoadModule("/src/views/Licenses.vue");
+    const { default: LicensePage } = await server.ssrLoadModule("/src/features/site/views/Licenses.vue");
     const { LOCALE_SERVICE } = await server.ssrLoadModule("/src/i18n/index.js");
     const { default: data } = await server.ssrLoadModule("/src/router/license-data.js");
     const app = createSSRApp(LicensePage);

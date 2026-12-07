@@ -1,5 +1,5 @@
 import { adminAuditResources, adminAuditSortKeys, adminPageSize, adminSortDirections } from "../../shared/admin.js";
-import { json } from "./http.js";
+import { json } from "../lib/auth-http.js";
 
 const AUDIT_LIMIT = 500;
 const AUDIT_RETENTION_MS = 180 * 86_400_000;

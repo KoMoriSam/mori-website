@@ -11,7 +11,7 @@ export const AVATAR_DAILY_UPLOAD_LIMIT = 5;
 export const SLIDE_LOCALES = Object.freeze(["zh-CN", "en", "fr", "si"]);
 export const SLIDE_SCALE_MIN = 100;
 export const SLIDE_SCALE_MAX = 250;
-export const SLIDE_DATE_PATTERN = /^\d{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/;
+const SLIDE_DATE_PATTERN = /^\d{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/;
 export const SLIDE_DATE_INPUT_PATTERN =
   "(?:19\\d{2}|20\\d{2}|2100)(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\\d|3[01]))?)?";
 export const SLIDE_SRC_INPUT_PATTERN =
@@ -27,7 +27,7 @@ export const PUBLIC_MEDIA_TYPES = Object.freeze({
 
 export const PUBLIC_MEDIA_ACCEPT = ".webp,.jpg,.jpeg,.png,.avif,image/webp,image/jpeg,image/png,image/avif";
 export const MEDIA_KEY_PATTERN = /^slides\/[a-z0-9][a-z0-9_-]{1,79}\.(?:webp|jpg|jpeg|png|avif)$/;
-export const HASHED_MEDIA_KEY_PATTERN = /^slides\/[a-f0-9]{24}\.(?:webp|jpg|png|avif)$/;
+const HASHED_MEDIA_KEY_PATTERN = /^slides\/[a-f0-9]{24}\.(?:webp|jpg|png|avif)$/;
 export const AVATAR_KEY_PATTERN = /^avatars\/[a-f0-9]{16}\/[a-f0-9]{16}\.(?:webp|jpg|png)$/;
 export const AVATAR_UPLOAD_EXTS = Object.freeze(["webp", "jpg", "png"]);
 
@@ -52,7 +52,7 @@ export const DEFAULT_SLIDE_MEDIA_KEYS = Object.freeze(
   DEFAULT_HOME_SLIDES_META.map((item) => `${MEDIA_SLIDES_PREFIX}${item.id}.webp`),
 );
 
-export const LEGACY_HOME_SLIDE_URLS = Object.freeze(
+const LEGACY_HOME_SLIDE_URLS = Object.freeze(
   Object.fromEntries(
     DEFAULT_HOME_SLIDES_META.map((item) => [
       `/assets/images/banners/${item.legacyFile}`,

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 
 import { createRssFeed, wrapCdata } from "../lib/rss-content.mjs";
-import { loadMathJaxPlugin } from "../../src/utils/markdown/mathjax-svg.js";
-import { createArticleAssetResolver } from "../../src/utils/resolve-article-assets.js";
+import { loadMathJaxPlugin } from "../../src/features/markdown/utils/mathjax-svg.js";
+import { createArticleAssetResolver } from "../../src/core/utils/resolve-content-assets.js";
 
 const now = new Date("2026-09-13T12:00:00+08:00");
 const makeEntry = (index, overrides = {}) => {

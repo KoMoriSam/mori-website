@@ -7,8 +7,8 @@ import { resolve } from "node:path";
 
 import licenseData from "../../src/router/license-data.generated.js";
 import ssgData from "../../src/router/ssg-data.generated.js";
-import { createLicenseAnchor } from "../../src/utils/create-license-anchor.js";
-import { createMarkdownSearchBlocks } from "../../src/utils/markdown/search-anchors.js";
+import { createLicenseAnchor } from "../../src/features/site/utils/create-license-anchor.js";
+import { createMarkdownSearchBlocks } from "../../src/features/markdown/utils/search-anchors.js";
 import { fetchContent } from "../lib/content-source.mjs";
 import { buildCache, digest } from "../lib/build-cache.mjs";
 import { buildEvent, observeBuild } from "../lib/build-report.mjs";

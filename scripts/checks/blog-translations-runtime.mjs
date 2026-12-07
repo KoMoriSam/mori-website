@@ -50,9 +50,9 @@ const server = await createServer({
     load(id) {
       if (id === "\0virtual:blog-fixtures") return fixtureCode;
       if (id !== "\0virtual:blog-component") return;
-      const { descriptor } = parse(readFileSync("src/views/Blog.vue", "utf8"));
+      const { descriptor } = parse(readFileSync("src/features/blog/views/Blog.vue", "utf8"));
       return compileScript(descriptor, { id: "blog-translations-runtime", inlineTemplate: true }).content
-        .replaceAll(/(["'])@\/(?:services\/(?:api-articles|search-content)|composables\/(?:usePosTracker|useToast|blog\/useReadingProgress)|views\/blog\/(?:ArticleList|ArticleReader)\.vue|components\/reader\/feedback\/LoadingPlaceholder\.vue)\1/g, '"virtual:blog-fixtures"');
+        .replaceAll(/(["'])@\/(?:features\/blog\/(?:api|search|composables\/useReadingProgress|views\/(?:ArticleList|ArticleReader)\.vue)|core\/composables\/(?:usePosTracker|useToast)|features\/reader\/components\/LoadingPlaceholder\.vue)\1/g, '"virtual:blog-fixtures"');
     },
   }],
 });
@@ -73,7 +73,7 @@ let app;
 try {
   const { default: Blog } = await server.ssrLoadModule("virtual:blog-component");
   const { createLocaleService } = await server.ssrLoadModule("/src/i18n/index.js");
-  const { useArticlePageStore } = await server.ssrLoadModule("/src/stores/article-page.js");
+  const { useArticlePageStore } = await server.ssrLoadModule("/src/features/blog/store.js");
   const locale = createLocaleService();
   const router = createRouter({ history: createMemoryHistory(), routes: [
     { path: "/blog", component: Blog, meta: { blogList: true, articles: state.articles } },
@@ -180,7 +180,7 @@ try {
       if (fail) return new Response('error', {status:503});
       return new Response('---\npublic: true\n---\nCached body');
     };
-    const { useArticleApi } = await server.ssrLoadModule('/src/services/api-articles.js');
+    const { useArticleApi } = await server.ssrLoadModule('/src/features/blog/api.js');
     const api = useArticleApi();
     await Promise.all([api.fetchArticleContent('cache-check.md'), api.fetchArticleContent('cache-check.md')]);
     assert.equal(requests.length, 1, 'deduplicate concurrent requests');
@@ -200,7 +200,7 @@ try {
       if (pathname.endsWith('/manifest.json')) return Response.json({version:1, images:{}});
       return new Response('---\npublic: true\n---\n' + (pathname.includes('/en/') ? 'Searchable English fallback' : 'Chinese source'));
     };
-    const { fetchBlogSearchArticles } = await server.ssrLoadModule('/src/services/search-content.js');
+    const { fetchBlogSearchArticles } = await server.ssrLoadModule('/src/features/blog/search.js');
     const searchCatalog = await fetchBlogSearchArticles('si');
     assert.equal(searchCatalog[0].translations.en.content, 'Searchable English fallback', 'Sinhala search loads the English fallback body');
     assert.equal(searchCatalog[0].type, 'technical');

@@ -186,7 +186,7 @@ import {
 } from "../../../shared/auth-providers.js";
 import { useLocale } from "@/i18n";
 import { authRequest } from "../api.js";
-import { useAuthAction } from "../useAuthAction.js";
+import { useAuthAction } from "../composables/useAuthAction.js";
 import IdentityList from "./IdentityList.vue";
 
 const props = defineProps({

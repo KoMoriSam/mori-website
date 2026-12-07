@@ -12,7 +12,7 @@ import {
 import { handleAccountSecurity } from "./account-security.js";
 import { findPendingOtpChallenge } from "./challenges.js";
 import { getEmailDeliveryStatus } from "./email.js";
-import { json } from "./http.js";
+import { json } from "../lib/auth-http.js";
 import { listUserPasskeys } from "./passkey.js";
 import { updateUserProfile } from "./profile.js";
 import { countAuthMethods, findSession, getMissingRequiredFields, listUserIdentities, needsBackupSecurity, resolveUserRole } from "./session.js";

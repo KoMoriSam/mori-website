@@ -15,7 +15,7 @@ const normalizeBoundedText = (value, maxLength) => {
   return text && text.length <= maxLength ? text : "";
 };
 
-export const normalizeAnnouncement = (value, { now, onInvalid } = {}) => {
+const normalizeAnnouncement = (value, { now, onInvalid } = {}) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
 
   const id = normalizeBoundedText(value.id, ANNOUNCEMENT_TEXT_LIMITS.id);

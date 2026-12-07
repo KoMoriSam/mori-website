@@ -15,7 +15,7 @@ export const formatLocalIso = (date = new Date(), { milliseconds = true } = {}) 
   ].join("");
 };
 
-export const parseEditorCommand = (value) =>
+const parseEditorCommand = (value) =>
   String(value || "").match(/(?:[^\s"]+|"[^"]*")+/g)?.map((part) => part.replace(/^"|"$/g, "")) || [];
 
 export const openEditor = async (path, { label = "文件", cwd = PROJECT_ROOT } = {}) => {

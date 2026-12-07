@@ -9,7 +9,7 @@ import {
   LOBBY_START_DELAY,
   roomView,
   ROOM_TTL,
-} from "../../workers/games/state.js";
+} from "../../workers/api/games/state.js";
 import {
   adminRoomView,
   applyAdminEndRound,
@@ -17,8 +17,8 @@ import {
   applyAdminResetLobby,
   applyAdminTransferHost,
   roomSummary,
-} from "../../workers/games/admin-state.js";
-import { QUEST_TEAMS } from "../../workers/avalon/rules.js";
+} from "../../workers/api/games/admin-state.js";
+import { QUEST_TEAMS } from "../../workers/api/games/avalon/rules.js";
 let checks = 0;
 const check = (actual, expected) => {
   assert.deepEqual(actual, expected);
@@ -512,7 +512,7 @@ const { Miniflare, convertV4MiniflareOptions } = runtimeRequire("miniflare");
 const bundle = await build({
   stdin: {
     contents: `
-    import worker, { GameRoom } from './workers/api.js';
+    import worker, { GameRoom } from './workers/api/router.js';
     export class TestedGameRoom extends GameRoom {
       inspect() { return this.read(false); }
       alarmTime() { return this.ctx.storage.getAlarm(); }

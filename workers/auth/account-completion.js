@@ -3,7 +3,7 @@ import { normalizeEmail, normalizeNickname, normalizeUsername } from "../../shar
 import { consumeOtpChallenge, invalidateOtpChallenge, issueOtpChallenge } from "./challenges.js";
 import { getEmailDeliveryStatus, sendAuthEmail } from "./email.js";
 import { enforcePasswordRateLimit, finishWithGrant } from "./first-party-session.js";
-import { json } from "./http.js";
+import { json } from "../lib/auth-http.js";
 import { hashPassword } from "./password.js";
 import { resolveCenterVault } from "./session.js";
 import { isUniqueConstraintError } from "./uid.js";

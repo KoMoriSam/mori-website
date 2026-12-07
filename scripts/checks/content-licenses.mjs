@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { DEFAULT_BLOG_LICENSE, ALL_RIGHTS_RESERVED, normalizeContentLicense, resolveContentLicense } from "../../src/utils/content-license.js";
-import { resolveArticleVersion, validateArticleIndex } from "../../src/utils/blog/article-versions.js";
+import { DEFAULT_BLOG_LICENSE, ALL_RIGHTS_RESERVED, normalizeContentLicense, resolveContentLicense } from "../../src/core/utils/content-license.js";
+import { resolveArticleVersion, validateArticleIndex } from "../../src/features/blog/utils/article-versions.js";
 import { createArticleSnapshot } from "../lib/article-snapshot.mjs";
-import { createArticleMetadata } from "../../src/utils/ssg/page-data.js";
+import { createArticleMetadata } from "../../src/core/utils/ssg-page-data.js";
 
 assert.equal(resolveContentLicense().label, DEFAULT_BLOG_LICENSE);
 assert.equal(resolveContentLicense(undefined, ALL_RIGHTS_RESERVED).type, "reserved");

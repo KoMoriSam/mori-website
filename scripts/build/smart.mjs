@@ -221,14 +221,15 @@ try {
       file === "scripts/build/pagefind.mjs" ||
       file === "scripts/lib/content-source.mjs" ||
       file === "scripts/lib/build-cache.mjs" ||
-      file === "src/utils/create-license-anchor.js" ||
-      file.startsWith("src/utils/markdown/") ||
-      file.startsWith("src/utils/novel/"),
+      file === "src/features/site/utils/create-license-anchor.js" ||
+      file.startsWith("src/features/markdown/") ||
+      file.startsWith("src/features/novel/utils/"),
     )]);
     process.env.SSG_RSS_CACHE_VERSION = hash([platform, inputs.filter(([file]) =>
       file === "pnpm-lock.yaml" || file === "scripts/build/rss.mjs" ||
-      file === "scripts/lib/rss-content.mjs" || file.startsWith("src/utils/markdown/") ||
-      file.startsWith("src/utils/blog/") || file === "src/utils/resolve-article-assets.js",
+      file === "scripts/lib/rss-content.mjs" || file.startsWith("src/features/markdown/") ||
+      file.startsWith("src/features/blog/utils/") ||
+      file === "src/core/utils/resolve-content-assets.js",
     )]);
     let previous;
     let snapshotHit = false;

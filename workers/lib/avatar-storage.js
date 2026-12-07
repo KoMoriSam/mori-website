@@ -15,7 +15,7 @@ export async function avatarUserHash(userId) {
   return (await sha256Hex(userId)).slice(0, 16);
 }
 
-export async function listUserAvatarKeys(bucket, prefix) {
+async function listUserAvatarKeys(bucket, prefix) {
   const keys = [];
   let cursor;
   for (let page = 0; page < 5; page++) {
@@ -29,7 +29,7 @@ export async function listUserAvatarKeys(bucket, prefix) {
   return keys;
 }
 
-export async function deleteAvatarKeys(bucket, keys, purgeEdgeCache = null) {
+async function deleteAvatarKeys(bucket, keys, purgeEdgeCache = null) {
   if (!keys.length) return;
   await bucket.delete(keys);
   if (typeof purgeEdgeCache === "function") {

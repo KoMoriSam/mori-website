@@ -197,8 +197,8 @@ import {
   PASSWORD_MIN_LENGTH,
   evaluatePasswordStrength,
 } from "../../../shared/password.js";
-import OtpInput from "@/components/interaction/controls/OtpInput.vue";
-import PasswordStrengthMeter from "@/components/interaction/controls/PasswordStrengthMeter.vue";
+import OtpInput from "@/ui/controls/OtpInput.vue";
+import PasswordStrengthMeter from "@/ui/controls/PasswordStrengthMeter.vue";
 import { useLocale } from "@/i18n";
 import { authRequest, mapAuthErrorKey } from "../api.js";
 

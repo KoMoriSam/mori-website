@@ -13,7 +13,7 @@ import {
   issueOtpChallenge,
 } from "./challenges.js";
 import { getEmailDeliveryStatus, sendAuthEmail } from "./email.js";
-import { json } from "./http.js";
+import { json } from "../lib/auth-http.js";
 import {
   beginPasskeyRegistration,
   finishPasskeyRegistration,

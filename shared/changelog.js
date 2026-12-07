@@ -15,7 +15,7 @@ export const CHANGELOG_TYPE_ORDER = Object.freeze(
 
 export const CHANGELOG_VERSION_PATTERN =
   /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
-export const CHANGELOG_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const CHANGELOG_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 export const CHANGELOG_TEXT_LIMITS = Object.freeze({
   version: 80,
   summary: 320,
@@ -67,7 +67,7 @@ const normalizeOptionalMarkdown = (value) => {
   return value.trim();
 };
 
-export const normalizeRelease = (value) => {
+const normalizeRelease = (value) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
 
   const version = normalizeBoundedText(

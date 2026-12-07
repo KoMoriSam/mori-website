@@ -30,7 +30,7 @@ import { prepareKaiming } from "../lib/kaiming-assets.mjs";
 import { includePublicContent, sealNovelRelease, sourceDirectory } from "./novel-release.mjs";
 
 export const CONTENT_DIRECTORY = sourceDirectory;
-export const BUILD_DIRECTORY = path.join(PROJECT_ROOT, ".tmp/content-build");
+const BUILD_DIRECTORY = path.join(PROJECT_ROOT, ".tmp/content-build");
 export const MANIFEST_PATH = path.join(BUILD_DIRECTORY, "manifest.json");
 export const SITE_RECEIPT_PATH = path.join(BUILD_DIRECTORY, "site.json");
 

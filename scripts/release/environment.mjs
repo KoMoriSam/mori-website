@@ -4,7 +4,7 @@ import { readWorkerConfig } from "../lib/worker-config.mjs";
 import { testOrigin } from "../../shared/test-preview.js";
 import { testDiscussionRepository } from "../../shared/discussions.js";
 
-export const authTestOrigin = "https://auth-test.komori.cc";
+const authTestOrigin = "https://auth-test.komori.cc";
 const apiTestOrigin = "https://api-test.komori.cc";
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 export const testNovelBucket = "novel-vault-test";

@@ -37,7 +37,7 @@ import {
   centerCookie,
   json,
   opaque,
-} from "./http.js";
+} from "../lib/auth-http.js";
 import { isProviderConfigured } from "./providers.js";
 import {
   beginPasskeyAuthentication,

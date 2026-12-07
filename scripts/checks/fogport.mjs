@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { reactive, ref, createRenderer } from 'vue';
-import { useActionMode } from '../../src/composables/games/fogport/useActionMode.js';
-import { usePointerDrag } from '../../src/composables/games/fogport/usePointerDrag.js';
-import { useBoardViewport } from '../../src/composables/games/fogport/useBoardViewport.js';
+import { useActionMode } from '../../src/features/games/fogport/composables/useActionMode.js';
+import { usePointerDrag } from '../../src/features/games/fogport/composables/usePointerDrag.js';
+import { useBoardViewport } from '../../src/features/games/fogport/composables/useBoardViewport.js';
 import { legalActions,completeAction,extensions,resourceSteps,bonusChoices,unavailableReason,liquidationOptions } from '../../shared/games/fogport/options.js';
-import { MAP_POINTS,routeBranches,routePath,routeSegments,routeMark,routeHitIds,displayedLinks,displayEra } from '../../src/games/fogport/map-layout.js';
+import { MAP_POINTS,routeBranches,routePath,routeSegments,routeMark,routeHitIds,displayedLinks,displayEra } from '../../src/features/games/fogport/utils/map-layout.js';
 import { TILES, TILE_BY_ID, LINKS, LINK_BY_ID, CITIES, PLACES, INCOME, deckFor, merchantMix,MARKET_PRICES,BOARD_VERSION,linkKind } from '../../shared/games/fogport/data.js';
 import { createGame, applyGameAction, previewAction, publicView, actorId, network, distances, resourceOptions, normalizeConfig, abortGame,buildingTargets } from '../../shared/games/fogport/engine.js';
-import { createRoom, createPlayer, applyRoomAction, roomView } from '../../workers/games/state.js';
+import { createRoom, createPlayer, applyRoomAction, roomView } from '../../workers/api/games/state.js';
 let checks=0;
 const eq=(a,b)=>{assert.deepEqual(a,b);checks++;};
 const rng=seed=>n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n;};

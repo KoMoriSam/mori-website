@@ -9,23 +9,23 @@ import {
   findAuthProvider,
   validatePassword,
 } from "../../shared/auth-providers.js";
-import { accountSecurityNotices } from "../../src/utils/account/security-notices.js";
+import { accountSecurityNotices } from "../../src/features/account/utils/security-notices.js";
 import { discussionScopes } from "../../shared/discussions.js";
 import { getEmailDeliveryStatus } from "../../workers/auth/email.js";
-import { COOKIE, redirect } from "../../workers/auth/http.js";
+import { COOKIE, redirect } from "../../workers/lib/auth-http.js";
 import { createPendingOAuth } from "../../workers/auth/oauth-onboarding.js";
 import { hashPassword, verifyDummyPassword, verifyPassword } from "../../workers/auth/password.js";
 import { isProviderConfigured, resetProviderCachesForTests } from "../../workers/auth/providers.js";
 import { findSession } from "../../workers/auth/session.js";
-import { handleComments } from "../../workers/github/comments.js";
-import { handleCommentAttachment } from "../../workers/github/comment-attachments.js";
-import website from "../../workers/website.js";
+import { handleComments } from "../../workers/api/comments/comments.js";
+import { handleCommentAttachment } from "../../workers/api/comments/attachments.js";
+import website from "../../workers/website/index.js";
 import { database, registerWorkerHooks } from "../lib/check-workers.mjs";
 
 registerWorkerHooks();
 const { default: auth, SiteAuth, CommentAuth } = await import("../../workers/auth/index.js");
 const { default: localAuth } = await import("../../workers/dev/auth.js");
-const { handleGames } = await import("../../workers/games/gateway.js");
+const { handleGames } = await import("../../workers/api/games/gateway.js");
 
 const SITE = "https://komori.cc";
 const AUTH = "https://auth.komori.cc";

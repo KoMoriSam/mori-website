@@ -144,6 +144,19 @@ async function main() {
     const tasks = Object.fromEntries(
       names.map((name) => [name, [script(`checks/${name}.mjs`)]]),
     );
+    tasks.structure = [
+      ["eslint", "src", "workers", "shared", "scripts"],
+      [
+        "dependency-cruiser",
+        "src",
+        "workers",
+        "shared",
+        "scripts",
+        "--config",
+        ".dependency-cruiser.cjs",
+      ],
+      ["knip"],
+    ];
     tasks.changelog = [changelog("check")];
     tasks.images = tasks["responsive-images"];
     tasks.avalon = ["avalon", "avalon-extensions", "avalon-knowledge"].map(

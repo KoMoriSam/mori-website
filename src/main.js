@@ -10,21 +10,21 @@ import {
   generatedBlogPagePaths,
   installArticleMetadata,
 } from "./router/ssg-data";
-import { lazyPlugin, fadeIn } from "./directive";
+import { lazyPlugin, fadeIn } from "./core/utils/dom/directives";
 import { createLocaleService } from "./i18n";
 import { readBuildData } from "./router/build-data";
-import { registerImageManifest } from "./utils/images/responsive-images";
+import { registerImageManifest } from "./core/media/responsive-images";
 export {
   imageDependency,
   trackImageReads,
   stopTrackingImageReads,
-} from "./utils/images/responsive-images";
-export { normalizeArticleDate } from "./utils/blog/article-fields";
-import { installPageData } from "./utils/ssg/page-data";
-import { useMoriAuth } from "./composables/auth/useMoriAuth";
-import { useNovelStore } from "./stores/novel";
-import { useSiteConfigStore } from "./stores/site-config";
-import { rememberBlogListScroll } from "./utils/blog/list-scroll";
+} from "./core/media/responsive-images";
+export { normalizeArticleDate } from "./features/blog/utils/article-fields";
+import { installPageData } from "./core/utils/ssg-page-data";
+import { useMoriAuth } from "./features/auth/composables/useMoriAuth";
+import { useNovelStore } from "./features/novel/store";
+import { useSiteConfigStore } from "./core/stores/site-config";
+import { rememberBlogListScroll } from "./features/blog/utils/list-scroll";
 
 export const includedRoutes = (paths) => [
   ...new Set([

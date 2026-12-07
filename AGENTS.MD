@@ -55,10 +55,10 @@
 
 - **单文件与 Props 拆分红线**：新增或迭代代码时，单 `.vue` 或逻辑文件超过约 **500 行**或承担 2 个以上独立职责时应拆分出子组件、Composable 或纯工具函数；通用组件 Props 原则上不超过 **10 个**，跨 3 层以上透传优先使用 `provide/inject` 或状态收口。
 - **严禁过度封装与强行复用**：只封装真正沉淀状态、行为或复杂结构的组件；禁止把只透传 Props 的薄壳按钮或简单片段抽成独立组件，也禁止把布局结构不适配的页面硬套进同一套模板。
-- **严禁业务污染通用层**：`src/components/{display,feedback,interaction,layout,markdown}/`、`src/components/games/Room.vue` 等通用组件严禁硬编码特定业务名称、阶段或数据列表；业务差异必须通过 Props、插槽或配置对象注入。
+- **严禁业务污染通用层**：`src/ui/`、`src/core/`、`src/features/games/room/components/Room.vue` 等通用组件严禁硬编码特定业务名称、阶段或数据列表；业务差异必须通过 Props、插槽或配置对象注入。
 - **先查复用再落码，按需扩展通用能力**：新增或修改以下能力前，必须先检查并直接复用全站统一入口，严禁复制平行实现；若既有通用组件缺少标准能力，优先为其补齐通用配置项（如给 `Modal.vue` 补 DaisyUI 位置选项），而非另写平行实现或擅自拆改无关页面：
   - 前后端/脚本共享协议与规则 → `shared/`
-  - 客户端持久化偏好 → `src/composables/storage/useHydratedStorage.js`
+  - 客户端持久化偏好 → `src/core/composables/storage/useHydratedStorage.js`
   - HTTP 请求/超时、弹窗（`Modal.vue`）、浮层菜单（`Popover.vue` / `ActionMenu.vue`）、提示气泡（`Tooltip.vue`）、消息提示（`useToast`）、Markdown 渲染（`Renderer.vue`）、批量操作 → 复用现有统一服务与组件（不手写平行 `<dialog>`、`<details class="dropdown">` 或 `AbortController` 超时样板）
 - **统一后同步清理旧实现**：重构收敛出统一接口后，同步切换既有调用方并删除旧别名与旧文件，不长期保留双套平行 API。
 
@@ -78,16 +78,16 @@
 ## 文件组织与命名
 
 - **按架构层级严格归位**：
-  - 路由入口页与多子路由页面统一放在 `src/views/` 与 `src/views/<domain>/`（如 `views/blog/`、`views/admin/`、`views/account/`），禁止把路由子页面伪装为普通组件放进 `src/components/`。
-  - 真正跨业务复用的通用 UI 组件严格归入既有通用分层目录（`display/`、`feedback/`、`interaction/{controls,feedback,navigation,overlay}/`、`layout/`、`markdown/`），禁止另起 `site/`、`common/`、`shared/` 等平行顶层目录。
-  - 静态配置与导航表归入 `src/constants/`，不混入 `src/components/`；边缘 Workers 按域组织——`workers/api/` 仅承载公共与面向用户的 API 模块，后台边缘模块收口于 `workers/admin/`，跨模块边缘基础能力沉淀至 `workers/lib/`（新增前先查 `workers/lib/`、`src/utils/`、`shared/`，严禁重复实现）。
+  - 业务域全部自包含于 `src/features/<domain>/`（含本域 `views/`、`components/`、`composables/`、`utils/`、API、状态与样式）；禁止将业务专用文件放入 `src/core/` 或 `src/ui/`。
+  - 真正跨业务复用的通用 UI 组件严格归入 `src/ui/{controls,display,feedback,navigation,overlay}/`，禁止另起 `common/`、`shared/` 等平行顶层目录。
+  - 边缘 Workers 按部署单元隔离于 `workers/{website,api,auth,content,dev}/`，跨 Worker 公共能力下沉至 `workers/lib/` 或 `shared/`（新增前先查 `workers/lib/`、`src/core/`、`shared/`，严禁重复实现）。
 - **克制目录深度与粒度**：
-  - 一级业务域按需在 `views/`、`components/`、`composables/`、`utils/` 保持对称域目录，不为分类而过度拆分。
-  - **禁止单文件二级子目录与单文件通用工具目录**：域内二级子目录仅在承载 **≥ 2 个高内聚文件**时创建，单文件直接放上级域目录；单个跨业务工具文件直接放 `src/utils/<name>.js`（不为单文件新建 `utils/form/` 之类目录）。
+  - 一级业务域按需在 `src/features/<domain>/` 下建立 `views/`、`components/`、`composables/`、`utils/`，不为分类而过度拆分。
+  - **禁止单文件二级子目录与单文件通用工具目录**：域内二级子目录仅在承载 **≥ 2 个高内聚文件**时创建，单文件直接放上级域目录；单个跨业务工具文件直接放 `src/core/utils/<name>.js`（不为单文件新建子目录）。
 - **基础命名风格**：
-  - Vue 组件使用 `PascalCase.vue`；Composable 使用 `useX.js`；Pinia Store、Services、Utils、Constants、Shared、Workers、Scripts 与静态资源文件统一使用 `kebab-case`（旧 `*Store.js` 随重构逐步收敛）；D1 迁移文件统一 `NNNN_snake_case.sql`。
+  - Vue 组件使用 `PascalCase.vue`；Composable 使用 `useX.js`；Pinia Store、API、Utils、Constants、Shared、Workers、Scripts 与静态资源文件统一使用 `kebab-case`；D1 迁移文件统一 `NNNN_snake_case.sql`。
 - **去目录前缀与统一语义后缀**：
-  - 文件放入 `<domain>/` 后禁止重复目录名前缀（如 `views/account/Profile.vue`、`components/admin/Shell.vue`、`components/admin/users/DetailDrawer.vue`、`workers/admin/comments.js`）；Composable 按函数名导入，仅在通用名词易产生歧义时保留域前缀（如 `useAdminRequest`）。
+  - 文件放入 `<domain>/` 后禁止重复目录名前缀（如 `features/account/views/Profile.vue`、`features/admin/components/Shell.vue`、`workers/api/comments/admin.js`）；Composable 按函数名导入，仅在通用名词易产生歧义时保留域前缀（如 `useAdminRequest`）。
   - 新增弹窗统一 `*Modal.vue`、侧边抽屉统一 `*Drawer.vue`、表单/配置子块按职责用 `*Form.vue` / `*Editor.vue`，路由子页面直接使用简洁领域名词（如 `Overview.vue`、`Users.vue`、`Profile.vue`），不混用 `Manager`/`Panel`/`Dashboard`/`Section`/`Dialog`。
   - 工具模块文件名须准确覆盖其全部导出，禁止把无关功能塞进不相干文件名或使用含糊命名（如笼统的 `device.js`）。
 - **变更同步与清理**：移动、拆分或重命名文件时，同步维护全仓引用、路由、样式、检查脚本与 `REPO_OVERVIEW.md`，并及时清理空目录与无实际职责的薄壳文件。
@@ -121,5 +121,23 @@
 - `style:` 样式调整
 - `perf:` 性能优化
 - `chore:` 构建、工具和配置更新
+
+## 静态架构门禁与目录映射
+
+- **强制门禁**：每次新增、移动或重构文件后，必须运行 `pnpm check:structure`（串联 `eslint`、`dependency-cruiser`、`knip`）并确保 **0 报错**；严禁通过放宽 `projectStructure.json` 白名单、修改 `eslint.config.mjs` 边界或添加 `ignore` 来绕过报错。
+- **命名铁律**：Vue 组件 `PascalCase.vue`，Composable `use*.js`，其余 JS/MJS/CSS 模块 `kebab-case`。
+
+| 目录 | 唯一职责与边界 |
+| --- | --- |
+| `shared/` | 前后端与脚本共享协议及纯规则引擎（禁止依赖 `src/`、`workers/`、`scripts/`） |
+| `workers/lib/` | 跨 Worker 共享底层库（仅依赖 `workers/lib/`、`shared/`） |
+| `workers/{website,api,auth,content,dev}/` | 按部署单元隔离的 Worker 与本地包装（严禁跨 Worker 横向引用） |
+| `src/core/{constants,utils,api,media,stores,composables}/` | 无业务语义的前端基础底座（禁止反向依赖 `ui/`、`shell/`、`features/`） |
+| `src/ui/{controls,display,feedback,navigation,overlay}/` | 纯领域无关通用 UI 组件库（禁止依赖 `features/`、`shell/`） |
+| `src/shell/{components,composables}/` | 仅由 `App.vue` 挂载的顶层应用外壳（禁止任何业务域反向依赖） |
+| `src/features/<domain>/` | 业务自包含目录（含本域视图、组件、样式、API、状态与工具；跨域依赖须符合 DAG） |
+| `src/auth-center/` | 独立认证中心 SPA（除 `features/auth/` 外严禁依赖主站业务域、`shell/`、`router/`） |
+| `src/{assets,router,i18n}/` | 全局样式字体、路由与 SSG 数据、多语言文案 |
+| `scripts/` | 统一构建、检查、发布与菜单脚本（入口为 `menu.mjs` / `run.mjs`） |
 
 **最终原则：Agent 负责实现、排查、引导和提交，用户只负责确认实际效果及完成无法代劳的必要操作。**

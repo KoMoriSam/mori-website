@@ -8,7 +8,7 @@ import {
   createPlayer,
   createRoom,
   roomView,
-} from "../../workers/games/state.js";
+} from "../../workers/api/games/state.js";
 
 // Exercise the real composable with a lost acknowledgement and seat replacement.
 const server = await createServer({
@@ -197,7 +197,7 @@ try {
     };
   });
   const { useGameRoom } = await server.ssrLoadModule(
-    "/src/composables/games/useGameRoom.js",
+    "/src/features/games/room/composables/useGameRoom.js",
   );
   let client;
   app = renderer.createApp({
@@ -342,10 +342,10 @@ try {
     removeEventListener: (name) => listeners.delete(name),
   });
   const { useGameAudio } = await server.ssrLoadModule(
-    "/src/composables/games/useGameAudio.js",
+    "/src/features/games/room/composables/useGameAudio.js",
   );
   const { audioSnapshot, audioCue } = await server.ssrLoadModule(
-    "/src/games/audio.js",
+    "/src/features/games/room/utils/audio.js",
   );
   let audio;
   const audioApp = renderer.createApp({

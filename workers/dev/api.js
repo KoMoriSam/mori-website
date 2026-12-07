@@ -1,17 +1,17 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
-import api from "../api.js";
-import { hash } from "../auth/crypto.js";
-import { json } from "../auth/http.js";
+import api from "../api/router.js";
+import { hash } from "../lib/crypto.js";
+import { json } from "../lib/auth-http.js";
 import { buildCorsHeaders, resolveCorsOrigin } from "../lib/cors.js";
-import { commentPageSize, editPageSize, handleComments, replyPageSize } from "../github/comments.js";
-import { handleDiscussionCounts } from "../github/discussions.js";
+import { commentPageSize, editPageSize, handleComments, replyPageSize } from "../api/comments/comments.js";
+import { handleDiscussionCounts } from "../api/comments/discussions.js";
 import { discussionScopes } from "../../shared/discussions.js";
-import { handleCommentAttachment } from "../github/comment-attachments.js";
+import { handleCommentAttachment } from "../api/comments/attachments.js";
 import { localAttachment, storeLocalAttachment } from "./comment-attachments.js";
 
-export { AdminInternal } from "../admin/internal.js";
-export { AdminContent } from "../admin/content.js";
-export { GameRoom } from "../api.js";
+export { AdminInternal } from "../api/admin/internal.js";
+export { AdminContent } from "../api/admin/content.js";
+export { GameRoom } from "../api/router.js";
 
 const threadKey = (id) => "thread:" + id;
 const threadPrefix = (categoryId) => `local_${categoryId}_`;

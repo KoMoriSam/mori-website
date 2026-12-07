@@ -1,0 +1,333 @@
+{
+  "structure": [
+    {
+      "name": "src",
+      "children": [
+        { "name": "App.vue" },
+        { "name": "main.js" },
+        {
+          "name": "assets",
+          "children": [
+            { "name": "{kebab-case}.css" },
+            {
+              "name": "font",
+              "children": [
+                { "name": "{kebab-case}.css" },
+                { "name": "{kebab-case}.generated.css" },
+                {
+                  "name": "(abhaya-libre|gemunu-libre|stix-two-text)",
+                  "children": [
+                    { "name": "*.woff2" },
+                    { "name": "{kebab-case}.css" },
+                    { "name": "OFL.txt" },
+                    { "name": "GENERATED.md" }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "router",
+          "children": [
+            { "name": "{kebab-case}.js" },
+            { "name": "{kebab-case}.generated.js" }
+          ]
+        },
+        {
+          "name": "i18n",
+          "children": [
+            { "name": "{kebab-case}.js" },
+            {
+              "name": "messages",
+              "children": [
+                {
+                  "name": "(en|fr|si|zh-CN)",
+                  "children": [{ "name": "{kebab-case}.json" }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "core",
+          "children": [
+            { "name": "(api|stores)", "ruleId": "jsDir" },
+            {
+              "name": "media",
+              "children": [
+                { "name": "{kebab-case}.js" },
+                { "name": "{kebab-case}.generated.json" }
+              ]
+            },
+            {
+              "name": "composables",
+              "children": [
+                { "name": "use{PascalCase}.js" },
+                { "name": "(layout|storage)", "ruleId": "composableDir" }
+              ]
+            },
+            {
+              "name": "constants",
+              "children": [
+                { "name": "{kebab-case}.js" },
+                { "name": "{kebab-case}.json" }
+              ]
+            },
+            {
+              "name": "utils",
+              "children": [
+                { "name": "{kebab-case}.js" },
+                { "name": "(dom|layout)", "ruleId": "jsDir" }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "ui",
+          "children": [
+            {
+              "name": "(controls|display|feedback|navigation|overlay)",
+              "ruleId": "vueDir"
+            }
+          ]
+        },
+        {
+          "name": "shell",
+          "children": [
+            { "name": "components", "ruleId": "vueDir" },
+            { "name": "composables", "ruleId": "composableDir" }
+          ]
+        },
+        {
+          "name": "features",
+          "children": [
+            {
+              "name": "(account|admin|announcements|auth|blog|comments|home|kaiming|reader|search|site)",
+              "ruleId": "featureDir"
+            },
+            {
+              "name": "markdown",
+              "children": [
+                { "name": "{kebab-case}.js" },
+                { "name": "components", "ruleId": "vueDir" },
+                { "name": "composables", "ruleId": "composableDir" },
+                { "name": "plugins", "ruleId": "jsDir" },
+                { "name": "styles", "ruleId": "cssDir" },
+                {
+                  "name": "utils",
+                  "children": [
+                    { "name": "{kebab-case}.js" },
+                    { "name": "{kebab-case}.worker.js" }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "novel",
+              "children": [
+                { "name": "{kebab-case}.js" },
+                { "name": "(views|components|mobile)", "ruleId": "vueDir" },
+                { "name": "composables", "ruleId": "composableDir" },
+                { "name": "styles", "ruleId": "cssDir" },
+                { "name": "(store|utils)", "ruleId": "jsDir" }
+              ]
+            },
+            {
+              "name": "tools",
+              "children": [
+                { "name": "{kebab-case}.js" },
+                { "name": "(views|components)", "ruleId": "vueDir" },
+                { "name": "composables", "ruleId": "composableDir" },
+                {
+                  "name": "image",
+                  "children": [
+                    { "name": "{kebab-case}.css" },
+                    { "name": "components", "ruleId": "vueDir" },
+                    { "name": "composables", "ruleId": "composableDir" },
+                    {
+                      "name": "utils",
+                      "children": [
+                        { "name": "{kebab-case}.js" },
+                        { "name": "{kebab-case}.worker.js" }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "name": "sinhala",
+                  "children": [
+                    { "name": "components", "ruleId": "vueDir" },
+                    { "name": "composables", "ruleId": "composableDir" },
+                    {
+                      "name": "utils",
+                      "children": [
+                        { "name": "{kebab-case}.js" },
+                        { "name": "{kebab-case}.generated.js" }
+                      ]
+                    },
+                    {
+                      "name": "pdf",
+                      "children": [
+                        { "name": "{kebab-case}.js" },
+                        { "name": "{kebab-case}.generated.js" }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "games",
+              "children": [
+                { "name": "{kebab-case}.js" },
+                { "name": "views", "ruleId": "vueDir" },
+                {
+                  "name": "room",
+                  "children": [
+                    { "name": "{kebab-case}.css" },
+                    { "name": "components", "ruleId": "vueDir" },
+                    { "name": "composables", "ruleId": "composableDir" },
+                    { "name": "utils", "ruleId": "jsDir" }
+                  ]
+                },
+                {
+                  "name": "avalon",
+                  "children": [
+                    { "name": "components", "ruleId": "vueDir" },
+                    { "name": "composables", "ruleId": "composableDir" },
+                    { "name": "utils", "ruleId": "jsDir" }
+                  ]
+                },
+                {
+                  "name": "fogport",
+                  "children": [
+                    { "name": "components", "ruleId": "vueDir" },
+                    { "name": "composables", "ruleId": "composableDir" },
+                    {
+                      "name": "utils",
+                      "children": [
+                        { "name": "{kebab-case}.js" },
+                        { "name": "{kebab-case}.generated.json" }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "playground",
+              "children": [
+                { "name": "{kebab-case}.js" },
+                { "name": "views", "ruleId": "vueDir" },
+                { "name": "composables", "ruleId": "composableDir" },
+                {
+                  "name": "fixtures",
+                  "children": [
+                    { "name": "{kebab-case}.js" },
+                    { "name": "{kebab-case}.md" }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "auth-center",
+          "children": [
+            { "name": "App.vue" },
+            { "name": "main.js" },
+            { "name": "{kebab-case}.js" },
+            { "name": "composables", "ruleId": "composableDir" },
+            { "name": "(components|views)", "ruleId": "vueDir" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "workers",
+      "children": [
+        { "name": "(lib|website|auth|content|dev)", "ruleId": "jsDir" },
+        {
+          "name": "api",
+          "children": [
+            { "name": "(index|router).js" },
+            { "name": "(admin|analytics|announcements|comments|media|showcase|site)", "ruleId": "jsDir" },
+            {
+              "name": "games",
+              "children": [
+                { "name": "{kebab-case}.js" },
+                { "name": "avalon", "ruleId": "jsDir" }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "shared",
+      "children": [
+        { "name": "{kebab-case}.js" },
+        {
+          "name": "games",
+          "children": [
+            { "name": "{kebab-case}.js" },
+            { "name": "(avalon|fogport)", "ruleId": "jsDir" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "scripts",
+      "children": [
+        { "name": "(menu|run).mjs" },
+        { "name": "(build|checks|dev|lib|preview|release)", "ruleId": "mjsDir" },
+        {
+          "name": "sinhala",
+          "children": [
+            { "name": "{kebab-case}.mjs" },
+            { "name": "{kebab-case}.py" },
+            {
+              "name": "font-sources",
+              "children": [
+                {
+                  "name": "(abhaya-libre|gemunu-libre|stix-two-text)",
+                  "children": [
+                    { "name": "*.ttf" },
+                    { "name": "(OFL|FONTLOG).txt" }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "vueDir": {
+      "children": [{ "name": "{PascalCase}.vue" }]
+    },
+    "jsDir": {
+      "children": [{ "name": "{kebab-case}.js" }]
+    },
+    "mjsDir": {
+      "children": [{ "name": "{kebab-case}.mjs" }]
+    },
+    "cssDir": {
+      "children": [{ "name": "{kebab-case}.css" }]
+    },
+    "composableDir": {
+      "children": [{ "name": "use{PascalCase}.js" }]
+    },
+    "featureDir": {
+      "children": [
+        { "name": "{kebab-case}.js" },
+        { "name": "{kebab-case}.css" },
+        { "name": "(views|components)", "ruleId": "vueDir" },
+        { "name": "composables", "ruleId": "composableDir" },
+        { "name": "utils", "ruleId": "jsDir" }
+      ]
+    }
+  }
+}

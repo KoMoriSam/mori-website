@@ -88,7 +88,7 @@ export function legalActions(state,id,kind,filter = {}) {
   entries.set(key,options);
   return options;
 }
-export function salePairs(state,id) {
+function salePairs(state,id) {
   return state.buildings.filter(b=>b.owner===id && !b.flipped && ['cotton','goods','pottery'].includes(tileData(b).type))
     .flatMap(b=>state.merchants.filter(m=>m.buys.includes(tileData(b).type) && canReach(state,[b.location],m.location)).map(m=>({building:b.id,merchant:m.id,bonus:''})));
 }

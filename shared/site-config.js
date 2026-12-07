@@ -104,7 +104,7 @@ function normalizeLocalizedField(value) {
   return { value, changed: false };
 }
 
-export function migrateSiteConfigOverrides(overrides) {
+function migrateSiteConfigOverrides(overrides) {
   if (!object(overrides) || !object(overrides.homeSlides) || !Array.isArray(overrides.homeSlides.items)) {
     return overrides;
   }

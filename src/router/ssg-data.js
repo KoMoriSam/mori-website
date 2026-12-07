@@ -1,7 +1,7 @@
 import {
   getBlogPagePaths,
   getBlogTotalPages,
-} from "@/constants/blog-pagination";
+} from "@/features/blog/pagination";
 
 export let generatedArticleList = [];
 export let generatedBlogPagePaths = [];
@@ -23,7 +23,7 @@ export function installArticleMetadata(entries, routes) {
   const totalPages = getBlogTotalPages(generatedArticleList.length);
   const articleRoutes = entries.map((entry) => ({
     path: entry.path,
-    component: () => import("@/views/Blog.vue"),
+    component: () => import("@/features/blog/views/Blog.vue"),
     meta: {
       title: `${entry.article?.title || "博客"} | 远方之森`,
       navName: "blog",

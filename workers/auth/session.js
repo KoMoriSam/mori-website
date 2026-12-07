@@ -1,12 +1,12 @@
 import { AUTH_PROVIDERS } from "../../shared/auth-providers.js";
 import { capabilitiesForRole, hasCapability, normalizeStoredRole } from "../../shared/roles.js";
 import { OWNER_UID, parseStoredProfileMeta, resolveDisplayName } from "../../shared/users.js";
-import { hash, randomToken } from "./crypto.js";
-import { MAX_CENTER_ACCOUNTS, MAX_FLOW_TOKENS, centerCookie, opaque, readCenterTokens, returnPath } from "./http.js";
+import { hash, randomToken } from "../lib/crypto.js";
+import { MAX_CENTER_ACCOUNTS, MAX_FLOW_TOKENS, centerCookie, opaque, readCenterTokens, returnPath } from "../lib/auth-http.js";
 import { isProviderConfigured } from "./providers.js";
 
 export const SESSION_SECONDS = 30 * 86400;
-export const GRANT_SECONDS = 60;
+const GRANT_SECONDS = 60;
 
 const SESSION_SELECT_COLUMNS = `
   s.family, s.expires_at, u.id, u.uid, u.name, u.nickname, u.username,

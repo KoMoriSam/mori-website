@@ -5,7 +5,7 @@ export {BOARD_VERSION} from './board-data.js';
 // and Roxley's rulebook (printed pp. 1, 5, 8, 10). Readings/conflicts are in PLAN.md.
 export const RULES_VERSION = '2018.11.20';
 export const INDUSTRIES = ['cotton', 'coal', 'iron', 'goods', 'pottery', 'beer'];
-export const SYMBOLS = { cotton: '▥', coal: '◆', iron: '⚒', goods: '▣', pottery: '◇', beer: '◉' };
+const SYMBOLS = { cotton: '▥', coal: '◆', iron: '⚒', goods: '▣', pottery: '◇', beer: '◉' };
 // level, copies, cash, coal, iron, beer to sell, VP, income spaces, link value, output,
 // buildable eras (c/r/both), developable. Each copy remains a separate inventory tile.
 const rows = {

@@ -13,7 +13,7 @@ export const USERNAME_COOLDOWN_DAYS = 30;
 export const USERNAME_COOLDOWN_MS = USERNAME_COOLDOWN_DAYS * 86_400_000;
 export const PROFILE_META_MAX_BYTES = 4096;
 export const MAX_SOCIAL_LINKS = 4;
-export const CLOUD_THEME_VALUES = Object.freeze([
+const CLOUD_THEME_VALUES = Object.freeze([
   "system",
   "lemonade",
   "forest",
@@ -28,8 +28,8 @@ export const CLOUD_READER_FONTS = Object.freeze([
   "font-hei",
   "font-fang",
 ]);
-export const CLOUD_READING_MODES = Object.freeze(["paged", "scroll"]);
-export const CLOUD_GAME_PROFILE_SOURCES = GAME_PROFILE_SOURCES;
+const CLOUD_READING_MODES = Object.freeze(["paged", "scroll"]);
+const CLOUD_GAME_PROFILE_SOURCES = GAME_PROFILE_SOURCES;
 
 export const SELF_PROFILE_KEYS = Object.freeze([
   "nickname",
@@ -42,10 +42,10 @@ export const SELF_PROFILE_KEYS = Object.freeze([
   "profileMeta",
 ]);
 
-export const USER_LOCALES = ["zh-CN", "en", "fr", "si"];
-export const AVATAR_SOURCES = ["oauth", "custom"];
+const USER_LOCALES = ["zh-CN", "en", "fr", "si"];
+const AVATAR_SOURCES = ["oauth", "custom"];
 
-export const USERNAME_PATTERN =
+const USERNAME_PATTERN =
   /^[a-zA-Z0-9](?:[a-zA-Z0-9_-]{1,30}[a-zA-Z0-9])?$/;
 export const USERNAME_INPUT_PATTERN =
   "[a-zA-Z0-9][a-zA-Z0-9_\\-]{1,30}[a-zA-Z0-9]";
@@ -55,7 +55,7 @@ const MULTILINE_CONTROL_PATTERN =
   /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 
 // Pure technical/serialization sentinels blocked for all accounts.
-export const TECHNICAL_RESERVED_USERNAMES = new Set([
+const TECHNICAL_RESERVED_USERNAMES = new Set([
   "null",
   "undefined",
   "nan",
@@ -67,7 +67,7 @@ export const TECHNICAL_RESERVED_USERNAMES = new Set([
 
 // Site brand, official role, and sensitive path names:
 // blocked for ordinary accounts to prevent impersonation, freely usable by the site owner.
-export const PROTECTED_USERNAMES = new Set([
+const PROTECTED_USERNAMES = new Set([
   "admin",
   "administrator",
   "owner",
@@ -223,7 +223,7 @@ export function normalizeLocation(raw) {
   return normalizeSingleLine(raw, 80);
 }
 
-export function normalizeUserLocale(raw) {
+function normalizeUserLocale(raw) {
   if (raw === null || raw === "") return { ok: true, value: null };
   if (typeof raw !== "string") return { ok: false, error: "INVALID_PROFILE" };
   const value = raw.trim();
@@ -233,7 +233,7 @@ export function normalizeUserLocale(raw) {
   return { ok: true, value };
 }
 
-export function normalizeAdminNote(raw) {
+function normalizeAdminNote(raw) {
   return normalizeMultiLine(raw, 500);
 }
 
@@ -349,7 +349,7 @@ function normalizeCloudPreferences(raw, { tolerateLegacy = false } = {}) {
   return { ok: true, value: prefs };
 }
 
-export function normalizeProfileMeta(raw) {
+function normalizeProfileMeta(raw) {
   if (raw === null) return { ok: true, value: {} };
   if (!isPlainObject(raw)) return { ok: false, error: "INVALID_PROFILE" };
   const meta = {};

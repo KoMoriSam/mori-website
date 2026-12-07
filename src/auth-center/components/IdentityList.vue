@@ -53,7 +53,7 @@
 </template>
 
 <script setup>
-import Avatar from "@/components/auth/Avatar.vue";
+import Avatar from "@/features/auth/components/Avatar.vue";
 import { useLocale } from "@/i18n";
 
 defineProps({

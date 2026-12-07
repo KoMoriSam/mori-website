@@ -1,7 +1,7 @@
 import { PASSWORD_MAX_LENGTH } from "../../shared/auth-providers.js";
 import { normalizeUsername } from "../../shared/users.js";
-import { randomToken } from "./crypto.js";
-import { authUiUrl, json, opaque, privateHeaders, returnPath, siteOrigin, siteReturnUrl } from "./http.js";
+import { randomToken } from "../lib/crypto.js";
+import { authUiUrl, json, opaque, privateHeaders, returnPath, siteOrigin, siteReturnUrl } from "../lib/auth-http.js";
 import { verifyDummyPassword, verifyPassword } from "./password.js";
 import { getMissingRequiredFields, issueGrant } from "./session.js";
 

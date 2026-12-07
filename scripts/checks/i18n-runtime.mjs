@@ -8,7 +8,7 @@ import { createSSRApp, createRenderer, effectScope, h, nextTick, ref } from 'vue
 import { renderToString } from '@vue/server-renderer';
 import { createRouter, createMemoryHistory } from 'vue-router';
 import { createPinia } from 'pinia';
-import { advanceRoomTime, applyRoomAction, createPlayer, createRoom, roomView } from '../../workers/games/state.js';
+import { advanceRoomTime, applyRoomAction, createPlayer, createRoom, roomView } from '../../workers/api/games/state.js';
 import { legalActions } from '../../shared/games/fogport/options.js';
 const cardRuntimeId = '\0virtual:avalon-cards';
 const cardTestPlugin = {
@@ -16,7 +16,7 @@ const cardTestPlugin = {
   resolveId: id => id === 'virtual:avalon-cards' ? cardRuntimeId : undefined,
   load(id) {
     if (id !== cardRuntimeId) return;
-    const { descriptor } = parse(readFileSync(path.resolve('src/components/games/avalon/interaction/BallotCards.vue'), 'utf8'));
+    const { descriptor } = parse(readFileSync(path.resolve('src/features/games/avalon/components/BallotCards.vue'), 'utf8'));
     return compileScript(descriptor, { id: 'card-interaction-test', inlineTemplate: true }).content
       .replace(/^import RoleInfo from .*;$/m, 'const RoleInfo = { render: () => null };');
   },
@@ -131,47 +131,47 @@ try {
   const finishedTable = roomView(tableRoom, tableRoom.hostId);
   const identityProps = { selfId: revealedTable.selfId, playerName: id => tablePlayers.find(player => player.id === id)?.nickname ?? id, faceUp: true, backTitle: '', backHint: '' };
   const cases = [
-    ['/src/components/games/fogport/layout/PlayTable.vue',{room:fogView,canAct:true,run:()=>{}},'Hand cards','අතේ කාඩ්පත්'],
-    ['/src/components/games/fogport/display/Board.vue',{game:fogView.game},'Union Works','එක්සත් කම්හල්'],
-    ['/src/components/games/fogport/display/Rulebook.vue',{},'How to play','ක්‍රීඩා ක්‍රමය'],
-    ['/src/components/games/fogport/display/PlayerList.vue',{game:fogView.game},'Spent this round: 0','මෙම වටයේ වියදම 0'],
-    ...['loan','scout','pass'].map(kind=>['/src/components/games/fogport/interaction/ActionEditor.vue',{game:fogView.game,initial:{kind,command:legalActions(fogView.game,fogView.game.selfId,kind)[0]},canAct:true,run:()=>{}},'Confirm action','ක්‍රියාව තහවුරු කරන්න']),
-    ['/src/components/games/avalon/display/DiscussionTimer.vue', { discussion: { mode: 'slow', startedAt: 0, endsAt: 150000, partnerId: null }, serverNow: 105000 }, 'Open discussion · 00:45', 'විවෘත සාකච්ඡාව · 00:45'],
-    ['/src/components/games/avalon/display/DiscussionTimer.vue', { discussion: { mode: 'fast', startedAt: 0, endsAt: 15000, partnerId: null }, serverNow: 0 }, 'Choose partner · 00:15', 'සහකරු තේරීම · 00:15'],
-    ['/src/components/games/avalon/display/DiscussionTimer.vue', { discussion: { mode: 'fast', startedAt: 0, endsAt: 60000, partnerId: 'partner' }, serverNow: 0 }, 'Pair dialogue · 01:00', 'දෙදෙනාගේ සංවාදය · 01:00'],
-    ['/src/components/games/avalon/display/QuestHistory.vue', { room: questHistoryView, quest: 0 }, 'Execute 2 · Sabotage 0', 'ක්‍රියාත්මක 2 · බාධා 0'],
-    ['/src/components/games/avalon/display/QuestHistory.vue', { room: questHistoryView, quest: 1 }, 'Team of 3', 'කණ්ඩායමේ 3 දෙනෙක්'],
-    ['/src/components/games/avalon/display/QuestHistory.vue', { room: legacyHistoryView, quest: 0 }, 'Execute 2 · Sabotage 0', 'ක්‍රියාත්මක 2 · බාධා 0'],
-    ['/src/components/games/avalon/layout/RoundTable.vue', { room: historyView, canAct: true, run: () => {} }, 'Public game record', 'පොදු ක්‍රීඩා වාර්තාව'],
-    ['/src/components/games/avalon/display/IdentityCard.vue', { ...identityProps, self: { role: 'merlin', knownEvil: ['known-evil'] } }, 'known-evil', 'known-evil'],
-    ['/src/components/games/avalon/display/IdentityCard.vue', { ...identityProps, self: { role: 'morgana', knownEvil: ['known-ally'] } }, 'known-ally', 'known-ally'],
-    ['/src/components/games/avalon/interaction/Discussion.vue', { room: discussionMessages, canAct: true, run: () => {} }, 'I claim to be Merlin.', 'මා සතු චරිතය “මර්ලින්” ලෙස මම ප්‍රකාශ කරනවා.'],
-    ['/src/components/games/avalon/interaction/BallotCards.vue', { active: true, canSubmit: true, submitted: false, context: 'room:1:2' }, 'Your ballot cards', 'ඔබේ ඡන්ද කාඩ්පත්'],
-    ['/src/components/games/avalon/interaction/BallotCards.vue', { active: true, canSubmit: false, submitted: true, context: 'room:1:2' }, 'Submitted', 'යවා ඇත'],
-    ['/src/components/games/avalon/interaction/BallotCards.vue', { active: true, canSubmit: false, submitted: true, autoApproved: true, context: 'room:1:2' }, 'Approved automatically; waiting for others', 'ස්වයංක්‍රීයව අනුමතයි; අනෙක් අය බලා සිටී'],
-    ['/src/components/games/avalon/interaction/BallotCards.vue', { mode: 'quest', active: true, canSubmit: true, allowFail: true, context: 'room:1:3' }, 'Sabotage', 'බාධා කරන්න'],
-    ['/src/components/games/avalon/interaction/BallotCards.vue', { mode: 'quest', active: true, canSubmit: true, allowFail: false, context: 'room:1:3' }, 'Execute', 'ක්‍රියාත්මක කරන්න'],
-    ['/src/views/Games.vue', {}, 'Available board games', 'ලබාගත හැකි පුවරු ක්‍රීඩා'],
-    ['/src/views/games/Avalon.vue', {}, 'Create room', 'කාමරයක් සාදන්න'],
-    ['/src/components/games/avalon/interaction/Settings.vue', { room: lobbyTable, canAct: true, run: () => {} }, 'Roles for this game', 'මෙම ක්‍රීඩාවේ චරිත'],
-    ['/src/components/games/avalon/interaction/Settings.vue', { room: { ...lobbyTable, selfId: tablePlayers[1].id }, canAct: true, run: () => {} }, 'Merlin', 'මර්ලින්'],
-    ['/src/components/games/avalon/interaction/Settings.vue', { room: { ...lobbyTable, gameConfig: { specialRoles: ['morgana', 'mordred', 'oberon'] } }, canAct: true, run: () => {} }, 'Special roles exceed', 'විශේෂ චරිත පාර්ශ්වයේ සීමාව ඉක්මවයි'],
-    ['/src/components/games/avalon/layout/RoundTable.vue', { room: percivalTable, canAct: true, run: () => {} }, 'Round table discussion', 'වට මේස සාකච්ඡාව'],
-    ['/src/components/games/avalon/layout/RoundTable.vue', { room: nightTable, canAct: true, run: () => {} }, 'An unrevealed identity card', 'තවමත් විවෘත නොකළ අනන්‍යතා කාඩ්පතක්'],
-    ['/src/components/games/avalon/layout/RoundTable.vue', { room: revealedTable, canAct: true, run: () => {} }, 'Remembered.', 'මතක තබාගත්තා'],
-    ['/src/components/games/avalon/layout/RoundTable.vue', { room: waitingTable, canAct: true, run: () => {} }, 'Your identity card is face down', 'ඔබේ අනන්‍යතා කාඩ්පත වසා ඇත'],
-    ['/src/components/games/avalon/layout/RoundTable.vue', { room: discussionTable, canAct: true, run: () => {} }, 'Round table discussion', 'වට මේස සාකච්ඡාව'],
-    ['/src/components/games/avalon/layout/RoundTable.vue', { room: teamLeaderTable, canAct: true, run: () => {} }, 'Build a team', 'කණ්ඩායම සාදන්න'],
-    ['/src/components/games/avalon/layout/RoundTable.vue', { room: invitationTable, canAct: true, run: () => {} }, 'Round table discussion', 'වට මේස සාකච්ඡාව'],
-    ['/src/components/games/avalon/layout/RoundTable.vue', { room: assassinationTable, canAct: true, run: () => {} }, 'Find Merlin', 'මර්ලින් සොයන්න'],
-    ['/src/components/games/avalon/layout/RoundTable.vue', { room: finishedTable, canAct: true, run: () => {} }, 'Game ended without a winner', 'ජයග්‍රාහකයෙකු නොමැතිව ක්‍රීඩාව අවසන් විය'],
-    ['/src/views/Tools.vue', {}, 'Image converter', 'රූප පරිවර්තකය'],
-    ['/src/components/layout/NavLinks.vue', {}, 'Home', 'මුල් පිටුව'],
-    ['/src/components/interaction/overlay/Modal.vue', { visible: true }, 'Close', 'වසන්න'],
-    ['/src/components/interaction/navigation/Pagination.vue', { currentPage: 1, totalPages: 3 }, 'Next page', 'ඊළඟ පිටුව'],
-    ['/src/components/tools/sinhala/Info.vue', {}, 'About Sinhala', 'සිංහල පැරණි'],
-    ['/src/views/tools/SinhalaFontConverter.vue', {}, 'Standard Unicode Sinhala text', 'සම්මත Unicode සිංහල පෙළ'],
-    ['/src/views/tools/ImageConverter.vue', {}, 'Image converter', 'රූප පරිවර්තකය'],
+    ['/src/features/games/fogport/components/PlayTable.vue',{room:fogView,canAct:true,run:()=>{}},'Hand cards','අතේ කාඩ්පත්'],
+    ['/src/features/games/fogport/components/Board.vue',{game:fogView.game},'Union Works','එක්සත් කම්හල්'],
+    ['/src/features/games/fogport/components/Rulebook.vue',{},'How to play','ක්‍රීඩා ක්‍රමය'],
+    ['/src/features/games/fogport/components/PlayerList.vue',{game:fogView.game},'Spent this round: 0','මෙම වටයේ වියදම 0'],
+    ...['loan','scout','pass'].map(kind=>['/src/features/games/fogport/components/ActionEditor.vue',{game:fogView.game,initial:{kind,command:legalActions(fogView.game,fogView.game.selfId,kind)[0]},canAct:true,run:()=>{}},'Confirm action','ක්‍රියාව තහවුරු කරන්න']),
+    ['/src/features/games/avalon/components/DiscussionTimer.vue', { discussion: { mode: 'slow', startedAt: 0, endsAt: 150000, partnerId: null }, serverNow: 105000 }, 'Open discussion · 00:45', 'විවෘත සාකච්ඡාව · 00:45'],
+    ['/src/features/games/avalon/components/DiscussionTimer.vue', { discussion: { mode: 'fast', startedAt: 0, endsAt: 15000, partnerId: null }, serverNow: 0 }, 'Choose partner · 00:15', 'සහකරු තේරීම · 00:15'],
+    ['/src/features/games/avalon/components/DiscussionTimer.vue', { discussion: { mode: 'fast', startedAt: 0, endsAt: 60000, partnerId: 'partner' }, serverNow: 0 }, 'Pair dialogue · 01:00', 'දෙදෙනාගේ සංවාදය · 01:00'],
+    ['/src/features/games/avalon/components/QuestHistory.vue', { room: questHistoryView, quest: 0 }, 'Execute 2 · Sabotage 0', 'ක්‍රියාත්මක 2 · බාධා 0'],
+    ['/src/features/games/avalon/components/QuestHistory.vue', { room: questHistoryView, quest: 1 }, 'Team of 3', 'කණ්ඩායමේ 3 දෙනෙක්'],
+    ['/src/features/games/avalon/components/QuestHistory.vue', { room: legacyHistoryView, quest: 0 }, 'Execute 2 · Sabotage 0', 'ක්‍රියාත්මක 2 · බාධා 0'],
+    ['/src/features/games/avalon/components/RoundTable.vue', { room: historyView, canAct: true, run: () => {} }, 'Public game record', 'පොදු ක්‍රීඩා වාර්තාව'],
+    ['/src/features/games/avalon/components/IdentityCard.vue', { ...identityProps, self: { role: 'merlin', knownEvil: ['known-evil'] } }, 'known-evil', 'known-evil'],
+    ['/src/features/games/avalon/components/IdentityCard.vue', { ...identityProps, self: { role: 'morgana', knownEvil: ['known-ally'] } }, 'known-ally', 'known-ally'],
+    ['/src/features/games/avalon/components/Discussion.vue', { room: discussionMessages, canAct: true, run: () => {} }, 'I claim to be Merlin.', 'මා සතු චරිතය “මර්ලින්” ලෙස මම ප්‍රකාශ කරනවා.'],
+    ['/src/features/games/avalon/components/BallotCards.vue', { active: true, canSubmit: true, submitted: false, context: 'room:1:2' }, 'Your ballot cards', 'ඔබේ ඡන්ද කාඩ්පත්'],
+    ['/src/features/games/avalon/components/BallotCards.vue', { active: true, canSubmit: false, submitted: true, context: 'room:1:2' }, 'Submitted', 'යවා ඇත'],
+    ['/src/features/games/avalon/components/BallotCards.vue', { active: true, canSubmit: false, submitted: true, autoApproved: true, context: 'room:1:2' }, 'Approved automatically; waiting for others', 'ස්වයංක්‍රීයව අනුමතයි; අනෙක් අය බලා සිටී'],
+    ['/src/features/games/avalon/components/BallotCards.vue', { mode: 'quest', active: true, canSubmit: true, allowFail: true, context: 'room:1:3' }, 'Sabotage', 'බාධා කරන්න'],
+    ['/src/features/games/avalon/components/BallotCards.vue', { mode: 'quest', active: true, canSubmit: true, allowFail: false, context: 'room:1:3' }, 'Execute', 'ක්‍රියාත්මක කරන්න'],
+    ['/src/features/games/views/Games.vue', {}, 'Available board games', 'ලබාගත හැකි පුවරු ක්‍රීඩා'],
+    ['/src/features/games/views/Avalon.vue', {}, 'Create room', 'කාමරයක් සාදන්න'],
+    ['/src/features/games/avalon/components/Settings.vue', { room: lobbyTable, canAct: true, run: () => {} }, 'Roles for this game', 'මෙම ක්‍රීඩාවේ චරිත'],
+    ['/src/features/games/avalon/components/Settings.vue', { room: { ...lobbyTable, selfId: tablePlayers[1].id }, canAct: true, run: () => {} }, 'Merlin', 'මර්ලින්'],
+    ['/src/features/games/avalon/components/Settings.vue', { room: { ...lobbyTable, gameConfig: { specialRoles: ['morgana', 'mordred', 'oberon'] } }, canAct: true, run: () => {} }, 'Special roles exceed', 'විශේෂ චරිත පාර්ශ්වයේ සීමාව ඉක්මවයි'],
+    ['/src/features/games/avalon/components/RoundTable.vue', { room: percivalTable, canAct: true, run: () => {} }, 'Round table discussion', 'වට මේස සාකච්ඡාව'],
+    ['/src/features/games/avalon/components/RoundTable.vue', { room: nightTable, canAct: true, run: () => {} }, 'An unrevealed identity card', 'තවමත් විවෘත නොකළ අනන්‍යතා කාඩ්පතක්'],
+    ['/src/features/games/avalon/components/RoundTable.vue', { room: revealedTable, canAct: true, run: () => {} }, 'Remembered.', 'මතක තබාගත්තා'],
+    ['/src/features/games/avalon/components/RoundTable.vue', { room: waitingTable, canAct: true, run: () => {} }, 'Your identity card is face down', 'ඔබේ අනන්‍යතා කාඩ්පත වසා ඇත'],
+    ['/src/features/games/avalon/components/RoundTable.vue', { room: discussionTable, canAct: true, run: () => {} }, 'Round table discussion', 'වට මේස සාකච්ඡාව'],
+    ['/src/features/games/avalon/components/RoundTable.vue', { room: teamLeaderTable, canAct: true, run: () => {} }, 'Build a team', 'කණ්ඩායම සාදන්න'],
+    ['/src/features/games/avalon/components/RoundTable.vue', { room: invitationTable, canAct: true, run: () => {} }, 'Round table discussion', 'වට මේස සාකච්ඡාව'],
+    ['/src/features/games/avalon/components/RoundTable.vue', { room: assassinationTable, canAct: true, run: () => {} }, 'Find Merlin', 'මර්ලින් සොයන්න'],
+    ['/src/features/games/avalon/components/RoundTable.vue', { room: finishedTable, canAct: true, run: () => {} }, 'Game ended without a winner', 'ජයග්‍රාහකයෙකු නොමැතිව ක්‍රීඩාව අවසන් විය'],
+    ['/src/features/tools/views/Tools.vue', {}, 'Image converter', 'රූප පරිවර්තකය'],
+    ['/src/shell/components/NavLinks.vue', {}, 'Home', 'මුල් පිටුව'],
+    ['/src/ui/overlay/Modal.vue', { visible: true }, 'Close', 'වසන්න'],
+    ['/src/ui/navigation/Pagination.vue', { currentPage: 1, totalPages: 3 }, 'Next page', 'ඊළඟ පිටුව'],
+    ['/src/features/tools/sinhala/components/Info.vue', {}, 'About Sinhala', 'සිංහල පැරණි'],
+    ['/src/features/tools/views/SinhalaFontConverter.vue', {}, 'Standard Unicode Sinhala text', 'සම්මත Unicode සිංහල පෙළ'],
+    ['/src/features/tools/views/ImageConverter.vue', {}, 'Image converter', 'රූප පරිවර්තකය'],
   ];
   for (const [file, props, en, si] of cases) {
     const localeGroups = file.includes('/games/fogport/') ? ['games', 'fogport']
@@ -265,7 +265,7 @@ try {
     cards()[0].props.onClick(); assert.equal(submittedCards.length, count + 1);
   } finally { cardApp.unmount(); }
   // Local notes survive a refresh, never cross seats/rounds, and clear on finish.
-  const { useAvalonNotes } = await server.ssrLoadModule('/src/composables/games/avalon/useAvalonNotes.js');
+  const { useAvalonNotes } = await server.ssrLoadModule('/src/features/games/avalon/composables/useAvalonNotes.js');
   const noteStorage = new Map();
   const noteWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
   const noteScope = effectScope(); const restoredScope = effectScope();

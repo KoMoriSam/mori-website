@@ -20,13 +20,13 @@
 
 ### 1.2 边缘后端与存储栈（Cloudflare Workers）
 
-| 部署配置                   | Worker 名称    | 入口文件                | 核心职责与绑定                                                                                                                                                                                                         |
-| -------------------------- | -------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `wrangler.jsonc`           | `mori-website` | `workers/website.js`    | 站点静态资源（`dist/`）+ 同源网关代理（`/api/*`、`/auth/*`）+ 小说鉴权读取（R2 `NOVEL_VAULT`）+ 评论目标解析                                                                                                           |
-| `wrangler.api.jsonc`       | `mori-api`     | `workers/api-entry.js`  | 公告/更新日志/站点配置（KV、`AdminInternal` RPC）、公开媒体（R2 `MEDIA_BUCKET` `slides/` + `avatars/` 前缀与 `/api/media/*` 边缘缓存、后台与用户头像上传/清理）、访问/阅读统计（D1 `ANALYTICS_DB` + Cron）、GitHub 公开资源与评论（RPC `CommentsInternal` + 限流）、多人桌游房间（Durable Object `GameRoom` + SQLite）、Pixabay 代理 |
-| `wrangler.auth.jsonc`      | `mori-auth`    | `workers/auth/index.js` | 独立认证中心 `auth.komori.cc`（`.output/auth/` 独立 SPA + `nodejs_compat`）；支持本站邮箱密码（`scrypt`）、Passkey（WebAuthn `rpID: komori.cc`）、可插拔发信层与统一第三方 OAuth/OIDC 接入（GitHub、Google、Discord、Apple、Microsoft、QQ、微信按运行时 Secret 自动启用）、浏览器多账号会话池（最多 5 个账号）与账号选择器、老用户渐进完善、D1 `AUTH_DB`（`users`/`identities`/`passkeys`/`auth_challenges`/`sessions`），向站点与 API 暴露 `SiteAuth` / `AdminAuth` / `CommentAuth` RPC |
-| `wrangler.content.jsonc`   | `mori-content` | `workers/content.js`    | 遗留 `raw.komori.cc` 公开静态内容分发（`.output/content/`）                                                                                                                                                            |
-| `wrangler.games-dev.jsonc` | `games-local`  | `workers/api.js`        | 本地独立调试游戏 Durable Object（端口 `8787`）                                                                                                                                                                         |
+| 部署配置                   | Worker 名称    | 入口文件                  | 核心职责与绑定                                                                                                                                                                                                         |
+| -------------------------- | -------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wrangler.jsonc`           | `mori-website` | `workers/website/index.js` | 站点静态资源（`dist/`）+ 同源网关代理（`/api/*`、`/auth/*`、`/api/admin/*`）+ 小说鉴权读取（R2 `NOVEL_VAULT`）+ 评论目标解析                                                                                             |
+| `wrangler.api.jsonc`       | `mori-api`     | `workers/api/index.js`     | 公告/更新日志/站点配置（KV、`AdminInternal` RPC、`AdminContent` DO）、公开媒体（R2 `MEDIA_BUCKET` `slides/` + `avatars/` 与 `/api/media/*` 边缘缓存）、访问/阅读统计（D1 `ANALYTICS_DB` + Cron）、GitHub 公开资源与评论（RPC `CommentsInternal` + 限流）、多人桌游房间（Durable Object `GameRoom` + SQLite）、Pixabay 代理 |
+| `wrangler.auth.jsonc`      | `mori-auth`    | `workers/auth/index.js`    | 独立认证中心 `auth.komori.cc`（`.output/auth/` 独立 SPA + `nodejs_compat`）；支持本站邮箱密码（`scrypt`）、Passkey（WebAuthn `rpID: komori.cc`）、可插拔发信层与统一第三方 OAuth/OIDC 接入（GitHub、Google、Discord、Apple、Microsoft、QQ、微信按运行时 Secret 自动启用）、浏览器多账号会话池（最多 5 个账号）与账号选择器、老用户渐进完善、D1 `AUTH_DB`（`users`/`identities`/`passkeys`/`auth_challenges`/`sessions`），向站点与 API 暴露 `SiteAuth` / `AdminAuth` / `CommentAuth` RPC |
+| `wrangler.content.jsonc`   | `mori-content` | `workers/content/index.js` | 遗留 `raw.komori.cc` 公开静态内容分发（`.output/content/`）                                                                                                                                                            |
+| `wrangler.games-dev.jsonc` | `games-local`  | `workers/api/router.js`    | 本地独立调试游戏 Durable Object（端口 `8787`）                                                                                                                                                                         |
 
 ### 1.3 统一开发、构建、检查与发版入口
 
@@ -40,7 +40,8 @@ pnpm dev games                # 单独启动本地游戏 DO 服务（8787）
 pnpm build:smart              # 智能增量/全量构建（支持 --dry-run / --profile / --full）
 pnpm build                    # 全量构建站点（dist/）与内容包（.output/content/）
 pnpm preview                  # 预览构建产物
-pnpm check <target>           # 运行专项自动化校验（34 个脚本，位于 scripts/checks/）
+pnpm check:structure          # 静态架构门禁（eslint 目录白名单/模块边界 + dependency-cruiser + knip）
+pnpm check <target>           # 运行专项自动化校验（位于 scripts/checks/ 及 structure/changelog）
 pnpm generate <target>        # 生成路由/索引/RSS/Sitemap/许可证/字体/词库
 pnpm release ...              # 管理更新日志草稿、公告发布与正式发版校验
 ```
@@ -51,8 +52,9 @@ pnpm release ...              # 管理更新日志草稿、公告发布与正式
 
 ```text
 mori-website/
-├── auth.html / index.html / vite.auth.config.js / vite.config.js / vite.dev.config.js / wrangler*.jsonc
-├── AGENTS.MD / REPO_OVERVIEW.md
+├── auth.html / index.html / vite*.config.js / wrangler*.jsonc
+├── eslint.config.mjs / projectStructure.json / .dependency-cruiser.cjs / knip.json
+├── AGENTS.md / REPO_OVERVIEW.md
 ├── migrations/                 # D1 SQL 迁移脚本（analytics/、auth/）
 ├── assets/home-slides/         # 默认首页轮播原图源（不随 dist 打包，经 sync-media.mjs 转 WebP 同步至 R2 MEDIA_BUCKET）
 ├── changelog/releases/         # 版本更新日志 Markdown 源（推送有效草稿至 main 自动触发发版）
@@ -60,49 +62,50 @@ mori-website/
 ├── shared/                     # 跨前端(src/)、Workers(workers/)、脚本(scripts/)共享契约与游戏纯引擎
 │   ├── admin.js / auth-providers.js / password.js / media.js / roles.js / users.js / site-config.js / announcements.js / changelog.js / comment-attachments.js / discussions.js / novel-release.js / test-preview.js
 │   └── games/{identity.js, messages.js, avalon/*, fogport/*}
-├── workers/                    # Cloudflare Workers 边缘后端
-│   ├── website.js / novel.js   # 站点主网关与 R2 小说内容分发
-│   ├── api-entry.js / api.js   # API 入口（RPC + 公共 REST 路由 + DO 导出）
-│   ├── api/                    # 公共与用户 API 业务模块（announcements、changelog、analytics、hero、site-config、media、avatar）
-│   ├── admin/                  # 站点管理边缘模块（gateway、AdminInternal RPC、AdminContent DO 及各域处理器）
-│   ├── lib/                    # Worker 公共基础库（http、cors、crypto、kv-json）
-│   ├── auth/                   # 独立认证中心（密码 scrypt、可插拔发信、Passkey WebAuthn、一等账号 API、OAuth 登录/绑定、Session、Account Security、RPC）
-│   ├── github/                 # GitHub App JWT、GraphQL 评论、附件直传、SWR 缓存
-│   ├── games/                  # 通用房间网关、GameRoom DO、房间状态机、游戏注册表
-│   ├── avalon/ & fogport/      # 各游戏服务端规则适配器（avalon 拆分为 rules/config/engine/view）
-│   └── dev/                    # 本地联调用多 Worker 包装与内存/KV Mock
+├── workers/                    # Cloudflare Workers 边缘后端（按部署单元隔离，严禁跨 Worker 横向引用）
+│   ├── lib/                    # 跨 Worker 共享底层库（auth-http、avatar-storage、cors、crypto、github-cache、github-client、http、kv-json）
+│   ├── website/                # 站点主网关（index、admin-gateway、novel R2 内容分发）
+│   ├── api/                    # 统一业务 API Worker（index、router 及按真实业务域划分的子目录）
+│   │   ├── admin/              # 后台聚合 RPC（internal、content DO、system）
+│   │   ├── analytics/          # 访问/阅读统计（analytics、admin）
+│   │   ├── announcements/      # 站点公告（announcements、admin）
+│   │   ├── comments/           # 原生评论与附件（comments、attachments、moderation、discussions、env、installation、admin）
+│   │   ├── games/              # 多人桌游房间 DO、网关、状态机与规则适配器（含 avalon/*、fogport-rules）
+│   │   ├── media/              # 公开媒体与头像存储（media、avatar、hero、admin）
+│   │   ├── showcase/           # GitHub 公开展示资料与项目统计（profile、repository、resource）
+│   │   └── site/               # 站点配置与更新日志（site-config、changelog）
+│   ├── auth/                   # 独立认证中心 Worker（密码 scrypt、发信、Passkey WebAuthn、OAuth、Session、UID、RPC）
+│   ├── content/                # 遗留 raw.komori.cc 公开静态内容分发 Worker（index）
+│   └── dev/                    # 本地联调用多 Worker 包装与内存/KV Mock（website、api、auth、comment-attachments）
 ├── scripts/                    # 工程化脚本体系
 │   ├── menu.mjs / run.mjs      # 交互菜单与统一命令分发器
 │   ├── build/                  # 智能构建、内容拉取、图片变体、SSG 预渲染、Pagefind、RSS/Sitemap、部署校验
 │   ├── dev/ & preview/         # 本地多 Worker 配置生成、种子数据与测试环境部署
 │   ├── release/                # 更新日志/公告 CLI、正式发版与测试环境初始化
-│   ├── checks/                 # 34 个专项端到端/单元/性能/安全校验脚本
+│   ├── checks/                 # 专项端到端/单元/性能/安全校验脚本
 │   └── lib/ & sinhala/         # 公共脚本库与僧伽罗字体/词库生成工具
-└── src/                        # Vue 3 前端应用
-    ├── main.js / App.vue       # ViteSSG 引导入口与全站布局（Head/SEO 元数据见 composables/layout/useSiteHead.js）
-    ├── router/                 # 路由表、SSG 元数据注入、构建数据读取（含 dev 专属 test-routes）
+└── src/                        # Vue 3 前端应用（核心底座 + 通用 UI + 应用外壳 + 业务自包含）
+    ├── main.js / App.vue       # ViteSSG 引导入口与根挂载容器
+    ├── assets/                 # 全局基础样式与多语种字体文件
+    ├── router/                 # 路由表、SSG 路由元数据、构建数据读取（含 dev 专属 test-routes）
     ├── i18n/                   # 按路由组懒加载的 vue-i18n 服务与 4 语言文案（zh-CN/en/fr/si）
-    ├── stores/                 # Pinia 全局状态（统一采用 kebab-case）
-    ├── services/               # 数据请求与内容获取层（http、api-*、novel-release、search-*）
-    ├── composables/            # 组合式逻辑（按 account/admin/auth/blog/games/home/layout/markdown/novel/reader/storage/tools 分域）
-    ├── constants/              # 站点常量、静态配置与导航表
-    ├── games/                  # 游戏目录注册、音频与前端展示映射
-    ├── utils/                  # 纯函数与底层引擎（account/、auth/、dom/、canvas/、games/、markdown/、reader/、sinhala/、blog/、novel/、image/、images/、layout/、ssg/）
-    ├── workers/                # 浏览器端 Web Workers（图片编解码、Markdown 自定义样式编译）
-    ├── views/                  # 路由页面层（Home、Account/*、Admin/*、Blog/*、Novel/*、Tools/*、Games/*、Projects/Kaiming、Test/* 等）
-    ├── components/             # 组件层（按业务域与通用层 display/feedback/interaction/layout/markdown 组织）
-    └── assets/                 # 全局 CSS（Tailwind/DaisyUI 主题、Markdown 排版、阅读器样式、字体）
+    ├── core/                   # 无业务语义的前端基础底座（constants/、utils/、api/、media/、stores/、composables/）
+    ├── ui/                     # 纯领域无关通用 UI 组件库（controls/、display/、feedback/、navigation/、overlay/）
+    ├── shell/                  # 仅由 App.vue 挂载的顶层应用外壳（NavBar、SiteBanner、AccountControl、CookieConsent*、useSiteHead）
+    ├── features/               # 业务自包含目录（含本域 views、components、composables、styles、API、状态、工具与 Web Worker）
+    │   └── {account, admin, announcements, auth, blog, comments, games, home, kaiming, markdown, novel, playground, reader, search, site, tools}/
+    └── auth-center/            # 独立认证中心 SPA（除 features/auth/ 外与主站隔离）
 ```
 
 ### 各层职责边界约定
 
-1. **`shared/`**：放置前端、Workers、构建脚本**共同依赖**的协议常量、数据校验契约与纯规则引擎（如 `shared/games/fogport/engine.js`），严禁依赖浏览器 DOM 或 Node 专属 API。
-2. **`workers/`**：负责鉴权边界、外部第三方代理、KV/D1/R2/DO 读写与限流；边缘入口统一做输入校验与异常结构化日志，不吞异常。
-3. **`src/services/`**：负责与边缘 API、R2/静态资源和 Pagefind 通信，返回标准化领域数据；不直接操作 UI（Toast/DOM/Router），不反向依赖 `src/composables/`。
-4. **`src/stores/`**：仅承载跨路由共享状态与持久化偏好；**禁止在 `computed()` 内修改状态**，禁止直接操纵 DOM 或手写 `window.location` 路由解析。
-5. **`src/composables/`**：承载带 Vue 响应式/生命周期的交互逻辑；仅在真正跨业务复用时放入根目录，业务专属逻辑保留在对应子目录。
-6. **`src/utils/`**：纯函数、DOM/Canvas/排版/编码算法引擎，保持可独立单测。
-7. **`src/views/` 与 `src/components/`**：视图编排与 UI 展示；通用组件严禁硬编码特定业务；展示组件不直接发起业务请求或修改全局 DOM/多 Store 状态。
+1. **`shared/`**：放置前端、Workers、构建脚本**共同依赖**的协议常量、数据校验契约与纯规则引擎（如 `shared/games/fogport/engine.js`），严禁反向依赖 `src/`、`workers/` 或 `scripts/`。
+2. **`workers/`**：按部署单元严格隔离，跨 Worker 共享代码必须下沉至 `workers/lib/` 或 `shared/`；边缘入口统一做输入校验与异常结构化日志，不吞异常。
+3. **`src/core/`**：纯基础设施层（`constants` → `utils` → `api` → `media` → `stores` → `composables`），严禁反向依赖 `src/features/` 或 `src/shell/`。
+4. **`src/ui/`**：纯领域无关通用组件库，严禁依赖任何业务域 `src/features/` 或 `src/shell/`。
+5. **`src/shell/`**：仅由 `src/App.vue` 挂载的全站顶层外壳，严禁被任何业务域反向依赖。
+6. **`src/features/<domain>/`**：每个业务域自包含本域页面、组件、样式、API、状态、工具与 Web Worker；跨业务域依赖必须显式声明于 `eslint.config.mjs` 的无环依赖图（DAG）。
+7. **静态门禁强制校验**：`pnpm check:structure` 串联 `eslint`（`project-structure` 白名单 + `boundaries` 边界）、`dependency-cruiser`（零循环依赖 + 跨端/Worker 隔离）与 `knip`（零死文件/死导出/冗余依赖）。
 
 ---
 
@@ -112,13 +115,13 @@ mori-website/
 
 ```mermaid
 flowchart LR
-  Browser["浏览器 (Vue 3 + Pinia)"] -->|静态页 & 同源 /api /auth| WebWorker["mori-website Worker (workers/website.js)"]
+  Browser["浏览器 (Vue 3 + Pinia)"] -->|静态页 & 同源 /api /auth| WebWorker["mori-website Worker (workers/website/index.js)"]
   WebWorker -->|静态 HTML/JS/CSS| Assets["dist/ (ViteSSG 预渲染)"]
   WebWorker -->|RPC: SiteAuth / AdminAuth| AuthWorker["mori-auth Worker (auth.komori.cc)"]
   AuthWorker --> AuthDB["D1 AUTH_DB"]
   AuthWorker --> GitHubOAuth["GitHub OAuth / GraphQL"]
   WebWorker -->|已鉴权 /api/novel/*| R2["R2 NOVEL_VAULT"]
-  WebWorker -->|Proxy & RPC: CommentsInternal / AdminInternal| ApiWorker["mori-api Worker (workers/api-entry.js)"]
+  WebWorker -->|Proxy & RPC: CommentsInternal / AdminInternal| ApiWorker["mori-api Worker (workers/api/index.js)"]
   ApiWorker --> KV["KV (公告 / 站点配置 / 更新日志 / 限流)"]
   ApiWorker --> MediaR2["R2 MEDIA_BUCKET (轮播图片与用户头像 + 边缘缓存)"]
   ApiWorker --> AdminDO["Durable Object: AdminContent (公告与站点配置写入)"]
@@ -164,9 +167,8 @@ flowchart LR
 ### 4.1 已确立的统一设施（开发时优先复用）
 
 - **共享契约（`shared/`）**：`shared/changelog.js`、`shared/announcements.js`、`shared/roles.js`、`shared/users.js`、`shared/admin.js`、`shared/discussions.js`、`shared/comment-attachments.js`、`shared/novel-release.js`、`shared/games/*` 为前后端与脚本的唯一数据源。
-- **前端基础服务**：HTTP 请求统一复用 `src/services/http.js`（`fetchJson` / `HttpError` / `normalizeEndpoint`）；资源清单加载复用 `src/utils/images/create-manifest-registry.js`；客户端持久化偏好统一通过 `src/composables/storage/useHydratedStorage.js`；`src/stores/` 全部使用 `kebab-case`。
-- **通用控件与阅读/游戏底座**：`FontSelect.vue` 已脱离僧伽罗业务、`RemixIconPicker.vue` 已沉淀至 `src/components/interaction/controls/` 供图片编辑器与后台配置共用、`Room.vue` 通过 `catalog.js` 的 `fullscreenPhases` 驱动全屏阶段、`CatalogCard.vue` 已收敛至 9 个 Props、弹窗历史栈显式收口于 `src/utils/layout/modal-history.js`、移动端阅读器事件收口于 `src/utils/reader/mobile-reader-events.js`。
-- **边缘 Workers 与脚本**：`workers/api.js` 已按域拆分为 `workers/api/*` 与 `workers/lib/*`；`workers/avalon/` 已拆分为 `config/engine/view/rules`；`scripts/lib/{worker-config,release-utils,build-environment}.mjs` 为脚本公共设施，本地联调配置自动读取 `wrangler.api.jsonc`。
+- **前端核心底座（`src/core/`、`src/ui/`、`src/shell/`）**：HTTP 请求统一复用 `src/core/api/http.js`（`fetchJson` / `normalizeEndpoint`）；资源清单加载复用 `src/core/media/manifest-registry.js`；客户端持久化偏好统一通过 `src/core/composables/storage/useHydratedStorage.js`；通用无业务组件收口于 `src/ui/`；顶层应用外壳收口于 `src/shell/`；弹窗历史栈收口于 `src/core/utils/layout/modal-history.js`。
+- **业务自包含与静态门禁**：所有业务页面、组件、样式、API、状态、工具与 Web Worker 均收口于 `src/features/<domain>/`；`workers/` 按部署单元严格隔离，公共基础库沉淀至 `workers/lib/`；`pnpm check:structure` 统一串联 `eslint`（`project-structure` + `boundaries`）、`dependency-cruiser` 与 `knip`，防止目录、命名与依赖边界退化。
 
 ### 4.2 后续迭代观察项（当前状态健康，触及时渐进收敛）
 

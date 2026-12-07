@@ -7,8 +7,8 @@ import dotenv from "dotenv";
 import { createRssFeed } from "../lib/rss-content.mjs";
 import { digest } from "../lib/build-cache.mjs";
 import { observeBuild } from "../lib/build-report.mjs";
-import { hasMathSyntax } from "../../src/utils/markdown/load-markdown-features.js";
-import { loadMathJaxPlugin } from "../../src/utils/markdown/mathjax-svg.js";
+import { hasMathSyntax } from "../../src/features/markdown/utils/load-markdown-features.js";
+import { loadMathJaxPlugin } from "../../src/features/markdown/utils/mathjax-svg.js";
 
 dotenv.config({ path: ".env.production", quiet: true });
 

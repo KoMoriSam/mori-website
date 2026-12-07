@@ -8,7 +8,7 @@ const { Miniflare, convertV4MiniflareOptions } = runtime("miniflare");
 const bundle = await build({
   stdin: {
     contents: `
-      import { GameRoom } from './workers/games/room.js';
+      import { GameRoom } from './workers/api/games/room.js';
       export class TestedRoom extends GameRoom {
         async inspect() {
           return { room: this.read(false), alarm: await this.ctx.storage.getAlarm(),

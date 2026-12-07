@@ -1,16 +1,16 @@
-export const USER_ROLES = ["user", "member", "admin", "owner"];
+const USER_ROLES = ["user", "member", "admin", "owner"];
 export const STORED_USER_ROLES = ["user", "member", "admin"];
-export const ASSIGNABLE_ROLES = ["user", "member", "admin"];
+const ASSIGNABLE_ROLES = ["user", "member", "admin"];
 export const DEFAULT_USER_ROLES = ["user", "member"];
 
-export const ROLE_RANK = Object.freeze({
+const ROLE_RANK = Object.freeze({
   user: 1,
   member: 2,
   admin: 3,
   owner: 4,
 });
 
-export const ROLE_CAPABILITIES = Object.freeze({
+const ROLE_CAPABILITIES = Object.freeze({
   user: ["comment"],
   member: ["comment", "novel.read"],
   admin: [

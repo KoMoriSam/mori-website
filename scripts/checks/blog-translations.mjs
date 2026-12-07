@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { getArticleLocales, getArticlePath, getArticleRedirects, resolveArticleVersion, validateArticleIndex } from "../../src/utils/blog/article-versions.js";
+import { getArticleLocales, getArticlePath, getArticleRedirects, resolveArticleVersion, validateArticleIndex } from "../../src/features/blog/utils/article-versions.js";
 import { createArticleSnapshot } from "../lib/article-snapshot.mjs";
-import { createArticleMetadata, createPageData, restorePageData } from "../../src/utils/ssg/page-data.js";
+import { createArticleMetadata, createPageData, restorePageData } from "../../src/core/utils/ssg-page-data.js";
 import { createRssFeed } from "../lib/rss-content.mjs";
 import { createIndex } from "pagefind";
 

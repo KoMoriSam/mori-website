@@ -6,7 +6,7 @@ import {
   readLocalizedFontFamilyBlob,
   shouldAvoidLocalFontPreview,
   stripLocalFontStyleSuffix,
-} from "../../src/utils/font-name.js";
+} from "../../src/core/utils/font-name.js";
 import {
   calculateOutputDimensions,
   countWebPFrames,
@@ -17,7 +17,7 @@ import {
   patchWebPLoopCount,
   readImageDimensions,
   readWebPLoopCount,
-} from "../../src/utils/image/converter.js";
+} from "../../src/features/tools/image/utils/converter.js";
 import {
   calculateWatermarkBaseSize,
   calculateWatermarkGraphicSize,
@@ -26,7 +26,7 @@ import {
   watermarkContainsText,
   watermarkNeedsGraphic,
   watermarkUsesGraphicKind,
-} from "../../src/utils/image/watermark.js";
+} from "../../src/features/tools/image/utils/watermark.js";
 
 const bytes = (...values) => Uint8Array.from(values);
 const ascii = (text) => new TextEncoder().encode(text);

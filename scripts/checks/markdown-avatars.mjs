@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { computed, createSSRApp, h } from "vue";
 import { renderToString } from "@vue/server-renderer";
-import { DEFAULT_AVATAR } from "../../src/constants/markdown.js";
-import { getMarkdownAvatar, loadAvatarManifest, registerAvatarManifest } from "../../src/utils/markdown/avatar-manifests.js";
-import { registerImageManifest } from "../../src/utils/images/responsive-images.js";
-import { provideMarkdownAvatars, useMarkdownAvatars } from "../../src/composables/markdown/useMarkdownAvatars.js";
+import { DEFAULT_AVATAR } from "../../src/features/markdown/constants.js";
+import { getMarkdownAvatar, loadAvatarManifest, registerAvatarManifest } from "../../src/features/markdown/utils/avatar-manifests.js";
+import { registerImageManifest } from "../../src/core/media/responsive-images.js";
+import { provideMarkdownAvatars, useMarkdownAvatars } from "../../src/features/markdown/composables/useMarkdownAvatars.js";
 
 const blog = "https://pages.example/blog";
 const novel = "https://pages.example/novel";

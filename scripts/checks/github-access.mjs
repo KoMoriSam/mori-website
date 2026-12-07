@@ -11,20 +11,21 @@ import { discussionScopes, discussionTarget, legacyDiscussionQuery, bookTerm, di
 import { publicCovers } from "../../shared/novel-release.js";
 import { assertNovelRelease, includePublicContent, sealNovelRelease } from "../build/novel-release.mjs";
 import { pruneBuildAssets } from "../build/prune-assets.mjs";
-import { COOKIE, returnPath } from "../../workers/auth/http.js";
-import { decrypt, hash, randomToken } from "../../workers/auth/crypto.js";
+import { COOKIE, returnPath } from "../../workers/lib/auth-http.js";
+import { decrypt } from "../../workers/auth/crypto.js";
+import { hash, randomToken } from "../../workers/lib/crypto.js";
 import { findSession } from "../../workers/auth/session.js";
-import website from "../../workers/website.js";
-import raw from "../../workers/content.js";
-import { sanitizeMarkdownHtml } from "../../src/utils/markdown/sanitize-html.js";
-import { COMMENT_MARKDOWN } from "../../src/utils/comments/comment-markdown.js";
-import { MARKDOWN_MODE_CUSTOM, renderMarkdown } from "../../src/utils/markdown/render-markdown.js";
+import website from "../../workers/website/index.js";
+import raw from "../../workers/content/index.js";
+import { sanitizeMarkdownHtml } from "../../src/features/markdown/utils/sanitize-html.js";
+import { COMMENT_MARKDOWN } from "../../src/features/comments/utils/comment-markdown.js";
+import { MARKDOWN_MODE_CUSTOM, renderMarkdown } from "../../src/features/markdown/utils/render-markdown.js";
 
 import { database, registerWorkerHooks } from "../lib/check-workers.mjs";
 
 registerWorkerHooks();
 const { default: auth, SiteAuth, CommentAuth } = await import("../../workers/auth/index.js");
-const { CommentsInternal } = await import("../../workers/api-entry.js");
+const { CommentsInternal } = await import("../../workers/api/index.js");
 
 const start = "https://komori.cc";
 const center = "https://auth.komori.cc";
@@ -733,7 +734,7 @@ test("native website version previews only serve public assets", async () => {
 });
 
 test("comment attachments enforce media types, signatures, targets, identity and GitHub limits", async () => {
-  const { handleCommentAttachment } = await import("../../workers/github/comment-attachments.js");
+  const { handleCommentAttachment } = await import("../../workers/api/comments/attachments.js");
   const { attachmentLimits, mediaAttachmentTypes } = await import("../../shared/comment-attachments.js");
   const target = { ...discussionScopes.article, scope: "article" };
   const signatures = {
@@ -818,7 +819,7 @@ test("comment attachments enforce media types, signatures, targets, identity and
 });
 
 test("GitHub upload uses the dedicated credential, verified repository id and validated final URL", async () => {
-  const { handleCommentAttachment } = await import("../../workers/github/comment-attachments.js");
+  const { handleCommentAttachment } = await import("../../workers/api/comments/attachments.js");
   const target = { ...discussionScopes.article, scope: "article" };
   const env = {
     GITHUB_ATTACHMENTS_TOKEN: "github_pat_test-only", MORI_SITE_ORIGIN: start,
@@ -857,7 +858,7 @@ test("GitHub upload uses the dedicated credential, verified repository id and va
 
 test("attachment queue preserves batch order, draft position, cancellation and already uploaded retries", async () => {
   const { createRenderer, ref, nextTick } = await import("vue");
-  const { useCommentAttachments } = await import("../../src/composables/useCommentAttachments.js");
+  const { useCommentAttachments } = await import("../../src/features/comments/composables/useCommentAttachments.js");
   const body = ref("before after");
   let queue;
   let requests = 0;
@@ -915,7 +916,7 @@ test("attachment queue preserves batch order, draft position, cancellation and a
 });
 
 test("private comment attachments use signed GitHub resources and minimized comments hide them", async () => {
-  const { handleComments } = await import("../../workers/github/comments.js");
+  const { handleComments } = await import("../../workers/api/comments/comments.js");
   const { mediaAttachmentTypes } = await import("../../shared/comment-attachments.js");
   const target = { ...discussionScopes.article, scope: "article", term: "private attachment fixture", privateRepository: true };
   const discussion = { id: "D_private", title: target.term, repository: { id: target.repo.id, isPrivate: true }, category: target.category };
@@ -954,7 +955,7 @@ test("private comment attachments use signed GitHub resources and minimized comm
 });
 
 test("comment authors and edit history map bound GitHub accounts to site nickname/username and site/GitHub avatar fallback", async () => {
-  const { handleComments } = await import("../../workers/github/comments.js");
+  const { handleComments } = await import("../../workers/api/comments/comments.js");
   const db = database();
   for (const migration of [
     "0001_auth.sql",

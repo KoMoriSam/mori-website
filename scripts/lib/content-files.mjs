@@ -23,7 +23,7 @@ export async function fileInside(directory, relativePath) {
   return filename;
 }
 
-export async function copyPublishedFile(source, destination, relativePath) {
+async function copyPublishedFile(source, destination, relativePath) {
   const filename = await fileInside(source, relativePath);
   const target = path.join(destination, relativePath);
   await mkdir(path.dirname(target), { recursive: true });

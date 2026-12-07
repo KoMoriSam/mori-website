@@ -1,14 +1,14 @@
 export { normalizeAccountAvatarUrl } from "../media.js";
 
 export const GAME_PROFILE_SOURCES = Object.freeze(["account", "anonymous"]);
-export const ACCOUNT_NICKNAME_MAX_LENGTH = 40;
-export const DEFAULT_ANONYMOUS_LOCALE = "zh-CN";
-export const FALLBACK_ANONYMOUS_ICON = "ri-spy-line";
+const ACCOUNT_NICKNAME_MAX_LENGTH = 40;
+const DEFAULT_ANONYMOUS_LOCALE = "zh-CN";
+const FALLBACK_ANONYMOUS_ICON = "ri-spy-line";
 
 const SUPPORTED_LOCALES = new Set(["zh-CN", "en", "fr", "si"]);
 const CONTROL_CHAR_PATTERN = /[\p{Cc}\p{Cf}]/u;
 
-export const ANONYMOUS_PERSONAS = Object.freeze([
+const ANONYMOUS_PERSONAS = Object.freeze([
   Object.freeze({
     id: "leaf",
     icon: "ri-leaf-fill",

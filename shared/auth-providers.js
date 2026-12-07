@@ -5,12 +5,7 @@ import {
   validatePassword,
 } from "./password.js";
 
-export {
-  PASSWORD_MAX_LENGTH,
-  PASSWORD_MIN_LENGTH,
-  evaluatePasswordStrength,
-  validatePassword,
-};
+export { PASSWORD_MAX_LENGTH, evaluatePasswordStrength, validatePassword };
 
 export const AUTH_PROVIDERS = Object.freeze([
   Object.freeze({
@@ -99,7 +94,7 @@ export const AUTH_PROVIDERS = Object.freeze([
   }),
 ]);
 
-export const AUTH_PROVIDER_MAP = Object.freeze(
+const AUTH_PROVIDER_MAP = Object.freeze(
   Object.fromEntries(AUTH_PROVIDERS.map((provider) => [provider.id, provider])),
 );
 
@@ -132,7 +127,7 @@ export const OPTIONAL_OAUTH_SECRETS = Object.freeze([
 
 export const OTP_LENGTH = 6;
 export const OTP_INPUT_PATTERN = "[0-9]{6}";
-export const PASSKEY_NAME_MAX_LENGTH = 64;
+const PASSKEY_NAME_MAX_LENGTH = 64;
 
 export function isValidOtpCode(value) {
   return typeof value === "string" && /^\d{6}$/.test(value.trim());

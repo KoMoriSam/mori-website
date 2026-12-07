@@ -7,7 +7,7 @@ import test from "node:test";
 import { deployWebsiteVersion } from "../build/website-deployment.mjs";
 import { publishReleaseChangelog } from "../release/changelog.mjs";
 import { createChangelogPayload, readReleaseFiles } from "../release/changelog-content.mjs";
-import website from "../../workers/website.js";
+import website from "../../workers/website/index.js";
 
 const oldId = "11111111-1111-4111-8111-111111111111";
 const candidateId = "22222222-2222-4222-8222-222222222222";

@@ -1,11 +1,11 @@
-import { hash } from "./crypto.js";
+import { hash } from "../lib/crypto.js";
 
-export const OTP_TTL_MS = 10 * 60_000;
-export const OTP_COOLDOWN_MS = 60_000;
-export const OTP_MAX_ATTEMPTS = 5;
-export const PASSKEY_CHALLENGE_TTL_MS = 5 * 60_000;
+const OTP_TTL_MS = 10 * 60_000;
+const OTP_COOLDOWN_MS = 60_000;
+const OTP_MAX_ATTEMPTS = 5;
+const PASSKEY_CHALLENGE_TTL_MS = 5 * 60_000;
 
-export function generateNumericOtp() {
+function generateNumericOtp() {
   const limit = 1_000_000;
   const maxValid = Math.floor(0x1_0000_0000 / limit) * limit;
   const buf = new Uint32Array(1);

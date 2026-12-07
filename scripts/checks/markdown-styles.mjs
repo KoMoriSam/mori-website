@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import postcss from "postcss";
-import { createMarkdownStyleCompiler } from "../../src/utils/markdown/markdown-style-compiler.js";
-import { collectMarkdownClasses } from "../../src/utils/markdown/load-markdown-styles.js";
-import { readMarkdownStyleRegistry } from "../../src/utils/markdown/markdown-style-registry.js";
-import { parseHtmlFragment } from "../../src/utils/markdown/render-html-vnodes.js";
+import { createMarkdownStyleCompiler } from "../../src/features/markdown/utils/markdown-style-compiler.js";
+import { collectMarkdownClasses } from "../../src/features/markdown/utils/load-markdown-styles.js";
+import { readMarkdownStyleRegistry } from "../../src/features/markdown/utils/markdown-style-registry.js";
+import { parseHtmlFragment } from "../../src/features/markdown/utils/render-html-vnodes.js";
 
 const emptyRegistry = () => ({
   classes: [], rootProperties: [], propertyRules: [], initialProperties: [], keyframes: [],

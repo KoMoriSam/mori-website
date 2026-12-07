@@ -1,0 +1,55 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/auth-center/main.js",
+    "vite.auth.config.js",
+    "vite.dev.config.js",
+    "workers/api/index.js",
+    "workers/api/router.js",
+    "workers/auth/index.js",
+    "workers/content/index.js",
+    "workers/dev/website.js",
+    "workers/dev/api.js",
+    "workers/dev/auth.js",
+    "scripts/checks/*.mjs",
+    "scripts/build/auth-center.mjs",
+    "scripts/build/deploy.mjs",
+    "scripts/build/images.mjs",
+    "scripts/build/licenses.mjs",
+    "scripts/build/mock-articles.mjs",
+    "scripts/build/pagefind.mjs",
+    "scripts/build/prerender.mjs",
+    "scripts/build/prune-assets.mjs",
+    "scripts/build/routes.mjs",
+    "scripts/build/rss.mjs",
+    "scripts/build/sitemap.mjs",
+    "scripts/build/smart.mjs",
+    "scripts/build/static-assets.mjs",
+    "scripts/build/version.mjs",
+    "scripts/dev/start.mjs",
+    "scripts/preview/build.mjs",
+    "scripts/preview/deploy-test.mjs",
+    "scripts/release/announcement.mjs",
+    "scripts/release/bootstrap-test.mjs",
+    "scripts/release/changelog.mjs",
+    "scripts/release/cli.mjs",
+    "scripts/release/sync-media.mjs",
+    "scripts/sinhala/generate-lexicon.mjs",
+    // Invoked via subprocess by scripts/sinhala/generate-fonts.py
+    "scripts/sinhala/get-abhaya-map.mjs"
+  ],
+  "project": [
+    "src/**/*.{js,mjs,cjs,vue,css}",
+    "workers/**/*.{js,mjs,cjs}",
+    "shared/**/*.{js,mjs,cjs}",
+    "scripts/**/*.{js,mjs,cjs}"
+  ],
+  "paths": {
+    "@/*": ["src/*"]
+  },
+  "ignoreDependencies": [
+    // LICENSE files are read by scripts/sinhala/generate-fonts.py when generating Sinhala web fonts
+    "@fontsource/abhaya-libre",
+    "@fontsource/gemunu-libre"
+  ]
+}

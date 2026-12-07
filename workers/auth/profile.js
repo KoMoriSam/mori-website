@@ -6,7 +6,7 @@ import {
 } from "../../shared/users.js";
 import { isUniqueConstraintError } from "./uid.js";
 
-export const PROFILE_COLUMN_MAP = {
+const PROFILE_COLUMN_MAP = {
   nickname: "nickname",
   username: "username",
   email: "email",

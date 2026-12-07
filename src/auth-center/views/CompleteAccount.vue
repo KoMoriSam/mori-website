@@ -252,14 +252,14 @@ import {
   evaluatePasswordStrength,
 } from "../../../shared/password.js";
 import { USERNAME_INPUT_PATTERN } from "../../../shared/users.js";
-import EditableAvatar from "@/components/auth/EditableAvatar.vue";
-import PasswordStrengthMeter from "@/components/interaction/controls/PasswordStrengthMeter.vue";
+import EditableAvatar from "@/features/auth/components/EditableAvatar.vue";
+import PasswordStrengthMeter from "@/ui/controls/PasswordStrengthMeter.vue";
 import { useLocale } from "@/i18n";
 import { authRequest, deleteAuthAvatar, uploadAuthAvatar } from "../api.js";
 import PendingBindExisting from "../components/PendingBindExisting.vue";
 import PendingEmailStep from "../components/PendingEmailStep.vue";
-import { useAuthAction } from "../useAuthAction.js";
-import { useAuthAvatar } from "../useAuthAvatar.js";
+import { useAuthAction } from "../composables/useAuthAction.js";
+import { useAuthAvatar } from "../composables/useAuthAvatar.js";
 
 const props = defineProps({
   bootstrap: { type: Object, required: true },

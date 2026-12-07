@@ -1,7 +1,7 @@
 const PREFIX = import.meta.env.DEV ? "/auth-center" : "";
 
-export const API_BASE = `${PREFIX}/api`;
-export const OAUTH_BASE = PREFIX;
+const API_BASE = `${PREFIX}/api`;
+const OAUTH_BASE = PREFIX;
 export const DEV_OUTBOX_URL = `${PREFIX}/dev/outbox`;
 
 export async function authRequest(path, { method = "GET", body, signal } = {}) {

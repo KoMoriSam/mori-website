@@ -7,7 +7,7 @@
 
 @plugin "@tailwindcss/typography";
 
-@import "./markdown.css";
+@import "../features/markdown/styles/markdown.css";
 @import "./animate.css";
 @import "./font/remixicon.generated.css";
 

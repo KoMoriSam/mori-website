@@ -11,7 +11,7 @@ import { isAdminIdentity, ownerIdentityIds } from "./session.js";
 
 const MAX_ALLOCATION_ATTEMPTS = 5;
 
-export function primaryOwnerIdentityId(env) {
+function primaryOwnerIdentityId(env) {
   return ownerIdentityIds(env)[0] ?? null;
 }
 
@@ -27,7 +27,7 @@ async function readAutoUidFloor(db) {
   return Number.isSafeInteger(parsed) && parsed >= AUTO_UID_START ? parsed : AUTO_UID_START;
 }
 
-export async function findNextAvailableAutoUid(db) {
+async function findNextAvailableAutoUid(db) {
   const floor = await readAutoUidFloor(db);
   const row = await db.prepare(`
     SELECT CASE

@@ -161,10 +161,10 @@
 
 <script setup>
 import { computed, onBeforeUnmount, ref } from "vue";
-import OtpInput from "@/components/interaction/controls/OtpInput.vue";
+import OtpInput from "@/ui/controls/OtpInput.vue";
 import { useLocale } from "@/i18n";
 import { authRequest } from "../api.js";
-import { useAuthAction } from "../useAuthAction.js";
+import { useAuthAction } from "../composables/useAuthAction.js";
 import IdentityList from "./IdentityList.vue";
 
 const props = defineProps({

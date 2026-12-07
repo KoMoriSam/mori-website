@@ -5,7 +5,7 @@ import {
   normalizeWebsite,
 } from "../../shared/users.js";
 import { normalizeGithubImageUrl } from "../lib/http.js";
-import { base64url, hash } from "./crypto.js";
+import { base64url, hash } from "../lib/crypto.js";
 import { exchange as exchangeGithub, githubClient } from "./github.js";
 
 const encoder = new TextEncoder();
@@ -68,7 +68,7 @@ async function fetchTextStrict(url, options = {}) {
   return { ok: response.ok, status: response.status, text };
 }
 
-export function normalizeOAuthAvatarUrl(value, provider) {
+function normalizeOAuthAvatarUrl(value, provider) {
   if (typeof value !== "string" || !value.trim() || value.length > 512) return "";
   if (provider === "github") return normalizeGithubImageUrl(value.trim());
 
@@ -100,7 +100,7 @@ export function normalizeOAuthAvatarUrl(value, provider) {
   return "";
 }
 
-export function normalizeProviderProfileSnapshot(provider, raw = {}) {
+function normalizeProviderProfileSnapshot(provider, raw = {}) {
   const source = raw && typeof raw === "object" ? raw : {};
   const snapshot = {};
   if (typeof source.nickname === "string" && source.nickname.trim()) {

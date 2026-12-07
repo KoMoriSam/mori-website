@@ -33,7 +33,7 @@ import {
   createPageData,
   installPageData,
   restorePageData,
-} from "../../src/utils/ssg/page-data.js";
+} from "../../src/core/utils/ssg-page-data.js";
 
 const require = createRequire(import.meta.url);
 const tempRoot = path.resolve(".tmp");
@@ -55,7 +55,7 @@ try {
   const files = await listFogportArt(fixture);
   assert.deepEqual(files, ["card-back.avif", "map.png", "map.svg", "map.webp"]);
   const artSource = (
-    await readFile("src/games/fogport/art-assets.js", "utf8")
+    await readFile("src/features/games/fogport/utils/art-assets.js", "utf8")
   ).replace(
     /import artFiles[^\n]+;/,
     `const artFiles = ${JSON.stringify(files)};`,
@@ -427,20 +427,20 @@ assert.deepEqual(serializer.d(JSON.parse(serialized)), serverA.initialState);
 
 const { parse, compileScript, compileTemplate } = require("vue/compiler-sfc");
 const components = [
-  "src/components/display/AmbientCanvas.vue",
-  "src/components/home/Entrance.vue",
-  "src/components/interaction/feedback/GreetingMessage.vue",
-  "src/components/interaction/navigation/CatalogCard.vue",
-  "src/views/Home.vue",
-  "src/views/blog/ArticleList.vue",
-  "src/components/home/Profile.vue",
-  "src/components/announcement/interaction/NoticeDialog.vue",
-  "src/components/interaction/controls/FontSelect.vue",
-  "src/components/markdown/Renderer.vue",
-  "src/views/Blog.vue",
-  "src/views/Changelog.vue",
-  "src/views/Licenses.vue",
-  "src/views/tools/SinhalaFontConverter.vue",
+  "src/ui/display/AmbientCanvas.vue",
+  "src/features/home/components/Entrance.vue",
+  "src/ui/feedback/GreetingMessage.vue",
+  "src/ui/navigation/CatalogCard.vue",
+  "src/features/home/views/Home.vue",
+  "src/features/blog/views/ArticleList.vue",
+  "src/features/home/components/Profile.vue",
+  "src/features/announcements/components/NoticeDialog.vue",
+  "src/ui/controls/FontSelect.vue",
+  "src/features/markdown/components/Renderer.vue",
+  "src/features/blog/views/Blog.vue",
+  "src/features/site/views/Changelog.vue",
+  "src/features/site/views/Licenses.vue",
+  "src/features/tools/views/SinhalaFontConverter.vue",
 ];
 for (const file of components) {
   const { descriptor, errors } = parse(await readFile(file, "utf8"), {
@@ -512,7 +512,7 @@ const runtime = await createServer({
   plugins: [{
     name: "performance-state-fixtures",
     load(id) {
-      if (id.endsWith("/src/stores/theme.js"))
+      if (id.endsWith("/src/core/stores/theme.js"))
         return 'export const useThemeStore = () => ({ resolvedTheme: "lemonade" });';
       if (id.endsWith("/src/composables/auth/useGithubSession.js"))
         return 'export const githubSession = { authenticated: false };';
@@ -538,7 +538,7 @@ let probe;
 try {
   for (const [key, value] of Object.entries(browserGlobals))
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  const { useTypingCursor } = await runtime.ssrLoadModule("/src/composables/home/useTypingCursor.js");
+  const { useTypingCursor } = await runtime.ssrLoadModule("/src/features/home/composables/useTypingCursor.js");
   const viewport = { clientWidth: 100, scrollWidth: 200, scrollLeft: 0,
     getBoundingClientRect: () => ({ left: 0 }) };
   const heading = { style: { removeProperty() {} },
@@ -576,7 +576,7 @@ try {
   assert.equal(visibility.targets.size, 0);
   assert.equal(document.listeners.size, 0);
 
-  const { useSearchResultHighlight } = await runtime.ssrLoadModule("/src/composables/useSearchResultHighlight.js");
+  const { useSearchResultHighlight } = await runtime.ssrLoadModule("/src/features/search/composables/useSearchResultHighlight.js");
   const route = reactive({ path: "/", hash: "", query: {} });
   const observersBefore = ContentObserver.all.length;
   queries = 0;
@@ -603,7 +603,7 @@ try {
   assert.equal(searchObserver.targets.size, 0);
   probe.unmount();
 
-  const { useScrollEdges } = await runtime.ssrLoadModule("/src/composables/useScrollEdges.js");
+  const { useScrollEdges } = await runtime.ssrLoadModule("/src/core/composables/useScrollEdges.js");
   let scans = 0;
   const host = {
     parentElement: null,
@@ -657,7 +657,7 @@ try {
   probe.unmount();
   assert.equal(scrollVisibility.targets.size, 0);
 
-  const { fadeIn } = await runtime.ssrLoadModule("/src/directive/index.js");
+  const { fadeIn } = await runtime.ssrLoadModule("/src/core/utils/dom/directives.js");
   const classes = new Set();
   const image = Object.assign(target(), {
     tagName: "IMG", complete: true,

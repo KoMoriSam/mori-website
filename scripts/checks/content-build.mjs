@@ -7,7 +7,7 @@ import { contentDeploymentEnvironment } from "../build/deploy.mjs";
 import { extractKaiming } from "../lib/kaiming-assets.mjs";
 import { createHash } from "node:crypto";
 import { Uint8ArrayReader, Uint8ArrayWriter, ZipWriter } from "@zip.js/zip.js";
-import worker from "../../workers/content.js";
+import worker from "../../workers/content/index.js";
 
 const root = path.resolve(".");
 const temp = path.resolve(".tmp");

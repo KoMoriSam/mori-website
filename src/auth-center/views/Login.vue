@@ -232,7 +232,7 @@ import { useLocale } from "@/i18n";
 import { authRequest, mapAuthErrorKey } from "../api.js";
 import IdentityList from "../components/IdentityList.vue";
 import ThirdPartyProviders from "../components/ThirdPartyProviders.vue";
-import Tooltip from "@/components/display/Tooltip.vue";
+import Tooltip from "@/ui/display/Tooltip.vue";
 
 const props = defineProps({
   bootstrap: { type: Object, default: null },

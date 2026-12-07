@@ -2,9 +2,9 @@ import { findAuthProvider, isImplementedProvider } from "../../shared/auth-provi
 import { normalizeEmail } from "../../shared/users.js";
 import { readBoundedBytes } from "../lib/http.js";
 import { consumeOpaqueChallenge, createOpaqueChallenge } from "./challenges.js";
-import { hash, randomToken } from "./crypto.js";
+import { hash, randomToken } from "../lib/crypto.js";
 import { credentials } from "./github.js";
-import { authOrigin, authUiPrefix, authUiUrl, COOKIE, json, opaque, readCookie, redirect, returnPath, sessionCookie, siteOrigin, siteReturnUrl } from "./http.js";
+import { authOrigin, authUiPrefix, authUiUrl, COOKIE, json, opaque, readCookie, redirect, returnPath, sessionCookie, siteOrigin, siteReturnUrl } from "../lib/auth-http.js";
 import { createPendingOAuth } from "./oauth-onboarding.js";
 import { getOAuthAdapter, isProviderConfigured } from "./providers.js";
 import {
@@ -32,7 +32,7 @@ function clearOAuthCookie(provider) {
   return sessionCookie(COOKIE.oauth, "", 0, { sameSite: oauthCookieSameSite(provider) });
 }
 
-export function oauthCallbackUrl(env, provider = "github") {
+function oauthCallbackUrl(env, provider = "github") {
   if (provider === "github" && env.MORI_GITHUB_CALLBACK_URL) {
     return env.MORI_GITHUB_CALLBACK_URL;
   }
@@ -42,11 +42,11 @@ export function oauthCallbackUrl(env, provider = "github") {
   return `${authOrigin(env)}${authUiPrefix(env)}/callback/${provider}`;
 }
 
-export function browserHash(env, browser) {
+function browserHash(env, browser) {
   return hash(authOrigin(env) === testOrigin ? `${testOrigin}:${browser}` : browser);
 }
 
-export function grantRedirect(env, grant, cookies = []) {
+function grantRedirect(env, grant, cookies = []) {
   return redirect(`${siteOrigin(env)}/auth/complete?grant=${grant}`, cookies);
 }
 

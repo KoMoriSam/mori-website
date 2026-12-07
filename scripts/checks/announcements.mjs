@@ -17,11 +17,11 @@ import {
   getUnpromptedAnnouncements,
   isAnnouncementRead,
   withAnnouncementRead,
-} from "../../src/utils/announcement/state.js";
+} from "../../src/features/announcements/utils/state.js";
 import {
   MARKDOWN_MODE_STANDARD,
   renderMarkdown,
-} from "../../src/utils/markdown/render-markdown.js";
+} from "../../src/features/markdown/utils/render-markdown.js";
 
 // Announcement requests do not create game rooms. Their platform constructor
 // is covered by the game checks and must not be instantiated in this Node test.
@@ -35,7 +35,7 @@ const platform = registerHooks({
   },
 });
 let worker;
-try { ({ default: worker } = await import("../../workers/api.js")); }
+try { ({ default: worker } = await import("../../workers/api/router.js")); }
 finally { platform.deregister(); }
 
 const ORIGIN = "https://komori.cc";

@@ -6,7 +6,7 @@ import {
 } from "@simplewebauthn/server";
 import { normalizePasskeyName } from "../../shared/auth-providers.js";
 import { formatUid, resolveDisplayName } from "../../shared/users.js";
-import { AUTH, SITE } from "./http.js";
+import { AUTH, SITE } from "../lib/auth-http.js";
 import { consumeOpaqueChallenge, createOpaqueChallenge } from "./challenges.js";
 
 const RP_NAME = "KoMori";
@@ -20,7 +20,7 @@ function fromBase64Url(text) {
   return new Uint8Array(Buffer.from(text, "base64url"));
 }
 
-export function resolveWebAuthnConfig(env) {
+function resolveWebAuthnConfig(env) {
   const siteOrigin = env.MORI_SITE_ORIGIN || SITE;
   const authOrigin = env.MORI_AUTH_ORIGIN || AUTH;
   const origins = [...new Set([authOrigin, siteOrigin])];
@@ -46,7 +46,7 @@ export function resolveWebAuthnConfig(env) {
   return { rpID, rpName: RP_NAME, expectedOrigins: origins };
 }
 
-export function defaultPasskeyName(userAgent = "", backedUp = false) {
+function defaultPasskeyName(userAgent = "", backedUp = false) {
   const ua = String(userAgent || "");
   if (/iPhone|iPad/i.test(ua)) return backedUp ? "iCloud Passkey (iOS)" : "iOS Passkey";
   if (/Macintosh|Mac OS X/i.test(ua)) return backedUp ? "iCloud Passkey (macOS)" : "macOS Passkey";

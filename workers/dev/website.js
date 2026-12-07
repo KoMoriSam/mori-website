@@ -1,5 +1,5 @@
-import site from "../website.js";
-import { COOKIE, json, readCookie } from "../auth/http.js";
+import site from "../website/index.js";
+import { COOKIE, json, readCookie } from "../lib/auth-http.js";
 import fixtures from "../../.tmp/mori-dev/novel.json";
 
 let seed;

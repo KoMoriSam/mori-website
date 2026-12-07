@@ -11,11 +11,11 @@ import {
   ARTICLE_LOCALES,
   getArticleRedirects,
   resolveArticleVersion,
-} from "../../src/utils/blog/article-versions.js";
-import { sortArticleNavigation } from "../../src/utils/blog/article-navigation.js";
-import { getRelatedArticles } from "../../src/utils/blog/related-articles.js";
-import { createArticleWikiLinkResolver } from "../../src/utils/blog/article-wiki-links.js";
-import { wikiLinkDependencies } from "../../src/utils/markdown/markdown-it-wikilink.js";
+} from "../../src/features/blog/utils/article-versions.js";
+import { sortArticleNavigation } from "../../src/features/blog/utils/article-navigation.js";
+import { getRelatedArticles } from "../../src/features/blog/utils/related-articles.js";
+import { createArticleWikiLinkResolver } from "../../src/features/blog/utils/article-wiki-links.js";
+import { wikiLinkDependencies } from "../../src/features/markdown/plugins/markdown-it-wikilink.js";
 
 const compiler = resolve(".tmp/site-renderer");
 const output = resolve("dist");
@@ -83,7 +83,7 @@ const articles = (
   await import("../../src/router/article-metadata.generated.js")
 ).default;
 const images = await readJson(
-  "src/utils/images/image-manifests.generated.json",
+  "src/core/media/image-manifests.generated.json",
 );
 await mkdir(stateDir, { recursive: true });
 await Promise.all(

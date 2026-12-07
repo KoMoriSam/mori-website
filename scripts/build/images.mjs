@@ -60,9 +60,9 @@ await Promise.all(
   }),
 );
 sources.sort((a, b) => a.base.localeCompare(b.base));
-await mkdir("src/utils/images", { recursive: true });
+await mkdir("src/core/media", { recursive: true });
 await writeFile(
-  path.resolve("src/utils/images/image-manifests.generated.json"),
+  path.resolve("src/core/media/image-manifests.generated.json"),
   `${JSON.stringify(sources)}\n`,
 );
 console.log(

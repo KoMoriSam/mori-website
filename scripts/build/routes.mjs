@@ -3,7 +3,7 @@ import dotenv from "dotenv";
 import { publicCatalog } from "./novel-release.mjs";
 import fs from "fs";
 import path from "path";
-import { createArticleMetadata } from "../../src/utils/ssg/page-data.js";
+import { createArticleMetadata } from "../../src/core/utils/ssg-page-data.js";
 import { createArticleSnapshot, retryDownload } from "../lib/article-snapshot.mjs";
 import { fetchContent } from "../lib/content-source.mjs";
 

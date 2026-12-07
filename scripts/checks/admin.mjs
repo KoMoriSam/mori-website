@@ -8,18 +8,18 @@ import { validateSiteConfig } from "../../shared/site-config.js";
 import { formatUid, parseUidQuery } from "../../shared/users.js";
 import { isAdminIdentity } from "../../workers/auth/session.js";
 import { createUserWithUid } from "../../workers/auth/uid.js";
-import { hash, randomToken } from "../../workers/auth/crypto.js";
-import { COOKIE, returnPath } from "../../workers/auth/http.js";
-import { getAnalyticsDateKey } from "../../workers/api/analytics.js";
-import { moderateComment, validateModeration } from "../../workers/github/comment-moderation.js";
-import website from "../../workers/website.js";
+import { hash, randomToken } from "../../workers/lib/crypto.js";
+import { COOKIE, returnPath } from "../../workers/lib/auth-http.js";
+import { getAnalyticsDateKey } from "../../workers/api/analytics/analytics.js";
+import { moderateComment, validateModeration } from "../../workers/api/comments/moderation.js";
+import website from "../../workers/website/index.js";
 
 registerWorkerHooks();
-const { default: publicApi } = await import("../../workers/api.js");
+const { default: publicApi } = await import("../../workers/api/router.js");
 const { AdminAuth, SiteAuth } = await import("../../workers/auth/index.js");
-const { AdminContent } = await import("../../workers/admin/content.js");
-const { AdminInternal } = await import("../../workers/admin/internal.js");
-const { GameRoom } = await import("../../workers/games/room.js");
+const { AdminContent } = await import("../../workers/api/admin/content.js");
+const { AdminInternal } = await import("../../workers/api/admin/internal.js");
+const { GameRoom } = await import("../../workers/api/games/room.js");
 globalThis.WebSocketRequestResponsePair ??= class {
   constructor(request, response) { this.request = request; this.response = response; }
 };
@@ -764,8 +764,8 @@ test("后台游戏房间管理：列表统计、详情、运维动作、批量�
 });
 
 test("测试环境动态解析讨论仓库：评论治理、配额查询与清理缓存", async () => {
-  const { handleAdminComments } = await import("../../workers/admin/comments.js");
-  const { handleAdminSystem } = await import("../../workers/admin/system.js");
+  const { handleAdminComments } = await import("../../workers/api/comments/admin.js");
+  const { handleAdminSystem } = await import("../../workers/api/admin/system.js");
   const { env } = await fixture();
   const resolveAuthors = async (actors) => {
     assert.deepEqual(actors, [{ providerUserId: "123", login: "tester" }]);
@@ -1504,7 +1504,7 @@ test("用户账户中心：/account 壳子、自助资料与 30 天改名冷却�
 });
 
 test("账户中心进阶能力：设备解析、同步 GitHub 头像、个人数据导出与账号注销（UID 规则与站长保护）", async () => {
-  const { parseSessionDevice } = await import("../../src/utils/auth/session-device.js");
+  const { parseSessionDevice } = await import("../../src/features/auth/utils/session-device.js");
   const { encrypt } = await import("../../workers/auth/crypto.js");
   const { env, tokens, request } = await fixture();
   const now = Date.now();
@@ -1589,11 +1589,11 @@ test("账户中心进阶能力：设备解析、同步 GitHub 头像、个人数
 });
 
 test("账户中心扩充能力：社交链接与云端偏好合并、GitHub 资料导入、OAuth 主动撤销、历史会话与阅读备份", async () => {
-  const { resolveSocialLinkIcon } = await import("../../src/utils/account/social-links.js");
+  const { resolveSocialLinkIcon } = await import("../../src/features/account/utils/social-links.js");
   const {
     createReadingBackupPayload,
     parseReadingBackupPayload,
-  } = await import("../../src/utils/account/reading-backup.js");
+  } = await import("../../src/features/account/utils/reading-backup.js");
 
   // 1. 社交图标识别与阅读备份校验
   assert.equal(resolveSocialLinkIcon("https://github.com/komorisam"), "ri-github-fill");

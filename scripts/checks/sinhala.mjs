@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { SINHALA_CONJUNCT_CATEGORIES } from "../../src/utils/sinhala/conjuncts.js";
-import { hasEnglishWordForm } from "../../src/utils/sinhala/lexicon.js";
+import { SINHALA_CONJUNCT_CATEGORIES } from "../../src/features/tools/sinhala/utils/conjuncts.js";
+import { hasEnglishWordForm } from "../../src/features/tools/sinhala/utils/lexicon.js";
 import {
   detectSinhalaEncoding,
   FM_ABHAYA_DERIVED_MAPPINGS,
@@ -11,7 +11,7 @@ import {
   unicodeToFm,
   unicodeToFmPreservingNonSinhala,
   unicodeToFmSegments,
-} from "../../src/utils/sinhala/converter.js";
+} from "../../src/features/tools/sinhala/utils/converter.js";
 
 const explicitFmForms = new Map(
   FM_ABHAYA_MAPPINGS.map(({ unicode, legacy }) => [unicode, legacy]),

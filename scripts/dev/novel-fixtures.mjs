@@ -1,4 +1,4 @@
-// 与 src/stores/novel/state.js 中的 DEFAULT_NOVEL_CHAPTER_UUID 保持一致，
+// 与 src/features/novel/store/state.js 中的 DEFAULT_NOVEL_CHAPTER_UUID 保持一致，
 // 让本地“开始阅读”和 /test/mobile-reader 默认直接进入第一章。
 const DEFAULT_NOVEL_CHAPTER_UUID = "7d5e9b50-a9cb-428a-9264-903046354e22";
 

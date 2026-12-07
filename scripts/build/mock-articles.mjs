@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import fm from "front-matter";
-import { ARTICLE_LOCALES, validateArticleIndex } from "../../src/utils/blog/article-versions.js";
+import { ARTICLE_LOCALES, validateArticleIndex } from "../../src/features/blog/utils/article-versions.js";
 
 const root = path.resolve("mock/article");
 const isPublic = (attributes) => [attributes.public, attributes.publish].some((value) => value === true || value === "true");

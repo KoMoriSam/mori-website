@@ -373,13 +373,13 @@ import {
   USERNAME_INPUT_PATTERN,
   normalizeUsername,
 } from "../../../shared/users.js";
-import EditableAvatar from "@/components/auth/EditableAvatar.vue";
-import OtpInput from "@/components/interaction/controls/OtpInput.vue";
-import PasswordStrengthMeter from "@/components/interaction/controls/PasswordStrengthMeter.vue";
+import EditableAvatar from "@/features/auth/components/EditableAvatar.vue";
+import OtpInput from "@/ui/controls/OtpInput.vue";
+import PasswordStrengthMeter from "@/ui/controls/PasswordStrengthMeter.vue";
 import { useLocale } from "@/i18n";
 import { authRequest, mapAuthErrorKey } from "../api.js";
 import ThirdPartyProviders from "../components/ThirdPartyProviders.vue";
-import { useAuthAvatar } from "../useAuthAvatar.js";
+import { useAuthAvatar } from "../composables/useAuthAvatar.js";
 
 const props = defineProps({
   bootstrap: { type: Object, default: null },

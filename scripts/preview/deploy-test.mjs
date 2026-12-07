@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { discussionRegistry } from "../../shared/discussions.js";
 import { testPreviewName } from "../../shared/test-preview.js";
 import { novelVersionPattern, releaseFile } from "../../shared/novel-release.js";
-import { getArticlePath } from "../../src/utils/blog/article-versions.js";
+import { getArticlePath } from "../../src/features/blog/utils/article-versions.js";
 import { deployEnvironment } from "../lib/build-environment.mjs";
 import { run } from "../lib/commands.mjs";
 import { readWorkerConfig } from "../lib/worker-config.mjs";

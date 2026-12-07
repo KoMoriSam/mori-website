@@ -26,6 +26,7 @@ export const descriptions = {
     auth: "构建认证中心、执行 D1 迁移并发布正式认证服务（mori-auth）",
   },
   check: {
+    structure: "目录白名单、模块边界、循环依赖与死代码检查",
     "auth-dev": "认证与本地联调（全套）",
     content: "博客、正文渲染与订阅（全套）",
     "i18n-all": "多语言与翻译（全套）",

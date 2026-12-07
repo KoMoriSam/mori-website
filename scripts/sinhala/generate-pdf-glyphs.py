@@ -99,7 +99,7 @@ def main():
     parser = argparse.ArgumentParser(description="生成用于恢复 PDF 僧伽罗语文字的字形映射。")
     parser.add_argument("fonts", nargs="*", type=Path, help="用于识别 PDF 字形的字体文件；默认使用 Windows 僧伽罗字体。")
     parser.add_argument("--output", type=Path, default=Path(__file__).resolve().parents[2] /
-                        "src/utils/sinhala/pdf-unicode-glyphs.generated.js", help="生成的文字识别映射保存位置。")
+                        "src/features/tools/sinhala/pdf/pdf-unicode-glyphs.generated.js", help="生成的文字识别映射保存位置。")
     args = parser.parse_args()
     directory = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
     fonts = args.fonts or [directory / name for name in (

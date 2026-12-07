@@ -7,13 +7,13 @@ import {
 import {
   FM_ABHAYA_MAPPINGS, FM_ABHAYA_DERIVED_MAPPINGS,
   fmToUnicode, unicodeToFm,
-} from "../../src/utils/sinhala/converter.js";
+} from "../../src/features/tools/sinhala/utils/converter.js";
 import {
   convertDocumentRuns, convertDocumentText, convertSinhalaDocx,
-} from "../../src/utils/sinhala/convert-docx.js";
-import { convertSinhalaPptx } from "../../src/utils/sinhala/convert-pptx.js";
-import { escapeXml } from "../../src/utils/sinhala/create-docx.js";
-import { createPdfPptx } from "../../src/utils/sinhala/create-pdf-pptx.js";
+} from "../../src/features/tools/sinhala/utils/convert-docx.js";
+import { convertSinhalaPptx } from "../../src/features/tools/sinhala/utils/convert-pptx.js";
+import { escapeXml } from "../../src/features/tools/sinhala/utils/create-docx.js";
+import { createPdfPptx } from "../../src/features/tools/sinhala/pdf/create-pdf-pptx.js";
 
 const require = createRequire(import.meta.url);
 const ssgRequire = createRequire(require.resolve("vite-ssg/node"));

@@ -126,14 +126,14 @@
 <script setup>
 import { computed, onMounted, ref, watch, watchEffect } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import AmbientBackdrop from "@/components/home/AmbientBackdrop.vue";
-import PreferenceMenus from "@/components/interaction/controls/PreferenceMenus.vue";
-import { useAuthNotice } from "@/composables/auth/useAuthNotice";
-import { useGlobalStorage } from "@/composables/storage/useGlobalStorage";
+import AmbientBackdrop from "@/ui/display/AmbientBackdrop.vue";
+import PreferenceMenus from "@/ui/controls/PreferenceMenus.vue";
+import { useAuthNotice } from "@/features/auth/composables/useAuthNotice";
+import { useGlobalStorage } from "@/core/composables/storage/useGlobalStorage";
 import { useLocale } from "@/i18n";
 import { normalizeLocale } from "@/i18n/locale.js";
-import { useThemeStore } from "@/stores/theme";
-import { SITE_THEME_NAMES } from "@/utils/layout/site-theme.js";
+import { useThemeStore } from "@/core/stores/theme";
+import { SITE_THEME_NAMES } from "@/core/utils/layout/site-theme.js";
 import { authRequest, DEV_OUTBOX_URL } from "./api.js";
 
 const isDev = import.meta.env.DEV;

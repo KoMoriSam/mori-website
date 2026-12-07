@@ -5,11 +5,11 @@ import { testAuthPrefix, testCallback, testOrigin } from "../../shared/test-prev
 import { deleteAccount, handleAccount, resetUserAvatar, setUserAvatar } from "./account.js";
 import { handleAdminUsers } from "./admin.js";
 import { pruneAuditStatements, recordAuditEntry } from "./audit.js";
-import { hash } from "./crypto.js";
+import { hash } from "../lib/crypto.js";
 import { getEmailDeliveryStatus } from "./email.js";
 import { handleFirstPartyApi } from "./first-party.js";
 import { userGraphql } from "./github.js";
-import { authOrigin, authUiUrl, centerCookie, json, opaque, privateHeaders, redirect, returnPath, siteOrigin } from "./http.js";
+import { authOrigin, authUiUrl, centerCookie, json, opaque, privateHeaders, redirect, returnPath, siteOrigin } from "../lib/auth-http.js";
 import {
   completeOAuthCallback,
   createOAuthLinkIntent,

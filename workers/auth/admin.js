@@ -21,7 +21,7 @@ import {
   validateProfilePatch,
 } from "../../shared/users.js";
 import { auditInsert, handleAdminAudit } from "./audit.js";
-import { json } from "./http.js";
+import { json } from "../lib/auth-http.js";
 import { updateUserProfile } from "./profile.js";
 import { findSession, ownerIdentityIds, ownerUserIds, resolveUserRole } from "./session.js";
 import {

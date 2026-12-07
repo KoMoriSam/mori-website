@@ -58,8 +58,8 @@ const TEMPLATES = {
 };
 
 const QUOTA_SETTING_KEY = "email_quota_state";
-export const DEFAULT_RESEND_DAILY_LIMIT = 100;
-export const DEFAULT_RESEND_MONTHLY_LIMIT = 3000;
+const DEFAULT_RESEND_DAILY_LIMIT = 100;
+const DEFAULT_RESEND_MONTHLY_LIMIT = 3000;
 
 function escapeHtml(text) {
   return String(text)
@@ -106,7 +106,7 @@ function nextUtcMonthStart(now) {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
 }
 
-export function getEmailDeliveryMode(env) {
+function getEmailDeliveryMode(env) {
   if (
     env?.EMAIL &&
     typeof env.EMAIL.send === "function" &&
@@ -123,7 +123,7 @@ export function getEmailDeliveryMode(env) {
   return "none";
 }
 
-export function isEmailDeliveryConfigured(env) {
+function isEmailDeliveryConfigured(env) {
   return getEmailDeliveryMode(env) !== "none";
 }
 

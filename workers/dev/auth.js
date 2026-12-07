@@ -1,7 +1,7 @@
 import auth from "../auth/index.js";
 import { consumeOpaqueChallenge } from "../auth/challenges.js";
-import { hash, randomToken } from "../auth/crypto.js";
-import { authUiUrl, COOKIE, json, opaque, readCookie, redirect, returnPath, sessionCookie, siteReturnUrl } from "../auth/http.js";
+import { hash, randomToken } from "../lib/crypto.js";
+import { authUiUrl, COOKIE, json, opaque, readCookie, redirect, returnPath, sessionCookie, siteReturnUrl } from "../lib/auth-http.js";
 import { createPendingOAuth } from "../auth/oauth-onboarding.js";
 import { hashPassword } from "../auth/password.js";
 import {

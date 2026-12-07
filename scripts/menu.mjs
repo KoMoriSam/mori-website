@@ -240,8 +240,9 @@ async function singleCheckOptions() {
     .filter((name) => name.endsWith(".mjs"))
     .map((name) => name.slice(0, -4))
     .sort();
-  const remaining = new Set([...names, "changelog"]);
+  const remaining = new Set([...names, "changelog", "structure"]);
   const categories = [
+    ["架构与结构", ["structure"]],
     ["认证与联调", ["auth", "admin", "dev", "github-access", "github-profile", "env"]],
     [
       "博客与正文",
@@ -398,6 +399,7 @@ const groups = [
   ]),
 
   submenu("运行检查", "按模块一键回归，或展开排查单项", [
+    action("检查：架构与目录结构", "eslint(结构/边界) + depcruise + knip", "check", "structure"),
     action("检查：认证与联调", "env + dev + auth + admin + github", "check", "auth-dev"),
     action("检查：博客与正文", "博客翻译/构建 + Markdown + 许可 + RSS", "check", "content"),
     action("检查：多语言与翻译", "文案 + 加载 + 数量 + 运行时", "check", "i18n-all"),

@@ -1,5 +1,5 @@
 import { decrypt, encrypt } from "./crypto.js";
-import { createGithubClient } from "../github/client.js";
+import { createGithubClient } from "../lib/github-client.js";
 
 const provider = "github";
 

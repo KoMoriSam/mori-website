@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { createI18n } from 'vue-i18n';
 import MarkdownIt from 'markdown-it';
-import { alertPlugin } from '../../src/utils/markdown/markdown-it-alert.js';
-import { describeImageMessage } from '../../src/utils/image/messages.js';
+import { alertPlugin } from '../../src/features/markdown/plugins/markdown-it-alert.js';
+import { describeImageMessage } from '../../src/features/tools/image/utils/messages.js';
 import { LOCALES, getLocaleFallbacks, normalizeLocale, detectLocale, readLocalePreference, writeLocalePreference, createLocaleSwitcher } from '../../src/i18n/locale.js';
 
 const require = createRequire(import.meta.url);
@@ -102,7 +102,7 @@ const checkReferences = (source, file) => {
 for (const file of fs.readdirSync('src', { recursive: true }).filter(file => file.endsWith('.js'))) {
   checkReferences(fs.readFileSync('src/' + file, 'utf8'), file);
 }
-for (const file of fs.readdirSync('src', { recursive: true }).filter(file => file.endsWith('.vue') && !/^views[\\/]test[\\/]|^views[\\/]Test.vue/.test(file))) {
+for (const file of fs.readdirSync('src', { recursive: true }).filter(file => file.endsWith('.vue') && !/^features[\\/]playground[\\/]/.test(file))) {
   const source = fs.readFileSync('src/' + file, 'utf8');
   const { descriptor, errors } = parse(source, { filename: file });
   assert.deepEqual(errors, [], file);
