@@ -61,6 +61,7 @@
         ring
         :ring-dashed="room.status === 'lobby' && !player.ready"
         :src="player.avatarUrl"
+        :icon="playerAvatarIcon(player)"
         :name="player.nickname"
         :aria-label="playerLabel(player)"
         :class="[
@@ -81,6 +82,7 @@ import Tooltip from "@/components/display/Tooltip.vue";
 import { computed } from "vue";
 import Avatar from "@/components/auth/Avatar.vue";
 import { useLocale } from "@/i18n";
+import { playerAvatarIcon } from "../../../../shared/games/identity.js";
 const props = defineProps({
   room: { type: Object, required: true },
   compact: Boolean,

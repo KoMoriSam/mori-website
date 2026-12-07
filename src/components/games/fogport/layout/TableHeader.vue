@@ -8,6 +8,7 @@
         ring
         class="[&>div]:size-7 lg:[&>div]:size-9"
         :src="actingProfile?.avatarUrl"
+        :icon="playerAvatarIcon(actingProfile)"
         :name="acting.nickname"
         :class="actingProfile?.online ? 'avatar-online' : 'avatar-offline'"
       />
@@ -140,6 +141,7 @@ import Avatar from "@/components/auth/Avatar.vue";
 import Tooltip from "@/components/display/Tooltip.vue";
 import { incomeLevel } from "../../../../../shared/games/fogport/data.js";
 import { actorId } from "../../../../../shared/games/fogport/engine.js";
+import { playerAvatarIcon } from "../../../../../shared/games/identity.js";
 import { ACTION_ICONS, CORE_ACTIONS } from "@/games/fogport/presentation";
 import { useLocale } from "@/i18n";
 

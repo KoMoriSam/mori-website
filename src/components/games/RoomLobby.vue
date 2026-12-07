@@ -79,6 +79,7 @@
                 ring
                 :ring-dashed="!player.ready"
                 :src="player.avatarUrl"
+                :icon="playerAvatarIcon(player)"
                 :name="player.nickname"
                 :class="player.online ? 'avatar-online' : 'avatar-offline'"
               />
@@ -163,6 +164,7 @@ import Avatar from "@/components/auth/Avatar.vue";
 import Tooltip from "@/components/display/Tooltip.vue";
 import PlayerAvatars from "@/components/games/display/PlayerAvatars.vue";
 import { useLocale } from "@/i18n";
+import { playerAvatarIcon } from "../../../shared/games/identity.js";
 
 const props = defineProps({
   room: { type: Object, required: true },

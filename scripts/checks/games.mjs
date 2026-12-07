@@ -55,11 +55,18 @@ const resolveCounter = (id) => {
   ensure(id === counter.id, "GAME_TYPE");
   return counter;
 };
-const participants = Array.from({ length: 2 }, (_, i) => ({
-  ...createPlayer("C" + i, "hash" + i),
-  ready: true,
-  online: true,
-}));
+const participants = [
+  {
+    ...createPlayer({ profileSource: "anonymous", avatarPreset: "leaf" }, "hash0"),
+    ready: true,
+    online: true,
+  },
+  {
+    ...createPlayer({ profileSource: "anonymous", avatarPreset: "moon" }, "hash1"),
+    ready: true,
+    online: true,
+  },
+];
 let sharedRoom = createRoom(
   "ABCDEFGH",
   "counter",
@@ -321,17 +328,50 @@ check(
   [sharedRoom.hostId],
 );
 check(kickedGeneric.stage, sharedRoom.stage + 1);
-// 玩家资料兼容、名称长度、头像地址及准备状态变更。
-const githubProfile = {
-  profileSource: "github",
-  avatarUrl: "https://avatars.githubusercontent.com/u/1?v=4",
+// 玩家身份规则：账号权威资料、R2/多平台头像白名单、同房重名消歧、防同账号多开与匿名溯源隔离。
+const r2Avatar = "/api/media/avatars/0123456789abcdef/fedcba9876543210.webp";
+const longAccountName = "Account display name thirty six char";
+const accountOne = {
+  userId: "u-1",
+  uid: 51,
+  username: "alice",
+  nickname: longAccountName,
+  avatarUrl: r2Avatar,
 };
-const longName = "GitHub display name longer than twenty four characters";
-const githubPlayer = createPlayer(longName, "github-hash", 1000, githubProfile);
-check(githubPlayer.nickname, longName);
+const accountPlayer = createPlayer({ profileSource: "account" }, "account-hash", 1000, {
+  verifiedAccount: accountOne,
+});
+check(accountPlayer.nickname, longAccountName);
+check(accountPlayer.avatarUrl, r2Avatar);
+check(accountPlayer.avatarPreset, null);
+check(accountPlayer.profileSource, "account");
+check(accountPlayer.account, {
+  userId: "u-1",
+  uid: 51,
+  username: "alice",
+  nickname: longAccountName,
+});
+for (const validAvatar of [
+  "https://avatars.githubusercontent.com/u/1?v=4",
+  "https://lh3.googleusercontent.com/a/photo",
+  "https://cdn.discordapp.com/avatars/123/abc.png",
+  "https://thirdwx.qlogo.cn/mmopen/avatar",
+  null,
+]) {
+  const created = createPlayer({ profileSource: "account" }, "ok-hash", 1000, {
+    verifiedAccount: { ...accountOne, avatarUrl: validAvatar },
+  });
+  check(created.avatarUrl, validAvatar);
+}
 assert.throws(
-  () => createPlayer(longName, "guest-hash"),
-  (error) => error.code === "NICKNAME",
+  () => createPlayer({ profileSource: "account" }, "anon-hash", 1000),
+  (error) => error.code === "LOGIN_REQUIRED",
+);
+checks++;
+assert.throws(
+  () =>
+    createPlayer({ profileSource: "anonymous", avatarPreset: "unknown" }, "bad-preset", 1000),
+  (error) => error.code === "PROFILE",
 );
 checks++;
 for (const avatarUrl of [
@@ -340,24 +380,60 @@ for (const avatarUrl of [
   "https://avatars.githubusercontent.com.evil/u/1",
   "https://avatars.githubusercontent.com/u/1#bad",
   "https://user@avatars.githubusercontent.com/u/1",
+  "/api/media/slides/not-an-avatar.webp",
 ]) {
   assert.throws(
-    () => createPlayer("Name", "hash", 1000, { ...githubProfile, avatarUrl }),
+    () =>
+      createPlayer({ profileSource: "account" }, "bad-avatar", 1000, {
+        verifiedAccount: { ...accountOne, avatarUrl },
+      }),
     (error) => error.code === "PROFILE",
   );
   checks++;
 }
+// 不同账号展示名相同时自动追加 (@username) 消歧；同一账号禁止在同房重复占座（无论实名或匿名）。
+const duplicateDisplayPeer = createPlayer(
+  { profileSource: "account" },
+  "peer-hash",
+  1000,
+  {
+    verifiedAccount: {
+      userId: "u-2",
+      uid: 52,
+      username: "bob",
+      nickname: "小明",
+      avatarUrl: null,
+    },
+    existingPlayers: [{ id: "existing", nickname: "小明", account: { userId: "u-1" } }],
+  },
+);
+check(duplicateDisplayPeer.nickname, "小明 (@bob)");
+assert.throws(
+  () =>
+    createPlayer({ profileSource: "anonymous", avatarPreset: "leaf" }, "dup-seat", 1000, {
+      verifiedAccount: accountOne,
+      existingPlayers: [accountPlayer],
+    }),
+  (error) => error.code === "ACCOUNT_ALREADY_IN_ROOM",
+);
+checks++;
+// 历史房间兼容 & 前台匿名隔离 vs 后台溯源可见。
 const oldRoom = structuredClone(sharedRoom);
 delete oldRoom.players[0].avatarUrl;
 delete oldRoom.players[0].profileSource;
-check(
-  roomView(oldRoom, oldRoom.hostId, resolveCounter).players[0].avatarUrl,
-  null,
-);
-check(
-  roomView(oldRoom, oldRoom.hostId, resolveCounter).players[0].profileSource,
-  "guest",
-);
+oldRoom.players[0].account = {
+  userId: "u-1",
+  uid: 51,
+  username: "alice",
+  nickname: "Alice",
+};
+const oldPublicPlayer = roomView(oldRoom, oldRoom.hostId, resolveCounter).players[0];
+check(oldPublicPlayer.avatarUrl, null);
+check(oldPublicPlayer.profileSource, "anonymous");
+check("account" in oldPublicPlayer, false);
+const oldAdminPlayer = adminRoomView(oldRoom, 1000, resolveCounter).players[0];
+check(oldAdminPlayer.account, { uid: 51, username: "alice", nickname: "Alice" });
+
 let profileRoom = createRoom(
   "ABCDEFGH",
   "counter",
@@ -372,48 +448,55 @@ profileRoom = applyRoomAction(
   profileRoom.hostId,
   {
     ...cmd(profileRoom, "profile"),
-    nickname: longName,
-    profile: githubProfile,
+    profile: { profileSource: "account" },
   },
   1500,
   undefined,
   resolveCounter,
+  { verifiedAccount: accountOne },
 ).room;
-check(profileRoom.players[0].nickname, longName);
+check(profileRoom.players[0].nickname, longAccountName);
+check(profileRoom.players[0].avatarUrl, r2Avatar);
+check(profileRoom.players[0].avatarPreset, null);
 check(profileRoom.players[0].ready, false);
 check(profileRoom.lobbyStartsAt, null);
-const guestProfileRoom = applyRoomAction(
+// 登出后降级匿名仍保留原有后台溯源信息，且预设撞车时自动换用空余代号。
+const downgradedRoom = applyRoomAction(
   profileRoom,
   profileRoom.hostId,
   {
     ...cmd(profileRoom, "profile"),
-    nickname: "Custom",
-    profile: { profileSource: "guest" },
+    profile: { profileSource: "anonymous", avatarPreset: "moon", locale: "zh-CN" },
   },
   1600,
   undefined,
   resolveCounter,
+  { verifiedAccount: null },
 ).room;
-check(guestProfileRoom.players[0].avatarUrl, null);
+check(downgradedRoom.players[0].avatarUrl, null);
+check(downgradedRoom.players[0].profileSource, "anonymous");
+check(downgradedRoom.players[0].avatarPreset !== "moon", true);
+check(downgradedRoom.players[0].account.uid, 51);
+const playingProfileRoom = applyRoomAction(
+  {
+    ...downgradedRoom,
+    players: downgradedRoom.players.map((p) => ({ ...p, ready: true })),
+  },
+  downgradedRoom.hostId,
+  cmd(downgradedRoom, "start"),
+  1700,
+  undefined,
+  resolveCounter,
+).room;
 assert.throws(
   () =>
     applyRoomAction(
-      profileRoom,
-      profileRoom.hostId,
-      { ...cmd(profileRoom, "profile"), nickname: participants[1].nickname },
-      1700,
-      undefined,
-      resolveCounter,
-    ),
-  (error) => error.code === "NICKNAME_TAKEN",
-);
-checks++;
-assert.throws(
-  () =>
-    applyRoomAction(
-      { ...profileRoom, status: "playing" },
-      profileRoom.hostId,
-      { ...cmd(profileRoom, "profile"), nickname: "Other" },
+      playingProfileRoom,
+      playingProfileRoom.hostId,
+      {
+        ...cmd(playingProfileRoom, "profile"),
+        profile: { profileSource: "anonymous", avatarPreset: "leaf" },
+      },
       1800,
       undefined,
       resolveCounter,
@@ -451,9 +534,50 @@ const bundle = await build({
         if (url.pathname === '/__test/lobby') { await stub.advanceLobby(); return new Response('ok'); }
         if (url.pathname === '/__test/fog-debt') { await stub.fogDebt(); return new Response('ok'); }
       }
+      const sessions = {
+        ['a'.repeat(43)]: {
+          isAdmin: true,
+          profile: {
+            id: 'u-admin',
+            uid: 1,
+            username: 'admin',
+            name: 'Admin Host',
+            avatarUrl: '/api/media/avatars/0123456789abcdef/fedcba9876543210.webp',
+          },
+        },
+        ['b'.repeat(43)]: {
+          isAdmin: false,
+          profile: {
+            id: 'u-bob',
+            uid: 51,
+            username: 'bob',
+            name: 'Shared Name',
+            avatarUrl: 'https://lh3.googleusercontent.com/a/bob',
+          },
+        },
+        ['c'.repeat(43)]: {
+          isAdmin: false,
+          profile: {
+            id: 'u-carol',
+            uid: 52,
+            username: 'carol',
+            name: 'Shared Name',
+            avatarUrl: 'https://cdn.discordapp.com/avatars/52/carol.png',
+          },
+        },
+        ['d'.repeat(43)]: {
+          isAdmin: true,
+          profile: {
+            id: 'u-admin2',
+            uid: 2,
+            username: 'admin2',
+            name: 'Second Admin',
+            avatarUrl: 'https://avatars.githubusercontent.com/u/2?v=4',
+          },
+        },
+      };
       const mockAuth = {
-        verify: async (token) =>
-          token === 'a'.repeat(43) ? { isAdmin: true } : token === 'b'.repeat(43) ? { isAdmin: false } : null,
+        verify: async (token) => sessions[token] ?? null,
       };
       return worker.fetch(request, { ...env, MORI_AUTH: mockAuth });
     } };
@@ -608,14 +732,21 @@ try {
   check(
     (
       await http("/games/rooms", {
-        body: { gameType: "avalon", nickname: "" },
+        body: { gameType: "avalon", profile: { profileSource: "anonymous", avatarPreset: "bad" } },
         ip: "1.1.1.1",
       })
     ).status,
     400,
   );
+  const unauthedAccount = await http("/games/rooms", {
+    body: { gameType: "avalon", profile: { profileSource: "account" } },
+    ip: "1.1.1.2",
+  });
+  check(unauthedAccount.status, 401);
+  check((await unauthedAccount.json()).error, "LOGIN_REQUIRED");
   const response = await http("/games/rooms", {
-    body: { gameType: "avalon", nickname: "Host", profile: githubProfile },
+    body: { gameType: "avalon", profile: { profileSource: "account" } },
+    cookie: `__Host-mori-session=${"a".repeat(43)}`,
     ip: "2.2.2.2",
   });
   check(response.status, 201);
@@ -624,70 +755,125 @@ try {
   check(/^[A-HJ-NP-Z2-9]{8}$/.test(seat.code), true);
   check(seat.gameType, "avalon");
   const clients = [await connect(seat)];
-  check(clients[0].events.state.players[0].avatarUrl, githubProfile.avatarUrl);
-  check(clients[0].events.state.players[0].profileSource, "github");
+  check(clients[0].events.state.players[0].nickname, "Admin Host");
+  check(clients[0].events.state.players[0].avatarUrl, r2Avatar);
+  check(clients[0].events.state.players[0].profileSource, "account");
+  check("account" in clients[0].events.state.players[0], false);
   const wrongGame = await http(`/games/rooms/${seat.code}/join`, {
-    body: { gameType: "other", nickname: "WrongGame" },
+    body: { gameType: "other" },
   });
   check(wrongGame.status, 409);
   check((await wrongGame.json()).error, "GAME_MISMATCH");
-  check(
-    (
-      await http(`/games/rooms/${seat.code}/join`, {
-        body: { gameType: "avalon", nickname: "Host" },
-      })
-    ).status,
-    409,
-  );
+  const duplicateAccountSeat = await http(`/games/rooms/${seat.code}/join`, {
+    body: { gameType: "avalon", profile: { profileSource: "anonymous", avatarPreset: "leaf" } },
+    cookie: `__Host-mori-session=${"a".repeat(43)}`,
+  });
+  check(duplicateAccountSeat.status, 409);
+  check((await duplicateAccountSeat.json()).error, "ACCOUNT_ALREADY_IN_ROOM");
   check(
     (await http(`/games/rooms/${seat.code}/connect`, { token: "a".repeat(64) }))
       .status,
     401,
   );
-  for (let i = 1; i < 5; i++) {
+  const joinSpecs = [
+    {
+      cookie: `__Host-mori-session=${"b".repeat(43)}`,
+      profile: { profileSource: "account" },
+      expectedSource: "account",
+      expectedName: "Shared Name",
+      expectedAvatar: "https://lh3.googleusercontent.com/a/bob",
+    },
+    {
+      cookie: `__Host-mori-session=${"c".repeat(43)}`,
+      profile: { profileSource: "account" },
+      expectedSource: "account",
+      expectedName: "Shared Name (@carol)",
+      expectedAvatar: "https://cdn.discordapp.com/avatars/52/carol.png",
+    },
+    {
+      cookie: `__Host-mori-session=${"d".repeat(43)}`,
+      profile: { profileSource: "anonymous", avatarPreset: "leaf", locale: "zh-CN" },
+      expectedSource: "anonymous",
+      expectedName: "晨雾青叶",
+      expectedAvatar: null,
+    },
+    {
+      cookie: undefined,
+      profile: { profileSource: "anonymous", avatarPreset: "leaf", locale: "zh-CN" },
+      expectedSource: "anonymous",
+      expectedName: null,
+      expectedAvatar: null,
+    },
+  ];
+  const seats = [seat];
+  for (let i = 0; i < joinSpecs.length; i++) {
+    const spec = joinSpecs[i];
     const joined = await http(`/games/rooms/${seat.code}/join`, {
-      body: {
-        gameType: "avalon",
-        nickname: `Player${i}`,
-        ...(i === 1 ? { profile: githubProfile } : {}),
-      },
+      body: { gameType: "avalon", profile: spec.profile },
+      cookie: spec.cookie,
     });
     check(joined.status, 201);
-    clients.push(await connect(await joined.json()));
-    check(
-      clients[i].events.state.players.find((p) => p.nickname === `Player${i}`)
-        .profileSource,
-      i === 1 ? "github" : "guest",
-    );
+    const joinedSeat = await joined.json();
+    seats.push(joinedSeat);
+    const joinedClient = await connect(joinedSeat);
+    clients.push(joinedClient);
+    const self = joinedClient.events.state.players.find((p) => p.id === joinedSeat.playerId);
+    check(self.profileSource, spec.expectedSource);
+    check(self.avatarUrl, spec.expectedAvatar);
+    check("account" in self, false);
+    if (spec.expectedName) check(self.nickname, spec.expectedName);
+    else check(self.avatarPreset !== "leaf", true);
   }
-  await send(clients[1], "profile", {
-    nickname: longName,
-    profile: githubProfile,
+  // 匿名加入的已登录用户对前台隐匿，但后端/后台可溯源其账号 UID。
+  const rawRoom = await inspect(seat.code);
+  const tracedAnon = rawRoom.players.find((p) => p.id === seats[3].playerId);
+  check(tracedAnon.profileSource, "anonymous");
+  check(tracedAnon.account.uid, 2);
+  // WebSocket 直接发 profile 动作被拒绝（防止绕过 Cookie 校验伪造身份）。
+  const forgedWsProfile = await send(
+    clients[1],
+    "profile",
+    { profile: { profileSource: "anonymous", avatarPreset: "moon" } },
+    "error",
+  );
+  check(
+    clients[1].events.messages.find((message) => message.id === forgedWsProfile.id).error,
+    "INVALID",
+  );
+  // 通过同源 HTTP /profile 在大厅切换匿名与实名。
+  const toAnonRes = await http(`/games/rooms/${seat.code}/profile`, {
+    token: seats[1].token,
+    cookie: `__Host-mori-session=${"b".repeat(43)}`,
+    body: { profile: { profileSource: "anonymous", avatarPreset: "moon", locale: "zh-CN" } },
   });
+  check(toAnonRes.status, 200);
   for (const client of clients)
     await client.events.until(() =>
       client.events.state.players.some(
         (p) =>
-          p.nickname === longName && p.avatarUrl === githubProfile.avatarUrl,
+          p.id === seats[1].playerId &&
+          p.profileSource === "anonymous" &&
+          p.avatarPreset === "moon" &&
+          p.avatarUrl === null,
       ),
     );
-  check(
-    (await inspect(seat.code)).players.find((p) => p.nickname === longName)
-      .profileSource,
-    "github",
-  );
-  await send(clients[1], "profile", {
-    nickname: "Player1",
-    profile: { profileSource: "guest" },
+  const backToAccountRes = await http(`/games/rooms/${seat.code}/profile`, {
+    token: seats[1].token,
+    cookie: `__Host-mori-session=${"b".repeat(43)}`,
+    body: { profile: { profileSource: "account" } },
   });
+  check(backToAccountRes.status, 200);
   for (const client of clients)
     await client.events.until(() =>
       client.events.state.players.some(
-        (p) => p.nickname === "Player1" && p.avatarUrl === null,
+        (p) =>
+          p.id === seats[1].playerId &&
+          p.profileSource === "account" &&
+          p.avatarUrl === "https://lh3.googleusercontent.com/a/bob",
       ),
     );
   const extraResponse = await http(`/games/rooms/${seat.code}/join`, {
-    body: { gameType: "avalon", nickname: "Guest" },
+    body: { gameType: "avalon", profile: { profileSource: "anonymous", avatarPreset: "compass" } },
   });
   check(extraResponse.status, 201);
   const extraSeat = await extraResponse.json();
@@ -895,18 +1081,13 @@ try {
   await clients[0].events.until(
     () => clients[0].events.state.game?.phase === "night",
   );
-  const inGameProfile = await send(
-    clients[0],
-    "profile",
-    { nickname: "Changed" },
-    "error",
-  );
-  check(
-    clients[0].events.messages.find(
-      (message) => message.id === inGameProfile.id,
-    ).error,
-    "PHASE",
-  );
+  const inGameProfile = await http(`/games/rooms/${seat.code}/profile`, {
+    token: seat.token,
+    cookie: `__Host-mori-session=${"a".repeat(43)}`,
+    body: { profile: { profileSource: "anonymous", avatarPreset: "star" } },
+  });
+  check(inGameProfile.status, 400);
+  check((await inGameProfile.json()).error, "PHASE");
   const inGameKick = await send(
     clients[0],
     "kick",
@@ -1003,8 +1184,8 @@ try {
   const spoken = await inspect(seat.code);
   check(spoken.gameState, beforeSpeech.gameState);
   check(spoken.stage, beforeSpeech.stage);
-  check(spoken.messages.at(-1).nickname, "Player1");
-  check(spoken.messages.at(-1).params, { name: "Host", role: "merlin" });
+  check(spoken.messages.at(-1).nickname, "Shared Name");
+  check(spoken.messages.at(-1).params, { name: "Admin Host", role: "merlin" });
   check(spoken.messages.at(-1).text, undefined);
   const tooFast = await send(clients[1], "say", { phraseId: "pause" }, "error");
   check(
@@ -1441,9 +1622,16 @@ try {
   });
   check(adminAvalon.status, 201);
   const adminAvalonSeat = await adminAvalon.json();
-  const adminAvalonJoin = await http(`/games/rooms/${adminAvalonSeat.code}/join`, {
-    body: { gameType: "avalon", nickname: "AdminPeer" },
+  const adminAvalonDup = await http(`/games/rooms/${adminAvalonSeat.code}/join`, {
+    body: { gameType: "avalon" },
     cookie: `__Host-mori-session=${"a".repeat(43)}`,
+    ip: "9.9.9.7",
+  });
+  check(adminAvalonDup.status, 409);
+  check((await adminAvalonDup.json()).error, "ACCOUNT_ALREADY_IN_ROOM");
+  const adminAvalonJoin = await http(`/games/rooms/${adminAvalonSeat.code}/join`, {
+    body: { gameType: "avalon" },
+    cookie: `__Host-mori-session=${"d".repeat(43)}`,
     ip: "9.9.9.7",
   });
   check(adminAvalonJoin.status, 201);

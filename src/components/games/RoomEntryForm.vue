@@ -9,15 +9,11 @@
     @submit.prevent="submitForm(mode === 'join')"
   >
     <ProfileForm
-      ref="nicknameInput"
-      :nickname="nickname"
-      :github="github"
+      :anonymous="anonymous"
+      :preset-id="presetId"
       :disabled="disabled"
-      :checked="nicknameChecked"
-      @update:nickname="emit('update:nickname', $event)"
-      @update:github="emit('update:github', $event)"
-      @blur="nicknameChecked = true"
-      @commit="joinCompletedRoom()"
+      @update:anonymous="emit('update:anonymous', $event)"
+      @reroll="emit('reroll')"
     >
       <template #action>
         <button
@@ -136,20 +132,20 @@
 import { computed, ref, watch } from "vue";
 import ProfileForm from "@/components/games/interaction/ProfileForm.vue";
 import { useLocale } from "@/i18n";
-import { isValidNickname, isValidRoomCode } from "@/utils/games/validation";
+import { isValidRoomCode } from "@/utils/games/validation";
 
 const props = defineProps({
   mode: { type: String, required: true },
-  nickname: { type: String, default: "" },
-  github: Boolean,
+  anonymous: { type: Boolean, default: true },
+  presetId: { type: String, default: "leaf" },
   code: { type: String, default: "" },
   disabled: Boolean,
   loading: Boolean,
   canReconnect: Boolean,
 });
 const emit = defineEmits([
-  "update:nickname",
-  "update:github",
+  "update:anonymous",
+  "reroll",
   "update:code",
   "submit",
   "reconnect",
@@ -158,18 +154,14 @@ const emit = defineEmits([
 ]);
 
 const { t } = useLocale();
-const nicknameInput = ref(null);
 const codeInput = ref(null);
-const nicknameChecked = ref(false);
 const codeChecked = ref(false);
 
-const validNickname = computed(() => isValidNickname(props.nickname));
 const validCode = computed(() => isValidRoomCode(props.code));
 
 watch(
   () => props.mode,
   () => {
-    nicknameChecked.value = false;
     codeChecked.value = false;
   },
   { flush: "sync" },
@@ -180,22 +172,14 @@ function updateRoomCode(event) {
   const nextCode = event.target.value.toUpperCase().replace(/\s/g, "");
   emit("update:code", nextCode);
   if (nextCode.length === 8) codeChecked.value = true;
-  joinCompletedRoom(nextCode);
-}
-
-function joinCompletedRoom(currentCode = props.code) {
-  if (props.mode === "join" && isValidRoomCode(currentCode))
-    submitForm(true, currentCode);
+  if (props.mode === "join" && isValidRoomCode(nextCode)) {
+    submitForm(true, nextCode);
+  }
 }
 
 function submitForm(join, currentCode = props.code) {
   if (props.disabled) return;
-  nicknameChecked.value = true;
   if (join) codeChecked.value = true;
-  if (!validNickname.value) {
-    nicknameInput.value?.focus();
-    return;
-  }
   if (join && !isValidRoomCode(currentCode)) {
     codeInput.value?.focus();
     return;

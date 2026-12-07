@@ -1,4 +1,11 @@
-import { normalizeGithubImageUrl } from "../lib/http.js";
+import {
+  disambiguateAccountNickname,
+  findAnonymousPersona,
+  normalizeAccountAvatarUrl,
+  normalizeAnonymousLocale,
+  normalizeGameProfileSource,
+  pickAnonymousPersona,
+} from "../../shared/games/identity.js";
 import { getGame } from "./registry.js";
 import { ensure, randomInt } from "./utils.js";
 import {
@@ -82,41 +89,121 @@ export function createRoom(
     messages: [],
   };
 }
-export function normalizePlayerProfile(nickname, profile) {
+function normalizeVerifiedAccount(account) {
+  if (!account || typeof account !== "object" || Array.isArray(account)) {
+    return null;
+  }
+  const userId =
+    typeof account.userId === "string" ? account.userId.trim() : "";
+  if (!userId) return null;
+  const username =
+    typeof account.username === "string" && account.username.trim()
+      ? account.username.trim()
+      : null;
+  const nickname =
+    typeof account.nickname === "string" && account.nickname.trim()
+      ? account.nickname.trim()
+      : typeof account.name === "string" && account.name.trim()
+        ? account.name.trim()
+        : username || "";
+  return {
+    userId,
+    uid: Number.isSafeInteger(account.uid) ? account.uid : null,
+    username,
+    nickname,
+    avatarUrl: account.avatarUrl ?? null,
+  };
+}
+
+export function resolvePlayerIdentity(
+  profileInput,
+  { verifiedAccount = null, existingPlayers = [], selfId = null, rng = randomInt } = {},
+) {
   ensure(
-    profile == null || (typeof profile === "object" && !Array.isArray(profile)),
+    profileInput == null ||
+      (typeof profileInput === "object" && !Array.isArray(profileInput)),
     "PROFILE",
   );
-  const source = profile?.profileSource ?? "guest";
-  ensure(["guest", "github"].includes(source), "PROFILE");
-  ensure(typeof nickname === "string", "NICKNAME");
-  nickname = nickname.trim();
-  ensure(
-    nickname.length > 0 &&
-      nickname.length <= (source === "github" ? 256 : 24) &&
-      !/[\p{Cc}\p{Cf}]/u.test(nickname),
-    "NICKNAME",
-  );
-  let avatarUrl = null;
-  if (source === "github" && profile?.avatarUrl) {
-    avatarUrl =
-      normalizeGithubImageUrl(profile.avatarUrl, {
-        maxLength: 512,
-        pathnamePattern: /^\/u\/\d+$/,
-      }) || null;
-    ensure(avatarUrl, "PROFILE");
+  const rawSource = profileInput?.profileSource;
+  const source =
+    rawSource === undefined
+      ? "anonymous"
+      : normalizeGameProfileSource(rawSource, "");
+  ensure(source === "account" || source === "anonymous", "PROFILE");
+
+  const account = normalizeVerifiedAccount(verifiedAccount);
+  const others = existingPlayers.filter((other) => other.id !== selfId);
+  if (account?.userId) {
+    ensure(
+      !others.some((other) => other.account?.userId === account.userId),
+      "ACCOUNT_ALREADY_IN_ROOM",
+      409,
+    );
   }
-  return { nickname, avatarUrl, profileSource: source };
+
+  const usedNicknames = new Set(
+    others.map((other) => other.nickname.toLocaleLowerCase()),
+  );
+  const usedPresets = new Set(
+    others.map((other) => other.avatarPreset).filter(Boolean),
+  );
+  const traceAccount = account
+    ? {
+        userId: account.userId,
+        uid: account.uid,
+        username: account.username,
+        nickname: account.nickname,
+      }
+    : null;
+
+  if (source === "account") {
+    ensure(account, "LOGIN_REQUIRED", 401);
+    const checkedAvatar = normalizeAccountAvatarUrl(account.avatarUrl);
+    ensure(checkedAvatar.ok, "PROFILE");
+    return {
+      nickname: disambiguateAccountNickname(
+        account.nickname,
+        account,
+        usedNicknames,
+      ),
+      avatarUrl: checkedAvatar.value,
+      avatarPreset: null,
+      profileSource: "account",
+      account: traceAccount,
+    };
+  }
+
+  const preferredId = profileInput?.avatarPreset ?? null;
+  ensure(
+    preferredId === null || findAnonymousPersona(preferredId) !== null,
+    "PROFILE",
+  );
+  const locale = normalizeAnonymousLocale(profileInput?.locale);
+  const picked = pickAnonymousPersona({
+    preferredId,
+    locale,
+    usedPresets,
+    usedNicknames,
+    rng,
+  });
+  return {
+    nickname: picked.nickname,
+    avatarUrl: null,
+    avatarPreset: picked.avatarPreset,
+    profileSource: "anonymous",
+    account: traceAccount,
+  };
 }
+
 export function createPlayer(
-  nickname,
-  tokenHash,
-  now = Date.now(),
   profile = null,
+  tokenHash = "",
+  now = Date.now(),
+  options = {},
 ) {
   return {
     id: crypto.randomUUID(),
-    ...normalizePlayerProfile(nickname, profile),
+    ...resolvePlayerIdentity(profile, options),
     tokenHash,
     ready: false,
     online: false,
@@ -144,6 +231,7 @@ export function applyRoomAction(
   now = Date.now(),
   rng = randomInt,
   resolveGame = getGame,
+  context = {},
 ) {
   const room = structuredClone(source);
   const player = room.players.find((p) => p.id === playerId);
@@ -167,18 +255,16 @@ export function applyRoomAction(
       return { room: null, duplicate: false };
     case "profile": {
       ensure(room.status === "lobby", "PHASE");
-      const profile = normalizePlayerProfile(action.nickname, action.profile);
-      ensure(
-        !room.players.some(
-          (other) =>
-            other.id !== playerId &&
-            other.nickname.toLocaleLowerCase() ===
-              profile.nickname.toLocaleLowerCase(),
-        ),
-        "NICKNAME_TAKEN",
-        409,
-      );
-      Object.assign(player, profile);
+      const identity = resolvePlayerIdentity(action.profile, {
+        verifiedAccount: context.verifiedAccount ?? null,
+        existingPlayers: room.players,
+        selfId: playerId,
+        rng,
+      });
+      Object.assign(player, {
+        ...identity,
+        account: identity.account ?? player.account ?? null,
+      });
       player.ready = false;
       room.lobbyStartsAt = null;
       room.stage++;
@@ -413,6 +499,7 @@ export function roomView(room, playerId, resolveGame = getGame) {
           id,
           nickname,
           avatarUrl,
+          avatarPreset,
           profileSource,
           ready,
           online,
@@ -424,7 +511,8 @@ export function roomView(room, playerId, resolveGame = getGame) {
         id,
         nickname,
         avatarUrl: avatarUrl ?? null,
-        profileSource: profileSource ?? "guest",
+        avatarPreset: avatarPreset ?? null,
+        profileSource: normalizeGameProfileSource(profileSource),
         ready,
         online,
         departed: !!departed,

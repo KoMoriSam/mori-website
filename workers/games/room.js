@@ -239,20 +239,22 @@ export class GameRoom extends DurableObject {
     ensure(player, "UNAUTHORIZED", 401);
     return player;
   }
-  async create(code, gameType, nickname, profile) {
+  async create(code, gameType, profile = null, verifiedAccount = null) {
     getGame(gameType);
     const token = secret();
     const tokenHash = await hashToken(token);
     ensure(!this.read(false), "CONFLICT", 409);
     if (this.storageDeleted) this.initializeStorage();
-    const player = createPlayer(nickname, tokenHash, Date.now(), profile);
+    const player = createPlayer(profile, tokenHash, Date.now(), {
+      verifiedAccount,
+    });
     const room = createRoom(code, gameType, player);
     this.save(room);
     await this.schedule(room);
     await this.syncRegistry(room);
     return { code, gameType, token, playerId: player.id };
   }
-  async join(nickname, gameType, profile) {
+  async join(gameType, profile = null, verifiedAccount = null) {
     const token = secret();
     const tokenHash = await hashToken(token);
     const room = this.read();
@@ -263,16 +265,10 @@ export class GameRoom extends DurableObject {
       "ROOM_FULL",
       409,
     );
-    const player = createPlayer(nickname, tokenHash, Date.now(), profile);
-    ensure(
-      !room.players.some(
-        (p) =>
-          p.nickname.toLocaleLowerCase() ===
-          player.nickname.toLocaleLowerCase(),
-      ),
-      "NICKNAME_TAKEN",
-      409,
-    );
+    const player = createPlayer(profile, tokenHash, Date.now(), {
+      verifiedAccount,
+      existingPlayers: room.players,
+    });
     assignSeats(room);
     player.seat = Array.from(
       { length: getGame(room.gameType).maxPlayers },
@@ -293,6 +289,35 @@ export class GameRoom extends DurableObject {
       token,
       playerId: player.id,
     };
+  }
+  async updateProfile(token, profile = null, verifiedAccount = null) {
+    ensure(
+      typeof token === "string" && /^[a-f0-9]{64}$/.test(token),
+      "UNAUTHORIZED",
+      401,
+    );
+    const tokenHash = await hashToken(token);
+    const current = this.read();
+    const player = this.authenticate(current, tokenHash);
+    const { room } = applyRoomAction(
+      current,
+      player.id,
+      {
+        id: crypto.randomUUID(),
+        stage: current.stage,
+        type: "profile",
+        profile,
+      },
+      Date.now(),
+      undefined,
+      undefined,
+      { verifiedAccount },
+    );
+    this.save(room);
+    this.broadcast(room);
+    await this.schedule(room);
+    await this.syncRegistry(room);
+    return { ok: true };
   }
   async ticket(token) {
     ensure(
@@ -413,6 +438,7 @@ export class GameRoom extends DurableObject {
       ws.serializeAttachment(attachment);
       ensure(attachment.count <= 30, "RATE_LIMIT", 429);
       action = JSON.parse(message);
+      ensure(action?.type !== "profile", "INVALID");
       const current = this.read();
       const { room, duplicate } = applyRoomAction(
         current,

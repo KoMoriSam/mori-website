@@ -8,6 +8,7 @@
         <Avatar
           ring
           :src="openingLeader?.avatarUrl || ''"
+          :icon="playerAvatarIcon(openingLeader)"
           :name="playerName(room.openingLeaderId)"
           :class="openingLeader?.online ? 'avatar-online' : 'avatar-offline'"
           class="[&>div]:size-20 sm:[&>div]:size-24 [&_i]:text-4xl [&_span]:text-4xl"
@@ -55,6 +56,7 @@ import { computed } from "vue";
 import Avatar from "@/components/auth/Avatar.vue";
 import ScrollableContainer from "@/components/layout/ScrollableContainer.vue";
 import { useLocale } from "@/i18n";
+import { playerAvatarIcon } from "../../../../../shared/games/identity.js";
 import ConfigurationSummary from "../display/ConfigurationSummary.vue";
 
 const props = defineProps({

@@ -1,14 +1,21 @@
-import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import {
+  computed,
+  h,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import ProfileForm from "@/components/games/interaction/ProfileForm.vue";
 import { useMoriAuth } from "@/composables/auth/useMoriAuth";
 import { useModal } from "@/composables/useModal";
 import { useLocale } from "@/i18n";
+import { PROFILE_SOURCE_STORAGE_KEY } from "@/utils/games/validation";
 import {
-  isValidNickname,
-  MAX_GITHUB_NICKNAME_LENGTH,
-  NICKNAME_STORAGE_KEY,
-  PROFILE_SOURCE_STORAGE_KEY,
-} from "@/utils/games/validation";
+  normalizeGameProfileSource,
+  pickRandomAnonymousPresetId,
+} from "../../../shared/games/identity.js";
 
 export function useRoomProfile({
   room,
@@ -17,53 +24,64 @@ export function useRoomProfile({
   error,
   errorText,
   storageAvailable,
-  run,
+  updateProfile,
+  onPreferenceChange,
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const modal = useModal();
   const auth = useMoriAuth();
 
-  const nickname = ref("");
-  const useGithubProfile = ref(!!auth.profile.value);
-  let customChoice = false;
+  const anonymousPresetId = ref(pickRandomAnonymousPresetId());
+  const isAnonymous = ref(!auth.profile.value);
+  let preferredAnonymous = false;
   let profileSyncPending = false;
   let profileSyncing = false;
   let profileSaving = false;
   let profileEditor = null;
 
-  const selectedProfile = computed(() => ({
-    profileSource:
-      useGithubProfile.value && auth.profile.value ? "github" : "guest",
-    avatarUrl: useGithubProfile.value
-      ? auth.profile.value?.avatarUrl || null
-      : null,
-  }));
+  const selectedProfile = computed(() => {
+    if (!isAnonymous.value && auth.profile.value) {
+      return { profileSource: "account" };
+    }
+    return {
+      profileSource: "anonymous",
+      avatarPreset: anonymousPresetId.value,
+      locale: locale.value,
+    };
+  });
 
-  function chooseProfile(value) {
-    customChoice = !value;
-    useGithubProfile.value = value;
-    if (value && !nickname.value) nickname.value = auth.profile.value?.name ?? "";
+  function roomUsedPresets(excludeIds = []) {
+    const used = new Set(excludeIds);
+    for (const player of room.value?.players ?? []) {
+      if (player.id !== room.value.selfId && player.avatarPreset) {
+        used.add(player.avatarPreset);
+      }
+    }
+    return used;
+  }
+
+  function rerollAnonymous(extraExcluded = []) {
+    const excluded = roomUsedPresets([
+      anonymousPresetId.value,
+      ...extraExcluded,
+    ]);
+    anonymousPresetId.value = pickRandomAnonymousPresetId({
+      excludeIds: excluded,
+    });
+  }
+
+  function chooseAnonymous(value) {
+    preferredAnonymous = value;
+    isAnonymous.value = value || !auth.profile.value;
     try {
       localStorage.setItem(
         PROFILE_SOURCE_STORAGE_KEY,
-        value ? "github" : "guest",
+        value ? "anonymous" : "account",
       );
     } catch {
       /* Keep the choice for this page. */
     }
-  }
-
-  function fallbackNickname() {
-    const others =
-      room.value?.players
-        .filter((p) => p.id !== room.value.selfId)
-        .map((p) => p.nickname.toLocaleLowerCase()) || [];
-    const custom = nickname.value.trim();
-    const base = isValidNickname(custom) ? custom : t("auth.guest");
-    let name = base;
-    for (let n = 1; others.includes(name.toLocaleLowerCase()); n++)
-      name = base.slice(0, 20) + " " + n;
-    return name;
+    onPreferenceChange?.();
   }
 
   function closeProfileEditor() {
@@ -87,15 +105,8 @@ export function useRoomProfile({
       attempt < 3 && room.value?.status === "lobby" && canAct.value;
       attempt++
     ) {
-      const name = useGithubProfile.value ? nickname.value : fallbackNickname();
       const profile = selectedProfile.value;
-      if (
-        selfPlayer.value?.nickname === name &&
-        (selfPlayer.value?.avatarUrl ?? null) === profile.avatarUrl &&
-        (selfPlayer.value?.profileSource ?? "guest") === profile.profileSource
-      )
-        break;
-      const saved = await run("profile", { nickname: name, profile });
+      const saved = await updateProfile(profile);
       if (saved || error.value !== "STALE") break;
       await nextTick();
     }
@@ -106,37 +117,38 @@ export function useRoomProfile({
   function editProfile() {
     if (room.value?.status !== "lobby" || !canAct.value || profileEditor) return;
     const roomCode = room.value.code;
-    const draftNickname = ref(selfPlayer.value?.nickname ?? nickname.value);
-    const draftGithub = ref(
-      selfPlayer.value?.profileSource === "github" && !!auth.profile.value,
+    const currentSource = normalizeGameProfileSource(
+      selfPlayer.value?.profileSource,
     );
-    const checked = ref(false);
+    const draftAnonymous = ref(
+      currentSource !== "account" || !auth.profile.value,
+    );
+    const draftPresetId = ref(
+      selfPlayer.value?.avatarPreset || anonymousPresetId.value,
+    );
     const saving = ref(false);
     const failure = ref("");
-    const form = ref(null);
     const editor = {
       setup() {
         watch(auth.profile, (profile) => {
-          if (!profile) draftGithub.value = false;
+          if (!profile) draftAnonymous.value = true;
         });
         return () =>
           h("div", [
             h(ProfileForm, {
-              ref: form,
-              nickname: draftNickname.value,
-              github: draftGithub.value,
+              anonymous: draftAnonymous.value,
+              presetId: draftPresetId.value,
               disabled: saving.value || !canAct.value,
-              checked: checked.value,
-              "onUpdate:nickname": (value) => {
-                draftNickname.value = value;
+              "onUpdate:anonymous": (value) => {
+                draftAnonymous.value = value;
                 failure.value = "";
               },
-              "onUpdate:github": (value) => {
-                draftGithub.value = value;
+              onReroll: () => {
+                const excluded = roomUsedPresets([draftPresetId.value]);
+                draftPresetId.value = pickRandomAnonymousPresetId({
+                  excludeIds: excluded,
+                });
                 failure.value = "";
-              },
-              onBlur: () => {
-                checked.value = true;
               },
             }),
             failure.value
@@ -163,30 +175,27 @@ export function useRoomProfile({
           room.value.status !== "lobby"
         )
           return false;
-        checked.value = true;
-        const githubProfile = draftGithub.value ? auth.profile.value : null;
-        const name = draftNickname.value;
-        if (!isValidNickname(name)) {
-          form.value?.focus();
-          return false;
-        }
-        const profile = {
-          profileSource: githubProfile ? "github" : "guest",
-          avatarUrl: githubProfile?.avatarUrl || null,
-        };
+        const useAccount = !draftAnonymous.value && !!auth.profile.value;
+        const profile = useAccount
+          ? { profileSource: "account" }
+          : {
+              profileSource: "anonymous",
+              avatarPreset: draftPresetId.value,
+              locale: locale.value,
+            };
         saving.value = true;
         profileSaving = true;
         failure.value = "";
-        void run("profile", { nickname: name, profile })
+        void updateProfile(profile)
           .then((saved) => {
             if (saved && room.value?.code === roomCode) {
-              nickname.value = draftNickname.value;
-              chooseProfile(
-                !!githubProfile && auth.profile.value === githubProfile,
-              );
+              if (!useAccount) anonymousPresetId.value = draftPresetId.value;
+              chooseAnonymous(!useAccount);
               if (profileEditor === handle) profileEditor = null;
               handle.close();
-            } else if (!saved) failure.value = errorText.value;
+            } else if (!saved) {
+              failure.value = errorText.value;
+            }
           })
           .finally(() => {
             saving.value = false;
@@ -202,48 +211,49 @@ export function useRoomProfile({
 
   onMounted(() => {
     try {
-      customChoice =
-        localStorage.getItem(PROFILE_SOURCE_STORAGE_KEY) === "guest";
-      useGithubProfile.value = !!auth.profile.value && !customChoice;
-      const saved = localStorage.getItem(NICKNAME_STORAGE_KEY);
-      if (saved !== null && saved.length <= MAX_GITHUB_NICKNAME_LENGTH)
-        nickname.value = saved;
+      const stored = localStorage.getItem(PROFILE_SOURCE_STORAGE_KEY);
+      preferredAnonymous =
+        stored !== null
+          ? normalizeGameProfileSource(stored, "account") === "anonymous"
+          : false;
+      isAnonymous.value = !auth.profile.value || preferredAnonymous;
     } catch {
       storageAvailable.value = false;
     }
-    if (!nickname.value && useGithubProfile.value)
-      nickname.value = auth.profile.value?.name ?? "";
   });
 
   onBeforeUnmount(closeProfileEditor);
 
   watch([() => room.value?.code, () => room.value?.status], closeProfileEditor);
 
-  watch(nickname, (value) => {
-    try {
-      localStorage.setItem(NICKNAME_STORAGE_KEY, value);
-    } catch {
-      storageAvailable.value = false;
-    }
-  });
-
   watch(
-    () => auth.profile.value,
-    (profile, previous) => {
-      useGithubProfile.value = !!profile && !customChoice;
-      if (profile && !customChoice && !nickname.value)
-        nickname.value = profile.name;
-      if (profile || previous) {
-        profileSyncPending = true;
-        void syncProfile();
-      }
+    () => selfPlayer.value?.avatarPreset,
+    (preset) => {
+      if (preset) anonymousPresetId.value = preset;
     },
   );
 
   watch(
-    () => selfPlayer.value?.nickname,
-    (value) => {
-      if (typeof value === "string") nickname.value = value;
+    () => auth.profile.value,
+    (profile, previous) => {
+      isAnonymous.value = !profile || preferredAnonymous;
+      if (room.value?.status !== "lobby") return;
+      const currentSource = normalizeGameProfileSource(
+        selfPlayer.value?.profileSource,
+      );
+      if (profile && !preferredAnonymous) {
+        const accountChanged =
+          previous?.id !== profile.id ||
+          previous?.name !== profile.name ||
+          previous?.avatarUrl !== profile.avatarUrl;
+        if (currentSource !== "account" || accountChanged) {
+          profileSyncPending = true;
+          void syncProfile();
+        }
+      } else if (!profile && previous && currentSource === "account") {
+        profileSyncPending = true;
+        void syncProfile();
+      }
     },
   );
 
@@ -258,12 +268,22 @@ export function useRoomProfile({
       if (
         !profileSyncing &&
         room.value?.status === "lobby" &&
-        selfPlayer.value?.profileSource === "github" &&
-        !auth.state.authenticated &&
         !auth.state.checking
       ) {
-        useGithubProfile.value = false;
-        profileSyncPending = true;
+        const currentSource = normalizeGameProfileSource(
+          selfPlayer.value?.profileSource,
+        );
+        if (currentSource === "account" && !auth.state.authenticated) {
+          isAnonymous.value = true;
+          profileSyncPending = true;
+        } else if (
+          currentSource === "anonymous" &&
+          !preferredAnonymous &&
+          auth.profile.value
+        ) {
+          isAnonymous.value = false;
+          profileSyncPending = true;
+        }
       }
       void syncProfile();
     },
@@ -273,20 +293,17 @@ export function useRoomProfile({
   watch(
     () => room.value?.code,
     () => {
-      useGithubProfile.value = !!auth.profile.value && !customChoice;
-      if (room.value) {
-        profileSyncPending = true;
-        void syncProfile();
-      }
+      isAnonymous.value = !auth.profile.value || preferredAnonymous;
     },
   );
 
   return {
     auth,
-    nickname,
-    useGithubProfile,
+    isAnonymous,
+    anonymousPresetId,
     selectedProfile,
-    chooseProfile,
+    chooseAnonymous,
+    rerollAnonymous,
     editProfile,
   };
 }

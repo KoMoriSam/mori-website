@@ -21,8 +21,8 @@ const bundle = await build({
         try {
           if (url.pathname === '/socket') return room.fetch(request);
           const body = request.method === 'POST' ? await request.json() : {};
-          const result = url.pathname === '/create' ? await room.create(url.searchParams.get('code'), body.gameType, body.nickname)
-            : url.pathname === '/join' ? await room.join(body.nickname, body.gameType)
+          const result = url.pathname === '/create' ? await room.create(url.searchParams.get('code'), body.gameType, body.profile)
+            : url.pathname === '/join' ? await room.join(body.gameType, body.profile)
             : url.pathname === '/connect' ? await room.ticket(body.token)
             : await room.inspect();
           return Response.json(result);
@@ -122,11 +122,11 @@ try {
   ]) {
     const hostSeat = await request(code, "create", {
       gameType,
-      nickname: "Host",
+      profile: { profileSource: "anonymous", avatarPreset: "leaf" },
     });
     const guestSeat = await request(code, "join", {
       gameType,
-      nickname: "Guest",
+      profile: { profileSource: "anonymous", avatarPreset: "moon" },
     });
     const host = await connect(hostSeat);
     const guest = await connect(guestSeat);
@@ -203,7 +203,7 @@ try {
     // Reusing the object cannot recover any old credentials or game progress.
     const fresh = await request(code, "create", {
       gameType,
-      nickname: "New host",
+      profile: { profileSource: "anonymous", avatarPreset: "star" },
     });
     assert.notEqual(fresh.token, hostSeat.token);
     assert.equal(

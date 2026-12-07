@@ -66,12 +66,20 @@ function fixture(
   specialRoles = [],
   lancelotMode = "fixed",
 ) {
-  const players = Array.from({ length: count }, (_, i) => ({
-    ...createPlayer(`P${i + 1}`, `secret-${i}`),
-    online: true,
-    ready: true,
-    disconnectedAt: null,
-  }));
+  const players = [];
+  for (let i = 0; i < count; i++) {
+    players.push({
+      ...createPlayer(
+        { profileSource: "anonymous" },
+        `secret-${i}`,
+        Date.now(),
+        { existingPlayers: players },
+      ),
+      online: true,
+      ready: true,
+      disconnectedAt: null,
+    });
+  }
   const room = createRoom("ABCDEFGH", "avalon", players[0]);
   room.players = players;
   room.gameConfig = {
@@ -463,7 +471,7 @@ check(room.hostId !== originalHost, true);
 const activeLeave = act(room, room.players[2].id, "leave");
 check(activeLeave.players.length, 5);
 check(activeLeave.players[2].online, false);
-rejects(() => createPlayer("\n", "hash"), "NICKNAME");
+rejects(() => createPlayer({ profileSource: "anonymous", avatarPreset: "unknown" }, "hash"), "PROFILE");
 // Every original-role combination respects faction counts and private night information.
 check(normalizeConfig(), { specialRoles: ["percival", "morgana"] });
 for (const bad of [

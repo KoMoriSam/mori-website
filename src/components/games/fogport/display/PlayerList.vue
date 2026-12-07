@@ -10,6 +10,7 @@
             <Avatar
               ring
               :src="profile(id)?.avatarUrl"
+              :icon="playerAvatarIcon(profile(id))"
               :name="player(id).nickname"
               :class="profile(id)?.online ? 'avatar-online' : 'avatar-offline'"
             />
@@ -128,6 +129,7 @@ import {
   INDUSTRIES,
   incomeLevel,
 } from "../../../../../shared/games/fogport/data.js";
+import { playerAvatarIcon } from "../../../../../shared/games/identity.js";
 import {
   PLAYER_ICONS,
   INDUSTRY_ICONS,

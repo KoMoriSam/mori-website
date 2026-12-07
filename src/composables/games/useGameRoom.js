@@ -4,10 +4,7 @@ import { fetchJson, normalizeEndpoint } from "@/services/http";
 import { isValidRoomCode } from "@/utils/games/validation";
 
 const ENDPOINT = normalizeEndpoint(
-  import.meta.env.VITE_GAMES_API ||
-    (import.meta.env.PROD
-      ? "https://api.komori.cc/games/rooms"
-      : "/api/games/rooms"),
+  import.meta.env.VITE_GAMES_API || "/api/games/rooms",
 );
 const MAX_RECONNECT_ATTEMPTS = 3;
 const key = (code) => `mori:games:room:${code}`;
@@ -72,6 +69,7 @@ export function useGameRoom(gameType) {
       return (
         (await fetchJson(ENDPOINT + path, {
           method: "POST",
+          credentials: "same-origin",
           timeout: 10_000,
           headers: {
             ...(body ? { "Content-Type": "application/json" } : {}),
@@ -288,7 +286,7 @@ export function useGameRoom(gameType) {
     });
     await connect(epoch);
   }
-  async function openRoom(join = false, nickname = "", profile) {
+  async function openRoom(join = false, profile) {
     if (busy.value) return;
     error.value = "";
     busy.value = true;
@@ -303,7 +301,6 @@ export function useGameRoom(gameType) {
         }
       }
       const value = await request(join ? `/${roomCode}/join` : "", {
-        nickname,
         gameType,
         ...(profile ? { profile } : {}),
       });
@@ -312,6 +309,25 @@ export function useGameRoom(gameType) {
       error.value = cause.message;
     } finally {
       busy.value = false;
+    }
+  }
+  async function updateProfile(profile) {
+    if (!credentials || sending.value || room.value?.status !== "lobby")
+      return false;
+    error.value = "";
+    sending.value = true;
+    try {
+      await request(
+        `/${credentials.code}/profile`,
+        { profile },
+        credentials.token,
+      );
+      return true;
+    } catch (cause) {
+      error.value = cause.message;
+      return false;
+    } finally {
+      sending.value = pending.size > 0;
     }
   }
   function action(type, payload = {}) {
@@ -438,6 +454,7 @@ export function useGameRoom(gameType) {
     sending,
     storageAvailable,
     openRoom,
+    updateProfile,
     run,
     leave,
     reconnect,

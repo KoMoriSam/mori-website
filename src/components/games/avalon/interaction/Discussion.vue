@@ -69,6 +69,7 @@
                   <Avatar
                     class="chat-image [&>div]:size-10"
                     :src="messageProfiles.get(message.playerId)?.avatarUrl"
+                    :icon="playerAvatarIcon(messageProfiles.get(message.playerId))"
                     :name="message.nickname"
                   />
                   <div class="chat-header text-xs text-base-content/60">
@@ -281,6 +282,7 @@ import {
   MESSAGE_COOLDOWN,
   MESSAGE_LIMIT,
 } from "../../../../../shared/games/messages.js";
+import { playerAvatarIcon } from "../../../../../shared/games/identity.js";
 const props = defineProps({
   room: { type: Object, required: true },
   canAct: Boolean,

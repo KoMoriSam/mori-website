@@ -8,10 +8,10 @@ import { fetchJson } from "@/services/http";
 import { useReaderStore } from "@/stores/reader";
 import { useThemeStore } from "@/stores/theme";
 import {
-  MAX_NICKNAME_LENGTH,
-  NICKNAME_STORAGE_KEY,
+  LEGACY_NICKNAME_STORAGE_KEY,
   PROFILE_SOURCE_STORAGE_KEY,
 } from "@/utils/games/validation";
+import { normalizeGameProfileSource } from "../../shared/games/identity.js";
 import { CLOUD_READER_FONTS } from "../../shared/users.js";
 
 const GAME_AUDIO_KEY = "games:audio-enabled";
@@ -56,13 +56,8 @@ function hasPreferenceDiff(local, cloudPrefs, cloudLocale) {
   }
   if (
     cloudPrefs.gameProfileSource !== undefined &&
-    cloudPrefs.gameProfileSource !== local.gameProfileSource
-  ) {
-    return true;
-  }
-  if (
-    cloudPrefs.gameNickname !== undefined &&
-    cloudPrefs.gameNickname !== local.gameNickname
+    normalizeGameProfileSource(cloudPrefs.gameProfileSource, "account") !==
+      local.gameProfileSource
   ) {
     return true;
   }
@@ -108,8 +103,7 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
   );
 
   const gameAudio = ref(true);
-  const gameProfileSource = ref("github");
-  const gameNickname = ref("");
+  const gameProfileSource = ref("account");
   const started = ref(false);
   const saving = ref(false);
 
@@ -131,17 +125,13 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
     readingGameStorage = true;
     try {
       gameAudio.value = window.localStorage.getItem(GAME_AUDIO_KEY) !== "false";
-      gameProfileSource.value =
-        window.localStorage.getItem(PROFILE_SOURCE_STORAGE_KEY) === "guest"
-          ? "guest"
-          : "github";
-      gameNickname.value = (
-        window.localStorage.getItem(NICKNAME_STORAGE_KEY) || ""
-      ).slice(0, MAX_NICKNAME_LENGTH);
+      gameProfileSource.value = normalizeGameProfileSource(
+        window.localStorage.getItem(PROFILE_SOURCE_STORAGE_KEY),
+        "account",
+      );
     } catch {
       gameAudio.value = true;
-      gameProfileSource.value = "github";
-      gameNickname.value = "";
+      gameProfileSource.value = "account";
     } finally {
       readingGameStorage = false;
     }
@@ -154,11 +144,7 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
         PROFILE_SOURCE_STORAGE_KEY,
         gameProfileSource.value,
       );
-      if (gameNickname.value) {
-        window.localStorage.setItem(NICKNAME_STORAGE_KEY, gameNickname.value);
-      } else {
-        window.localStorage.removeItem(NICKNAME_STORAGE_KEY);
-      }
+      window.localStorage.removeItem(LEGACY_NICKNAME_STORAGE_KEY);
     } catch {
       /* Storage unavailable. */
     }
@@ -186,7 +172,6 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
       commentMonospace: Boolean(commentMonospace.value),
       gameAudio: Boolean(gameAudio.value),
       gameProfileSource: gameProfileSource.value,
-      gameNickname: gameNickname.value,
       reader,
     };
   }
@@ -201,7 +186,6 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
           commentMonospace: snapshot.commentMonospace,
           gameAudio: snapshot.gameAudio,
           gameProfileSource: snapshot.gameProfileSource,
-          gameNickname: snapshot.gameNickname,
           reader: { ...snapshot.reader },
         },
       },
@@ -229,14 +213,12 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
         if (typeof prefs.gameAudio === "boolean") {
           gameAudio.value = prefs.gameAudio;
         }
-        if (
-          prefs.gameProfileSource === "github" ||
-          prefs.gameProfileSource === "guest"
-        ) {
-          gameProfileSource.value = prefs.gameProfileSource;
-        }
-        if (typeof prefs.gameNickname === "string") {
-          gameNickname.value = prefs.gameNickname.slice(0, MAX_NICKNAME_LENGTH);
+        if (prefs.gameProfileSource !== undefined) {
+          const normalized = normalizeGameProfileSource(
+            prefs.gameProfileSource,
+            "",
+          );
+          if (normalized) gameProfileSource.value = normalized;
         }
         writeGameStorage();
         if (prefs.reader) {
@@ -432,7 +414,7 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
   );
 
   watch(
-    [gameAudio, gameProfileSource, gameNickname],
+    [gameAudio, gameProfileSource],
     () => {
       if (!started.value || applyingRemote || readingGameStorage) return;
       writeGameStorage();
@@ -461,7 +443,6 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
     commentMonospace,
     gameAudio,
     gameProfileSource,
-    gameNickname,
     saving,
     start,
     stop,

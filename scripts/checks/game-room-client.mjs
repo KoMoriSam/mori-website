@@ -41,7 +41,10 @@ const credential = {
   token,
   playerId: "",
 };
-const player = { ...createPlayer("Tester", "hash"), online: true };
+const player = {
+  ...createPlayer({ profileSource: "anonymous", avatarPreset: "leaf" }, "hash"),
+  online: true,
+};
 credential.playerId = player.id;
 let persisted = createRoom(credential.code, "avalon", player);
 const sockets = [];
@@ -157,8 +160,34 @@ try {
   setGlobal("localStorage", storage);
   setGlobal("sessionStorage", session);
   setGlobal("WebSocket", FakeSocket);
+  const verifiedAccount = {
+    userId: "user-1",
+    uid: 51,
+    username: "tester",
+    nickname: "Actual account display name exceeding twenty four chars",
+    avatarUrl: "/api/media/avatars/0123456789abcdef/fedcba9876543210.webp",
+  };
   setGlobal("fetch", async (url, options) => {
     requests.push({ url, options });
+    if (url.endsWith("/profile")) {
+      const payload = JSON.parse(options.body);
+      persisted = applyRoomAction(
+        persisted,
+        player.id,
+        {
+          id: "b".repeat(32),
+          stage: persisted.stage,
+          type: "profile",
+          profile: payload.profile,
+        },
+        Date.now(),
+        undefined,
+        undefined,
+        { verifiedAccount },
+      ).room;
+      sockets.at(-1)?.deliver({ type: "state", room: view() });
+      return { ok: true, json: async () => ({ ok: true }) };
+    }
     return {
       ok: true,
       json: async () =>
@@ -179,13 +208,15 @@ try {
   });
   app.use(router);
   app.mount({ children: [] });
-  const profile = {
-    profileSource: "github",
-    avatarUrl: "https://avatars.githubusercontent.com/u/1?v=4",
+  const initialProfile = {
+    profileSource: "anonymous",
+    avatarPreset: "leaf",
+    locale: "zh-CN",
   };
-  await client.openRoom(false, "Tester", profile);
+  await client.openRoom(false, initialProfile);
   await nextTick();
-  assert.deepEqual(JSON.parse(requests[0].options.body).profile, profile);
+  assert.deepEqual(JSON.parse(requests[0].options.body).profile, initialProfile);
+  assert.equal(requests[0].options.credentials, "same-origin");
   assert.equal(client.connection.value, "online");
   assert.equal(client.room.value.selfId, player.id);
   assert.equal(router.currentRoute.value.query.room, credential.code);
@@ -209,17 +240,15 @@ try {
   assert.equal(sent[0].id, sent[1].id);
   assert.match(sent[0].id, /^[a-f0-9]{32}$/);
   assert.equal(client.room.value.players[0].ready, true);
-  await client.run("profile", {
-    nickname: "Actual GitHub display name exceeding twenty four chars",
-    profile,
-  });
+  const savedProfile = await client.updateProfile({ profileSource: "account" });
   await nextTick();
-  assert.equal(client.room.value.players[0].avatarUrl, profile.avatarUrl);
-  assert.equal(client.room.value.players[0].profileSource, "github");
+  assert.equal(savedProfile, true);
+  assert.equal(client.room.value.players[0].avatarUrl, verifiedAccount.avatarUrl);
+  assert.equal(client.room.value.players[0].profileSource, "account");
   assert.equal(client.room.value.players[0].ready, false);
   client.reconnect();
   for (let i = 0; i < 8; i++) await nextTick();
-  assert.equal(client.room.value.players[0].avatarUrl, profile.avatarUrl);
+  assert.equal(client.room.value.players[0].avatarUrl, verifiedAccount.avatarUrl);
   sockets.at(-1).close(4001);
   await nextTick();
   assert.equal(client.connection.value, "replaced");

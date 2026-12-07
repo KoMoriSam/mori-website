@@ -79,7 +79,10 @@ try {
   const router = createRouter({ history: createMemoryHistory(), routes: ['home','blog','novel','tools','test','image-converter','server-status','sinhala-font-converter','changelog','licenses','games','avalon','fogport'].map(name => ({ path: name === 'home' ? '/' : '/'+name, name, component: { render: () => null } })) });
   await router.push('/');
   await router.isReady();
-  const tablePlayers = Array.from({ length: 5 }, (_, index) => ({ ...createPlayer('Seat ' + index, 'private-' + index), ready: true, online: true }));
+  const tablePlayers = [];
+  for (let index = 0; index < 5; index++) {
+    tablePlayers.push({ ...createPlayer({ profileSource: 'anonymous' }, 'private-' + index, Date.now(), { existingPlayers: tablePlayers }), ready: true, online: true });
+  }
   let tableRoom = createRoom('ABCDEFGH', 'avalon', tablePlayers[0]); tableRoom.players = tablePlayers;
   const lobbyTable = roomView(tableRoom, tableRoom.hostId);
   tableRoom = applyRoomAction(tableRoom, tableRoom.hostId, { id: crypto.randomUUID(), stage: tableRoom.stage, type: 'start' }).room;

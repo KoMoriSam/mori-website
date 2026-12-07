@@ -230,13 +230,14 @@
           <template #form>
             <RoomEntryForm
               :mode="entryMode"
-              v-model:nickname="nickname"
               v-model:code="code"
-              :github="useGithubProfile"
+              :anonymous="isAnonymous"
+              :preset-id="anonymousPresetId"
               :disabled="entryDisabled"
               :loading="entryLoading"
               :can-reconnect="canReconnect && connection !== 'online'"
-              @update:github="chooseProfile"
+              @update:anonymous="chooseAnonymous"
+              @reroll="rerollAnonymous()"
               @submit="handleEnterRoom"
               @reconnect="confirmReconnect"
               @before-code-leave="freezeCodeLayout"
@@ -412,6 +413,7 @@ const {
   sending,
   storageAvailable,
   openRoom,
+  updateProfile,
   run,
   leave,
   reconnect,
@@ -542,10 +544,11 @@ const isHost = computed(() => room.value?.hostId === room.value?.selfId);
 
 const {
   auth,
-  nickname,
-  useGithubProfile,
+  isAnonymous,
+  anonymousPresetId,
   selectedProfile,
-  chooseProfile,
+  chooseAnonymous,
+  rerollAnonymous,
   editProfile,
 } = useRoomProfile({
   room,
@@ -554,7 +557,8 @@ const {
   error,
   errorText,
   storageAvailable,
-  run,
+  updateProfile,
+  onPreferenceChange: () => preferenceSync.refreshGamePreferences(),
 });
 
 const entryMode = ref("create");
@@ -597,7 +601,7 @@ function selectEntryMode(mode, event) {
 
 function handleEnterRoom(join) {
   if (entryDisabled.value) return;
-  void openRoom(join, nickname.value, selectedProfile.value);
+  void openRoom(join, selectedProfile.value);
 }
 
 const copied = ref(false);

@@ -1,59 +1,76 @@
 <template>
   <div class="relative grid min-w-0 gap-3">
     <fieldset class="fieldset">
-      <label class="label" :for="inputId">{{ t("games.nickname") }}</label>
+      <label class="label" :for="inputId">{{
+        t("games.playerIdentity")
+      }}</label>
       <div class="min-w-0">
         <div class="flex items-center gap-2">
           <Avatar
-            :src="usingGithub ? profile.avatarUrl : ''"
+            :src="usingAccount ? profile.avatarUrl || '' : ''"
+            :icon="usingAccount ? '' : anonymousAvatarIcon(presetId)"
             :name="displayName"
           />
-          <Tooltip
-            overflow-only
-            placement="bottom"
-            align="start"
-            as="div"
-            trigger-class="block"
-            data-entry-nickname
-            class="min-w-0 flex-1"
-            :text="displayName"
-          >
-            <input
-              :id="inputId"
-              ref="input"
-              type="text"
-              class="input flex w-full"
-              :class="{ 'input-error': checked && !validName }"
-              :value="displayName"
+          <div :class="usingAccount ? 'min-w-0 flex-1' : 'join min-w-0 flex-1'">
+            <Tooltip
+              overflow-only
+              placement="bottom"
+              align="start"
+              as="div"
+              trigger-class="block"
+              data-entry-nickname
+              class="min-w-0 flex-1"
+              :text="displayName"
+            >
+              <input
+                :id="inputId"
+                type="text"
+                class="input flex w-full"
+                :class="{ 'join-item': !usingAccount }"
+                :value="displayName"
+                readonly
+                :disabled="disabled"
+                :aria-describedby="`${inputId}-hint`"
+              />
+            </Tooltip>
+            <Tooltip
+              v-if="!usingAccount"
+              as="button"
+              type="button"
+              placement="top"
+              :text="t('games.rerollAnonymous')"
+              :aria-label="t('games.rerollAnonymous')"
+              trigger-class="btn btn-square join-item shrink-0"
               :disabled="disabled"
-              maxlength="24"
-              required
-              autocomplete="nickname"
-              :aria-describedby="`${inputId}-hint`"
-              :aria-invalid="checked && !validName"
-              @input="updateNickname"
-              @blur="emit('blur')"
-              @change="emit('commit')"
-            />
-          </Tooltip>
+              @click="emit('reroll')"
+            >
+              <i class="ri-shuffle-line text-base" aria-hidden="true"></i>
+            </Tooltip>
+          </div>
           <slot name="action"></slot>
         </div>
-        <p :id="`${inputId}-hint`" class="mt-1 ml-11 grid text-xs leading-4 text-base-content/50" role="status">
-          <span class="col-start-1 row-start-1" :class="{ invisible: checked && !validName }" :aria-hidden="checked && !validName">{{ t(usingGithubNickname ? "games.githubNicknameHint" : "games.nicknameHint") }}</span>
-          <span class="col-start-1 row-start-1 text-error" :class="{ invisible: !checked || validName }" :aria-hidden="!checked || validName">{{ t("games.errors.NICKNAME") }}</span>
+        <p
+          :id="`${inputId}-hint`"
+          class="mt-1 ml-11 text-xs leading-4 text-base-content/50"
+          role="status"
+        >
+          {{ hintText }}
         </p>
       </div>
     </fieldset>
-    <div data-entry-profile class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+    <div
+      data-entry-profile
+      class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2"
+    >
       <label class="label cursor-pointer whitespace-normal text-sm">
         <input
           type="checkbox"
           class="checkbox checkbox-sm"
-          :checked="usingGithub"
+          :checked="!usingAccount"
           :disabled="disabled || (state.authenticated && !profile)"
-          @change="chooseGithub"
+          @change="toggleAnonymous"
         />
-        {{ t("auth.githubProfile") }}
+        {{ t("games.anonymousMode") }}
       </label>
       <template v-if="state.error">
         <span class="text-xs text-base-content/60">{{
@@ -72,56 +89,61 @@
     <slot></slot>
   </div>
 </template>
+
 <script setup>
-import Tooltip from "@/components/display/Tooltip.vue";
-import { computed, ref, useId } from "vue";
+import { computed, useId } from "vue";
 import Avatar from "@/components/auth/Avatar.vue";
+import Tooltip from "@/components/display/Tooltip.vue";
 import { useMoriAuth } from "@/composables/auth/useMoriAuth";
 import { useLocale } from "@/i18n";
+import { PROFILE_SOURCE_STORAGE_KEY } from "@/utils/games/validation";
 import {
-  isValidNickname,
-  PROFILE_SOURCE_STORAGE_KEY,
-} from "@/utils/games/validation";
+  anonymousAvatarIcon,
+  anonymousPersonaName,
+} from "../../../../shared/games/identity.js";
+
 const props = defineProps({
-  nickname: { type: String, default: "" },
-  github: Boolean,
+  anonymous: { type: Boolean, default: true },
+  presetId: { type: String, default: "leaf" },
   disabled: Boolean,
-  checked: Boolean,
 });
-const emit = defineEmits([
-  "update:nickname",
-  "update:github",
-  "blur",
-  "commit",
-]);
+const emit = defineEmits(["update:anonymous", "reroll"]);
+
 const { profile, state, retry, login } = useMoriAuth();
-const { t } = useLocale();
-const inputId = `player-nickname-${useId()}`;
-const input = ref(null);
-const usingGithub = computed(() => props.github && !!profile.value);
-const displayName = computed(() => props.nickname);
-const usingGithubNickname = computed(
-  () => !!profile.value?.name && displayName.value === profile.value.name,
-);
-const validName = computed(() => isValidNickname(displayName.value));
-const updateNickname = (event) => {
-  emit("update:nickname", event.target.value);
-};
-const chooseGithub = (event) => {
+const { t, locale } = useLocale();
+const inputId = `player-identity-${useId()}`;
+
+const usingAccount = computed(() => !props.anonymous && !!profile.value);
+const displayName = computed(() => {
+  if (usingAccount.value) {
+    return (
+      profile.value.name ||
+      profile.value.username ||
+      (profile.value.uid ? `#${profile.value.uid}` : "")
+    );
+  }
+  return anonymousPersonaName(props.presetId, locale.value);
+});
+const hintText = computed(() => {
+  if (usingAccount.value) return t("games.accountHint");
+  return state.authenticated
+    ? t("games.anonymousHint")
+    : t("games.anonymousLoginHint");
+});
+
+function toggleAnonymous(event) {
   const checked = event.target.checked;
-  if (checked && !state.authenticated) {
-    emit("update:github", true);
-    // 授权返回后保留此次选择，包括从大厅编辑弹窗发起的登录。
+  if (!checked && !state.authenticated) {
+    // 授权返回后保留“使用账号资料”的选择，包括从大厅编辑弹窗发起的登录。
     try {
-      localStorage.setItem(PROFILE_SOURCE_STORAGE_KEY, "github");
+      localStorage.setItem(PROFILE_SOURCE_STORAGE_KEY, "account");
     } catch {
       /* Storage can be unavailable. */
     }
-    event.target.checked = false;
+    event.target.checked = true;
     login();
     return;
   }
-  emit("update:github", checked);
-};
-defineExpose({ focus: () => input.value?.focus() });
+  emit("update:anonymous", checked);
+}
 </script>

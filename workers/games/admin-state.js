@@ -1,3 +1,4 @@
+import { normalizeGameProfileSource } from "../../shared/games/identity.js";
 import { getGame } from "./registry.js";
 import { ensure, ROOM_TTL, syncLobbyStart } from "./state.js";
 
@@ -42,7 +43,9 @@ export function adminRoomView(room, now = Date.now(), resolveGame = getGame) {
           id,
           nickname,
           avatarUrl,
+          avatarPreset,
           profileSource,
+          account,
           ready,
           online,
           departed,
@@ -54,7 +57,15 @@ export function adminRoomView(room, now = Date.now(), resolveGame = getGame) {
         id,
         nickname,
         avatarUrl: avatarUrl ?? null,
-        profileSource: profileSource ?? "guest",
+        avatarPreset: avatarPreset ?? null,
+        profileSource: normalizeGameProfileSource(profileSource),
+        account: account
+          ? {
+              uid: account.uid ?? null,
+              username: account.username ?? null,
+              nickname: account.nickname ?? "",
+            }
+          : null,
         ready: Boolean(ready),
         online: Boolean(online),
         departed: Boolean(departed),
