@@ -38,6 +38,7 @@ test("Mori OAuth, credential refresh, binding authorization and logout", async (
   db.sqlite.exec(await readFile("migrations/auth/0003_user_roles.sql", "utf8"));
   db.sqlite.exec(await readFile("migrations/auth/0004_user_profiles_and_uid.sql", "utf8"));
   db.sqlite.exec(await readFile("migrations/auth/0005_account_self_service.sql", "utf8"));
+  db.sqlite.exec(await readFile("migrations/auth/0006_first_party_auth.sql", "utf8"));
   const secret = Buffer.alloc(32, 7).toString("base64");
   const env = { AUTH_DB: db, GITHUB_CLIENT_ID: "test-id", GITHUB_CLIENT_SECRET: "test-secret", TOKEN_ENCRYPTION_KEY: secret };
   env.MORI_AUTH = new SiteAuth(null, env);
@@ -61,7 +62,7 @@ test("Mori OAuth, credential refresh, binding authorization and logout", async (
       return Response.json({ access_token: "mock-access", expires_in: 120, refresh_token: "mock-refresh", refresh_token_expires_in: 10000 });
     }
     if (String(url) === "https://api.github.com/user") return Response.json({
-      id: 42, login: "reader", name: "Mori Reader", avatar_url: "https://avatars.githubusercontent.com/u/42",
+      id: 42, login: "reader", name: "Mori Reader", email: "reader@example.com", avatar_url: "https://avatars.githubusercontent.com/u/42",
     });
     if (String(url) === "https://api.github.com/graphql") {
       assert.equal(options.headers.Authorization, "Bearer refreshed-access");
@@ -77,7 +78,10 @@ test("Mori OAuth, credential refresh, binding authorization and logout", async (
     const returnTo = "/novel/chapter?c=123456#id-2";
     let response = await website.fetch(new Request(start + "/auth/login?" + new URLSearchParams({ return: returnTo })), env);
     const flow = cookie(response, COOKIE.flow);
-    response = await auth.fetch(new Request(response.headers.get("Location")), env);
+    const loginPage = new URL(response.headers.get("Location"));
+    assert.equal(loginPage.origin, center);
+    assert.equal(loginPage.pathname, "/login");
+    response = await auth.fetch(new Request(center + "/oauth/github/start" + loginPage.search), env);
     const oauth = cookie(response, COOKIE.oauth);
     const github = new URL(response.headers.get("Location"));
     pkce = github.searchParams.get("code_challenge");
@@ -108,6 +112,8 @@ test("Mori OAuth, credential refresh, binding authorization and logout", async (
     const token = cookieToken(app);
     const session = await findSession(env, token);
     assert.notEqual(session.id, "42");
+    assert.equal(session.email, null);
+    assert.equal(session.emailVerifiedAt, null);
     assert.equal(await findSession(env, cookieToken(central)), null);
     assert.equal(await findSession(env, token, "auth"), null);
     assert.equal(db.sqlite.prepare("SELECT hash FROM sessions WHERE audience='website'").get().hash, await hash(token));
@@ -156,6 +162,7 @@ test("OAuth prompt=select_account, switch account and reauthorize semantics", as
   db.sqlite.exec(await readFile("migrations/auth/0003_user_roles.sql", "utf8"));
   db.sqlite.exec(await readFile("migrations/auth/0004_user_profiles_and_uid.sql", "utf8"));
   db.sqlite.exec(await readFile("migrations/auth/0005_account_self_service.sql", "utf8"));
+  db.sqlite.exec(await readFile("migrations/auth/0006_first_party_auth.sql", "utf8"));
   const env = {
     AUTH_DB: db,
     GITHUB_CLIENT_ID: "test-id",
@@ -173,10 +180,15 @@ test("OAuth prompt=select_account, switch account and reauthorize semantics", as
     throw new Error("Unexpected fetch: " + url);
   };
   try {
+    const oauthStartFrom = (res, extraHeaders = {}) => {
+      const target = new URL(res.headers.get("Location"));
+      const url = target.pathname === "/login" ? center + "/oauth/github/start" + target.search : target.href;
+      return auth.fetch(new Request(url, { headers: extraHeaders }), env);
+    };
     // 1. 首次无会话登录带 prompt=select_account
     let res = await website.fetch(new Request(start + "/auth/login?return=/admin"), env);
     let flow = cookie(res, COOKIE.flow);
-    res = await auth.fetch(new Request(res.headers.get("Location")), env);
+    res = await oauthStartFrom(res);
     let oauth = cookie(res, COOKIE.oauth);
     let github = new URL(res.headers.get("Location"));
     assert.equal(github.searchParams.get("prompt"), "select_account");
@@ -188,12 +200,12 @@ test("OAuth prompt=select_account, switch account and reauthorize semantics", as
 
     // 2. 已有 central 会话直接登录走静默续期，不跳转 GitHub
     res = await website.fetch(new Request(start + "/auth/login?return=/admin"), env);
-    res = await auth.fetch(new Request(res.headers.get("Location"), { headers: { Cookie: firstCentral } }), env);
+    res = await oauthStartFrom(res, { Cookie: firstCentral });
     assert.match(res.headers.get("Location"), /^https:\/\/komori\.cc\/auth\/complete\?grant=/);
 
     // 3. reauthorize=1 跳过静默复用，但原号续权不附带 prompt=select_account，而是提示原账号 login
     res = await website.fetch(new Request(start + "/auth/login?return=/blog&reauthorize=1"), env);
-    res = await auth.fetch(new Request(res.headers.get("Location"), { headers: { Cookie: firstCentral } }), env);
+    res = await oauthStartFrom(res, { Cookie: firstCentral });
     github = new URL(res.headers.get("Location"));
     assert.equal(github.searchParams.get("prompt"), null);
     assert.equal(github.searchParams.get("login"), "first-user");
@@ -201,7 +213,7 @@ test("OAuth prompt=select_account, switch account and reauthorize semantics", as
     // 4. switch=1 跳过静默复用并强制附带 prompt=select_account；取消授权不破坏原会话
     res = await website.fetch(new Request(start + "/auth/login?return=/admin&switch=1"), env);
     flow = cookie(res, COOKIE.flow);
-    res = await auth.fetch(new Request(res.headers.get("Location"), { headers: { Cookie: firstCentral } }), env);
+    res = await oauthStartFrom(res, { Cookie: firstCentral });
     oauth = cookie(res, COOKIE.oauth);
     github = new URL(res.headers.get("Location"));
     assert.equal(github.searchParams.get("prompt"), "select_account");
@@ -212,11 +224,11 @@ test("OAuth prompt=select_account, switch account and reauthorize semantics", as
     assert.ok(await findSession(env, cookieToken(firstSite)));
     assert.ok(await findSession(env, cookieToken(firstCentral), "auth"));
 
-    // 5. 选定第二个 GitHub 账号后自动撤销旧会话家族并切换为新账号
+    // 5. 选定第二个 GitHub 账号后撤销旧站点会话并切换为新账号，同时保留原账号的认证中心会话用于多账号一键切回
     activeGithubUser = { id: 99, login: "second-user", name: "Second User", avatar_url: "https://avatars.githubusercontent.com/u/99" };
     res = await website.fetch(new Request(start + "/auth/login?return=/admin&switch=1"), env);
     flow = cookie(res, COOKIE.flow);
-    res = await auth.fetch(new Request(res.headers.get("Location"), { headers: { Cookie: firstCentral } }), env);
+    res = await oauthStartFrom(res, { Cookie: firstCentral });
     oauth = cookie(res, COOKIE.oauth);
     github = new URL(res.headers.get("Location"));
     assert.equal(github.searchParams.get("prompt"), "select_account");
@@ -224,20 +236,23 @@ test("OAuth prompt=select_account, switch account and reauthorize semantics", as
       headers: { Cookie: [oauth, firstCentral].join("; ") },
     }), env);
     const secondCentral = cookie(res, COOKIE.center);
+    const secondTokens = cookieToken(secondCentral).split(".");
+    assert.equal(secondTokens.length, 2);
+    assert.equal(secondTokens[1], cookieToken(firstCentral));
     res = await website.fetch(new Request(res.headers.get("Location"), {
       headers: { Cookie: [flow, firstSite].join("; ") },
     }), env);
     const secondSite = cookie(res, COOKIE.site);
     assert.equal(await findSession(env, cookieToken(firstSite)), null);
-    assert.equal(await findSession(env, cookieToken(firstCentral), "auth"), null);
+    assert.ok(await findSession(env, cookieToken(firstCentral), "auth"));
     const switched = await findSession(env, cookieToken(secondSite));
     assert.equal(switched.login, "second-user");
     assert.equal(switched.uid, 52);
-    assert.ok(await findSession(env, cookieToken(secondCentral), "auth"));
+    assert.ok(await findSession(env, secondTokens[0], "auth"));
     const firstRow = db.sqlite.prepare("SELECT uid, last_login_at FROM users WHERE id IN (SELECT user_id FROM identities WHERE login = 'first-user')").get();
     assert.equal(firstRow.uid, 51);
     assert.ok(firstRow.last_login_at > 0);
-    // 自定义昵称与自定义头像不会被后续 OAuth 登录覆盖
+    // 自定义昵称与自定义头像不会被后续 OAuth 登录覆盖，且重授权仅轮换当前账号令牌，仍保留另一账号
     db.sqlite.prepare("UPDATE users SET nickname = '自定义昵称', avatar_url = 'https://komori.cc/custom.webp', avatar_source = 'custom' WHERE id = ?").run(switched.id);
     res = await website.fetch(new Request(start + "/auth/login?return=/admin&reauthorize=1"), env);
     flow = cookie(res, COOKIE.flow);
@@ -248,11 +263,16 @@ test("OAuth prompt=select_account, switch account and reauthorize semantics", as
       headers: { Cookie: [oauth, secondCentral].join("; ") },
     }), env);
     const thirdCentral = cookie(res, COOKIE.center);
+    const thirdTokens = cookieToken(thirdCentral).split(".");
+    assert.equal(thirdTokens.length, 2);
+    assert.equal(thirdTokens[1], cookieToken(firstCentral));
     const afterRelogin = db.sqlite.prepare("SELECT nickname, avatar_url, avatar_source FROM users WHERE id = ?").get(switched.id);
     assert.equal(afterRelogin.nickname, "自定义昵称");
     assert.equal(afterRelogin.avatar_url, "https://komori.cc/custom.webp");
     assert.equal(afterRelogin.avatar_source, "custom");
-    assert.ok(await findSession(env, cookieToken(thirdCentral), "auth"));
+    assert.ok(await findSession(env, thirdTokens[0], "auth"));
+    assert.equal(await findSession(env, secondTokens[0], "auth"), null);
+    assert.ok(await findSession(env, cookieToken(firstCentral), "auth"));
   } finally {
     globalThis.fetch = originalFetch;
     db.sqlite.close();
@@ -266,6 +286,7 @@ test("test Preview keeps OAuth on its own origin and uses test permissions", asy
   db.sqlite.exec(await readFile("migrations/auth/0003_user_roles.sql", "utf8"));
   db.sqlite.exec(await readFile("migrations/auth/0004_user_profiles_and_uid.sql", "utf8"));
   db.sqlite.exec(await readFile("migrations/auth/0005_account_self_service.sql", "utf8"));
+  db.sqlite.exec(await readFile("migrations/auth/0006_first_party_auth.sql", "utf8"));
   const authEnv = {
     AUTH_DB: db, MORI_ENV: "test", MORI_TEST_READER_IDS: "42",
     MORI_SITE_ORIGIN: testOrigin, MORI_AUTH_ORIGIN: "https://auth-test.komori.cc",
@@ -344,6 +365,7 @@ test("legacy discussion mapping, user permissions, reply counts and idempotent m
   const comment = { id: "DC_1", body: "before", viewerCanUpdate: true, viewerCanDelete: true, viewerCanReact: true };
   let total = 1;
   let replyCount = 2;
+  let emailVerified = false;
   const actions = [];
   let writes = 0;
   let installations = 0;
@@ -358,7 +380,7 @@ test("legacy discussion mapping, user permissions, reply counts and idempotent m
     GITHUB_APP_ID: "101", GITHUB_INSTALLATION_ID: "102", GITHUB_APP_PRIVATE_KEY: key,
     COMMENT_READ_LIMIT: limiter, COMMENT_WRITE_LIMIT: limiter,
     MORI_COMMENT_AUTH: {
-      user: async () => ({ id: "authenticated-user" }),
+      user: async () => ({ id: "authenticated-user", login: "authenticated-user", emailVerified }),
       discussion: async (key) => links.get(key) || null,
       remember: async (key, id) => links.set(key, id),
       release: async () => {},
@@ -368,6 +390,11 @@ test("legacy discussion mapping, user permissions, reply counts and idempotent m
         return 200;
       },
       graphql: async (_token, query, variables) => {
+        if (query.includes("comments(first: 15")) return { data: { node: {
+          ...node, reactionGroups: [], comments: {
+            totalCount: total, nodes: [comment], pageInfo: { hasNextPage: false, hasPreviousPage: false },
+          },
+        } } };
         if (query.includes("hasDiscussionsEnabled")) return { data: { repository: { id: target.repo.id, hasDiscussionsEnabled: true } } };
         if (query.includes("addDiscussionComment")) {
           if (variables.input.discussionId === "D_124") {
@@ -474,6 +501,15 @@ test("legacy discussion mapping, user permissions, reply counts and idempotent m
     assert.equal(data.discussion.title, "123 historical title");
     const input = { action: "post", requestId: crypto.randomUUID(), body: "new comment" };
     assert.equal((await website.fetch(req(input, null), env)).status, 401);
+    for (const action of ["post", "reply", "edit", "add", "remove", "delete"]) {
+      const blocked = await website.fetch(req({ ...input, action }), env);
+      assert.equal(blocked.status, 403);
+      assert.equal((await blocked.json()).error, "EMAIL_VERIFICATION_REQUIRED");
+    }
+    assert.equal((await website.fetch(new Request(url, {
+      headers: { Cookie: COOKIE.site + "=" + randomToken() },
+    }), env)).status, 200);
+    emailVerified = true;
     assert.equal((await website.fetch(req([]), env)).status, 400);
     const result = await website.fetch(req(input), env);
     assert.equal(result.status, 200);
@@ -708,7 +744,7 @@ test("comment attachments enforce media types, signatures, targets, identity and
   const bytesFor = (extension) => Uint8Array.from(signatures[extension], (character) => character.charCodeAt(0));
   const env = {
     MORI_SITE_ORIGIN: start,
-    MORI_COMMENT_AUTH: { user: async () => ({ id: "visitor", login: "visitor" }) },
+    MORI_COMMENT_AUTH: { user: async () => ({ id: "visitor", login: "visitor", emailVerified: true }) },
     COMMENT_WRITE_LIMIT: { limit: async () => ({ success: true }) },
     COMMENT_READ_LIMIT: { limit: async () => ({ success: true }) },
   };
@@ -729,6 +765,10 @@ test("comment attachments enforce media types, signatures, targets, identity and
   });
   const send = (name, bytes, extra = {}, overrides = {}) =>
     handleCommentAttachment(request(name, bytes, extra), { ...env, ...overrides }, "session", target, mock);
+  const unverified = await send("file.png", bytesFor("png"), {}, {
+    MORI_COMMENT_AUTH: { user: async () => ({ id: "visitor", login: "visitor", emailVerified: false }) },
+  });
+  assert.deepEqual([unverified.status, unverified.body.error], [403, "EMAIL_VERIFICATION_REQUIRED"]);
   for (const extension of Object.keys(mediaAttachmentTypes)) {
     const result = await send("附件." + extension, bytesFor(extension));
     assert.equal(result.status, 201, extension);
@@ -782,7 +822,7 @@ test("GitHub upload uses the dedicated credential, verified repository id and va
   const target = { ...discussionScopes.article, scope: "article" };
   const env = {
     GITHUB_ATTACHMENTS_TOKEN: "github_pat_test-only", MORI_SITE_ORIGIN: start,
-    MORI_COMMENT_AUTH: { user: async () => ({ id: "visitor", login: "visitor" }) },
+    MORI_COMMENT_AUTH: { user: async () => ({ id: "visitor", login: "visitor", emailVerified: true }) },
     COMMENT_WRITE_LIMIT: { limit: async () => ({ success: true }) },
   };
   const bytes = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>');
@@ -911,4 +951,140 @@ test("private comment attachments use signed GitHub resources and minimized comm
   assert.equal(hidden.body, "");
   assert.ok(!Object.hasOwn(hidden, "bodyHTML"));
   assert.ok(!Object.hasOwn(hidden, "attachmentPreviews"));
+});
+
+test("comment authors and edit history map bound GitHub accounts to site nickname/username and site/GitHub avatar fallback", async () => {
+  const { handleComments } = await import("../../workers/github/comments.js");
+  const db = database();
+  for (const migration of [
+    "0001_auth.sql",
+    "0002_admin_features.sql",
+    "0003_user_roles.sql",
+    "0004_user_profiles_and_uid.sql",
+    "0005_account_self_service.sql",
+    "0006_first_party_auth.sql",
+  ]) {
+    db.sqlite.exec(await readFile(`migrations/auth/${migration}`, "utf8"));
+  }
+  const authEnv = { AUTH_DB: db };
+  try {
+    const now = Date.now();
+    const r2Avatar = "/api/media/avatars/0123456789abcdef/fedcba9876543210.webp";
+    authEnv.AUTH_DB.sqlite.prepare(
+      "INSERT INTO users (id, name, nickname, username, avatar_url, status, can_read_novel, created_at) VALUES (?, ?, ?, ?, ?, 'active', 1, ?)",
+    ).run("u-nick", "GH Alice", "小森", "alice_site", r2Avatar, now);
+    authEnv.AUTH_DB.sqlite.prepare(
+      "INSERT INTO identities (provider, provider_user_id, user_id, login) VALUES ('github', ?, ?, ?)",
+    ).run("1001", "u-nick", "gh-alice");
+
+    authEnv.AUTH_DB.sqlite.prepare(
+      "INSERT INTO users (id, name, nickname, username, avatar_url, status, can_read_novel, created_at) VALUES (?, ?, ?, ?, ?, 'active', 1, ?)",
+    ).run("u-user", "GH Bob", null, "bob_site", "", now);
+    authEnv.AUTH_DB.sqlite.prepare(
+      "INSERT INTO identities (provider, provider_user_id, user_id, login) VALUES ('github', ?, ?, ?)",
+    ).run("1002", "u-user", "gh-bob");
+
+    const commentAuth = new CommentAuth(null, authEnv);
+    const target = { ...discussionScopes.article, scope: "article", term: "comment author mapping fixture", privateRepository: false };
+    const discussion = {
+      id: "D_map",
+      title: target.term,
+      url: "https://github.com/KoMoriSam/mori-blog-discussions/discussions/1",
+      locked: false,
+      repository: { id: target.repo.id, isPrivate: false },
+      category: target.category,
+    };
+    const graphql = async (query) => {
+      if (query.includes("query DiscussionById")) return { node: discussion };
+      if (query.includes("query DiscussionCommentEdits")) {
+        return {
+          node: {
+            discussion: { id: discussion.id },
+            isMinimized: false,
+            includesCreatedEdit: false,
+            createdAt: "2026-01-01T00:00:00Z",
+            userContentEdits: {
+              pageInfo: { hasPreviousPage: false, startCursor: null },
+              nodes: [
+                { id: "E1", editedAt: "2026-01-02T00:00:00Z", deletedAt: null, editor: { login: "gh-alice", databaseId: 1001 } },
+                { id: "E2", editedAt: "2026-01-03T00:00:00Z", deletedAt: null, editor: { login: "external-gh", databaseId: 9999 } },
+              ],
+            },
+          },
+        };
+      }
+      if (query.includes("query DiscussionReplies")) {
+        return {
+          node: {
+            discussion: { id: discussion.id },
+            replyTo: null,
+            replies: {
+              totalCount: 3,
+              pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null },
+              nodes: [
+                {
+                  id: "DC_1",
+                  body: "from nick user",
+                  createdAt: "2026-01-01T00:00:00Z",
+                  isMinimized: false,
+                  author: { login: "gh-alice-renamed", databaseId: 1001, avatarUrl: "https://avatars.githubusercontent.com/u/1001?v=4", url: "https://github.com/gh-alice-renamed" },
+                },
+                {
+                  id: "DC_2",
+                  body: "from username fallback user",
+                  createdAt: "2026-01-01T00:01:00Z",
+                  isMinimized: false,
+                  author: { login: "gh-bob", databaseId: 1002, avatarUrl: "https://avatars.githubusercontent.com/u/1002?v=4", url: "https://github.com/gh-bob" },
+                },
+                {
+                  id: "DC_3",
+                  body: "from external github user",
+                  createdAt: "2026-01-01T00:02:00Z",
+                  isMinimized: false,
+                  author: { login: "external-gh", databaseId: 9999, avatarUrl: "https://avatars.githubusercontent.com/u/9999?v=4", url: "https://github.com/external-gh" },
+                },
+              ],
+            },
+          },
+        };
+      }
+      throw new Error("Unexpected query: " + query);
+    };
+    const env = {
+      MORI_COMMENT_AUTH: {
+        user: async () => null,
+        discussion: async () => discussion.id,
+        resolveAuthors: (actors) => commentAuth.resolveAuthors(actors),
+      },
+      COMMENT_READ_LIMIT: { limit: async () => ({ success: true }) },
+    };
+
+    const res = await handleComments(new Request("https://komori.cc/api/comments?parent=DC_root"), env, null, target, {
+      createClient: async () => ({ graphql }),
+    });
+    assert.equal(res.status, 200);
+    const [first, second, third] = res.body.replies.nodes;
+    // 1. 优先使用本站昵称与本站 R2 头像（即便 GitHub 改名也通过 databaseId 命中，且不泄露 databaseId）
+    assert.equal(first.author.displayName, "小森");
+    assert.equal(first.author.avatarUrl, r2Avatar);
+    assert.equal(first.author.login, "gh-alice-renamed");
+    assert.equal("databaseId" in first.author, false);
+    // 2. 无本站昵称回退本站用户名，无本站头像回退 GitHub 头像
+    assert.equal(second.author.displayName, "bob_site");
+    assert.equal(second.author.avatarUrl, "https://avatars.githubusercontent.com/u/1002?v=4");
+    assert.equal("databaseId" in second.author, false);
+    // 3. 未绑定本站的外部 GitHub 评论者保持原 GitHub 信息
+    assert.equal(third.author.displayName, undefined);
+    assert.equal(third.author.login, "external-gh");
+    assert.equal(third.author.avatarUrl, "https://avatars.githubusercontent.com/u/9999?v=4");
+
+    // 4. 编辑记录同步显示本站昵称
+    const hist = await handleComments(new Request("https://komori.cc/api/comments?history=DC_1"), env, null, target, {
+      createClient: async () => ({ graphql }),
+    });
+    assert.equal(hist.status, 200);
+    assert.deepEqual(hist.body.edits.map((item) => item.editor), ["external-gh", "小森"]);
+  } finally {
+    db.sqlite.close();
+  }
 });

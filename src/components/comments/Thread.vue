@@ -22,10 +22,24 @@
           :disabled="busy || (permissions && !discussion?.viewerCanReact)"
           @react="react(null, $event)"
         />
-        <button v-if="moriSession.isAdmin && discussion?.viewerCanLock" type="button"
-          class="btn btn-sm" :disabled="busy" @click="openModeration(discussion.locked ? 'unlock' : 'lock')">
-          <i :class="discussion.locked ? 'ri-lock-unlock-line' : 'ri-lock-line'" aria-hidden="true"></i>
-          {{ t(discussion.locked ? "comments.moderation.unlock" : "comments.moderation.lock") }}
+        <button
+          v-if="moriSession.isAdmin && discussion?.viewerCanLock"
+          type="button"
+          class="btn btn-sm"
+          :disabled="busy"
+          @click="openModeration(discussion.locked ? 'unlock' : 'lock')"
+        >
+          <i
+            :class="discussion.locked ? 'ri-lock-unlock-line' : 'ri-lock-line'"
+            aria-hidden="true"
+          ></i>
+          {{
+            t(
+              discussion.locked
+                ? "comments.moderation.unlock"
+                : "comments.moderation.lock",
+            )
+          }}
         </button>
         <a
           v-if="discussionUrl"
@@ -42,7 +56,7 @@
       <div v-if="loaded || editorPosition === 'top'" class="grid min-w-0 gap-4">
         <div
           v-if="loaded"
-          class="flex flex-wrap items-center justify-between gap-2"
+          class="flex flex-wrap items-center justify-between gap-2 min-h-9"
         >
           <span
             class="flex flex-wrap items-center gap-x-2 text-sm font-semibold"
@@ -283,7 +297,22 @@
         @submit="submitEditor"
       />
     </Teleport>
-    <ModerationModal v-if="moderation" :action="moderation.action" @confirm="submitModeration" @close="moderation = null" />
+    <ModerationModal
+      v-if="moderation"
+      :action="moderation.action"
+      @confirm="submitModeration"
+      @close="moderation = null"
+    />
+    <Modal
+      :visible="Boolean(promptMode)"
+      :title="t(promptCopy.title)"
+      :description="t(promptCopy.description)"
+      button-mode="confirm"
+      :button-text="t(promptCopy.action)"
+      :cancel-text="t('common.modal.cancel')"
+      :on-submit="confirmGate"
+      @close="promptMode = null"
+    />
   </section>
 </template>
 
@@ -306,11 +335,13 @@ import {
   initialReplyCount,
 } from "@/../shared/discussions.js";
 import ScrollableContainer from "@/components/layout/ScrollableContainer.vue";
+import Modal from "@/components/interaction/overlay/Modal.vue";
 import CommentsPlaceholder from "@/components/reader/feedback/CommentsPlaceholder.vue";
 import { useMoriAuth } from "@/composables/auth/useMoriAuth";
 import { useLocale } from "@/i18n";
 import { useToast } from "@/composables/useToast";
 import { useCommentCountsStore } from "@/stores/comment-counts";
+import { useRouter } from "vue-router";
 import { githubDiscussionUrl } from "@/utils/github-discussion-url";
 import { MARKDOWN_RESOURCE_OVERRIDES } from "@/constants/markdown";
 import { COMMENT_THREAD_CONTEXT } from "./context";
@@ -360,8 +391,55 @@ const threadElement = ref(null);
 const topEditorTarget = ref(null);
 const discussion = ref(null);
 const moderation = ref(null);
+const router = useRouter();
+const promptMode = ref(null);
+const promptCopy = computed(() => {
+  if (promptMode.value === "email") return {
+    title: "comments.emailVerificationTitle",
+    description: "comments.emailVerificationDescription",
+    action: "auth.verifyEmailAction",
+  };
+  return promptMode.value === "reauthorize"
+    ? { title: "comments.githubReauthorizeTitle", description: "comments.githubReauthorizeDesc", action: "comments.githubReauthorizeAction" }
+    : { title: "comments.githubBindTitle", description: "comments.githubBindDesc", action: "comments.githubBindAction" };
+});
+
+function promptGate(mode) {
+  saveDraft();
+  promptMode.value = mode;
+}
+
+function requireCommentAccess() {
+  if (!moriSession.authenticated) {
+    auth.login({ hash: returnHash.value });
+    return false;
+  }
+  if (moriSession.profile && !moriSession.profile.emailVerified) {
+    promptGate("email");
+    return false;
+  }
+  if (moriSession.profile && !moriSession.profile.githubLinked) {
+    promptGate("link");
+    return false;
+  }
+  return true;
+}
+
+function confirmGate() {
+  const mode = promptMode.value;
+  promptMode.value = null;
+  if (mode === "email") {
+    void router.push("/account/security");
+  } else if (mode === "reauthorize") {
+    auth.login({ reauthorize: true, hash: returnHash.value });
+  } else {
+    auth.linkProvider("github", { hash: returnHash.value });
+  }
+}
 function openModeration(action, id) {
-  if (moriSession.isAdmin && !busy.value) moderation.value = { action, id };
+  if (!moriSession.isAdmin || busy.value) return;
+  if (!requireCommentAccess()) return;
+  moderation.value = { action, id };
 }
 async function submitModeration(reason) {
   const { action, id } = moderation.value;
@@ -379,18 +457,24 @@ const replyErrors = reactive(new Set());
 const privateAttachmentPreviews = computed(() => {
   const previews = new Map();
   const collect = (comment) => {
-    for (const [url, preview] of Object.entries(comment.attachmentPreviews || {})) previews.set(url, preview);
+    for (const [url, preview] of Object.entries(
+      comment.attachmentPreviews || {},
+    ))
+      previews.set(url, preview);
     for (const reply of comment.replies?.nodes || []) collect(reply);
   };
   for (const comment of comments.value) collect(comment);
-  for (const replies of postedReplies.values()) for (const reply of replies) collect(reply);
+  for (const replies of postedReplies.values())
+    for (const reply of replies) collect(reply);
   return previews;
 });
 let refreshingAttachmentPreviews;
 provide(MARKDOWN_RESOURCE_OVERRIDES, {
   get: (url) => privateAttachmentPreviews.value.get(url),
   refresh() {
-    refreshingAttachmentPreviews ??= load().finally(() => { refreshingAttachmentPreviews = null; });
+    refreshingAttachmentPreviews ??= load().finally(() => {
+      refreshingAttachmentPreviews = null;
+    });
     return refreshingAttachmentPreviews;
   },
 });
@@ -403,7 +487,9 @@ const emptyEditor = () => ({ id: null, action: "post", body: "" });
 const editor = ref(emptyEditor());
 const draftKey = computed(() => `mori:comments:${props.scope}:${props.target}`);
 const attachmentTarget = computed(() => ({
-  scope: props.scope, target: props.target, editor: editor.value.id || editor.value.action,
+  scope: props.scope,
+  target: props.target,
+  editor: editor.value.id || editor.value.action,
   account: moriSession.profile?.id || moriSession.profile?.login || "",
 }));
 provide(COMMENT_THREAD_CONTEXT, {
@@ -425,6 +511,8 @@ provide(COMMENT_THREAD_CONTEXT, {
   discussionUrl,
   attachmentTarget,
   prepareDiscussion: prepareAttachmentDiscussion,
+  requireCommentAccess,
+  promptEmailVerification: () => promptGate("email"),
 });
 const threadReactions = computed(() =>
   discussion.value?.reactionGroups?.map((group) => ({
@@ -504,6 +592,7 @@ async function request(parameters, options) {
   const result = await response.json();
   if (!response.ok) {
     if (response.status === 401) auth.invalidate();
+    if (result.error === "EMAIL_VERIFICATION_REQUIRED") promptGate("email");
     throw Object.assign(new Error(result.error), { status: response.status });
   }
   return result;
@@ -511,11 +600,18 @@ async function request(parameters, options) {
 
 async function prepareAttachmentDiscussion() {
   if (discussionUrl.value) return discussionUrl.value;
-  const result = await request({}, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "discussion", requestId: crypto.randomUUID() }),
-  });
+  if (!requireCommentAccess()) return "";
+  const result = await request(
+    {},
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "discussion",
+        requestId: crypto.randomUUID(),
+      }),
+    },
+  );
   const url = githubDiscussionUrl(result.discussionUrl);
   if (!url) throw new Error("ATTACHMENT_DISCUSSION_UNAVAILABLE");
   void load();
@@ -743,11 +839,12 @@ function focusInlineEditor() {
 
 function replyToComment(comment) {
   if (busy.value || moriSession.checking) return;
-  if (moriSession.authenticated) startEditor("reply", comment);
-  else auth.login({ hash: returnHash.value });
+  if (!requireCommentAccess()) return;
+  startEditor("reply", comment);
 }
 
 function startEditor(action, comment, parentId = null) {
+  if (action === "edit" && !requireCommentAccess()) return;
   if (editor.value.action === action && editor.value.id === comment.id) return;
   editor.value = {
     action,
@@ -778,16 +875,13 @@ function quoteReply(parent, comment) {
     return;
   }
   editor.value = { action: "reply", id: parent.id, parentId: null, body };
-  if (moriSession.authenticated) focusInlineEditor();
-  else auth.login({ hash: returnHash.value });
+  if (!requireCommentAccess()) return;
+  focusInlineEditor();
 }
 
 async function mutate(action, options) {
   if (busy.value || moriSession.checking) return false;
-  if (!moriSession.authenticated) {
-    auth.login({ hash: returnHash.value });
-    return false;
-  }
+  if (!requireCommentAccess()) return false;
   const revision = moriSession.revision;
   const signature = JSON.stringify([action, options]);
   // Each attempt to delete a specific comment can safely use a fresh request ID.
@@ -810,7 +904,10 @@ async function mutate(action, options) {
     if (action === "minimize" || action === "unminimize") {
       for (const [parentId, replies] of postedReplies) {
         if (!replies.some(({ id }) => id === options.id)) continue;
-        postedReplies.set(parentId, replies.filter(({ id }) => id !== options.id));
+        postedReplies.set(
+          parentId,
+          replies.filter(({ id }) => id !== options.id),
+        );
         break;
       }
     } else if (action === "reply") {
@@ -855,13 +952,27 @@ async function mutate(action, options) {
   } catch (failure) {
     if (failure.status && failure.status < 500 && failure.status !== 409)
       submission = null;
-    if (failure.message === "GITHUB_REAUTHORIZE") submission = null;
+    if (
+      failure.message === "GITHUB_REAUTHORIZE" ||
+      failure.message === "GITHUB_NOT_LINKED"
+    ) {
+      submission = null;
+    }
     saveDraft();
     if (active && revision === moriSession.revision) {
-      const retryDelete =
-        action === "delete" &&
-        (!failure.status || failure.status >= 500 || failure.status === 429);
-      report(failure, retryDelete ? () => mutate(action, options) : undefined);
+      if (failure.message === "GITHUB_NOT_LINKED") {
+        promptGate("link");
+      } else if (failure.message === "GITHUB_REAUTHORIZE") {
+        promptGate("reauthorize");
+      } else if (failure.message !== "EMAIL_VERIFICATION_REQUIRED") {
+        const retryDelete =
+          action === "delete" &&
+          (!failure.status || failure.status >= 500 || failure.status === 429);
+        report(
+          failure,
+          retryDelete ? () => mutate(action, options) : undefined,
+        );
+      }
     }
     return false;
   } finally {
@@ -878,6 +989,7 @@ async function submitEditor(onSuccess) {
 }
 
 function remove(comment) {
+  if (!requireCommentAccess()) return;
   if (window.confirm(t("comments.confirmDelete")))
     void mutate("delete", { id: comment.id });
 }

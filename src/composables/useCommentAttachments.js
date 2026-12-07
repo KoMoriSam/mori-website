@@ -5,6 +5,7 @@ import { fetchAttachmentCapabilities, uploadCommentAttachment } from "../service
 export function useCommentAttachments(body, target, {
   capabilities = fetchAttachmentCapabilities,
   upload = uploadCommentAttachment,
+  onUploadError,
 } = {}) {
   const items = reactive([]);
   const previews = reactive(new Map());
@@ -135,6 +136,7 @@ export function useCommentAttachments(body, target, {
           item.error = error.message;
           item.maximum = error.maximum;
           item.retryAt = error.retryAt || 0;
+          onUploadError?.(error);
         } finally {
           item.controller = null;
         }

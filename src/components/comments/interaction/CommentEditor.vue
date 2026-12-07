@@ -293,7 +293,11 @@ const resolvedGithubAttachmentUrl = computed(
     "",
 );
 
-const attachments = useCommentAttachments(body, () => attachmentTarget.value);
+const attachments = useCommentAttachments(body, () => attachmentTarget.value, {
+  onUploadError: (error) => {
+    if (error.message === "EMAIL_VERIFICATION_REQUIRED") threadContext?.promptEmailVerification();
+  },
+});
 const inheritedPreviews = inject(MARKDOWN_RESOURCE_OVERRIDES, null);
 provide(MARKDOWN_RESOURCE_OVERRIDES, {
   get: (url) => attachments.previews.get(url) || inheritedPreviews?.get(url),
@@ -356,6 +360,7 @@ const attachmentMenu = computed(() => [
 function attachmentFailure(code, maximum) {
   const messages = {
     LOGIN_REQUIRED: "comments.loginToComment",
+    EMAIL_VERIFICATION_REQUIRED: "comments.emailVerificationTitle",
     ATTACHMENT_TOO_LARGE: "comments.attachmentTooLarge",
     ATTACHMENT_INVALID_FILE: "comments.attachmentInvalid",
     ATTACHMENT_REJECTED: "comments.attachmentRejected",
@@ -371,7 +376,10 @@ function attachmentFailure(code, maximum) {
 }
 
 function chooseAttachment(action) {
-  if (action === "media") fileInput.value?.click();
+  if (action === "media") {
+    if (threadContext?.requireCommentAccess && !threadContext.requireCommentAccess()) return;
+    fileInput.value?.click();
+  }
 }
 
 async function resolveAttachmentDiscussionUrl() {
@@ -383,6 +391,7 @@ async function resolveAttachmentDiscussionUrl() {
 }
 
 function attachmentLinkError(error) {
+  if (error.message === "EMAIL_VERIFICATION_REQUIRED") return;
   attachmentNotice.value = attachmentFailure(error.message);
 }
 
@@ -408,6 +417,7 @@ function addAttachments(files, field) {
     !attachmentTarget.value
   )
     return;
+  if (threadContext?.requireCommentAccess && !threadContext.requireCommentAccess()) return;
   const activeForm = editorOpen.value
     ? modalFormRef.value
     : inlineFormRef.value;

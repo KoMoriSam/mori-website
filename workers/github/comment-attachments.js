@@ -83,7 +83,9 @@ export async function handleCommentAttachment(request, env, token, target, {
     if (request.method === "POST" && request.headers.get("Origin") !== (env.MORI_SITE_ORIGIN || SITE))
       throw failure(403, "INVALID_ORIGIN");
     const user = token && await env.MORI_COMMENT_AUTH.user(token);
-    if (!user?.id || !user.login) throw failure(401, "LOGIN_REQUIRED");
+    if (!user?.id) throw failure(401, "LOGIN_REQUIRED");
+    if (request.method === "POST" && !user.emailVerified) throw failure(403, "EMAIL_VERIFICATION_REQUIRED");
+    if (!user.login) throw failure(409, "GITHUB_NOT_LINKED");
     const limiter = request.method === "GET" ? env.COMMENT_READ_LIMIT : env.COMMENT_WRITE_LIMIT;
     for (const key of [`attachment:ip:${request.headers.get("CF-Connecting-IP") || "unknown"}`, `attachment:user:${user.id}`]) {
       if (!limiter || !(await limiter.limit({ key })).success) throw failure(429, "ATTACHMENT_RATE_LIMITED");

@@ -13,7 +13,7 @@
         'comment-surface-top': !reply,
       }"
     >
-      <Avatar :src="avatar" :name="comment.author?.login" />
+      <Avatar :src="avatar" :name="authorLabel" />
       <div
         class="flex min-w-0 flex-1 flex-col items-start gap-1 self-center text-start"
       >
@@ -165,7 +165,7 @@
         ></i>
       </button>
       <footer
-        class="flex flex-wrap items-center justify-between gap-2 px-2 pb-2"
+        class="flex flex-wrap items-center justify-between gap-2 min-h-9 px-2 pb-2"
       >
         <div class="flex flex-wrap items-center gap-2">
           <ReactionButtons
@@ -204,7 +204,10 @@
     </button>
     <div
       v-if="$slots.editor || $slots.replies || showReplyControl"
-      :class="{ 'comment-surface-bottom bg-(--comment-reply-bg)': !reply }"
+      :class="{
+        'comment-surface-bottom bg-(--comment-reply-bg)': !reply,
+        'border-t border-base-300': $slots.replies && showReplyControl,
+      }"
     >
       <slot v-if="editing" name="editor" />
       <slot name="replies" />
@@ -243,6 +246,7 @@ import {
   commentMinimizedReasons,
   siteOwnerLogin,
 } from "@/../shared/discussions.js";
+import { normalizeAccountAvatarUrl } from "@/../shared/media.js";
 import { useToast } from "@/composables/useToast";
 import { githubDiscussionUrl } from "@/utils/github-discussion-url";
 import { collectReaderBodyTextRects } from "@/utils/reader/measure-mobile-pages";
@@ -273,8 +277,8 @@ const loadHistory = (id, cursor, signal) =>
 const historyRevision = computed(() => threadContext.historyRevision.value);
 const authenticated = computed(() => threadContext.authenticated.value);
 const busy = computed(() => threadContext.busy.value);
-const permissions = computed(
-  () => Boolean(threadContext.permissions.value && props.includePermissions),
+const permissions = computed(() =>
+  Boolean(threadContext.permissions.value && props.includePermissions),
 );
 const { t, locale, date: formatDate, number } = useLocale();
 const bodyId = `comment-body-${useId()}`;
@@ -284,7 +288,10 @@ const badgeGroup = ref(null);
 const badgesStacked = ref(false);
 const badgeStackWidth = ref(0);
 const authorLabel = computed(
-  () => props.comment.author?.login || t("comments.deletedUser"),
+  () =>
+    props.comment.author?.displayName ||
+    props.comment.author?.login ||
+    t("comments.deletedUser"),
 );
 const authorTruncated = ref(false);
 function measureTextWidth(element) {
@@ -294,9 +301,15 @@ function measureTextWidth(element) {
 }
 function availableWidth(element) {
   const style = getComputedStyle(element);
-  return element.getBoundingClientRect().width -
-    [style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth]
-      .reduce((total, value) => total + (parseFloat(value) || 0), 0);
+  return (
+    element.getBoundingClientRect().width -
+    [
+      style.paddingLeft,
+      style.paddingRight,
+      style.borderLeftWidth,
+      style.borderRightWidth,
+    ].reduce((total, value) => total + (parseFloat(value) || 0), 0)
+  );
 }
 function measureAuthorName() {
   const element = authorName.value;
@@ -369,7 +382,8 @@ function measureBodyPreview() {
 }
 function chooseAction(action) {
   if (action === "copyLink") void copyLink();
-  else if (action === "minimize" || action === "unminimize") threadContext.openModeration(action, props.comment.id);
+  else if (action === "minimize" || action === "unminimize")
+    threadContext.openModeration(action, props.comment.id);
   else emit(action);
 }
 const minimizedMessage = computed(() => {
@@ -511,13 +525,12 @@ const authorUrl = computed(() =>
     ? props.comment.author.url
     : "",
 );
-const avatar = computed(() =>
-  /^https:\/\/avatars\.githubusercontent\.com\//u.test(
+const avatar = computed(() => {
+  const normalized = normalizeAccountAvatarUrl(
     props.comment.author?.avatarUrl || "",
-  )
-    ? props.comment.author.avatarUrl
-    : "",
-);
+  );
+  return normalized.ok ? normalized.value || "" : "";
+});
 const reactionGroups = computed(() =>
   props.comment.reactionGroups?.map((group) => ({
     ...group,

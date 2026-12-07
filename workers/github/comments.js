@@ -15,7 +15,7 @@ const reactionFields = "viewerCanReact reactionGroups { content viewerHasReacted
 const pageInfo = "pageInfo { hasNextPage hasPreviousPage startCursor endCursor }";
 const commentFields = `
   id url body createdAt lastEditedAt isMinimized minimizedReason viewerCanUpdate viewerCanDelete
-  author { login avatarUrl url } ${reactionFields}
+  author { login avatarUrl url ... on User { databaseId } } ${reactionFields}
 `;
 const mutations = {
   post: ["addDiscussionComment", "AddDiscussionCommentInput", "comment { id }"],
@@ -163,7 +163,56 @@ async function rankComments(github, id) {
   throw error(422, "COMMENT_RANKING_TOO_LARGE");
 }
 
-async function getTopThread(github, discussion, input, includePermissions, replies, fields) {
+function lookupAuthorProfile(resolved, actor) {
+  if (!actor || !resolved) return null;
+  if (actor.databaseId != null) {
+    const byId = resolved[`id:${actor.databaseId}`];
+    if (byId) return byId;
+  }
+  if (actor.login) {
+    return resolved[`login:${actor.login.toLowerCase()}`] || null;
+  }
+  return null;
+}
+
+function collectCommentActors(comments, actors = []) {
+  for (const comment of comments || []) {
+    if (comment?.author) {
+      actors.push({
+        providerUserId: comment.author.databaseId != null ? String(comment.author.databaseId) : "",
+        login: comment.author.login || "",
+      });
+    }
+    if (comment?.replies?.nodes?.length) collectCommentActors(comment.replies.nodes, actors);
+  }
+  return actors;
+}
+
+function applyResolvedAuthors(comments, resolved) {
+  for (const comment of comments || []) {
+    const author = comment?.author;
+    if (author) {
+      const site = lookupAuthorProfile(resolved, author);
+      delete author.databaseId;
+      if (site) {
+        if (site.displayName) author.displayName = site.displayName;
+        if (site.avatarUrl) author.avatarUrl = site.avatarUrl;
+      }
+    }
+    if (comment?.replies?.nodes?.length) applyResolvedAuthors(comment.replies.nodes, resolved);
+  }
+}
+
+async function enrichComments(comments, auth) {
+  const actors = collectCommentActors(comments);
+  const resolved =
+    actors.length && typeof auth?.resolveAuthors === "function"
+      ? await auth.resolveAuthors(actors)
+      : {};
+  applyResolvedAuthors(comments, resolved);
+}
+
+async function getTopThread(github, discussion, input, includePermissions, replies, fields, auth) {
   const id = discussion.id;
   const start = input.cursor == null ? 0 : Number(/^top-(\d{1,4})$/u.exec(input.cursor)?.[1]);
   if (!Number.isInteger(start)) throw error(400, "INVALID_COMMENT");
@@ -187,6 +236,7 @@ async function getTopThread(github, discussion, input, includePermissions, repli
   const byId = new Map((nodes || []).filter((item) => item?.discussion?.id === id).map((item) => [item.id, item]));
   const comments = ids.map((commentId) => byId.get(commentId)).filter(Boolean);
   prepareComments(comments);
+  await enrichComments(comments, auth);
   const end = start + ids.length;
   return {
     includePermissions,
@@ -201,7 +251,7 @@ async function getTopThread(github, discussion, input, includePermissions, repli
   };
 }
 
-async function getEditHistory(github, discussion, input) {
+async function getEditHistory(github, discussion, input, auth) {
   const before = cursor(input.cursor);
   if (!nodeId(input.history) || (input.cursor && !before)) throw error(400, "INVALID_COMMENT");
   const { node } = await github.graphql(`
@@ -210,7 +260,7 @@ async function getEditHistory(github, discussion, input) {
         discussion { id } isMinimized includesCreatedEdit createdAt
         userContentEdits(last: ${editPageSize}, before: $before) {
           pageInfo { hasPreviousPage startCursor }
-          nodes { id editedAt deletedAt editor { login } }
+          nodes { id editedAt deletedAt editor { login ... on User { databaseId } } }
         }
       } }
     }
@@ -219,18 +269,32 @@ async function getEditHistory(github, discussion, input) {
     throw error(404, "INVALID_COMMENT");
   const history = node.userContentEdits;
   const previous = history?.pageInfo.hasPreviousPage;
-  const revisions = history?.nodes || [];
+  const revisions = (history?.nodes || [])
+    .filter((edit) => edit && !edit.deletedAt &&
+      !(node.includesCreatedEdit && edit.editedAt === node.createdAt))
+    .reverse();
+  const actors = revisions
+    .map((edit) => edit.editor)
+    .filter(Boolean)
+    .map((editor) => ({
+      providerUserId: editor.databaseId != null ? String(editor.databaseId) : "",
+      login: editor.login || "",
+    }));
+  const resolved =
+    actors.length && typeof auth?.resolveAuthors === "function"
+      ? await auth.resolveAuthors(actors)
+      : {};
   return {
-    edits: revisions
-      .filter((edit) => edit && !edit.deletedAt &&
-        !(node.includesCreatedEdit && edit.editedAt === node.createdAt))
-      .reverse()
-      .map(({ id, editedAt, editor }) => ({ id, editedAt, editor: editor?.login || null })),
+    edits: revisions.map(({ id, editedAt, editor }) => ({
+      id,
+      editedAt,
+      editor: lookupAuthorProfile(resolved, editor)?.displayName || editor?.login || null,
+    })),
     nextCursor: previous ? history.pageInfo.startCursor : null,
   };
 }
 
-async function getThread(github, discussion, input, includePermissions, isAdmin = false) {
+async function getThread(github, discussion, input, includePermissions, isAdmin = false, auth = null) {
   const id = discussion.id;
   const fields = [commentFields, discussion.repository.isPrivate ? "bodyHTML" : "",
     isAdmin ? moderationFields : ""].join(" ");
@@ -248,6 +312,7 @@ async function getThread(github, discussion, input, includePermissions, isAdmin 
     `, { id: input.parent, after });
     if (node?.discussion?.id !== id || node.replyTo) throw error(404, "INVALID_COMMENT");
     prepareComments(node.replies.nodes);
+    await enrichComments(node.replies.nodes, auth);
     return { replies: node.replies, includePermissions };
   }
   const pagination = newest ? `last: ${commentPageSize}, before: $after` : `first: ${commentPageSize}, after: $after`;
@@ -255,7 +320,7 @@ async function getThread(github, discussion, input, includePermissions, isAdmin 
   const replies = input.replySummary === "1"
     ? "replies(first: 1) { totalCount }"
     : `replies(first: ${replyLimit}) { ${pageInfo} totalCount nodes { ${fields} } }`;
-  if (input.sort === "top") return getTopThread(github, discussion, input, includePermissions, replies, fields);
+  if (input.sort === "top") return getTopThread(github, discussion, input, includePermissions, replies, fields, auth);
   const { node } = await github.graphql(`
     query ${newest ? "NewestComments" : "OldestComments"}($id: ID!, $after: String) {
       node(id: $id) { ... on Discussion {
@@ -273,6 +338,7 @@ async function getThread(github, discussion, input, includePermissions, isAdmin 
   if (!node || node.id !== id || node.category.id !== discussion.category.id ||
       node.repository.id !== discussion.repository.id || node.repository.isPrivate !== discussion.repository.isPrivate) throw error(404, "DISCUSSION_NOT_FOUND");
   prepareComments(node.comments.nodes);
+  await enrichComments(node.comments.nodes, auth);
   if (newest) node.comments.nodes.reverse();
   return { discussion: node, includePermissions };
 }
@@ -366,7 +432,10 @@ async function writeComment(github, user, auth, createClient, env, target, input
       } catch { /* The GitHub mutation has already succeeded. */ }
     }
     const reply = action === "reply" && result?.[name]?.comment;
-    if (reply) prepareComments([reply]);
+    if (reply) {
+      prepareComments([reply]);
+      await enrichComments([reply], auth);
+    }
     return { ok: true, delta, count, ...(action === "reply" && { reply }) };
   } finally {
     await auth.release(key, owner).catch(() => {});
@@ -385,6 +454,7 @@ export async function handleComments(request, env, token, target, {
       throw error(429, "COMMENT_RATE_LIMITED");
     const signedIn = token && await auth.user(token);
     if (write && !signedIn) throw error(401, "LOGIN_REQUIRED");
+    if (write && !signedIn.emailVerified) throw error(403, "EMAIL_VERIFICATION_REQUIRED");
     const input = write
       ? await readJsonObject(request, {
           maxBytes: 64_000,
@@ -392,13 +462,16 @@ export async function handleComments(request, env, token, target, {
           invalidCode: "INVALID_COMMENT",
         })
       : Object.fromEntries(new URL(request.url).searchParams);
+    if (write && !signedIn.login) throw error(409, "GITHUB_NOT_LINKED");
     const github = await createClient(env, target.repo.name);
-    const user = signedIn && { token, isAdmin: signedIn.isAdmin === true, async graphql(query, variables) {
-      if (userGraphql) return userGraphql(signedIn, query, variables);
-      const result = await auth.graphql(token, query, variables);
-      if (!result.data) throw error(result.status, result.error || "GITHUB_REQUEST_FAILED", result.retryAt);
-      return result.data;
-    } };
+    const user = signedIn?.login
+      ? { token, isAdmin: signedIn.isAdmin === true, async graphql(query, variables) {
+          if (userGraphql) return userGraphql(signedIn, query, variables);
+          const result = await auth.graphql(token, query, variables);
+          if (!result.data) throw error(result.status, result.error || "GITHUB_REQUEST_FAILED", result.retryAt);
+          return result.data;
+        } }
+      : null;
     let body;
     let audit;
     if (write) {
@@ -407,17 +480,17 @@ export async function handleComments(request, env, token, target, {
       const discussion = await resolveDiscussion(github, auth, target);
       if (Object.hasOwn(input, "history")) {
         if (!discussion) throw error(404, "DISCUSSION_NOT_FOUND");
-        return { status: 200, body: await getEditHistory(user || github, discussion, input) };
+        return { status: 200, body: await getEditHistory(user || github, discussion, input, auth) };
       }
       if (!discussion) return { status: 200, body: { discussion: null, count: 0, commentCount: 0, replyCount: 0 } };
       let thread;
       try {
-        thread = await getThread(user || github, discussion, input, Boolean(user), user?.isAdmin);
+        thread = await getThread(user || github, discussion, input, Boolean(user), user?.isAdmin, auth);
         if (user?.isAdmin && thread.discussion)
           thread.discussion.viewerCanLock = await canLockDiscussion(user, target);
       } catch (failure) {
         if (!user || ![401, 403, 409].includes(failure.status)) throw failure;
-        thread = await getThread(github, discussion, input, false);
+        thread = await getThread(github, discussion, input, false, false, auth);
       }
       body = input.parent ? thread : { ...thread, ...await totals(github, discussion.id) };
     }

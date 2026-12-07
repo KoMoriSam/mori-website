@@ -113,7 +113,7 @@
       {{ t(error) }}
     </p>
     <footer
-      class="m-(--comment-inset) flex flex-wrap items-center justify-between gap-2"
+      class="m-(--comment-inset) flex flex-wrap items-center justify-between gap-2 min-h-9"
     >
       <Tooltip
         adaptive

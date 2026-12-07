@@ -55,7 +55,7 @@ export function useCommentPreview() {
   let firstCommentId;
   const authState = reactive({
     get authenticated() { return settings.identity !== "guest"; },
-    get profile() { return this.authenticated ? { login: viewer() } : null; },
+    get profile() { return this.authenticated ? { login: viewer(), githubLinked: true, emailVerified: true } : null; },
     checking: false,
     revision: 0,
   });
