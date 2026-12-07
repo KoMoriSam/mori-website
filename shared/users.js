@@ -1,3 +1,8 @@
+import {
+  GAME_PROFILE_SOURCES,
+  normalizeGameProfileSource,
+} from "./games/identity.js";
+
 export const OWNER_UID = 1;
 export const RESERVED_UID_MIN = 2;
 export const RESERVED_UID_MAX = 50;
@@ -24,7 +29,7 @@ export const CLOUD_READER_FONTS = Object.freeze([
   "font-fang",
 ]);
 export const CLOUD_READING_MODES = Object.freeze(["paged", "scroll"]);
-export const CLOUD_GAME_PROFILE_SOURCES = Object.freeze(["github", "guest"]);
+export const CLOUD_GAME_PROFILE_SOURCES = GAME_PROFILE_SOURCES;
 
 export const SELF_PROFILE_KEYS = Object.freeze([
   "nickname",
@@ -42,14 +47,44 @@ export const AVATAR_SOURCES = ["oauth", "custom"];
 
 export const USERNAME_PATTERN =
   /^[a-zA-Z0-9](?:[a-zA-Z0-9_-]{1,30}[a-zA-Z0-9])?$/;
-export const USERNAME_INPUT_PATTERN = "[a-zA-Z0-9][a-zA-Z0-9_\\-]{1,30}[a-zA-Z0-9]";
+export const USERNAME_INPUT_PATTERN =
+  "[a-zA-Z0-9][a-zA-Z0-9_\\-]{1,30}[a-zA-Z0-9]";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const CONTROL_CHAR_PATTERN = /[\u0000-\u001f\u007f]/;
 const MULTILINE_CONTROL_PATTERN =
   /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 
-export const SYSTEM_RESERVED_USERNAMES = new Set([
+// Pure technical/serialization sentinels blocked for all accounts.
+export const TECHNICAL_RESERVED_USERNAMES = new Set([
+  "null",
+  "undefined",
+  "nan",
+  "true",
+  "false",
+  "constructor",
+  "prototype",
+]);
+
+// Site brand, official role, and sensitive path names:
+// blocked for ordinary accounts to prevent impersonation, freely usable by the site owner.
+export const PROTECTED_USERNAMES = new Set([
   "admin",
+  "administrator",
+  "owner",
+  "root",
+  "system",
+  "staff",
+  "moderator",
+  "mod",
+  "support",
+  "official",
+  "mori",
+  "komori",
+  "komorisam",
+  "guest",
+  "anonymous",
+  "me",
+  "self",
   "api",
   "auth",
   "login",
@@ -73,26 +108,6 @@ export const SYSTEM_RESERVED_USERNAMES = new Set([
   "changelog",
   "about",
   "help",
-  "system",
-  "root",
-  "null",
-  "undefined",
-  "me",
-  "self",
-]);
-
-export const BRAND_RESERVED_USERNAMES = new Set([
-  "owner",
-  "administrator",
-  "staff",
-  "moderator",
-  "mod",
-  "support",
-  "mori",
-  "komori",
-  "komorisam",
-  "guest",
-  "anonymous",
 ]);
 
 export function isValidUid(value) {
@@ -109,7 +124,7 @@ export function uidTier(uid) {
 }
 
 export function formatUid(uid) {
-  return isValidUid(uid) ? `UID ${uid}` : "";
+  return isValidUid(uid) ? `#${uid}` : "";
 }
 
 export function parseUidQuery(raw) {
@@ -140,9 +155,9 @@ export function normalizeUsername(raw, { isOwner = false } = {}) {
   if (!USERNAME_PATTERN.test(value))
     return { ok: false, error: "INVALID_USERNAME", reason: "format" };
   const lower = value.toLowerCase();
-  if (SYSTEM_RESERVED_USERNAMES.has(lower))
+  if (TECHNICAL_RESERVED_USERNAMES.has(lower))
     return { ok: false, error: "INVALID_USERNAME", reason: "unavailable" };
-  if (!isOwner && BRAND_RESERVED_USERNAMES.has(lower))
+  if (!isOwner && PROTECTED_USERNAMES.has(lower))
     return { ok: false, error: "INVALID_USERNAME", reason: "unavailable" };
   return { ok: true, value };
 }
@@ -225,14 +240,13 @@ export function normalizeAdminNote(raw) {
 const isPlainObject = (value) =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-const PROFILE_META_KEYS = new Set(["links", "preferences"]);
+const PROFILE_META_KEYS = new Set(["links", "preferences", "emailPublic"]);
 const PREFERENCE_KEYS = new Set([
   "theme",
   "followSystem",
   "commentMonospace",
   "gameAudio",
   "gameProfileSource",
-  "gameNickname",
   "reader",
 ]);
 const READER_PREF_KEYS = new Set([
@@ -248,7 +262,8 @@ function normalizeSocialLinks(raw) {
   const seen = new Set();
   for (const item of raw) {
     const rawUrl = typeof item === "string" ? item : item?.url;
-    if (typeof rawUrl !== "string") return { ok: false, error: "INVALID_PROFILE" };
+    if (typeof rawUrl !== "string")
+      return { ok: false, error: "INVALID_PROFILE" };
     if (!rawUrl.trim()) continue;
     const normalized = normalizeWebsite(rawUrl);
     if (!normalized.ok || !normalized.value) {
@@ -269,9 +284,11 @@ function normalizeCloudReaderPrefs(raw) {
   if (!isPlainObject(raw)) return { ok: false, error: "INVALID_PROFILE" };
   const reader = {};
   for (const [key, value] of Object.entries(raw)) {
-    if (!READER_PREF_KEYS.has(key)) return { ok: false, error: "INVALID_PROFILE" };
+    if (!READER_PREF_KEYS.has(key))
+      return { ok: false, error: "INVALID_PROFILE" };
     if (key === "fontStyle") {
-      if (!CLOUD_READER_FONTS.includes(value)) return { ok: false, error: "INVALID_PROFILE" };
+      if (!CLOUD_READER_FONTS.includes(value))
+        return { ok: false, error: "INVALID_PROFILE" };
       reader.fontStyle = value;
     } else if (key === "fontSize") {
       if (!Number.isInteger(value) || value < 16 || value > 32) {
@@ -279,39 +296,50 @@ function normalizeCloudReaderPrefs(raw) {
       }
       reader.fontSize = value;
     } else if (key === "lineHeight") {
-      if (typeof value !== "number" || !Number.isFinite(value) || value < 1 || value > 3) {
+      if (
+        typeof value !== "number" ||
+        !Number.isFinite(value) ||
+        value < 1 ||
+        value > 3
+      ) {
         return { ok: false, error: "INVALID_PROFILE" };
       }
       reader.lineHeight = Number(value.toFixed(2));
     } else if (key === "mobileReadingMode") {
-      if (!CLOUD_READING_MODES.includes(value)) return { ok: false, error: "INVALID_PROFILE" };
+      if (!CLOUD_READING_MODES.includes(value))
+        return { ok: false, error: "INVALID_PROFILE" };
       reader.mobileReadingMode = value;
     }
   }
   return { ok: true, value: reader };
 }
 
-function normalizeCloudPreferences(raw) {
+function normalizeCloudPreferences(raw, { tolerateLegacy = false } = {}) {
   if (!isPlainObject(raw)) return { ok: false, error: "INVALID_PROFILE" };
   const prefs = {};
   for (const [key, value] of Object.entries(raw)) {
-    if (!PREFERENCE_KEYS.has(key)) return { ok: false, error: "INVALID_PROFILE" };
+    if (key === "gameNickname" && tolerateLegacy) continue;
+    if (!PREFERENCE_KEYS.has(key))
+      return { ok: false, error: "INVALID_PROFILE" };
     if (key === "theme") {
       const normalizedTheme = value === "default" ? "system" : value;
-      if (!CLOUD_THEME_VALUES.includes(normalizedTheme)) return { ok: false, error: "INVALID_PROFILE" };
+      if (!CLOUD_THEME_VALUES.includes(normalizedTheme))
+        return { ok: false, error: "INVALID_PROFILE" };
       prefs.theme = normalizedTheme;
-    } else if (key === "followSystem" || key === "commentMonospace" || key === "gameAudio") {
-      if (typeof value !== "boolean") return { ok: false, error: "INVALID_PROFILE" };
+    } else if (
+      key === "followSystem" ||
+      key === "commentMonospace" ||
+      key === "gameAudio"
+    ) {
+      if (typeof value !== "boolean")
+        return { ok: false, error: "INVALID_PROFILE" };
       prefs[key] = value;
     } else if (key === "gameProfileSource") {
-      if (!CLOUD_GAME_PROFILE_SOURCES.includes(value)) {
+      const normalized = normalizeGameProfileSource(value, "");
+      if (!normalized) {
         return { ok: false, error: "INVALID_PROFILE" };
       }
-      prefs.gameProfileSource = value;
-    } else if (key === "gameNickname") {
-      const checked = normalizeSingleLine(value, 24);
-      if (!checked.ok) return checked;
-      prefs.gameNickname = checked.value;
+      prefs.gameProfileSource = normalized;
     } else if (key === "reader") {
       const checked = normalizeCloudReaderPrefs(value);
       if (!checked.ok) return checked;
@@ -326,7 +354,8 @@ export function normalizeProfileMeta(raw) {
   if (!isPlainObject(raw)) return { ok: false, error: "INVALID_PROFILE" };
   const meta = {};
   for (const [key, value] of Object.entries(raw)) {
-    if (!PROFILE_META_KEYS.has(key)) return { ok: false, error: "INVALID_PROFILE" };
+    if (!PROFILE_META_KEYS.has(key))
+      return { ok: false, error: "INVALID_PROFILE" };
     if (key === "links") {
       const checked = normalizeSocialLinks(value);
       if (!checked.ok) return checked;
@@ -335,6 +364,10 @@ export function normalizeProfileMeta(raw) {
       const checked = normalizeCloudPreferences(value);
       if (!checked.ok) return checked;
       meta.preferences = checked.value;
+    } else if (key === "emailPublic") {
+      if (typeof value !== "boolean")
+        return { ok: false, error: "INVALID_PROFILE" };
+      meta.emailPublic = value;
     }
   }
   if (JSON.stringify(meta).length > PROFILE_META_MAX_BYTES) {
@@ -344,23 +377,30 @@ export function normalizeProfileMeta(raw) {
 }
 
 export function parseStoredProfileMeta(raw) {
-  if (!raw) return { links: [], preferences: null };
+  if (!raw) return { links: [], preferences: null, emailPublic: false };
   let parsed = raw;
   if (typeof raw === "string") {
     try {
       parsed = JSON.parse(raw);
     } catch {
-      return { links: [], preferences: null };
+      return { links: [], preferences: null, emailPublic: false };
     }
   }
-  if (!isPlainObject(parsed)) return { links: [], preferences: null };
-  const linksRes = Array.isArray(parsed.links) ? normalizeSocialLinks(parsed.links) : null;
+  if (!isPlainObject(parsed))
+    return { links: [], preferences: null, emailPublic: false };
+  const linksRes = Array.isArray(parsed.links)
+    ? normalizeSocialLinks(parsed.links)
+    : null;
   const prefsRes = isPlainObject(parsed.preferences)
-    ? normalizeCloudPreferences(parsed.preferences)
+    ? normalizeCloudPreferences(parsed.preferences, { tolerateLegacy: true })
     : null;
   return {
     links: linksRes?.ok ? linksRes.value : [],
-    preferences: prefsRes?.ok && Object.keys(prefsRes.value).length ? prefsRes.value : null,
+    preferences:
+      prefsRes?.ok && Object.keys(prefsRes.value).length
+        ? prefsRes.value
+        : null,
+    emailPublic: parsed.emailPublic === true,
   };
 }
 

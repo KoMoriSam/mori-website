@@ -7,7 +7,7 @@ import {
   isValidUid,
   resolveDisplayName,
 } from "../../shared/users.js";
-import { ownerIdentityIds } from "./session.js";
+import { isAdminIdentity, ownerIdentityIds } from "./session.js";
 
 const MAX_ALLOCATION_ATTEMPTS = 5;
 
@@ -66,9 +66,14 @@ function advanceAutoUidStatement(db, nextFloor, now, guardUserId = null) {
 }
 
 export async function ensureOwnerUid(env, userId, providerUserId) {
+  const isOwner = isAdminIdentity(env, providerUserId);
   const primary = primaryOwnerIdentityId(env);
-  if (!primary || providerUserId !== primary) return null;
+  if (!isOwner && (!primary || providerUserId !== primary)) return null;
   const db = env.AUTH_DB;
+  if (isOwner) {
+    await db.prepare("UPDATE users SET is_owner = 1 WHERE id = ? AND is_owner = 0").bind(userId).run();
+  }
+  if (!primary || providerUserId !== primary) return null;
   try {
     const claimed = await db.prepare(`
       UPDATE users
@@ -86,9 +91,19 @@ export async function ensureOwnerUid(env, userId, providerUserId) {
 }
 
 export async function ensurePrimaryOwnerClaimed(env) {
-  const primary = primaryOwnerIdentityId(env);
-  if (!primary) return;
+  const owners = ownerIdentityIds(env);
+  if (!owners.length) return;
   const db = env.AUTH_DB;
+  const placeholders = owners.map(() => "?").join(", ");
+  await db.prepare(`
+    UPDATE users
+    SET is_owner = 1
+    WHERE is_owner = 0 AND id IN (
+      SELECT user_id FROM identities WHERE provider = 'github' AND provider_user_id IN (${placeholders})
+    )
+  `).bind(...owners).run();
+
+  const primary = owners[0];
   const ownerRow = await db.prepare(`
     SELECT u.id, u.uid
     FROM identities i JOIN users u ON u.id = i.user_id
@@ -104,23 +119,38 @@ export async function createUserWithUid(
   {
     id,
     name,
+    nickname = null,
+    username = null,
+    email = null,
+    emailVerifiedAt = null,
+    passwordHash = null,
+    passwordUpdatedAt = null,
     avatarUrl = "",
+    bio = "",
+    website = "",
+    location = "",
     role = null,
     canReadNovel = null,
     provider = "github",
-    providerUserId,
-    login,
+    providerUserId = null,
+    login = null,
+    pendingOAuthId = null,
+    afterInsert = [],
     now = Date.now(),
   },
 ) {
   const db = env.AUTH_DB;
-  const existing = await db.prepare(
-    "SELECT user_id FROM identities WHERE provider = ? AND provider_user_id = ?",
-  ).bind(provider, providerUserId).first();
-  if (existing) return { userId: existing.user_id, created: false };
+  const hasIdentity = Boolean(provider && providerUserId);
+  if (hasIdentity) {
+    const existing = await db.prepare(
+      "SELECT user_id FROM identities WHERE provider = ? AND provider_user_id = ?",
+    ).bind(provider, providerUserId).first();
+    if (existing) return { userId: existing.user_id, created: false };
+  }
 
   const primary = primaryOwnerIdentityId(env);
-  const preferOwnerUid = Boolean(primary && provider === "github" && providerUserId === primary);
+  const preferOwnerUid = Boolean(hasIdentity && primary && provider === "github" && providerUserId === primary);
+  const ownerFlag = hasIdentity && provider === "github" && isAdminIdentity(env, providerUserId) ? 1 : 0;
 
   for (let attempt = 0; attempt < MAX_ALLOCATION_ATTEMPTS; attempt++) {
     let candidateUid;
@@ -136,47 +166,94 @@ export async function createUserWithUid(
       candidateUid = await findNextAvailableAutoUid(db);
     }
 
+    const guards = [];
+    const guardBindings = [];
+    if (hasIdentity) {
+      guards.push("NOT EXISTS (SELECT 1 FROM identities WHERE provider = ? AND provider_user_id = ?)");
+      guardBindings.push(provider, providerUserId);
+    }
+    if (pendingOAuthId) {
+      guards.push(`EXISTS (SELECT 1 FROM auth_challenges
+        WHERE id = ? AND kind = 'oauth_pending' AND used_at IS NULL AND expires_at > ?)`);
+      guardBindings.push(pendingOAuthId, Date.now());
+    }
+    const whereGuard = guards.length ? `WHERE ${guards.join(" AND ")}` : "";
     const insertUser = role != null && canReadNovel != null
       ? db.prepare(`
-          INSERT INTO users (id, uid, name, avatar_url, oauth_avatar_url, role, can_read_novel, created_at, updated_at, last_login_at)
-          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-          WHERE NOT EXISTS (
-            SELECT 1 FROM identities WHERE provider = ? AND provider_user_id = ?
+          INSERT INTO users (
+            id, uid, name, nickname, username, email, email_verified_at,
+            password_hash, password_updated_at, is_owner,
+            avatar_url, oauth_avatar_url, bio, website, location,
+            role, can_read_novel, created_at, updated_at, last_login_at
           )
+          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+          ${whereGuard}
           RETURNING id, uid
-        `).bind(id, candidateUid, name, avatarUrl, avatarUrl, role, canReadNovel, now, now, now, provider, providerUserId)
+        `).bind(
+          id, candidateUid, name, nickname, username, email, emailVerifiedAt,
+          passwordHash, passwordUpdatedAt, ownerFlag,
+          avatarUrl, avatarUrl, bio, website, location,
+          role, canReadNovel, now, now, now,
+          ...guardBindings,
+        )
       : db.prepare(`
-          INSERT INTO users (id, uid, name, avatar_url, oauth_avatar_url, role, can_read_novel, created_at, updated_at, last_login_at)
-          SELECT ?, ?, ?, ?, ?,
+          INSERT INTO users (
+            id, uid, name, nickname, username, email, email_verified_at,
+            password_hash, password_updated_at, is_owner,
+            avatar_url, oauth_avatar_url, bio, website, location,
+            role, can_read_novel, created_at, updated_at, last_login_at
+          )
+          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
             CASE WHEN COALESCE((SELECT value FROM auth_settings WHERE key = 'default_user_role'), 'member') = 'user' THEN 'user' ELSE 'member' END,
             CASE WHEN COALESCE((SELECT value FROM auth_settings WHERE key = 'default_user_role'), 'member') = 'user' THEN 0 ELSE 1 END,
             ?, ?, ?
-          WHERE NOT EXISTS (
-            SELECT 1 FROM identities WHERE provider = ? AND provider_user_id = ?
-          )
+          ${whereGuard}
           RETURNING id, uid
-        `).bind(id, candidateUid, name, avatarUrl, avatarUrl, now, now, now, provider, providerUserId);
+        `).bind(
+          id, candidateUid, name, nickname, username, email, emailVerifiedAt,
+          passwordHash, passwordUpdatedAt, ownerFlag,
+          avatarUrl, avatarUrl, bio, website, location,
+          now, now, now,
+          ...guardBindings,
+        );
 
-    const statements = [
-      insertUser,
-      db.prepare(`
-        INSERT INTO identities (provider, provider_user_id, user_id, login)
-        SELECT ?, ?, id, ? FROM users WHERE id = ?
-        ON CONFLICT (provider, provider_user_id) DO NOTHING
-      `).bind(provider, providerUserId, login, id),
-      ...(isAuto ? [advanceAutoUidStatement(db, candidateUid + 1, now, id)] : []),
-      db.prepare("SELECT user_id FROM identities WHERE provider = ? AND provider_user_id = ?")
-        .bind(provider, providerUserId),
-    ];
+    const statements = [insertUser];
+    if (hasIdentity) {
+      statements.push(
+        db.prepare(`
+          INSERT INTO identities (provider, provider_user_id, user_id, login)
+          SELECT ?, ?, id, ? FROM users WHERE id = ?
+          ON CONFLICT (provider, provider_user_id) DO NOTHING
+        `).bind(provider, providerUserId, login, id),
+      );
+    }
+    if (isAuto) {
+      statements.push(advanceAutoUidStatement(db, candidateUid + 1, now, id));
+    }
+    if (hasIdentity) {
+      statements.push(
+        db.prepare("SELECT user_id FROM identities WHERE provider = ? AND provider_user_id = ?")
+          .bind(provider, providerUserId),
+      );
+    }
+
+    statements.push(...afterInsert);
 
     try {
       const results = await db.batch(statements);
       const inserted = results[0].results[0] ?? null;
-      const identity = results[results.length - 1].results[0];
+      if (hasIdentity) {
+        const identity = results[results.length - 1].results[0];
+        return {
+          userId: identity?.user_id ?? null,
+          uid: inserted?.uid ?? null,
+          created: Boolean(inserted),
+        };
+      }
       return {
-        userId: identity.user_id,
-        uid: inserted?.uid ?? null,
-        created: Boolean(inserted),
+        userId: inserted.id,
+        uid: inserted.uid,
+        created: true,
       };
     } catch (error) {
       if (!isUniqueConstraintError(error, "uid") || attempt === MAX_ALLOCATION_ATTEMPTS - 1) {

@@ -1,7 +1,22 @@
 import { sameChangelog } from "../shared/changelog.js";
+import { isImplementedProvider } from "../shared/auth-providers.js";
 import { testAuthPrefix, testCallback, testOrigin } from "../shared/test-preview.js";
 import { discussionRegistry, discussionTarget } from "../shared/discussions.js";
-import { AUTH, SITE, COOKIE, json, privateHeaders, readCookie, redirect, returnPath, sessionCookie } from "./auth/http.js";
+import {
+  AUTH,
+  SITE,
+  COOKIE,
+  appendFlowCookie,
+  json,
+  privateHeaders,
+  readCookie,
+  readFlowTokens,
+  redirect,
+  removeFlowCookie,
+  returnPath,
+  sessionCookie,
+  siteReturnUrl,
+} from "./auth/http.js";
 import { hash, randomToken } from "./auth/crypto.js";
 import { adminPath } from "../shared/admin.js";
 import { serveAdmin } from "./admin/gateway.js";
@@ -111,22 +126,81 @@ export default {
       if (testPreview && request.method === "GET" && [
         testAuthPrefix + "/start", testCallback, testAuthPrefix + "/logout",
       ].includes(path)) return await env.TEST_AUTH.fetch(request);
-      if (path === "/auth/login" && request.method === "GET") {
+      if (
+        (path === "/auth/login" ||
+          path === "/auth/register" ||
+          path === "/auth/complete-profile") &&
+        request.method === "GET"
+      ) {
         const flow = randomToken();
-        const target = testPreview
-          ? new URL(testAuthPrefix + "/start", siteOrigin)
-          : new URL(env.LOCAL_AUTH ? "/auth/local/login" : "/login/github", authOrigin);
-        target.search = new URLSearchParams({ challenge: await hash(flow), return: returnPath(url.searchParams.get("return")) });
-        if (env.LOCAL_AUTH && url.searchParams.has("fixture")) target.searchParams.set("fixture", url.searchParams.get("fixture"));
-        if (url.searchParams.get("reauthorize") === "1") target.searchParams.set("reauthorize", "1");
+        const challenge = await hash(flow);
+        const targetPath = returnPath(url.searchParams.get("return"));
+        const isFixture = Boolean(env.LOCAL_AUTH && url.searchParams.has("fixture"));
+        const isReauthorize = url.searchParams.get("reauthorize") === "1";
+        const authPrefix = env.LOCAL_AUTH ? "/auth-center" : "";
+        let target;
+        if (isFixture) {
+          target = new URL("/auth/local/login", authOrigin);
+        } else if (isReauthorize && testPreview && !env.MORI_AUTH_ORIGIN) {
+          target = new URL(testAuthPrefix + "/start", siteOrigin);
+        } else if (isReauthorize) {
+          target = new URL(`${authPrefix}/oauth/github/start`, authOrigin);
+        } else if (testPreview && !env.MORI_AUTH_ORIGIN) {
+          target = new URL(testAuthPrefix + "/start", siteOrigin);
+        } else {
+          const uiPath =
+            path === "/auth/register"
+              ? "/register"
+              : path === "/auth/complete-profile"
+                ? "/complete"
+                : "/login";
+          target = new URL(`${authPrefix}${uiPath}`, authOrigin);
+        }
+        target.search = new URLSearchParams({ challenge, return: targetPath });
+        if (isFixture) target.searchParams.set("fixture", url.searchParams.get("fixture"));
+        if (isReauthorize) target.searchParams.set("reauthorize", "1");
         if (url.searchParams.get("switch") === "1") target.searchParams.set("switch", "1");
-        return redirect(target.href, [sessionCookie(COOKIE.flow, flow, 660)]);
+        const authFailure = url.searchParams.get("auth_error");
+        if (authFailure !== null) target.searchParams.set("auth_error", authFailure);
+        const theme = url.searchParams.get("theme");
+        if (theme && /^[\w-]{1,32}$/.test(theme)) target.searchParams.set("theme", theme);
+        const locale = url.searchParams.get("locale");
+        if (locale && /^[a-zA-Z-]{2,16}$/.test(locale)) target.searchParams.set("locale", locale);
+        return redirect(target.href, [appendFlowCookie(request, flow)]);
+      }
+      const linkMatch = /^\/auth\/link\/([a-z0-9_-]+)$/.exec(path);
+      if (linkMatch && request.method === "GET") {
+        const [, provider] = linkMatch;
+        const targetPath = returnPath(url.searchParams.get("return"));
+        if (!isImplementedProvider(provider))
+          return redirect(siteReturnUrl(env, targetPath, { auth_error: "link_unavailable" }).href);
+        const flow = randomToken();
+        const intent = await env.MORI_AUTH.createLinkIntent(token, provider, await hash(flow), targetPath);
+        if (!intent?.ok) {
+          if (intent?.status === 401) {
+            const login = new URLSearchParams({ return: targetPath, auth_error: "link_session", switch: "1" });
+            return redirect(`${siteOrigin}/auth/login?${login}`);
+          }
+          const auth_error = intent?.error === "PROVIDER_NOT_CONFIGURED" ? "link_unavailable" : "start";
+          return redirect(siteReturnUrl(env, targetPath, { auth_error }).href);
+        }
+        const authPrefix = env.LOCAL_AUTH ? "/auth-center" : "";
+        const target = new URL(`${authPrefix}/oauth/${provider}/link`, authOrigin);
+        target.search = new URLSearchParams({ intent: intent.intent, return: targetPath });
+        return redirect(target.href, [appendFlowCookie(request, flow)]);
       }
       if (path === "/auth/complete" && request.method === "GET") {
-        const result = await env.MORI_AUTH.redeem(url.searchParams.get("grant"),
-          readCookie(request, COOKIE.flow), request.headers.get("User-Agent"), token);
-        const cookies = [sessionCookie(COOKIE.flow)];
-        if (result) cookies.push(sessionCookie(COOKIE.site, result.token, result.maxAge));
+        const result = await env.MORI_AUTH.redeem(
+          url.searchParams.get("grant"),
+          readFlowTokens(request),
+          request.headers.get("User-Agent"),
+          token,
+        );
+        const cookies = [];
+        if (result) {
+          cookies.push(removeFlowCookie(request, result.consumedFlow));
+          cookies.push(sessionCookie(COOKIE.site, result.token, result.maxAge));
+        }
         return redirect(new URL(result ? returnPath(result.returnTo) : "/?auth_error=grant", siteOrigin).href, cookies);
       }
       if (path === "/api/auth/session" && request.method === "GET") {
@@ -138,17 +212,10 @@ export default {
         await env.MORI_AUTH.logout(token);
         const flowClear = new Headers(privateHeaders);
         flowClear.append("Set-Cookie", sessionCookie(COOKIE.site));
-        flowClear.append("Set-Cookie", sessionCookie(COOKIE.flow));
-        const logoutUrl = testPreview
+        const logoutUrl = testPreview && !env.MORI_AUTH_ORIGIN
           ? siteOrigin + testAuthPrefix + "/logout"
           : authOrigin + (env.LOCAL_AUTH ? "/auth/local/logout" : "/logout");
         return Response.json({ logoutUrl }, { headers: flowClear });
-      }
-      if (path === "/api/account/avatar/sync-github") {
-        if (request.method === "POST") {
-          return await materializeRpcResponse(await env.ADMIN_API.syncGithubAvatar(token));
-        }
-        return json({ error: "METHOD_NOT_ALLOWED" }, 405);
       }
       if (path === "/api/account/avatar") {
         if (request.method === "POST") {
@@ -180,8 +247,7 @@ export default {
         }
         const clear = new Headers(privateHeaders);
         clear.append("Set-Cookie", sessionCookie(COOKIE.site));
-        clear.append("Set-Cookie", sessionCookie(COOKIE.flow));
-        const logoutUrl = testPreview
+        const logoutUrl = testPreview && !env.MORI_AUTH_ORIGIN
           ? siteOrigin + testAuthPrefix + "/logout"
           : authOrigin + (env.LOCAL_AUTH ? "/auth/local/logout" : "/logout");
         return Response.json({ ok: true, logoutUrl }, { headers: clear });
@@ -189,16 +255,39 @@ export default {
       if (path === "/api/account" || path.startsWith("/api/account/")) {
         const read = request.method === "GET" || request.method === "HEAD";
         let input = null;
-        if (path === "/api/account/profile" && request.method === "PATCH") {
+        const requiresJsonBody =
+          !read &&
+          (path === "/api/account/profile" ||
+            path === "/api/account/password" ||
+            (request.method === "POST" && path === "/api/account/email/change") ||
+            path === "/api/account/email/verify/confirm" ||
+            path === "/api/account/passkeys/register/verify" ||
+            (request.method === "PATCH" && path.startsWith("/api/account/passkeys/")));
+        const optionalJsonBody =
+          !read &&
+          !requiresJsonBody &&
+          (path === "/api/account/email/verify/send" ||
+            path === "/api/account/passkeys/register/options") &&
+          (request.headers.get("Content-Type") || "").toLowerCase().includes("application/json");
+        if (requiresJsonBody || optionalJsonBody) {
           try {
             input = await readJsonObject(request, { maxBytes: 16_384, requireJsonContentType: true });
           } catch (error) {
-            if (error.status && error.status < 500) return json({ error: error.code }, error.status);
-            throw error;
+            if (error.status && error.status < 500) {
+              if (optionalJsonBody && error.code === "INVALID_JSON") input = {};
+              else return json({ error: error.code }, error.status);
+            } else {
+              throw error;
+            }
           }
         }
+        const forwardHeaders = new Headers();
+        const ua = request.headers.get("User-Agent");
+        const ip = request.headers.get("CF-Connecting-IP");
+        if (ua) forwardHeaders.set("User-Agent", ua);
+        if (ip) forwardHeaders.set("CF-Connecting-IP", ip);
         const response = await env.MORI_AUTH.account(
-          new Request(url, { method: read ? "GET" : request.method }),
+          new Request(url, { method: read ? "GET" : request.method, headers: forwardHeaders }),
           token,
           input,
         );
@@ -229,6 +318,11 @@ export default {
     } catch {
       const requestId = crypto.randomUUID();
       console.error(JSON.stringify({ event: "website_request_failed", requestId, route: path.startsWith("/auth/") ? "auth" : "api" }));
+      if (path.startsWith("/auth/link/")) {
+        return redirect(siteReturnUrl(env, url.searchParams.get("return"), {
+          auth_error: "unavailable", auth_request: requestId,
+        }).href);
+      }
       if (path === "/auth/complete" || path === "/auth/login")
         return redirect(new URL(`/?auth_error=unavailable&auth_request=${requestId}`, siteOrigin).href);
       return json({ error: "SERVICE_UNAVAILABLE", requestId }, 503);

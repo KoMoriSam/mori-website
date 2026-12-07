@@ -4,24 +4,26 @@ import { hasCapability } from "../../shared/roles.js";
 import {
   SELF_PROFILE_KEYS,
   USERNAME_COOLDOWN_DAYS,
-  normalizeBio,
-  normalizeLocation,
-  normalizeNickname,
-  normalizeWebsite,
   parseStoredProfileMeta,
   resolveDisplayName,
   usernameNextChangeAt,
   validateProfilePatch,
 } from "../../shared/users.js";
-import { normalizeGithubImageUrl } from "../lib/http.js";
-import { userGithubProfile } from "./github.js";
+import { handleAccountSecurity } from "./account-security.js";
+import { findPendingOtpChallenge } from "./challenges.js";
+import { getEmailDeliveryStatus } from "./email.js";
 import { json } from "./http.js";
+import { listUserPasskeys } from "./passkey.js";
 import { updateUserProfile } from "./profile.js";
-import { findSession, resolveUserRole } from "./session.js";
+import { countAuthMethods, findSession, getMissingRequiredFields, listUserIdentities, needsBackupSecurity, resolveUserRole } from "./session.js";
 
 const SELF_USER_SELECT = `
   u.id, u.uid, u.name, u.nickname, u.username, u.username_updated_at AS usernameUpdatedAt,
   u.email, u.email_verified_at AS emailVerifiedAt,
+  u.password_hash IS NOT NULL AS hasPassword,
+  u.password_updated_at AS passwordUpdatedAt,
+  u.is_owner AS isOwnerFlag,
+  u.onboarding_dismissed_at AS onboardingDismissedAt,
   u.bio, u.website, u.location, u.locale, u.profile_meta AS profileMeta,
   u.avatar_url AS avatarUrl, u.avatar_source AS avatarSource, u.oauth_avatar_url AS oauthAvatarUrl,
   u.role AS storedRole, u.can_read_novel AS canReadNovel,
@@ -41,8 +43,13 @@ async function loadSelfUser(db, id) {
 }
 
 function serializeSelfUser(env, row, now) {
-  const role = resolveUserRole(env, row.providerUserId, row.storedRole, row.canReadNovel);
+  const role = resolveUserRole(env, row.providerUserId, row.storedRole, row.canReadNovel, row.isOwnerFlag, row.id);
   const usernameUpdatedAt = row.usernameUpdatedAt ?? null;
+  const profileMeta = parseStoredProfileMeta(row.profileMeta);
+  const githubAvatarUrl =
+    row.login && /^[1-9]\d*$/.test(row.providerUserId || "")
+      ? `https://avatars.githubusercontent.com/u/${row.providerUserId}`
+      : "";
   return {
     id: row.id,
     uid: row.uid ?? null,
@@ -50,16 +57,22 @@ function serializeSelfUser(env, row, now) {
     nickname: row.nickname || null,
     username: row.username || null,
     usernameUpdatedAt,
-    usernameNextChangeAt: usernameNextChangeAt({ usernameUpdatedAt }, now),
+    usernameNextChangeAt:
+      role === "owner" ? null : usernameNextChangeAt({ usernameUpdatedAt }, now),
     displayName: resolveDisplayName(row),
     login: row.login || null,
+    githubLinked: Boolean(row.login),
+    githubAvatarUrl,
     email: row.email || null,
     emailVerifiedAt: row.emailVerifiedAt ?? null,
+    emailPublic: profileMeta.emailPublic === true,
+    hasPassword: Boolean(row.hasPassword),
+    passwordUpdatedAt: row.passwordUpdatedAt ?? null,
     bio: row.bio || "",
     website: row.website || "",
     location: row.location || "",
     locale: row.locale || null,
-    profileMeta: parseStoredProfileMeta(row.profileMeta),
+    profileMeta,
     avatarUrl: row.avatarUrl || "",
     avatarSource: row.avatarSource || "oauth",
     hasOauthAvatar: Boolean(row.oauthAvatarUrl),
@@ -119,9 +132,36 @@ export async function handleAccount(env, request, token, input) {
     ]);
     const userRow = userRes.results[0];
     if (!userRow) return json({ error: "LOGIN_REQUIRED" }, 401);
+    const passkeys = await listUserPasskeys(db, session.id);
+    const identities = await listUserIdentities(env, session.id, now);
+    const methods = await countAuthMethods(db, session.id);
     const oauth = oauthRes.results[0];
+    const [emailStatus, pendingChange] = await Promise.all([
+      getEmailDeliveryStatus(env, now),
+      findPendingOtpChallenge(env, { kind: "email_change", userId: session.id, now }),
+    ]);
+    const missingRequiredFields = getMissingRequiredFields(userRow);
     return json({
       user: serializeSelfUser(env, userRow, now),
+      security: {
+        hasPassword: Boolean(userRow.hasPassword),
+        passwordUpdatedAt: userRow.passwordUpdatedAt ?? null,
+        email: userRow.email || null,
+        emailVerifiedAt: userRow.emailVerifiedAt ?? null,
+        pendingEmail: pendingChange?.email || null,
+        pendingEmailExpiresAt: pendingChange?.expiresAt || null,
+        emailDeliveryMode: emailStatus.mode,
+        emailDeliveryAvailable: emailStatus.available,
+        emailQuotaPaused: emailStatus.quotaPaused,
+        emailPausedUntil: emailStatus.pausedUntil,
+        emailPauseReason: emailStatus.pauseReason,
+        missingRequiredFields,
+        needsOnboarding: missingRequiredFields.length > 0,
+        needsBackupSecurity: needsBackupSecurity({ ...userRow, passkeyCount: passkeys.length }),
+        authMethodCount: methods.total,
+      },
+      passkeys,
+      identities,
       sessions: sessionsRes.results.map((item) => ({
         ...item,
         current: item.family === session.family,
@@ -173,6 +213,8 @@ export async function handleAccount(env, request, token, input) {
     ]);
     const userRow = userRes.results[0];
     if (!userRow) return json({ error: "LOGIN_REQUIRED" }, 401);
+    const passkeys = await listUserPasskeys(db, session.id);
+    const identities = await listUserIdentities(env, session.id, now);
     const serialized = serializeSelfUser(env, userRow, now);
     const slug = (serialized.username || serialized.login || (serialized.uid != null ? `uid-${serialized.uid}` : "account"))
       .replace(/[^a-zA-Z0-9_-]/g, "");
@@ -183,6 +225,13 @@ export async function handleAccount(env, request, token, input) {
         exportedAt: new Date(now).toISOString(),
         account: serialized,
         oauth: { connected: Boolean(oauth) },
+        identities: identities.filter((item) => item.linked).map(({ provider, login }) => ({ provider, login })),
+        passkeys: passkeys.map(({ name, deviceType, createdAt, lastUsedAt }) => ({
+          name,
+          deviceType,
+          createdAt,
+          lastUsedAt,
+        })),
         activeSessions: sessionsRes.results,
       },
       200,
@@ -201,9 +250,31 @@ export async function handleAccount(env, request, token, input) {
     if (!validated.ok) return json({ error: validated.error }, 400);
     const target = await loadSelfUser(db, session.id);
     if (!target) return json({ error: "LOGIN_REQUIRED" }, 401);
+    // All users must add or change login email through /api/account/email/change with OTP verification.
+    if (Object.hasOwn(validated.fields, "email")) {
+      const nextEmail = validated.fields.email || null;
+      if ((nextEmail || "").toLowerCase() !== (target.email || "").toLowerCase()) {
+        return json({ error: "EMAIL_CHANGE_REQUIRES_SECURITY" }, 400);
+      }
+      delete validated.fields.email;
+    }
+    // Once a user has a username, it cannot be cleared back to empty (cooldown still takes precedence).
+    if (
+      target.username &&
+      Object.hasOwn(validated.fields, "username") &&
+      !validated.fields.username
+    ) {
+      if (!session.isOwner) {
+        const nextAvailableAt = usernameNextChangeAt(target, now);
+        if (nextAvailableAt) {
+          return json({ error: "USERNAME_COOLDOWN", nextAvailableAt }, 429);
+        }
+      }
+      return json({ error: "INVALID_USERNAME" }, 400);
+    }
     const outcome = await updateUserProfile(db, target, validated.fields, now, {
-      enforceUsernameCooldown: true,
-      recordUsernameCooldown: true,
+      enforceUsernameCooldown: !session.isOwner,
+      recordUsernameCooldown: !session.isOwner,
     });
     if (!outcome.ok) {
       return json(
@@ -218,41 +289,8 @@ export async function handleAccount(env, request, token, input) {
     return json({ ok: true, user: serializeSelfUser(env, refreshed, now) });
   }
 
-  if (url.pathname === "/api/account/profile/sync-github") {
-    if (request.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
-    const github = await userGithubProfile(env, session.id);
-    if (!github.data) {
-      return json(
-        { error: github.error || "GITHUB_REAUTHORIZE" },
-        github.status || 409,
-      );
-    }
-    const rawBlog = typeof github.data.blog === "string" ? github.data.blog.trim() : "";
-    const candidateWebsite =
-      rawBlog && !/^https?:\/\//i.test(rawBlog) ? `https://${rawBlog}` : rawBlog;
-    const website = candidateWebsite ? normalizeWebsite(candidateWebsite) : { ok: true, value: "" };
-    const nickname = normalizeNickname(github.data.name ?? null);
-    const bio = normalizeBio(github.data.bio ?? "");
-    const location = normalizeLocation(github.data.location ?? "");
-    return json({
-      ok: true,
-      profile: {
-        nickname: nickname.ok ? nickname.value || "" : "",
-        bio: bio.ok ? bio.value : "",
-        website: website.ok ? website.value : "",
-        location: location.ok ? location.value : "",
-      },
-    });
-  }
-
-  if (url.pathname === "/api/account/oauth/github") {
-    if (request.method !== "DELETE") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
-    await db
-      .prepare("DELETE FROM oauth_credentials WHERE user_id = ? AND provider = 'github'")
-      .bind(session.id)
-      .run();
-    return json({ ok: true });
-  }
+  const securityResponse = await handleAccountSecurity(env, request, session, url, input);
+  if (securityResponse) return securityResponse;
 
   if (url.pathname === "/api/account/sessions/revoke-others") {
     if (request.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
@@ -323,82 +361,16 @@ export async function resetUserAvatar(env, token) {
   const session = await findSession(env, token);
   if (!session) return null;
   const now = Date.now();
-  const nextUrl = session.oauthAvatarUrl || "";
   await env.AUTH_DB
-    .prepare("UPDATE users SET avatar_url = ?, avatar_source = 'oauth', updated_at = ? WHERE id = ?")
-    .bind(nextUrl, now, session.id)
+    .prepare("UPDATE users SET avatar_url = '', oauth_avatar_url = '', avatar_source = 'oauth', updated_at = ? WHERE id = ?")
+    .bind(now, session.id)
     .run();
   return {
     ok: true,
     userId: session.id,
-    avatarUrl: nextUrl,
+    avatarUrl: "",
     previousAvatarUrl: session.avatarUrl || "",
     avatarSource: "oauth",
-  };
-}
-
-export async function syncGithubAvatar(env, token) {
-  const session = await findSession(env, token);
-  if (!session) return { ok: false, status: 401, error: "LOGIN_REQUIRED" };
-  const now = Date.now();
-  const github = await userGithubProfile(env, session.id);
-
-  if (!github.data) {
-    if (env.MORI_ENV === "local" && session.oauthAvatarUrl) {
-      await env.AUTH_DB
-        .prepare("UPDATE users SET avatar_url = ?, avatar_source = 'oauth', updated_at = ? WHERE id = ?")
-        .bind(session.oauthAvatarUrl, now, session.id)
-        .run();
-      return {
-        ok: true,
-        userId: session.id,
-        avatarUrl: session.oauthAvatarUrl,
-        previousAvatarUrl: session.avatarUrl || "",
-        avatarSource: "oauth",
-        login: session.login || null,
-        name: session.name,
-      };
-    }
-    return {
-      ok: false,
-      status: github.status || 409,
-      error: github.error || "GITHUB_REAUTHORIZE",
-    };
-  }
-
-  const avatarUrl = normalizeGithubImageUrl(github.data.avatar_url);
-  if (!avatarUrl) return { ok: false, status: 502, error: "GITHUB_UNAVAILABLE" };
-  const login = typeof github.data.login === "string" && github.data.login.trim()
-    ? github.data.login.trim().slice(0, 120)
-    : session.login;
-  const name = String(github.data.name || login || session.name).slice(0, 160);
-
-  const statements = [
-    env.AUTH_DB
-      .prepare(`
-        UPDATE users
-        SET avatar_url = ?, oauth_avatar_url = ?, avatar_source = 'oauth', name = ?, updated_at = ?
-        WHERE id = ?
-      `)
-      .bind(avatarUrl, avatarUrl, name, now, session.id),
-  ];
-  if (login) {
-    statements.push(
-      env.AUTH_DB
-        .prepare("UPDATE identities SET login = ? WHERE provider = 'github' AND user_id = ?")
-        .bind(login, session.id),
-    );
-  }
-  await env.AUTH_DB.batch(statements);
-
-  return {
-    ok: true,
-    userId: session.id,
-    avatarUrl,
-    previousAvatarUrl: session.avatarUrl || "",
-    avatarSource: "oauth",
-    login: login || null,
-    name,
   };
 }
 
@@ -407,7 +379,12 @@ export async function deleteAccount(env, token, input) {
   if (!session) return { ok: false, status: 401, error: "LOGIN_REQUIRED" };
   if (session.isOwner) return { ok: false, status: 403, error: "OWNER_CANNOT_DELETE" };
 
-  const expected = (session.username || session.login || "").trim().toLowerCase();
+  const expected = (
+    session.username ||
+    session.login ||
+    session.email ||
+    (session.uid != null ? String(session.uid) : "")
+  ).trim().toLowerCase();
   const provided = typeof input?.confirm === "string"
     ? input.confirm.trim().replace(/^@+/, "").toLowerCase()
     : "";
@@ -419,6 +396,8 @@ export async function deleteAccount(env, token, input) {
   await db.batch([
     db.prepare("DELETE FROM login_grants WHERE family IN (SELECT family FROM sessions WHERE user_id = ?)").bind(session.id),
     db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(session.id),
+    db.prepare("DELETE FROM auth_challenges WHERE user_id = ?").bind(session.id),
+    db.prepare("DELETE FROM passkeys WHERE user_id = ?").bind(session.id),
     db.prepare("DELETE FROM oauth_credentials WHERE user_id = ?").bind(session.id),
     db.prepare("DELETE FROM comment_requests WHERE user_id = ?").bind(session.id),
     db.prepare("DELETE FROM identities WHERE user_id = ?").bind(session.id),

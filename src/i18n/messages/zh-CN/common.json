@@ -304,6 +304,21 @@
         "softDark": "柔和深色"
       }
     },
+    "password": {
+      "levels": {
+        "weak": "弱",
+        "fair": "一般",
+        "good": "较强",
+        "strong": "强"
+      },
+      "ruleLength": "{min}–{max} 位字符（推荐 12 位以上）",
+      "ruleVariety": "混合至少两种字符（大小写字母、数字或符号），或 16 位以上",
+      "ruleNotWeak": "非常见弱密码，且不含账号信息",
+      "hintLength": "密码需为 {min}–{max} 位字符",
+      "hintNeedsVariety": "请至少混合两种字符（大小写字母、数字或符号），或使用 16 位以上密码",
+      "hintTooWeak": "密码过于简单或包含账号信息，请换用更强的组合",
+      "mismatch": "两次输入的密码不一致"
+    },
     "navigation": {
       "home": "主页",
       "blog": "博客",
@@ -671,6 +686,12 @@
     "reaction": "添加或移除 {emoji} 反应",
     "failed": "评论加载或更新失败。",
     "reauthorize": "请重新授权 GitHub 后继续评论。",
+    "githubBindTitle": "请绑定 GitHub 账号",
+    "githubBindDesc": "本站评论依托 GitHub Discussions，绑定 GitHub 账号后即可发表、回复评论和互动。当前输入内容已为你暂存。",
+    "githubBindAction": "前往绑定 GitHub",
+    "githubReauthorizeTitle": "请重新授权 GitHub",
+    "githubReauthorizeDesc": "当前 GitHub 授权已失效，重新授权后即可继续发表评论和互动。当前输入内容已为你暂存。",
+    "githubReauthorizeAction": "前往重新授权",
     "forbidden": "GitHub 拒绝了此操作。",
     "rateLimited": "请求过于频繁，请稍后重试。",
     "duplicate": "已收到此请求，请刷新讨论查看结果。",
@@ -685,7 +706,9 @@
       "noReason": "不填写原因",
       "tooHeated": "讨论过于激烈",
       "confirmAction": "确定要执行这项操作吗？"
-    }
+    },
+    "emailVerificationTitle": "请先验证登录邮箱",
+    "emailVerificationDescription": "发表评论或参与互动前，请先绑定并验证登录邮箱。当前输入内容已为你暂存。"
   },
   "reader": {
     "contextMenu": {
@@ -723,22 +746,28 @@
     "description": "选择一款桌游，创建房间，邀请朋友一起玩。"
   },
   "auth": {
-    "login": "使用 GitHub 登录",
+    "login": "登录",
     "logout": "退出",
     "switchAccount": "切换账号",
+    "providerLinked": "已成功绑定 {provider} 账号",
+    "providers": {
+      "github": "GitHub",
+      "google": "Google",
+      "discord": "Discord",
+      "apple": "Apple",
+      "microsoft": "Microsoft",
+      "qq": "QQ",
+      "wechat": "微信"
+    },
     "retry": "重新确认",
     "guest": "游客",
-    "loadingProfile": "正在读取 GitHub 资料",
-    "checking": "正在确认 GitHub 登录状态…",
+    "loadingProfile": "正在读取账号资料",
+    "checking": "正在确认登录状态…",
     "novelGate": "登录后可阅读章节和搜索小说正文。",
     "novelForbiddenTitle": "暂未开通阅读权限",
     "novelForbidden": "当前账号暂未开通小说阅读权限，如需开通请联系站长。",
     "close": "关闭",
-    "githubProfile": "使用 GitHub 头像",
-    "customProfile": "自定义昵称和默认头像",
     "saveProfile": "保存玩家资料",
-    "profileError": "GitHub 资料暂不可用，可重试或使用自定义昵称。",
-    "nickname": "自定义昵称",
     "avatar": "玩家头像",
     "account": "账户与设置",
     "loginTitle": "登录后继续阅读",
@@ -748,15 +777,20 @@
       "token-missing": "未找到登录凭证，请重新登录。",
       "token-invalid": "GitHub 凭证已失效，请重新登录。",
       "token-expired": "Mori 会话已过期，请重新登录。",
-      "oauth-start": "无法发起 GitHub 登录，请重试。",
-      "oauth-denied": "你取消了 GitHub 授权。",
+      "oauth-start": "无法发起第三方登录，请重试。",
+      "oauth-denied": "你取消了第三方账号授权。",
       "oauth-state": "登录请求已过期或无法验证，请重新发起。",
-      "oauth-exchange": "GitHub 未能兑换授权，请重试。",
-      "oauth-profile": "暂时无法读取 GitHub 账号资料。",
+      "oauth-exchange": "未能完成第三方授权校验，请重试。",
+      "oauth-profile": "暂时无法读取第三方账号资料。",
       "oauth-database": "暂时无法保存账号资料。",
       "oauth-session": "暂时无法创建登录会话。",
       "oauth-grant": "一次性登录票据已失效，请重新登录。",
       "oauth-unavailable": "认证服务暂不可用，请稍后重试。",
+      "link-session": "登录已失效，请重新登录后再绑定账号。",
+      "link-unavailable": "当前暂不支持绑定该第三方平台。",
+      "link-rate-limited": "绑定请求过于频繁，请稍后重试。",
+      "provider-taken": "该第三方账号已绑定其他本站账号，请更换后重试。",
+      "email-exists": "该第三方账号的邮箱已注册本站账号，请先使用原方式登录后再绑定。",
       "session-invalid": "登录凭证无法解析，请重新登录。",
       "session-mismatch": "会话与返回的登录状态不一致，请重新确认或登录。",
       "rate-limit": "GitHub 请求受到限流，请稍后重新确认。",
@@ -812,6 +846,7 @@
     "newAnnouncement": "新建公告",
     "manageAnnouncements": "管理公告",
     "editAnnouncement": "编辑公告",
-    "expireAnnouncement": "下线公告"
+    "expireAnnouncement": "下线公告",
+    "verifyEmailAction": "前往验证邮箱"
   }
 }

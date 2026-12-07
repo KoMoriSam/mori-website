@@ -3,9 +3,16 @@
   "name": "mori-auth",
   "main": "./workers/auth/index.js",
   "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
   "preview_urls": false,
   "keep_vars": true,
+  "assets": {
+    "directory": "./.output/auth",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "not_found_handling": "single-page-application"
+  },
   "routes": [{ "pattern": "auth.komori.cc", "custom_domain": true }],
   "d1_databases": [{
     "binding": "AUTH_DB",
@@ -13,7 +20,14 @@
     "database_id": "d54a8503-a7ca-4643-8149-67fdb945eb44",
     "migrations_dir": "./migrations/auth"
   }],
-  "ratelimits": [{ "name": "AUTH_START_LIMIT", "namespace_id": "1103", "simple": { "limit": 30, "period": 60 } }],
+  "r2_buckets": [{
+    "binding": "MEDIA_BUCKET",
+    "bucket_name": "mori-media"
+  }],
+  "ratelimits": [
+    { "name": "AUTH_START_LIMIT", "namespace_id": "1103", "simple": { "limit": 30, "period": 60 } },
+    { "name": "AUTH_PASSWORD_LIMIT", "namespace_id": "1104", "simple": { "limit": 12, "period": 60 } }
+  ],
   "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   "triggers": { "crons": ["17 3 * * *"] }
 }

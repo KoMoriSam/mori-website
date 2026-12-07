@@ -71,8 +71,12 @@ export async function updateUserProfile(
       const nextPrefs = Object.hasOwn(value, "preferences")
         ? value.preferences
         : current.preferences;
+      const nextEmailPublic = Object.hasOwn(value, "emailPublic")
+        ? value.emailPublic
+        : current.emailPublic;
       if (nextLinks?.length) merged.links = nextLinks;
       if (nextPrefs && Object.keys(nextPrefs).length) merged.preferences = nextPrefs;
+      if (nextEmailPublic === true) merged.emailPublic = true;
       const serialized = JSON.stringify(merged);
       if (serialized.length > PROFILE_META_MAX_BYTES) {
         return { ok: false, status: 400, error: "INVALID_PROFILE" };

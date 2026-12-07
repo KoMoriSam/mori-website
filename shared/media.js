@@ -82,6 +82,54 @@ export function avatarKeyFromUrl(src) {
   return AVATAR_KEY_PATTERN.test(key) ? key : null;
 }
 
+export function normalizeAccountAvatarUrl(value) {
+  if (value === null || value === undefined || value === "") {
+    return { ok: true, value: null };
+  }
+  if (typeof value !== "string") return { ok: false, value: null };
+  const trimmed = value.trim();
+  if (!trimmed) return { ok: true, value: null };
+  if (trimmed.length > 512) return { ok: false, value: null };
+
+  if (avatarKeyFromUrl(trimmed)) {
+    return { ok: true, value: trimmed };
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, value: null };
+  }
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.port ||
+    parsed.username ||
+    parsed.password ||
+    parsed.hash
+  ) {
+    return { ok: false, value: null };
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (
+    host === "avatars.githubusercontent.com" &&
+    /^\/(?:u|in)\/\d+$/.test(parsed.pathname)
+  ) {
+    return { ok: true, value: parsed.href };
+  }
+  if (/^[a-z0-9-]+\.googleusercontent\.com$/.test(host)) {
+    return { ok: true, value: parsed.href };
+  }
+  if (host === "cdn.discordapp.com") {
+    return { ok: true, value: parsed.href };
+  }
+  if (/^(?:[a-z0-9-]+\.)?qlogo\.cn$/.test(host)) {
+    return { ok: true, value: parsed.href };
+  }
+  return { ok: false, value: null };
+}
+
 export function isPublicMediaKey(key) {
   return typeof key === "string" && (MEDIA_KEY_PATTERN.test(key) || AVATAR_KEY_PATTERN.test(key));
 }

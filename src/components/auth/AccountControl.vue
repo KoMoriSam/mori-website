@@ -8,22 +8,41 @@
       :aria-label="t('auth.account')"
       :aria-expanded="open"
     >
-      <Tooltip overflow-only placement="bottom" align="end" as="span" trigger-class="inline"
+      <Tooltip
+        overflow-only
+        placement="bottom"
+        align="end"
+        as="span"
+        trigger-class="inline"
         v-if="state.authenticated"
         class="min-w-0 max-w-16 text-sm sm:max-w-32"
-        :text="state.profile?.name" :aria-label="state.profile?.name"
-        ><span class="block min-w-0 truncate">{{ state.profile?.name || t("auth.loadingProfile") }}</span></Tooltip>
-      <Tooltip overflow-only placement="bottom" align="end" as="span" trigger-class="inline"
-        v-else-if="!state.checking"
+        :text="state.profile?.name"
+        :aria-label="state.profile?.name"
+        ><span class="block min-w-0 truncate">{{
+          state.profile?.name || t("auth.loadingProfile")
+        }}</span></Tooltip
+      >
+      <Tooltip
+        overflow-only
+        placement="bottom"
+        align="end"
+        as="span"
+        trigger-class="inline"
+        v-else
         class="min-w-0 max-w-16 text-sm sm:max-w-32"
-        :text="state.profile?.name" :aria-label="state.profile?.name"
-        ><span class="block min-w-0 truncate">{{ t("auth.guest") }}</span></Tooltip>
+        :text="state.profile?.name"
+        :aria-label="state.profile?.name"
+        ><span class="block min-w-0 truncate">{{
+          t("auth.guest")
+        }}</span></Tooltip
+      >
       <span class="indicator shrink-0">
         <span
           v-if="unreadCount"
           class="indicator-item badge badge-error badge-xs"
           aria-hidden="true"
         ></span>
+
         <Avatar :src="state.profile?.avatarUrl" :name="state.profile?.name" />
       </span>
     </button>
@@ -54,43 +73,101 @@
               class="flex min-w-0 items-center gap-3"
               :class="accountAction === 'login' ? 'flex-wrap' : ''"
             >
-              <div
-                class="flex min-w-0 flex-1 items-center gap-3"
-                :class="accountAction === 'login' ? 'basis-auto' : 'basis-0'"
-              >
-                <Avatar
-                  :src="panelState.profile?.avatarUrl"
-                  :name="panelState.profile?.name"
-                  :class="
-                    panelState.profile ? 'mt-0.5 self-start' : 'self-center'
-                  "
-                />
-                <hgroup
-                  class="flex min-h-9 min-w-0 flex-1 flex-col justify-center"
+              <div class="group flex-1 min-w-0">
+                <RouterLink
+                  to="/account"
+                  @click="close"
+                  class="flex min-w-0 flex-1 items-center gap-3"
+                  :class="accountAction === 'login' ? 'basis-auto' : 'basis-0'"
                 >
-                  <Tooltip overflow-only placement="bottom" align="end" as="h2" trigger-class="block"
-                    class="wrap-anywhere font-serif font-semibold"
-                    :text="panelState.profile?.name" :aria-label="panelState.profile?.name"
+                  <Avatar
+                    :src="panelState.profile?.avatarUrl"
+                    :name="panelState.profile?.name"
+                    :class="
+                      panelState.profile ? 'mt-0.5 self-start' : 'self-center'
+                    "
+                  />
+                  <hgroup
+                    class="flex min-h-9 min-w-0 flex-1 flex-col justify-center"
                   >
-                    {{
-                      panelState.authenticated
-                        ? panelState.profile?.name ||
-                          panelState.profile?.login ||
-                          t("auth.account")
-                        : panelState.checking || panelState.hasSession
-                          ? t("auth.account")
-                          : t("auth.guest")
-                    }}
-                  </Tooltip>
-                  <p
-                    v-if="panelState.profile"
-                    class="wrap-anywhere text-xs leading-4 text-base-content/55"
-                  >
-                    <span v-if="panelState.profile.uid != null" class="font-mono tabular-nums">{{ formatUid(panelState.profile.uid) }}</span>
-                    <span v-if="panelState.profile.uid != null"> · </span>@{{ panelState.profile.username || panelState.profile.login }}
-                    <span v-if="panelState.isAdmin" class="badge badge-xs">{{ t("auth.roles." + (panelState.role || "admin")) }}</span>
-                  </p>
-                </hgroup>
+                    <h2
+                      class="font-serif font-semibold min-w-0 flex gap-1 items-center group-hover:text-primary group-hover:underline"
+                    >
+                      <Tooltip
+                        adaptive
+                        overflow-only
+                        as="span"
+                        trigger-class="block min-w-0 truncate"
+                        :text="panelState.profile?.name"
+                        :aria-label="panelState.profile?.name"
+                      >
+                        {{
+                          panelState.authenticated
+                            ? panelState.profile?.name ||
+                              panelState.profile?.login ||
+                              t("auth.account")
+                            : panelState.checking || panelState.hasSession
+                              ? t("auth.account")
+                              : t("auth.guest")
+                        }}
+                      </Tooltip>
+
+                      <Tooltip
+                        v-if="panelState.isAdmin"
+                        adaptive
+                        overflow-only
+                        as="span"
+                        trigger-class="badge badge-primary badge-xs min-w-0"
+                        :text="t('auth.roles.' + (panelState.role || 'admin'))"
+                        :aria-label="
+                          t('auth.roles.' + (panelState.role || 'admin'))
+                        "
+                      >
+                        <span class="block min-w-0 truncate">{{
+                          t("auth.roles." + (panelState.role || "admin"))
+                        }}</span>
+                      </Tooltip>
+                    </h2>
+                    <p
+                      v-if="panelState.profile"
+                      class="wrap-anywhere text-xs leading-4 text-base-content/55 flex gap-1 items-center"
+                    >
+                      <template
+                        v-if="
+                          panelState.profile.username ||
+                          panelState.profile.login ||
+                          panelState.profile.email
+                        "
+                      >
+                        <Tooltip
+                          adaptive
+                          overflow-only
+                          as="span"
+                          trigger-class="block min-w-0 truncate"
+                          :text="
+                            panelState.profile.username ||
+                            panelState.profile.login
+                              ? `@${panelState.profile.username || panelState.profile.login}`
+                              : panelState.profile.email
+                          "
+                          :aria-label="
+                            panelState.profile.username ||
+                            panelState.profile.login
+                              ? `@${panelState.profile.username || panelState.profile.login}`
+                              : panelState.profile.email
+                          "
+                        >
+                          {{
+                            panelState.profile.username ||
+                            panelState.profile.login
+                              ? `@${panelState.profile.username || panelState.profile.login}`
+                              : panelState.profile.email
+                          }}
+                        </Tooltip>
+                      </template>
+                    </p>
+                  </hgroup>
+                </RouterLink>
               </div>
               <LoginButton
                 v-if="accountAction === 'login'"
@@ -102,27 +179,31 @@
                 :class="panelState.profile ? 'self-start' : 'self-center'"
               >
                 <Tooltip
-                  v-if="panelState.authenticated && !isDev"
+                  v-if="panelState.authenticated"
                   adaptive
-                  placement="bottom"
-                  align="end"
                   :text="t('auth.switchAccount')"
                 >
                   <button
                     type="button"
-                    class="btn btn-sm btn-ghost btn-square h-auto min-h-9 shrink-0"
+                    class="btn btn-sm btn-ghost btn-square"
                     :aria-label="t('auth.switchAccount')"
                     @click="switchAccount"
                   >
-                    <i class="ri-user-shared-line text-base" aria-hidden="true"></i>
+                    <i
+                      class="ri-exchange-line text-base"
+                      aria-hidden="true"
+                    ></i>
                   </button>
                 </Tooltip>
                 <button
                   type="button"
-                  class="btn btn-sm btn-ghost h-auto min-h-9 shrink-0 gap-1.5 px-2 py-1.5 leading-5"
+                  class="btn btn-sm btn-ghost"
                   @click="signOut"
                 >
-                  <i class="ri-logout-box-r-line shrink-0" aria-hidden="true"></i>
+                  <i
+                    class="ri-logout-box-r-line text-base"
+                    aria-hidden="true"
+                  ></i>
                   <span class="whitespace-nowrap">{{ t("auth.logout") }}</span>
                 </button>
               </div>
@@ -133,7 +214,7 @@
               role="status"
             >
               <span
-                class="loading loading-spinner loading-xs scale-60 translate-y-0.25 shrink-0"
+                class="loading loading-spinner loading-xs scale-60 translate-y-px shrink-0"
                 aria-hidden="true"
               ></span>
               <span class="min-w-0 wrap-anywhere">{{
@@ -163,18 +244,10 @@
               <i class="ri-refresh-line shrink-0" aria-hidden="true"></i>
               <span class="min-w-0 wrap-anywhere">{{ t("auth.retry") }}</span>
             </button>
-            <div v-if="panelState.authenticated" class="flex gap-2">
-              <RouterLink to="/account" class="btn btn-sm flex-1" @click="close">
-                <i class="ri-user-settings-line" aria-hidden="true"></i>{{ t("auth.accountSettings") }}
-              </RouterLink>
-              <RouterLink v-if="panelState.isAdmin" to="/admin" class="btn btn-sm flex-1" @click="close">
-                <i class="ri-settings-3-line" aria-hidden="true"></i>{{ t("auth.adminPanel") }}
-              </RouterLink>
-            </div>
           </header>
           <div
             ref="accordion"
-            class="mt-2 flex min-h-0 flex-col border-t border-base-300 pt-2 [&>details]:transition-none [&>details]:overflow-visible [&>details>.collapse-content]:transition-none [&>details[data-accordion-open=false]>.collapse-content]:invisible [&>details[data-accordion-open=false]>.collapse-content]:pb-0 [&>details>.collapse-title]:after:[transform:var(--accordion-arrow-transform)]! [&>details::details-content]:contents [&>details::details-content]:[content-visibility:visible] [&>details::details-content]:transition-none"
+            class="mt-2 flex min-h-0 flex-col border-t border-base-300 pt-2 [&>details]:transition-none [&>details]:overflow-visible [&>details>.collapse-content]:transition-none [&>details[data-accordion-open=false]>.collapse-content]:invisible [&>details[data-accordion-open=false]>.collapse-content]:pb-0 [&>details>.collapse-title]:after:transform-(--accordion-arrow-transform)! [&>details::details-content]:contents [&>details::details-content]:[content-visibility:visible] [&>details::details-content]:transition-none"
             @click="accordionMotion.toggle"
             @toggle.capture="accordionMotion.sync"
           >
@@ -267,10 +340,19 @@
                     @keydown.stop
                   />
                 </label>
-                <Tooltip overflow-only placement="bottom" align="end" as="span" trigger-class="inline"
+                <Tooltip
+                  overflow-only
+                  placement="bottom"
+                  align="end"
+                  as="span"
+                  trigger-class="inline"
                   class="min-w-0 ml-auto max-w-20 text-xs text-base-content/55"
-                  :text="currentTheme.name" :aria-label="currentTheme.name"
-                  ><span class="block min-w-0 truncate">{{ currentTheme.name }}</span></Tooltip>
+                  :text="currentTheme.name"
+                  :aria-label="currentTheme.name"
+                  ><span class="block min-w-0 truncate">{{
+                    currentTheme.name
+                  }}</span></Tooltip
+                >
               </summary>
               <div
                 class="collapse-content flex min-h-0 flex-col overflow-hidden px-3 pb-2"
@@ -296,9 +378,14 @@
               <summary
                 class="collapse-title flex min-h-11 items-center gap-2 py-3 pl-3 pr-9 text-sm font-medium"
               >
-                <i class="ri-user-shared-line text-primary" aria-hidden="true"></i
+                <i
+                  class="ri-user-shared-line text-primary"
+                  aria-hidden="true"
+                ></i
                 >{{ t("auth.devSwitcher.title") }}
-                <span class="badge badge-soft badge-warning badge-xs ml-auto">DEV</span>
+                <span class="badge badge-soft badge-warning badge-xs ml-auto"
+                  >DEV</span
+                >
               </summary>
               <div
                 class="collapse-content flex min-h-0 flex-col overflow-hidden px-3 pb-2"
@@ -311,7 +398,10 @@
                     data-accordion-content
                     class="flex min-h-0 min-w-0 flex-col overflow-visible"
                   >
-                    <DevAccountSwitcher :active="open && devAccountsOpen" @select="close" />
+                    <DevAccountSwitcher
+                      :active="open && devAccountsOpen"
+                      @select="close"
+                    />
                   </div>
                 </div>
               </div>
@@ -338,7 +428,9 @@ import { useAccordionTransition } from "@/composables/layout/useAccordionTransit
 import { useLocale, LOCALES } from "@/i18n";
 import { formatUid } from "../../../shared/users.js";
 const isDev = import.meta.env.DEV;
-const DevAccountSwitcher = isDev ? defineAsyncComponent(() => import("./DevAccountSwitcher.vue")) : null;
+const DevAccountSwitcher = isDev
+  ? defineAsyncComponent(() => import("./DevAccountSwitcher.vue"))
+  : null;
 const { state, login, logout, retry } = useMoriAuth();
 const { t, locale } = useLocale();
 const announcements = useAnnouncementStore();

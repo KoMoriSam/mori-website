@@ -304,6 +304,21 @@
         "softDark": "Soft dark"
       }
     },
+    "password": {
+      "levels": {
+        "weak": "Weak",
+        "fair": "Fair",
+        "good": "Good",
+        "strong": "Strong"
+      },
+      "ruleLength": "{min}–{max} characters (12+ recommended)",
+      "ruleVariety": "Mix at least 2 character types (letters, numbers, symbols), or 16+ chars",
+      "ruleNotWeak": "Not a common password or your account info",
+      "hintLength": "Password must be {min}–{max} characters",
+      "hintNeedsVariety": "Mix at least two character types (uppercase, lowercase, numbers, symbols) or use 16+ characters",
+      "hintTooWeak": "This password is too weak or contains your account info; try a stronger one",
+      "mismatch": "Passwords do not match"
+    },
     "navigation": {
       "home": "Home",
       "blog": "Blog",
@@ -671,6 +686,12 @@
     "reaction": "React with {emoji}",
     "failed": "Could not load or update comments.",
     "reauthorize": "Reconnect GitHub to continue commenting.",
+    "githubBindTitle": "Connect GitHub to comment",
+    "githubBindDesc": "Comments on this site are powered by GitHub Discussions. Connect your GitHub account to post, reply, or react. Your draft has been saved.",
+    "githubBindAction": "Connect GitHub",
+    "githubReauthorizeTitle": "Reauthorize GitHub",
+    "githubReauthorizeDesc": "Your GitHub authorization has expired. Reauthorize to continue posting comments and reactions. Your draft has been saved.",
+    "githubReauthorizeAction": "Reauthorize GitHub",
     "forbidden": "GitHub denied this action.",
     "rateLimited": "Too many requests. Try again shortly.",
     "duplicate": "This request was already received. Reload the discussion to check its result.",
@@ -685,7 +706,9 @@
       "noReason": "No reason",
       "tooHeated": "Too heated",
       "confirmAction": "Proceed with this action?"
-    }
+    },
+    "emailVerificationTitle": "Verify your email to comment",
+    "emailVerificationDescription": "Add and verify your sign-in email to post comments and interact. Your draft has been saved."
   },
   "reader": {
     "contextMenu": {
@@ -723,22 +746,28 @@
     "description": "Choose a board game, create a room and invite your friends."
   },
   "auth": {
-    "login": "Sign in with GitHub",
+    "login": "Sign in",
     "logout": "Sign out",
     "switchAccount": "Switch account",
+    "providerLinked": "Connected {provider} account",
+    "providers": {
+      "github": "GitHub",
+      "google": "Google",
+      "discord": "Discord",
+      "apple": "Apple",
+      "microsoft": "Microsoft",
+      "qq": "QQ",
+      "wechat": "WeChat"
+    },
     "retry": "Recheck",
     "guest": "Guest",
-    "loadingProfile": "Loading GitHub profile",
-    "checking": "Checking GitHub session…",
+    "loadingProfile": "Loading account profile",
+    "checking": "Checking sign-in status…",
     "novelGate": "Sign in to read chapters and search the novel text.",
     "novelForbiddenTitle": "Reading access required",
     "novelForbidden": "This account does not have novel reading access yet. Contact the site owner to request access.",
     "close": "Close",
-    "githubProfile": "Use GitHub avatar",
-    "customProfile": "Custom name and default avatar",
     "saveProfile": "Save player profile",
-    "profileError": "GitHub profile is unavailable. Retry or use a custom name.",
-    "nickname": "Custom name",
     "avatar": "Player avatar",
     "account": "Account and settings",
     "loginTitle": "Sign in to continue reading",
@@ -748,15 +777,20 @@
       "token-missing": "No sign-in credential was found. Please sign in again.",
       "token-invalid": "The GitHub credential is invalid. Please sign in again.",
       "token-expired": "Your Mori session has expired. Please sign in again.",
-      "oauth-start": "Could not start GitHub sign-in. Please try again.",
-      "oauth-denied": "GitHub authorization was cancelled.",
+      "oauth-start": "Could not start third-party sign-in. Please try again.",
+      "oauth-denied": "Third-party authorization was cancelled.",
       "oauth-state": "The sign-in request expired or could not be verified. Please restart sign-in.",
-      "oauth-exchange": "GitHub could not exchange the authorization. Please try again.",
-      "oauth-profile": "Could not load your GitHub profile.",
+      "oauth-exchange": "Could not complete third-party authorization. Please try again.",
+      "oauth-profile": "Could not load your third-party account profile.",
       "oauth-database": "Could not save your account details.",
       "oauth-session": "Could not create your session.",
       "oauth-grant": "The sign-in ticket expired. Please sign in again.",
       "oauth-unavailable": "Sign-in is temporarily unavailable. Please try again later.",
+      "link-session": "Your session expired. Sign in again to link an account.",
+      "link-unavailable": "Connecting this provider is currently unavailable.",
+      "link-rate-limited": "Too many attempts to link an account. Please try again shortly.",
+      "provider-taken": "This third-party account is already connected to another account.",
+      "email-exists": "An account with this email already exists. Sign in first, then connect this provider in Security.",
       "session-invalid": "The sign-in credential could not be decoded. Please sign in again.",
       "session-mismatch": "The session and returned sign-in state do not match. Recheck or sign in again.",
       "rate-limit": "GitHub requests are rate limited. Recheck later.",
@@ -812,6 +846,7 @@
     "newAnnouncement": "New announcement",
     "manageAnnouncements": "Manage announcements",
     "editAnnouncement": "Edit announcement",
-    "expireAnnouncement": "End announcement"
+    "expireAnnouncement": "End announcement",
+    "verifyEmailAction": "Verify email"
   }
 }

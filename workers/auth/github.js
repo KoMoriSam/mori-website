@@ -28,8 +28,7 @@ export async function exchange(env, params) {
   return data;
 }
 
-export async function credentials(env, userId, data) {
-  const now = Date.now();
+export async function credentials(env, userId, data, now = Date.now()) {
   return [
     await encrypt(env.TOKEN_ENCRYPTION_KEY, userId, { access: data.access_token, refresh: data.refresh_token }),
     now + data.expires_in * 1000,
@@ -42,13 +41,23 @@ export function githubClient(token) {
   return createGithubClient(new Request("https://auth.komori.cc"), { GITHUB_TOKEN: token }, { account: token });
 }
 
+async function hasGithubIdentity(db, userId) {
+  const row = await db.prepare(
+    "SELECT 1 AS linked FROM identities WHERE user_id = ? AND provider = ?",
+  ).bind(userId, provider).first();
+  return Boolean(row);
+}
+
 async function getAccess(env, userId) {
   const db = env.AUTH_DB;
   const now = Date.now();
   const current = await db.prepare(
     "SELECT * FROM oauth_credentials WHERE user_id = ? AND provider = ?",
   ).bind(userId, provider).first();
-  if (!current || current.refresh_expires <= now) return null;
+  if (!current || current.refresh_expires <= now) {
+    const linked = await hasGithubIdentity(db, userId);
+    return { error: linked ? "GITHUB_REAUTHORIZE" : "GITHUB_NOT_LINKED" };
+  }
   if (current.access_expires > now + 60_000) {
     const { access } = await decrypt(env.TOKEN_ENCRYPTION_KEY, userId, current.encrypted);
     return { access, generation: current.generation };
@@ -75,7 +84,7 @@ async function getAccess(env, userId) {
   } catch (error) {
     if (!error.rejected) throw error;
     await revokeCredentials(env, userId, current.generation);
-    return null;
+    return { error: "GITHUB_REAUTHORIZE" };
   }
 }
 
@@ -85,27 +94,10 @@ async function revokeCredentials(env, userId, generation) {
   ).bind(userId, provider, generation).run();
 }
 
-export async function userGithubProfile(env, userId) {
-  try {
-    const credential = await getAccess(env, userId);
-    if (!credential) return { status: 409, error: "GITHUB_REAUTHORIZE" };
-    try {
-      const { data } = await githubClient(credential.access).rest("/user");
-      return { data };
-    } catch (error) {
-      if (error.status !== 401) throw error;
-      await revokeCredentials(env, userId, credential.generation);
-      return { status: 409, error: "GITHUB_REAUTHORIZE" };
-    }
-  } catch (error) {
-    return { status: error.status || 502, error: "GITHUB_UNAVAILABLE" };
-  }
-}
-
 export async function userGraphql(env, userId, query, variables) {
   try {
     const credential = await getAccess(env, userId);
-    if (!credential) return { status: 409, error: "GITHUB_REAUTHORIZE" };
+    if (credential.error) return { status: 409, error: credential.error };
     try {
       return { data: await githubClient(credential.access).graphql(query, variables) };
     } catch (error) {

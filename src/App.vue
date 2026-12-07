@@ -26,6 +26,7 @@ import { loadImageManifest } from "@/utils/images/responsive-images";
 import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 
+import { useAuthNotice } from "@/composables/auth/useAuthNotice";
 import { useSiteConfigStore } from "@/stores/site-config";
 import { useMoriAuth } from "@/composables/auth/useMoriAuth";
 import { TOOLS } from "@/constants/tools";
@@ -54,6 +55,7 @@ import { useToast } from "@/composables/useToast";
 const { t: translate, restoreLocale } = useLocale();
 const { GLOBAL_INFO } = useGlobalStorage();
 const localeToast = useToast();
+const showAuthNotice = useAuthNotice();
 
 const route = useRoute();
 useThemeTransition();
@@ -225,7 +227,7 @@ watch(
 );
 let stopAuth;
 onMounted(() => {
-  stopAuth = auth.start(router);
+  stopAuth = auth.start(router, { onNotice: showAuthNotice });
   void siteConfig.load();
 });
 watch(

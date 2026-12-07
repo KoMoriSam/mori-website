@@ -304,6 +304,21 @@
         "softDark": "Sombre doux"
       }
     },
+    "password": {
+      "levels": {
+        "weak": "Faible",
+        "fair": "Moyen",
+        "good": "Bon",
+        "strong": "Fort"
+      },
+      "ruleLength": "{min} à {max} caractères (12+ recommandés)",
+      "ruleVariety": "Mélangez au moins 2 types de caractères (lettres, chiffres, symboles) ou 16+ caractères",
+      "ruleNotWeak": "Pas un mot de passe courant ni vos identifiants",
+      "hintLength": "Le mot de passe doit contenir {min} à {max} caractères",
+      "hintNeedsVariety": "Mélangez au moins deux types de caractères (majuscules, minuscules, chiffres, symboles) ou utilisez 16 caractères minimum",
+      "hintTooWeak": "Ce mot de passe est trop simple ou contient vos informations de compte",
+      "mismatch": "Les mots de passe ne correspondent pas"
+    },
     "navigation": {
       "home": "Accueil",
       "blog": "Blog",
@@ -671,6 +686,12 @@
     "reaction": "Réagir avec {emoji}",
     "failed": "Impossible de charger ou de modifier les commentaires.",
     "reauthorize": "Reconnectez GitHub pour continuer à commenter.",
+    "githubBindTitle": "Associez GitHub pour commenter",
+    "githubBindDesc": "Les commentaires reposent sur GitHub Discussions. Associez votre compte GitHub pour publier, répondre ou réagir. Votre brouillon est conservé.",
+    "githubBindAction": "Associer GitHub",
+    "githubReauthorizeTitle": "Réautoriser GitHub",
+    "githubReauthorizeDesc": "Votre autorisation GitHub a expiré. Réautorisez-la pour continuer à commenter. Votre brouillon est conservé.",
+    "githubReauthorizeAction": "Réautoriser GitHub",
     "forbidden": "GitHub a refusé cette action.",
     "rateLimited": "Trop de requêtes. Réessayez dans un instant.",
     "duplicate": "Cette demande a déjà été reçue. Rechargez la discussion pour vérifier le résultat.",
@@ -685,7 +706,9 @@
       "noReason": "Aucun motif",
       "tooHeated": "Discussion trop vive",
       "confirmAction": "Confirmer cette action ?"
-    }
+    },
+    "emailVerificationTitle": "Vérifiez votre e-mail pour commenter",
+    "emailVerificationDescription": "Ajoutez et vérifiez votre adresse e-mail de connexion pour commenter et interagir. Votre brouillon est conservé."
   },
   "reader": {
     "contextMenu": {
@@ -723,22 +746,28 @@
     "description": "Choisissez un jeu, créez une salle et invitez vos amis."
   },
   "auth": {
-    "login": "Se connecter avec GitHub",
+    "login": "Se connecter",
     "logout": "Se déconnecter",
     "switchAccount": "Changer de compte",
+    "providerLinked": "Compte {provider} associé",
+    "providers": {
+      "github": "GitHub",
+      "google": "Google",
+      "discord": "Discord",
+      "apple": "Apple",
+      "microsoft": "Microsoft",
+      "qq": "QQ",
+      "wechat": "WeChat"
+    },
     "retry": "Revérifier",
     "guest": "Invité",
-    "loadingProfile": "Chargement du profil GitHub",
-    "checking": "Vérification de la session GitHub…",
+    "loadingProfile": "Chargement du profil",
+    "checking": "Vérification de la session…",
     "novelGate": "Connectez-vous pour lire les chapitres et rechercher dans le roman.",
     "novelForbiddenTitle": "Accès au roman requis",
     "novelForbidden": "Ce compte ne dispose pas encore de l’accès au roman. Contactez le propriétaire du site pour demander l’accès.",
     "close": "Fermer",
-    "githubProfile": "Utiliser l’avatar GitHub",
-    "customProfile": "Nom personnalisé et avatar par défaut",
     "saveProfile": "Enregistrer le profil de joueur",
-    "profileError": "Profil GitHub indisponible. Réessayez ou utilisez un nom personnalisé.",
-    "nickname": "Nom personnalisé",
     "avatar": "Avatar du joueur",
     "account": "Compte et réglages",
     "loginTitle": "Connectez-vous pour poursuivre la lecture",
@@ -748,15 +777,20 @@
       "token-missing": "Aucun identifiant de connexion trouvé. Reconnectez-vous.",
       "token-invalid": "L’identifiant GitHub est invalide. Reconnectez-vous.",
       "token-expired": "Votre session Mori a expiré. Reconnectez-vous.",
-      "oauth-start": "Impossible de lancer la connexion GitHub. Réessayez.",
-      "oauth-denied": "L’autorisation GitHub a été annulée.",
+      "oauth-start": "Impossible de lancer la connexion tierce. Réessayez.",
+      "oauth-denied": "L’autorisation tierce a été annulée.",
       "oauth-state": "La demande de connexion a expiré ou n’a pas pu être vérifiée.",
-      "oauth-exchange": "Impossible d’échanger l’autorisation GitHub.",
-      "oauth-profile": "Impossible de charger le profil GitHub.",
+      "oauth-exchange": "Impossible de finaliser l’autorisation tierce.",
+      "oauth-profile": "Impossible de charger le profil du compte tiers.",
       "oauth-database": "Impossible d’enregistrer les informations du compte.",
       "oauth-session": "Impossible de créer la session.",
       "oauth-grant": "Le ticket de connexion a expiré. Reconnectez-vous.",
       "oauth-unavailable": "La connexion est temporairement indisponible.",
+      "link-session": "Votre session a expiré. Reconnectez-vous pour associer un compte.",
+      "link-unavailable": "L’association avec ce fournisseur est actuellement indisponible.",
+      "link-rate-limited": "Trop de tentatives d’association. Réessayez dans un instant.",
+      "provider-taken": "Ce compte tiers est déjà associé à un autre compte.",
+      "email-exists": "Un compte utilise déjà cet e-mail. Connectez-vous d’abord puis associez ce service dans Sécurité.",
       "session-invalid": "Impossible de décoder l’identifiant de connexion. Reconnectez-vous.",
       "session-mismatch": "La session et l’état de connexion reçu ne correspondent pas. Revérifiez ou reconnectez-vous.",
       "rate-limit": "GitHub limite les requêtes. Revérifiez plus tard.",
@@ -812,6 +846,7 @@
     "newAnnouncement": "Nouvelle annonce",
     "manageAnnouncements": "Gérer les annonces",
     "editAnnouncement": "Modifier l’annonce",
-    "expireAnnouncement": "Clôturer l’annonce"
+    "expireAnnouncement": "Clôturer l’annonce",
+    "verifyEmailAction": "Vérifier l’e-mail"
   }
 }

@@ -28,6 +28,11 @@
         referrerpolicy="no-referrer"
         @error="failed = true"
       />
+      <i
+        v-else-if="icon"
+        :class="[icon, textClass]"
+        aria-hidden="true"
+      ></i>
       <span
         v-else-if="initial"
         class="select-none font-serif font-black"
@@ -54,6 +59,7 @@ const themeStore = useThemeStore();
 const playerColors = inject(playerAvatarColorsKey, null);
 const props = defineProps({
   src: { type: String, default: "" },
+  icon: { type: String, default: "" },
   name: { type: String, default: "" },
   sizeClass: { type: String, default: "size-9" },
   textClass: { type: String, default: "text-lg" },

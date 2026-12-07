@@ -42,7 +42,7 @@
           <li v-for="account in presets" :key="account.fixture">
             <button
               type="button"
-              :class="{ 'menu-active': isCurrent(account.login) }"
+              :class="{ 'menu-active': isCurrent(account) }"
               :disabled="mutating || account.status !== 'active'"
               @click="switchTo(account.fixture)"
             >
@@ -50,7 +50,7 @@
               <span class="min-w-0 truncate">
                 <span class="block truncate font-medium">{{ account.name }}</span>
                 <span class="block truncate text-xs opacity-65">
-                  <span v-if="account.uid != null" class="font-mono tabular-nums">{{ formatUid(account.uid) }} · </span>@{{ account.username || account.login }}
+                  <span v-if="account.uid != null" class="font-mono tabular-nums">{{ formatUid(account.uid) }} · </span>{{ account.username || account.login ? `@${account.username || account.login}` : (account.email || account.id) }}
                 </span>
               </span>
               <span class="badge badge-xs" :class="badgeClassFor(account)">
@@ -71,7 +71,7 @@
             <button
               type="button"
               class="min-w-0 flex-1"
-              :class="{ 'menu-active': isCurrent(account.login) }"
+              :class="{ 'menu-active': isCurrent(account) }"
               :disabled="mutating || account.status !== 'active'"
               @click="switchTo(account.fixture)"
             >
@@ -79,7 +79,7 @@
               <span class="min-w-0 truncate">
                 <span class="block truncate font-medium">{{ account.name }}</span>
                 <span class="block truncate text-xs opacity-65">
-                  <span v-if="account.uid != null" class="font-mono tabular-nums">{{ formatUid(account.uid) }} · </span>@{{ account.username || account.login }}
+                  <span v-if="account.uid != null" class="font-mono tabular-nums">{{ formatUid(account.uid) }} · </span>{{ account.username || account.login ? `@${account.username || account.login}` : (account.email || account.id) }}
                 </span>
               </span>
               <span class="badge badge-xs" :class="badgeClassFor(account)">
@@ -87,7 +87,7 @@
               </span>
             </button>
             <Tooltip
-              v-if="!isCurrent(account.login)"
+              v-if="!isCurrent(account)"
               as="button"
               type="button"
               adaptive
@@ -208,10 +208,11 @@ const toast = useToast({ soft: true });
 const { t } = useLocale();
 
 const fallbackPresets = [
-  { fixture: "admin", login: "local-admin", name: "Local admin", role: "owner", status: "active", preset: true },
-  { fixture: "staff", login: "local-staff", name: "Local staff", role: "admin", status: "active", preset: true },
-  { fixture: "reader", login: "local-reader", name: "Local reader", role: "member", status: "active", preset: true },
-  { fixture: "restricted", login: "local-restricted", name: "Local restricted", role: "user", status: "active", preset: true },
+  { fixture: "admin", id: "local-admin", login: "local-admin", name: "Local admin", role: "owner", status: "active", preset: true },
+  { fixture: "staff", id: "local-staff", login: "local-staff", name: "Local staff", role: "admin", status: "active", preset: true },
+  { fixture: "reader", id: "local-reader", login: "local-reader", name: "Local reader", role: "member", status: "active", preset: true },
+  { fixture: "site", id: "local-site", login: null, username: "local_site", email: "site@localhost.test", name: "Local site user", role: "member", status: "active", preset: true },
+  { fixture: "restricted", id: "local-restricted", login: "local-restricted", name: "Local restricted", role: "user", status: "active", preset: true },
 ];
 const roleIcon = {
   owner: "ri-vip-crown-line",
@@ -238,16 +239,19 @@ const newRole = ref("default");
 let loadRequest = 0;
 
 const totalCount = computed(() => presets.value.length + custom.value.length);
-const isCurrent = (loginName) => state.authenticated && state.profile?.login === loginName;
+const isCurrent = (account) =>
+  state.authenticated &&
+  (state.profile?.id === (account.id || `local-${account.fixture}`) ||
+    (account.login && state.profile?.login === account.login));
 
 function badgeClassFor(account) {
-  if (isCurrent(account.login)) return "badge-neutral";
+  if (isCurrent(account)) return "badge-neutral";
   if (account.status !== "active") return "badge-soft badge-error";
   return roleBadge[account.role] || "badge-ghost";
 }
 
 function badgeLabelFor(account) {
-  if (isCurrent(account.login)) return t("auth.devSwitcher.current");
+  if (isCurrent(account)) return t("auth.devSwitcher.current");
   if (account.status !== "active") return t("auth.devSwitcher.disabled");
   return t("auth.roles." + account.role);
 }

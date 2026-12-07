@@ -15,6 +15,7 @@ import {
 import {
   RESERVED_UID_MAX,
   RESERVED_UID_MIN,
+  parseStoredProfileMeta,
   parseUidQuery,
   resolveDisplayName,
   validateProfilePatch,
@@ -22,7 +23,7 @@ import {
 import { auditInsert, handleAdminAudit } from "./audit.js";
 import { json } from "./http.js";
 import { updateUserProfile } from "./profile.js";
-import { findSession, ownerIdentityIds, resolveUserRole } from "./session.js";
+import { findSession, ownerIdentityIds, ownerUserIds, resolveUserRole } from "./session.js";
 import {
   assignAutoUid,
   assignManualUid,
@@ -32,47 +33,71 @@ import {
 
 const actorMeta = (operator) => ({
   actorId: operator.id,
-  actorLogin: operator.login || operator.name || operator.id,
+  actorLogin: operator.login || operator.username || operator.name || operator.id,
 });
 
 const USER_DETAIL_SELECT = `
   u.id, u.uid, u.name, u.nickname, u.username, u.email, u.email_verified_at AS emailVerifiedAt,
-  u.bio, u.website, u.location, u.locale, u.avatar_url AS avatarUrl, u.avatar_source AS avatarSource,
+  u.password_hash IS NOT NULL AS hasPassword,
+  u.is_owner AS isOwnerFlag,
+  (SELECT count(*) FROM passkeys p WHERE p.user_id = u.id) AS passkeyCount,
+  (SELECT group_concat(i2.provider) FROM identities i2 WHERE i2.user_id = u.id) AS linkedProvidersCsv,
+  u.bio, u.website, u.location, u.locale, u.profile_meta AS profileMeta, u.avatar_url AS avatarUrl, u.avatar_source AS avatarSource,
   u.admin_note AS adminNote, u.status, u.role AS storedRole, u.can_read_novel AS canReadNovel,
   u.created_at AS createdAt, u.updated_at AS updatedAt, u.last_login_at AS lastLoginAt,
   i.login, i.provider_user_id AS providerUserId
 `;
 
 function ownerSqlClause(env) {
+  const parts = ["u.is_owner = 1"];
+  const bind = [];
   const owners = ownerIdentityIds(env);
-  if (!owners.length) return { expr: "0", bind: [] };
-  return { expr: `i.provider_user_id IN (${owners.map(() => "?").join(", ")})`, bind: owners };
+  if (owners.length) {
+    parts.push(`i.provider_user_id IN (${owners.map(() => "?").join(", ")})`);
+    bind.push(...owners);
+  }
+  const userIds = ownerUserIds(env);
+  if (userIds.length) {
+    parts.push(`u.id IN (${userIds.map(() => "?").join(", ")})`);
+    bind.push(...userIds);
+  }
+  return { expr: `(${parts.join(" OR ")})`, bind };
 }
 
 function serializeUserRow(env, operator, row) {
   const {
     storedRole,
     providerUserId,
+    isOwnerFlag,
+    linkedProvidersCsv,
+    profileMeta,
     email,
     emailVerifiedAt,
     adminNote,
     ...user
   } = row;
-  const role = resolveUserRole(env, providerUserId, storedRole, user.canReadNovel);
+  const role = resolveUserRole(env, providerUserId, storedRole, user.canReadNovel, isOwnerFlag, user.id);
   const canViewPrivate = hasCapability(operator.role, "admin.users.roles");
+  const emailPublic = parseStoredProfileMeta(profileMeta).emailPublic === true;
   return {
     ...user,
     uid: user.uid ?? null,
     username: user.username || null,
     nickname: user.nickname || null,
     displayName: resolveDisplayName(user),
+    hasPassword: Boolean(user.hasPassword),
+    passkeyCount: Number(user.passkeyCount || 0),
+    linkedProviders: linkedProvidersCsv ? String(linkedProvidersCsv).split(",").filter(Boolean) : [],
     bio: user.bio || "",
     website: user.website || "",
     location: user.location || "",
     locale: user.locale || null,
     avatarSource: user.avatarSource || "oauth",
-    ...(canViewPrivate && {
+    emailPublic,
+    ...((canViewPrivate || emailPublic) && {
       email: email || null,
+    }),
+    ...(canViewPrivate && {
       emailVerifiedAt: emailVerifiedAt ?? null,
       adminNote: adminNote || "",
       providerUserId: providerUserId || null,
@@ -91,7 +116,10 @@ async function loadTarget(db, env, id) {
     WHERE u.id = ?
   `).bind(id).first();
   if (!row) return null;
-  return { ...row, role: resolveUserRole(env, row.providerUserId, row.storedRole, row.canReadNovel) };
+  return {
+    ...row,
+    role: resolveUserRole(env, row.providerUserId, row.storedRole, row.canReadNovel, row.isOwnerFlag, row.id),
+  };
 }
 
 export async function handleAdminUsers(env, request, token, input) {
@@ -153,6 +181,7 @@ export async function handleAdminUsers(env, request, token, input) {
       },
       status: { sql: `CASE WHEN u.status = 'active' THEN 1 ELSE 0 END ${dirSql}`, bind: [] },
     }[sort];
+    const canSearchEmail = hasCapability(operator.role, "admin.users.roles");
     const source = `FROM users u LEFT JOIN identities i ON i.user_id = u.id AND i.provider = 'github'
       WHERE (
         ? = ''
@@ -161,9 +190,12 @@ export async function handleAdminUsers(env, request, token, input) {
         OR instr(lower(coalesce(u.nickname, '')), lower(?)) > 0
         OR instr(lower(coalesce(u.username, '')), lower(?)) > 0
         OR instr(lower(coalesce(i.login, '')), lower(?)) > 0
+        ${canSearchEmail ? "OR instr(lower(coalesce(u.email, '')), lower(?)) > 0" : ""}
       )
       ${filterSql.sql}`;
-    const searchBind = [q, uidQuery, uidQuery, q, q, q, q];
+    const searchBind = canSearchEmail
+      ? [q, uidQuery, uidQuery, q, q, q, q, q]
+      : [q, uidQuery, uidQuery, q, q, q, q];
     const [users, count, stats, policy] = await db.batch([
       db.prepare(`SELECT ${USER_DETAIL_SELECT},
         (SELECT count(*) FROM sessions s WHERE s.user_id = u.id AND s.audience = 'website'
@@ -247,13 +279,14 @@ export async function handleAdminUsers(env, request, token, input) {
       return json({ error: "INVALID_USER_UPDATE" }, 400);
     const placeholders = ids.map(() => "?").join(", ");
     const rows = (await db.prepare(`
-      SELECT u.id, u.role AS storedRole, u.can_read_novel AS canReadNovel, i.provider_user_id AS providerUserId
+      SELECT u.id, u.role AS storedRole, u.can_read_novel AS canReadNovel,
+        u.is_owner AS isOwnerFlag, i.provider_user_id AS providerUserId
       FROM users u LEFT JOIN identities i ON i.user_id = u.id AND i.provider = 'github'
       WHERE u.id IN (${placeholders})
     `).bind(...ids).all()).results;
     const targets = rows.map((row) => ({
       id: row.id,
-      role: resolveUserRole(env, row.providerUserId, row.storedRole, row.canReadNovel),
+      role: resolveUserRole(env, row.providerUserId, row.storedRole, row.canReadNovel, row.isOwnerFlag, row.id),
     }));
     if (targets.some((target) => target.id === operator.id || !canManageUser(operator.role, target.role)))
       return json({ error: adminErrors.forbidden }, 403);
