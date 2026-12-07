@@ -222,7 +222,7 @@
       "homeNoteLabelPlaceholder": "例如：近况",
       "homeNoteTextPlaceholder": "写一句简短的近况分享…"
     },
-    "server": "默认 Minecraft 服务器",
+    "server": "默认服务器",
     "moduleRunning": "正常运行",
     "modulePaused": "维护停用",
     "moduleNotice": "维护提示文案",
@@ -389,7 +389,8 @@
       "copyInvite": "复制邀请链接",
       "inviteCopied": "已复制房间邀请链接。",
       "openRoom": "进入房间",
-      "githubPlayer": "GitHub",
+      "accountPlayer": "站内账号",
+      "anonymousPlayer": "匿名",
       "online": "在线",
       "offline": "离线",
       "ready": "已准备",
@@ -519,6 +520,7 @@
     "announcementIdFormatHint": "不能包含 /、\\，且不能为 . 或 ..",
     "announcementIdUnavailableHint": "该 ID 已被系统占用，请更换其他名称",
     "projectIdDuplicateHint": "该 ID 与其他项目重复，请更换",
-    "serverProtocolHint": "无需填写协议前缀，请直接输入主机名或 IP"
+    "serverProtocolHint": "无需填写协议前缀，请直接输入主机名或 IP",
+    "emailVerificationRequired": "进入管理后台前，请先绑定并验证登录邮箱。"
   }
 }

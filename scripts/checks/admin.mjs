@@ -112,6 +112,7 @@ async function fixture() {
     ["auth/0003_user_roles.sql", authDb],
     ["auth/0004_user_profiles_and_uid.sql", authDb],
     ["auth/0005_account_self_service.sql", authDb],
+    ["auth/0006_first_party_auth.sql", authDb],
     ["analytics/0001_create_analytics.sql", stats],
   ]) {
     db.sqlite.exec(await readFile(new URL("../../migrations/" + file, import.meta.url), "utf8"));
@@ -122,7 +123,7 @@ async function fixture() {
     const token = randomToken();
     tokens[name] = token;
     authDb.sqlite.prepare("INSERT INTO users (id, name, avatar_url, created_at) VALUES (?, ?, '', ?)").run(name, name, now);
-    authDb.sqlite.prepare("INSERT INTO identities VALUES ('github', ?, ?, ?)").run(githubId, name, name);
+    authDb.sqlite.prepare("INSERT INTO identities (provider, provider_user_id, user_id, login) VALUES ('github', ?, ?, ?)").run(githubId, name, name);
     authDb.sqlite.prepare("INSERT INTO sessions VALUES (?, ?, ?, 'website', '', ?, ?, NULL)").run(
       await hash(token), name, name, now, now + 120_000,
     );
@@ -353,7 +354,7 @@ test("四级用户角色与管理员/站长权限边界", async () => {
   const helperToken = randomToken();
   tokens.helper = helperToken;
   env.AUTH_DB.sqlite.prepare("INSERT INTO users (id, name, avatar_url, role, can_read_novel, created_at) VALUES ('helper', 'Helper', '', 'user', 0, ?)").run(now);
-  env.AUTH_DB.sqlite.prepare("INSERT INTO identities VALUES ('github', '7890', 'helper', 'helper')").run();
+  env.AUTH_DB.sqlite.prepare("INSERT INTO identities (provider, provider_user_id, user_id, login) VALUES ('github', '7890', 'helper', 'helper')").run();
   env.AUTH_DB.sqlite.prepare("INSERT INTO sessions VALUES (?, 'helper', 'helper', 'website', '', ?, ?, NULL)")
     .run(await hash(helperToken), now, now + 120_000);
 
@@ -364,6 +365,9 @@ test("四级用户角色与管理员/站长权限边界", async () => {
   assert.equal(promoted.isAdmin, true);
   assert.equal(promoted.isOwner, false);
   assert.equal(promoted.canReadNovel, true);
+
+  env.AUTH_DB.sqlite.prepare("UPDATE users SET email = ?, email_verified_at = ? WHERE id = ?")
+    .run("reader@example.com", now, "reader");
 
   // 管理员可访问常规后台接口，但禁止访问站长专属资源
   for (const allowedPath of ["/api/admin/announcements", "/api/admin/comments", "/api/admin/users", "/api/admin/analytics?days=7", "/api/admin/audit"]) {
@@ -387,6 +391,36 @@ test("四级用户角色与管理员/站长权限边界", async () => {
   assert.equal((await request("/api/admin/users/reader", { method: "PATCH", data: { role: "member" } })).status, 200);
   assert.equal((await request("/api/admin/users", { user: "reader" })).status, 403);
   assert.equal((await request("/api/admin/announcements", { user: "reader" })).status, 403);
+});
+
+test("后台邮箱权限仅在未配置发信时豁免主站长", async () => {
+  const { request, env } = await fixture();
+  const path = "/api/admin/users";
+  const db = env.AUTH_DB.sqlite;
+  db.prepare("UPDATE users SET role = 'admin' WHERE id = 'reader'").run();
+  assert.equal((await request(path)).status, 200);
+  const response = await request(path, { user: "reader" });
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "EMAIL_VERIFICATION_REQUIRED");
+  db.prepare("UPDATE users SET is_owner = 1 WHERE id = 'reader'").run();
+  assert.equal((await request(path, { user: "reader" })).status, 403);
+  env.MORI_ENV = "local";
+  assert.equal((await request(path)).status, 403);
+  db.prepare("UPDATE users SET email = 'owner@example.com', email_verified_at = ? WHERE id = 'owner'").run(Date.now());
+  assert.equal((await request(path)).status, 200);
+  env.MORI_ENV = "production";
+  env.RESEND_API_KEY = "test";
+  env.MORI_EMAIL_FROM = "noreply@komori.cc";
+  env.MORI_EMAIL_DAILY_LIMIT = "1";
+  const now = Date.now();
+  const day = new Date(now).toISOString().slice(0, 10);
+  db.prepare("INSERT INTO auth_settings (key, value, updated_at) VALUES ('email_quota_state', ?, ?)")
+    .run(JSON.stringify({ day, dayUsed: 1 }), now);
+  db.prepare("UPDATE users SET email_verified_at = NULL WHERE id = 'owner'").run();
+  const paused = await request("/api/auth/session").then((r) => r.json());
+  assert.equal(paused.profile.emailDeliveryMode, "resend");
+  assert.equal(paused.profile.emailDeliveryAvailable, false);
+  assert.equal((await request(path)).status, 403);
 });
 
 test("站点配置公开读取、数据校验、版本冲突及快照恢复", async () => {
@@ -661,9 +695,9 @@ test("后台游戏房间管理：列表统计、详情、运维动作、批量�
   assert.equal((await request("/api/admin/games", { user: "reader" })).status, 403);
 
   // 创建一个阿瓦隆和一个雾港房间
-  const roomA = await env.GAME_ROOMS.getByName("room:ABCDEF23").create("ABCDEF23", "avalon", "Alice");
-  const peerA = await env.GAME_ROOMS.getByName("room:ABCDEF23").join("Bob", "avalon");
-  const roomB = await env.GAME_ROOMS.getByName("room:WXYZ4567").create("WXYZ4567", "fogport", "Carol");
+  const roomA = await env.GAME_ROOMS.getByName("room:ABCDEF23").create("ABCDEF23", "avalon", { profileSource: "anonymous" });
+  const peerA = await env.GAME_ROOMS.getByName("room:ABCDEF23").join("avalon", { profileSource: "anonymous" });
+  const roomB = await env.GAME_ROOMS.getByName("room:WXYZ4567").create("WXYZ4567", "fogport", { profileSource: "anonymous" });
   assert.equal(roomA.code, "ABCDEF23");
   assert.equal(roomB.code, "WXYZ4567");
 
@@ -1123,7 +1157,7 @@ test("用户与审计日志服务端白名单排序与参数校验", async () =>
     .prepare("INSERT INTO users (id, name, avatar_url, status, role, can_read_novel, created_at) VALUES ('alpha', 'Alpha', '', 'disabled', 'user', 0, ?)")
     .run(now - 5000);
   env.AUTH_DB.sqlite
-    .prepare("INSERT INTO identities VALUES ('github', '3001', 'alpha', 'alpha')")
+    .prepare("INSERT INTO identities (provider, provider_user_id, user_id, login) VALUES ('github', '3001', 'alpha', 'alpha')")
     .run();
 
   const byAccountAsc = await request("/api/admin/users?sort=account&dir=asc").then((r) => r.json());
@@ -1162,13 +1196,13 @@ test("专属 UID 分配、预留号段保护、老用户手动指定、资料校
   // 额外创建一个普通管理员与老用户（未分配 UID）
   const staffToken = randomToken();
   tokens.staff = staffToken;
-  env.AUTH_DB.sqlite.prepare("INSERT INTO users (id, name, avatar_url, role, can_read_novel, created_at) VALUES ('staff', 'Staff', '', 'admin', 1, ?)").run(now - 3000);
-  env.AUTH_DB.sqlite.prepare("INSERT INTO identities VALUES ('github', '2001', 'staff', 'staff')").run();
+  env.AUTH_DB.sqlite.prepare("INSERT INTO users (id, name, email, email_verified_at, avatar_url, role, can_read_novel, created_at) VALUES ('staff', 'Staff', 'staff@example.com', ?, '', 'admin', 1, ?)").run(now - 3000, now - 3000);
+  env.AUTH_DB.sqlite.prepare("INSERT INTO identities (provider, provider_user_id, user_id, login) VALUES ('github', '2001', 'staff', 'staff')").run();
   env.AUTH_DB.sqlite.prepare("INSERT INTO sessions VALUES (?, 'staff', 'staff', 'website', '', ?, ?, NULL)").run(await hash(staffToken), now, now + 120_000);
 
   // 1. 首次读取用户列表：主站长自动认领 UID 1，其余已注册老用户保留 uid=null 待手动指定
-  assert.equal(formatUid(1), "UID 1");
-  assert.equal(formatUid(53), "UID 53");
+  assert.equal(formatUid(1), "#1");
+  assert.equal(formatUid(53), "#53");
   assert.equal(formatUid(null), "");
   assert.equal(parseUidQuery("UID 1"), 1);
   assert.equal(parseUidQuery("53"), 53);
@@ -1460,12 +1494,12 @@ test("用户账户中心：/account 壳子、自助资料与 30 天改名冷却�
   assert.equal(overDaily.status, 429);
   assert.equal((await overDaily.json()).error, "AVATAR_DAILY_LIMIT");
 
-  // 恢复 GitHub 头像：还原 oauth_avatar_url 并清理用户全部 R2 头像对象
+  // 移除头像：清空 avatar_url / oauth_avatar_url 并清理用户全部 R2 头像对象
   const resetRes = await request("/api/account/avatar", { user: "reader", method: "DELETE" });
   assert.equal(resetRes.status, 200);
   const resetBody = await resetRes.json();
   assert.equal(resetBody.avatarSource, "oauth");
-  assert.equal(resetBody.avatarUrl, "https://avatars.githubusercontent.com/u/4567");
+  assert.equal(resetBody.avatarUrl, "");
   assert.equal((await env.MEDIA_BUCKET.list({ prefix: "avatars/" })).objects.length, 0);
 });
 
@@ -1503,57 +1537,7 @@ test("账户中心进阶能力：设备解析、同步 GitHub 头像、个人数
   assert.equal("providerUserId" in exported.account, false);
   assert.ok(Array.isArray(exported.activeSessions));
 
-  // 3. 同步 GitHub 头像：无 OAuth 凭证返回 409；有凭证时拉取最新头像并自动清理 R2 自定义头像
-  const syncNoCred = await request("/api/account/avatar/sync-github", { user: "reader", method: "POST" });
-  assert.equal(syncNoCred.status, 409);
-  assert.equal((await syncNoCred.json()).error, "GITHUB_REAUTHORIZE");
-
-  const webp = new Uint8Array(48);
-  webp.set([0x52, 0x49, 0x46, 0x46, 0x28, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20]);
-  const customUp = await website.fetch(rawRequest("/api/account/avatar", {
-    method: "POST",
-    headers: {
-      Origin: origin,
-      Cookie: `${COOKIE.site}=${tokens.reader}`,
-      "Content-Type": "image/webp",
-      "X-Media-Name": "avatar.webp",
-      "X-Media-Size": String(webp.byteLength),
-    },
-    body: webp,
-  }), env);
-  assert.equal(customUp.status, 201);
-  assert.equal((await env.MEDIA_BUCKET.list({ prefix: "avatars/" })).objects.length, 1);
-
-  const encrypted = await encrypt(env.TOKEN_ENCRYPTION_KEY, "reader", { access: "gh-access", refresh: "gh-refresh" });
-  env.AUTH_DB.sqlite
-    .prepare("INSERT INTO oauth_credentials (user_id, provider, encrypted, access_expires, refresh_expires, generation) VALUES ('reader', 'github', ?, ?, ?, 'g1')")
-    .run(encrypted, now + 600_000, now + 3600_000);
-
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url) => {
-    if (String(url) === "https://api.github.com/user") {
-      return Response.json({
-        id: 4567,
-        login: "reader_fresh",
-        name: "Reader Fresh",
-        avatar_url: "https://avatars.githubusercontent.com/u/4567?v=99",
-      });
-    }
-    throw new Error("Unexpected fetch: " + url);
-  };
-  try {
-    const syncOk = await request("/api/account/avatar/sync-github", { user: "reader", method: "POST" });
-    assert.equal(syncOk.status, 200);
-    const synced = await syncOk.json();
-    assert.equal(synced.avatarSource, "oauth");
-    assert.equal(synced.avatarUrl, "https://avatars.githubusercontent.com/u/4567?v=99");
-    assert.equal(synced.login, "reader_fresh");
-    assert.equal((await env.MEDIA_BUCKET.list({ prefix: "avatars/" })).objects.length, 0);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-
-  // 4. 注销账号：站长受保护 403、确认名不匹配 400、预留号归还号池 & 51+ 自动号永久退役
+  // 3. 注销账号：站长受保护 403、确认名不匹配 400、预留号归还号池 & 51+ 自动号永久退役
   const ownerDel = await request("/api/account", { method: "DELETE", data: { confirm: "owner" } });
   assert.equal(ownerDel.status, 403);
   assert.equal((await ownerDel.json()).error, "OWNER_CANNOT_DELETE");
@@ -1564,6 +1548,8 @@ test("账户中心进阶能力：设备解析、同步 GitHub 头像、个人数
 
   // 给 reader 分配预留号 #12 并上传头像后注销，验证 D1 + R2 + Cookie 全部清除且 #12 归还预留池
   assert.equal((await request("/api/admin/users/reader/uid", { method: "PATCH", data: { uid: 12 } })).status, 200);
+  const webp = new Uint8Array(48);
+  webp.set([0x52, 0x49, 0x46, 0x46, 0x28, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20]);
   const upBeforeDel = await website.fetch(rawRequest("/api/account/avatar", {
     method: "POST",
     headers: {
@@ -1577,7 +1563,7 @@ test("账户中心进阶能力：设备解析、同步 GitHub 头像、个人数
   }), env);
   assert.equal(upBeforeDel.status, 201);
 
-  const delReader = await request("/api/account", { user: "reader", method: "DELETE", data: { confirm: "@reader_fresh" } });
+  const delReader = await request("/api/account", { user: "reader", method: "DELETE", data: { confirm: "@reader" } });
   assert.equal(delReader.status, 200);
   const delBody = await delReader.json();
   assert.equal(delBody.ok, true);
@@ -1682,8 +1668,7 @@ test("账户中心扩充能力：社交链接与云端偏好合并、GitHub 资�
           followSystem: false,
           commentMonospace: true,
           gameAudio: false,
-          gameProfileSource: "guest",
-          gameNickname: "ForestGuest",
+          gameProfileSource: "anonymous",
           reader: { fontStyle: "font-song", fontSize: 22, lineHeight: 1.85, mobileReadingMode: "scroll" },
         },
       },
@@ -1693,6 +1678,7 @@ test("账户中心扩充能力：社交链接与云端偏好合并、GitHub 资�
   const afterPrefs = await savePrefs.json();
   assert.equal(afterPrefs.user.profileMeta.links.length, 2);
   assert.equal(afterPrefs.user.profileMeta.preferences.theme, "forest");
+  assert.equal(afterPrefs.user.profileMeta.preferences.gameProfileSource, "anonymous");
   assert.equal(afterPrefs.user.profileMeta.preferences.reader.fontSize, 22);
 
   // 再次只改社交链接，不应清空云端偏好
@@ -1704,49 +1690,14 @@ test("账户中心扩充能力：社交链接与云端偏好合并、GitHub 资�
   assert.equal(updateLinksOnly.status, 200);
   const afterLinksOnly = await updateLinksOnly.json();
   assert.deepEqual(afterLinksOnly.user.profileMeta.links, [{ url: "https://bilibili.com/reader" }]);
-  assert.equal(afterLinksOnly.user.profileMeta.preferences.gameNickname, "ForestGuest");
+  assert.equal(afterLinksOnly.user.profileMeta.preferences.gameProfileSource, "anonymous");
 
-  // 3. GitHub 公开资料草稿拉取（无凭证 409；有凭证返回标准化字段但不直接改库）
-  const importNoOauth = await request("/api/account/profile/sync-github", { user: "reader", method: "POST" });
-  assert.equal(importNoOauth.status, 409);
-  assert.equal((await importNoOauth.json()).error, "GITHUB_REAUTHORIZE");
-
+  // 3. 主动撤销 GitHub OAuth 凭证：仅清凭证，保持登录会话有效
   const encrypted = await encrypt(env.TOKEN_ENCRYPTION_KEY, "reader", { access: "gh-acc", refresh: "gh-ref" });
   env.AUTH_DB.sqlite
     .prepare("INSERT INTO oauth_credentials (user_id, provider, encrypted, access_expires, refresh_expires, generation) VALUES ('reader', 'github', ?, ?, ?, 'g2')")
     .run(encrypted, now + 600_000, now + 3600_000);
 
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url) => {
-    if (String(url) === "https://api.github.com/user") {
-      return Response.json({
-        id: 4567,
-        login: "reader",
-        name: "GitHub Reader",
-        bio: "Hello from GitHub",
-        blog: "reader.example.com",
-        location: "Tokyo",
-      });
-    }
-    throw new Error("Unexpected fetch: " + url);
-  };
-  try {
-    const importOk = await request("/api/account/profile/sync-github", { user: "reader", method: "POST" });
-    assert.equal(importOk.status, 200);
-    const imported = await importOk.json();
-    assert.deepEqual(imported.profile, {
-      nickname: "GitHub Reader",
-      bio: "Hello from GitHub",
-      website: "https://reader.example.com/",
-      location: "Tokyo",
-    });
-    // 未直接覆盖 D1
-    assert.equal(env.AUTH_DB.sqlite.prepare("SELECT bio FROM users WHERE id = 'reader'").get().bio, "");
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-
-  // 4. 主动撤销 GitHub OAuth 凭证：仅清凭证，保持登录会话有效
   const revokeOauth = await request("/api/account/oauth/github", { user: "reader", method: "DELETE" });
   assert.equal(revokeOauth.status, 200);
   const afterRevoke = await request("/api/account", { user: "reader" }).then((r) => r.json());

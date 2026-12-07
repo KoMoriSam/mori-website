@@ -1,95 +1,154 @@
 <template>
-  <slot v-if="state.isAdmin" />
-  <main v-else class="grid min-h-dvh place-items-center bg-base-200 p-5">
-    <section class="card card-border card-md sm:card-lg w-full max-w-md bg-base-100">
-      <div class="card-body gap-3">
-        <RouterLink
-          to="/"
-          class="link link-hover self-start text-xs"
-        >
-          <i class="ri-arrow-left-line" aria-hidden="true"></i>
-          {{ t("admin.home") }}
-        </RouterLink>
-        <div class="mb-2 flex items-center justify-between gap-3">
-          <img
-            src="/favicon.webp"
-            width="44"
-            height="44"
-            alt=""
-            class="size-11"
-          />
-          <HeaderPreferences theme-only />
-        </div>
-        <div>
-          <p class="text-sm text-base-content/65">
-            {{ t("site.title").split("|", 1)[0].trim() }}
-          </p>
-          <h1 class="font-serif text-2xl font-bold tracking-tight">
-            {{ t("admin.title") }}
-          </h1>
-        </div>
-        <p v-if="state.checking" role="status">
-          <span class="loading loading-spinner loading-sm"></span>
-          {{ t("auth.checking") }}
-        </p>
-        <p v-else-if="state.status === 'error'" role="alert">
-          {{ t("admin.failed") }}
-        </p>
-        <p v-else>
-          {{
-            t(state.authenticated ? "admin.forbidden" : "admin.loginRequired")
-          }}
-        </p>
-        <div class="card-actions mt-1 items-center">
-          <button
-            v-if="state.status === 'error'"
-            type="button"
-            class="btn"
-            @click="retry"
-          >
-            {{ t("auth.retry") }}
-          </button>
-          <LoginButton
-            v-else-if="!state.checking && (!state.authenticated || local)"
-            :login-action="
-              local ? () => login({ fixture: 'admin' }) : undefined
-            "
-            :label="local ? t('admin.localLogin') : undefined"
-          />
-          <button
-            v-if="!local && !state.checking && state.authenticated && state.status !== 'error'"
-            type="button"
-            class="btn btn-primary"
-            @click="login({ switchAccount: true })"
-          >
-            <i class="ri-user-shared-line text-base" aria-hidden="true"></i>
-            {{ t("auth.switchAccount") }}
-          </button>
-          <button
-            v-if="!local && !state.checking && state.authenticated && state.status !== 'error'"
-            type="button"
-            class="btn btn-outline border-base-300"
-            @click="logout"
-          >
-            <i class="ri-logout-box-r-line text-base" aria-hidden="true"></i>
-            {{ t("auth.logout") }}
-          </button>
-        </div>
-        <div v-if="local && !state.checking" class="mt-2 border-t border-base-300/70 pt-4">
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <span class="text-xs font-semibold text-base-content/70">{{ t("auth.devSwitcher.title") }}</span>
-            <span class="badge badge-soft badge-warning badge-sm">DEV</span>
+  <slot v-if="state.isAdmin && !needsVerifiedEmail" />
+  <main
+    v-else
+    class="relative isolate grid min-h-dvh place-items-center overflow-x-clip bg-base-100 p-4 sm:p-6"
+  >
+    <AmbientBackdrop />
+    <div class="w-full max-w-md space-y-4">
+      <section
+        class="card card-border card-md sm:card-lg bg-base-100/90 shadow-xl backdrop-blur-md"
+      >
+        <div class="card-body gap-4">
+          <div class="flex items-center justify-between gap-2">
+            <RouterLink to="/" class="group flex items-center gap-1">
+              <button
+                class="btn btn-circle btn-ghost btn-xs group-hover:btn-active"
+              >
+                <i class="ri-arrow-left-line text-sm" aria-hidden="true"></i>
+              </button>
+              <span class="text-sm opacity-75">{{ t("admin.home") }}</span>
+            </RouterLink>
+
+            <div class="flex items-center gap-1">
+              <PreferenceMenus />
+            </div>
           </div>
+
+          <div class="flex items-center gap-3">
+            <img
+              src="/favicon.webp"
+              width="40"
+              height="40"
+              alt=""
+              class="size-10 shrink-0"
+            />
+            <div class="min-w-0">
+              <p class="truncate text-xs opacity-65">
+                {{ t("site.title").split("|", 1)[0].trim() }}
+              </p>
+              <h1 class="font-serif text-xl font-bold tracking-tight">
+                {{ t("admin.title") }}
+              </h1>
+            </div>
+          </div>
+
+          <div
+            v-if="
+              state.checking ||
+              (!local && !state.authenticated && state.status !== 'error')
+            "
+            role="status"
+            class="flex items-center gap-2 py-6 text-sm opacity-75"
+          >
+            <span
+              class="loading loading-spinner loading-sm"
+              aria-hidden="true"
+            ></span>
+            <span>{{ t("auth.checking") }}</span>
+          </div>
+
+          <div v-else-if="state.status === 'error'" class="space-y-3">
+            <div role="alert" class="alert alert-error alert-soft text-sm">
+              <i
+                class="ri-error-warning-line shrink-0 text-lg"
+                aria-hidden="true"
+              ></i>
+              <span>{{ t("admin.failed") }}</span>
+            </div>
+            <button type="button" class="btn w-full" @click="retry">
+              {{ t("auth.retry") }}
+            </button>
+          </div>
+
+          <div v-else-if="needsVerifiedEmail" class="space-y-3">
+            <p class="text-sm">{{ t("admin.emailVerificationRequired") }}</p>
+            <RouterLink to="/account/security" class="btn btn-primary w-full">
+              {{ t("auth.verifyEmailAction") }}
+            </RouterLink>
+          </div>
+
+          <div v-else class="space-y-4">
+            <p class="text-sm opacity-75">
+              {{
+                t(
+                  state.authenticated
+                    ? "admin.forbidden"
+                    : "admin.loginRequired",
+                )
+              }}
+            </p>
+
+            <div class="space-y-2">
+              <LoginButton
+                v-if="local && !state.authenticated"
+                class="w-full"
+                :login-action="() => login({ fixture: 'admin' })"
+                :label="t('admin.localLogin')"
+              />
+              <template v-if="!local && state.authenticated">
+                <button
+                  type="button"
+                  class="btn btn-primary w-full"
+                  @click="login({ switchAccount: true })"
+                >
+                  <i
+                    class="ri-user-shared-line text-base"
+                    aria-hidden="true"
+                  ></i>
+                  <span>{{ t("auth.switchAccount") }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline border-base-300 w-full"
+                  @click="logout"
+                >
+                  <i
+                    class="ri-logout-box-r-line text-base"
+                    aria-hidden="true"
+                  ></i>
+                  <span>{{ t("auth.logout") }}</span>
+                </button>
+              </template>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <details
+        v-if="local && !state.checking"
+        class="collapse collapse-arrow border-base-300 bg-base-100/90 border backdrop-blur-md"
+        open
+      >
+        <summary
+          class="collapse-title flex items-center gap-2 text-xs font-semibold"
+        >
+          <span class="badge badge-soft badge-warning badge-xs">DEV</span>
+          <span>{{ t("auth.devSwitcher.title") }}</span>
+        </summary>
+        <div class="collapse-content">
           <DevAccountSwitcher />
         </div>
-      </div>
-    </section>
+      </details>
+    </div>
   </main>
 </template>
 
 <script setup>
-import { defineAsyncComponent } from "vue";
-import HeaderPreferences from "./HeaderPreferences.vue";
+import { computed, defineAsyncComponent, watch } from "vue";
+import { meetsAdminEmailRequirement } from "../../../shared/email-access.js";
+import AmbientBackdrop from "@/components/home/AmbientBackdrop.vue";
+import PreferenceMenus from "@/components/interaction/controls/PreferenceMenus.vue";
 import LoginButton from "@/components/auth/LoginButton.vue";
 import { useMoriAuth } from "@/composables/auth/useMoriAuth";
 import { useLocale } from "@/i18n";
@@ -97,5 +156,29 @@ import { useLocale } from "@/i18n";
 const { state, login, logout, retry } = useMoriAuth();
 const { t } = useLocale();
 const local = import.meta.env.DEV;
-const DevAccountSwitcher = local ? defineAsyncComponent(() => import("@/components/auth/DevAccountSwitcher.vue")) : null;
+const needsVerifiedEmail = computed(
+  () => state.isAdmin && !meetsAdminEmailRequirement(state.profile),
+);
+const DevAccountSwitcher = local
+  ? defineAsyncComponent(
+      () => import("@/components/auth/DevAccountSwitcher.vue"),
+    )
+  : null;
+
+watch(
+  () => [state.checking, state.authenticated, state.status, state.loggingOut],
+  ([checking, authenticated, status, loggingOut]) => {
+    if (
+      !import.meta.env.SSR &&
+      !local &&
+      !checking &&
+      !authenticated &&
+      status !== "error" &&
+      !loggingOut
+    ) {
+      login({ replace: true });
+    }
+  },
+  { immediate: true },
+);
 </script>

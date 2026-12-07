@@ -222,7 +222,7 @@
       "homeNoteLabelPlaceholder": "උදා: දැන්",
       "homeNoteTextPlaceholder": "කෙටි යාවත්කාලීනයක් ලියන්න…"
     },
-    "server": "පෙරනිමි Minecraft සේවාදායකය",
+    "server": "පෙරනිමි සේවාදායකය",
     "moduleRunning": "ක්‍රියාත්මකයි",
     "modulePaused": "නඩත්තු තත්ත්වයේ",
     "moduleNotice": "නඩත්තු දැනුම්දීම",
@@ -389,7 +389,8 @@
       "copyInvite": "ආරාධනා සබැඳිය පිටපත් කරන්න",
       "inviteCopied": "කාමර ආරාධනා සබැඳිය පිටපත් විය.",
       "openRoom": "කාමරය විවෘත කරන්න",
-      "githubPlayer": "GitHub",
+      "accountPlayer": "ගිණුම",
+      "anonymousPlayer": "නිර්නාමික",
       "online": "සබැඳි",
       "offline": "නොබැඳි",
       "ready": "සූදානම්",
@@ -519,6 +520,7 @@
     "announcementIdFormatHint": "/ හෝ \\ අඩංගු විය නොහැකි අතර . හෝ .. විය නොහැක",
     "announcementIdUnavailableHint": "මෙම ID පද්ධතිය විසින් භාවිත කරයි, වෙනත් එකක් උත්සාහ කරන්න",
     "projectIdDuplicateHint": "මෙම ID වෙනත් ව්‍යාපෘතියක දැනටමත් භාවිත වේ",
-    "serverProtocolHint": "ප්‍රොටෝකෝල උපසර්ගය නොමැතිව සේවාදායක නාමය හෝ IP ඇතුළත් කරන්න"
+    "serverProtocolHint": "ප්‍රොටෝකෝල උපසර්ගය නොමැතිව සේවාදායක නාමය හෝ IP ඇතුළත් කරන්න",
+    "emailVerificationRequired": "පරිපාලන අංශයට පිවිසීමට පෙර පිවිසුම් ඊමේල් ලිපිනයක් එක් කර තහවුරු කරන්න."
   }
 }

@@ -222,7 +222,7 @@
       "homeNoteLabelPlaceholder": "e.g. Status",
       "homeNoteTextPlaceholder": "Share a brief status update…"
     },
-    "server": "Default Minecraft server",
+    "server": "Default server",
     "moduleRunning": "Running",
     "modulePaused": "Paused",
     "moduleNotice": "Maintenance notice",
@@ -389,7 +389,8 @@
       "copyInvite": "Copy invite link",
       "inviteCopied": "Room invite link copied.",
       "openRoom": "Open room",
-      "githubPlayer": "GitHub",
+      "accountPlayer": "Account",
+      "anonymousPlayer": "Anonymous",
       "online": "Online",
       "offline": "Offline",
       "ready": "Ready",
@@ -519,6 +520,7 @@
     "announcementIdFormatHint": "Cannot contain / or \\, or be . or ..",
     "announcementIdUnavailableHint": "This ID is used by the system; try another",
     "projectIdDuplicateHint": "This ID is already used by another project",
-    "serverProtocolHint": "Omit the protocol prefix; enter a hostname or IP directly"
+    "serverProtocolHint": "Omit the protocol prefix; enter a hostname or IP directly",
+    "emailVerificationRequired": "Add and verify your sign-in email to access the admin area."
   }
 }

@@ -45,7 +45,7 @@
 
       <div
         v-if="result.policy?.canEditPolicy"
-        class="flex flex-wrap items-center justify-between gap-2 text-xs text-base-content/75"
+        class="flex flex-wrap items-center justify-between gap-2 min-h-9 text-xs text-base-content/75"
       >
         <span>{{ t("admin.defaultUserRole") }}</span>
         <div
@@ -308,7 +308,7 @@
               <button
                 v-if="user.manageable || user.current"
                 type="button"
-                class="link link-hover inline-flex items-center gap-1"
+                class="link link-hover"
                 @click="openDetail(user.id, 'sessions')"
               >
                 <span class="md:hidden">{{ t("admin.sessions") }} · </span
@@ -635,13 +635,9 @@ function uidBadgeClass(uid) {
   }[uidTier(uid)];
 }
 function accountSubtitle(user) {
-  if (
-    user.username &&
-    user.username.toLowerCase() !== (user.login || "").toLowerCase()
-  ) {
-    return `@${user.username} · GitHub @${user.login}`;
-  }
-  return `@${user.username || user.login}`;
+  if (user.username) return `@${user.username}`;
+  if (user.login) return `@${user.login}`;
+  return user.email || (user.uid != null ? formatUid(user.uid) : "");
 }
 const assignableRoles = computed(
   () => result.value?.policy?.assignableRoles ?? [],

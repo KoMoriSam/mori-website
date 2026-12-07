@@ -9,7 +9,7 @@ import { handleAdminContent } from "./content.js";
 import { handleAdminGames } from "./games.js";
 import { handleAdminMedia, handleAdminMediaUpload } from "./media.js";
 import { handleAdminSystem } from "./system.js";
-import { handleAvatarDelete, handleAvatarSyncGithub, handleAvatarUpload, purgeUserAvatars } from "../api/avatar.js";
+import { handleAvatarDelete, handleAvatarUpload, purgeUserAvatars } from "../api/avatar.js";
 
 const RESOURCE_CAPABILITY = {
   games: "admin.games",
@@ -64,10 +64,6 @@ export class AdminInternal extends WorkerEntrypoint {
 
   deleteAvatar(token) {
     return handleAvatarDelete(this.env, token);
-  }
-
-  syncGithubAvatar(token) {
-    return handleAvatarSyncGithub(this.env, token);
   }
 
   purgeUserAvatars(userId, previousAvatarUrl = "") {

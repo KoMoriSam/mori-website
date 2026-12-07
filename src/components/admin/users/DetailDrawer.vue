@@ -23,8 +23,9 @@
         </div>
         <p class="mt-0.5 truncate text-xs text-base-content/60">
           <span v-if="activeUser.username">@{{ activeUser.username }} · </span>
-          <span>@{{ activeUser.login }}</span>
-          <span> · {{ t("auth.roles." + activeUser.role) }}</span>
+          <span v-else-if="activeUser.login">@{{ activeUser.login }} · </span>
+          <span v-else-if="activeUser.email">{{ activeUser.email }} · </span>
+          <span>{{ t("auth.roles." + activeUser.role) }}</span>
         </p>
       </div>
     </template>

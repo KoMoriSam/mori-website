@@ -1,3 +1,4 @@
+import { meetsAdminEmailRequirement } from "../../shared/email-access.js";
 import { adminErrors, adminPath } from "../../shared/admin.js";
 import { hasCapability } from "../../shared/roles.js";
 import { releaseFile } from "../../shared/novel-release.js";
@@ -102,7 +103,10 @@ export async function serveAdmin(request, env, token, siteOrigin, preview, ctx) 
   if (!session) return json({ error: "LOGIN_REQUIRED" }, 401);
   const url = new URL(request.url);
   const subpath = url.pathname.slice(adminPath.length);
-  if (!session.isAdmin || !hasCapability(session.role, requiredCapability(subpath)))
+  if (!session.isAdmin) return json({ error: adminErrors.forbidden }, 403);
+  if (!meetsAdminEmailRequirement(session.profile))
+    return json({ error: "EMAIL_VERIFICATION_REQUIRED" }, 403);
+  if (!hasCapability(session.role, requiredCapability(subpath)))
     return json({ error: adminErrors.forbidden }, 403);
   const isAuthRoute = /^\/(?:users|audit)(?:\/|$)/.test(subpath);
   try {

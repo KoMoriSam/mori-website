@@ -159,7 +159,9 @@
                   {{ t("admin.username") }}
                 </legend>
                 <label class="input validator w-full">
-                  <span class="label font-mono">@</span>
+                  <span class="label">
+                    <i class="ri-at-line" aria-hidden="true"></i>
+                  </span>
                   <input
                     ref="usernameInput"
                     v-model.trim="draft.username"
@@ -310,7 +312,7 @@
             {{ user.lastLoginAt ? formatDate(user.lastLoginAt) : "—" }}
           </dd>
         </div>
-        <div>
+        <div v-if="user.login">
           <dt class="text-base-content/60">GitHub</dt>
           <dd class="mt-0.5 font-mono wrap-anywhere">@{{ user.login }}</dd>
         </div>
@@ -530,6 +532,13 @@ const publicProfileEntries = computed(() => {
       key: "username",
       label: t("admin.username"),
       value: "@" + u.username,
+      valueClass: "font-mono text-xs",
+    });
+  if (u.email && u.emailPublic)
+    entries.push({
+      key: "email",
+      label: t("admin.email"),
+      value: u.email,
       valueClass: "font-mono text-xs",
     });
   if (u.location)

@@ -80,7 +80,7 @@
         </nav>
       </div>
       <div class="navbar-end w-auto shrink-0 gap-1 sm:gap-2">
-        <HeaderPreferences />
+        <PreferenceMenus />
       </div>
     </header>
     <div class="drawer flex-1 lg:drawer-open">
@@ -316,7 +316,7 @@ import { useMoriAuth } from "@/composables/auth/useMoriAuth";
 import { useLocale } from "@/i18n";
 import { useAnnouncementStore } from "@/stores/announcements";
 import { useHydratedStorage } from "@/composables/storage/useHydratedStorage";
-import HeaderPreferences from "./HeaderPreferences.vue";
+import PreferenceMenus from "@/components/interaction/controls/PreferenceMenus.vue";
 import { adminNavigation, adminLabel } from "@/constants/admin-navigation";
 import { formatUid } from "../../../shared/users.js";
 

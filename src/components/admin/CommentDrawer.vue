@@ -20,7 +20,11 @@
             class="badge badge-soft badge-sm"
             :class="discussion.locked ? 'badge-warning' : 'badge-success'"
           >
-            <i v-if="discussion.locked" class="ri-lock-line" aria-hidden="true"></i>
+            <i
+              v-if="discussion.locked"
+              class="ri-lock-line"
+              aria-hidden="true"
+            ></i>
             {{ t(discussion.locked ? "admin.locked" : "admin.discussionOpen") }}
           </span>
         </div>
@@ -28,7 +32,11 @@
     </template>
 
     <template v-if="discussion" #header-actions>
-      <Tooltip adaptive placement="bottom" :text="t('admin.commentDrawer.prevDiscussion')">
+      <Tooltip
+        adaptive
+        placement="bottom"
+        :text="t('admin.commentDrawer.prevDiscussion')"
+      >
         <button
           type="button"
           class="btn btn-ghost btn-square btn-sm"
@@ -39,7 +47,11 @@
           <i class="ri-arrow-up-s-line text-base" aria-hidden="true"></i>
         </button>
       </Tooltip>
-      <Tooltip adaptive placement="bottom" :text="t('admin.commentDrawer.nextDiscussion')">
+      <Tooltip
+        adaptive
+        placement="bottom"
+        :text="t('admin.commentDrawer.nextDiscussion')"
+      >
         <button
           type="button"
           class="btn btn-ghost btn-square btn-sm"
@@ -54,8 +66,10 @@
 
     <template v-if="discussion" #header-details>
       <div class="mt-3 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-base-content/65">
+        <div class="flex flex-wrap items-center justify-between gap-2 min-h-9">
+          <div
+            class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-base-content/65"
+          >
             <span class="tabular-nums">
               {{
                 t("admin.commentDrawer.showingRecent", {
@@ -69,7 +83,7 @@
               :href="discussion.url"
               target="_blank"
               rel="noopener noreferrer"
-              class="link link-hover inline-flex items-center gap-1 font-medium text-base-content/80"
+              class="link link-hover font-medium text-base-content/80"
             >
               {{ t("admin.openDiscussion") }}
               <i class="ri-external-link-line" aria-hidden="true"></i>
@@ -79,14 +93,28 @@
             type="button"
             class="btn btn-outline btn-sm border-base-300"
             :disabled="busy"
-            @click="emit('moderate', discussion, discussion.locked ? 'unlock' : 'lock')"
+            @click="
+              emit(
+                'moderate',
+                discussion,
+                discussion.locked ? 'unlock' : 'lock',
+              )
+            "
           >
             <i
-              :class="discussion.locked ? 'ri-lock-unlock-line' : 'ri-lock-line'"
+              :class="
+                discussion.locked ? 'ri-lock-unlock-line' : 'ri-lock-line'
+              "
               class="text-sm"
               aria-hidden="true"
             ></i>
-            {{ t(discussion.locked ? "comments.moderation.unlock" : "comments.moderation.lock") }}
+            {{
+              t(
+                discussion.locked
+                  ? "comments.moderation.unlock"
+                  : "comments.moderation.lock",
+              )
+            }}
           </button>
         </div>
 
@@ -107,7 +135,9 @@
             @click="filter = tab.id"
           >
             {{ tab.label }}
-            <span class="font-mono text-xs opacity-70 tabular-nums">{{ tab.count }}</span>
+            <span class="font-mono text-xs opacity-70 tabular-nums">{{
+              tab.count
+            }}</span>
           </button>
         </div>
       </div>
@@ -133,10 +163,25 @@
           class="space-y-2 px-5 py-3.5"
         >
           <div class="flex items-center gap-2.5">
-            <Avatar :src="comment.avatarUrl" :name="comment.author" />
+            <Avatar
+              :src="comment.avatarUrl"
+              :name="comment.displayName || comment.author"
+            />
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-1.5">
-                <span class="truncate text-sm font-semibold">@{{ comment.author }}</span>
+                <span class="truncate text-sm font-semibold">{{
+                  comment.displayName || `@${comment.author}`
+                }}</span>
+                <span
+                  v-if="
+                    comment.displayName &&
+                    comment.displayName.toLowerCase() !==
+                      comment.author.toLowerCase()
+                  "
+                  class="truncate font-mono text-xs text-base-content/55"
+                >
+                  @{{ comment.author }}
+                </span>
                 <i
                   v-if="hasAttachment(comment)"
                   class="ri-attachment-2 shrink-0 text-xs text-base-content/55"
@@ -181,7 +226,9 @@
             class="rounded-field bg-base-200/60 px-3 py-2 text-xs italic text-base-content/65"
           >
             {{ t("admin.minimizedComment") }}
-            <span v-if="comment.minimizedReason">({{ comment.minimizedReason }})</span>
+            <span v-if="comment.minimizedReason"
+              >({{ comment.minimizedReason }})</span
+            >
           </p>
           <Renderer
             v-else-if="comment.body.trim()"
@@ -209,7 +256,9 @@ import { useLocale } from "@/i18n";
 import { COMMENT_MARKDOWN } from "@/utils/comments/comment-markdown";
 import Drawer from "./Drawer.vue";
 
-const Renderer = defineAsyncComponent(() => import("@/components/markdown/Renderer.vue"));
+const Renderer = defineAsyncComponent(
+  () => import("@/components/markdown/Renderer.vue"),
+);
 const ATTACHMENT_PATTERN =
   /!\[[^\]]*\]\([^)]+\)|<(?:img|video|audio)\b|https:\/\/github\.com\/user-attachments\/assets\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|\/api\/comments\/attachments\/local\/[\da-f-]{36}\//iu;
 
@@ -226,11 +275,16 @@ const { t, locale } = useLocale();
 const filter = ref("all");
 
 const formatDate = (value) =>
-  new Intl.DateTimeFormat(locale.value, { dateStyle: "medium", timeStyle: "short" }).format(
-    new Date(value),
-  );
+  new Intl.DateTimeFormat(locale.value, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
 const hasAttachment = (comment) =>
-  Boolean(!comment.isMinimized && comment.body && ATTACHMENT_PATTERN.test(comment.body));
+  Boolean(
+    !comment.isMinimized &&
+    comment.body &&
+    ATTACHMENT_PATTERN.test(comment.body),
+  );
 
 const filterTabs = computed(() => {
   const comments = props.discussion?.comments ?? [];
@@ -251,7 +305,8 @@ const filterTabs = computed(() => {
 
 const visibleComments = computed(() => {
   const comments = props.discussion?.comments ?? [];
-  if (filter.value === "minimized") return comments.filter((item) => item.isMinimized);
+  if (filter.value === "minimized")
+    return comments.filter((item) => item.isMinimized);
   if (filter.value === "attachments") return comments.filter(hasAttachment);
   return comments;
 });

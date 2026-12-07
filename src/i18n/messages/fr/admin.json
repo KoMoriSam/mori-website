@@ -222,7 +222,7 @@
       "homeNoteLabelPlaceholder": "Ex. : En ce moment",
       "homeNoteTextPlaceholder": "Partagez une courte actualité…"
     },
-    "server": "Serveur Minecraft par défaut",
+    "server": "Serveur par défaut",
     "moduleRunning": "En ligne",
     "modulePaused": "En maintenance",
     "moduleNotice": "Avis de maintenance",
@@ -389,7 +389,8 @@
       "copyInvite": "Copier le lien d’invitation",
       "inviteCopied": "Lien d’invitation copié.",
       "openRoom": "Ouvrir la salle",
-      "githubPlayer": "GitHub",
+      "accountPlayer": "Compte",
+      "anonymousPlayer": "Anonyme",
       "online": "En ligne",
       "offline": "Hors ligne",
       "ready": "Prêt",
@@ -519,6 +520,7 @@
     "announcementIdFormatHint": "Ne peut pas contenir / ou \\, ni être . ou ..",
     "announcementIdUnavailableHint": "Cet identifiant est utilisé par le système, choisissez-en un autre",
     "projectIdDuplicateHint": "Cet identifiant est déjà utilisé par un autre projet",
-    "serverProtocolHint": "Indiquez directement l’hôte ou l’IP sans préfixe de protocole"
+    "serverProtocolHint": "Indiquez directement l’hôte ou l’IP sans préfixe de protocole",
+    "emailVerificationRequired": "Ajoutez et vérifiez votre adresse e-mail de connexion pour accéder à l’administration."
   }
 }
