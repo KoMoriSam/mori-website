@@ -1,5 +1,6 @@
 import { computed, reactive, readonly } from "vue";
 import { authFailureMessage } from "../utils/notice.js";
+import { isAuthGuardedPath, resolveSafeReturnPath } from "../../../../shared/auth-routes.js";
 import { capabilitiesForRole, hasCapability, normalizeRole } from "../../../../shared/roles.js";
 
 const signalKey = "mori:auth:changed";
@@ -184,15 +185,9 @@ function createMoriAuth() {
       pending = null;
       apply(null, "anonymous");
       signal();
-      const pathname = window.location.pathname;
-      const guardedRoute =
-        pathname === "/account" ||
-        pathname.startsWith("/account/") ||
-        pathname === "/admin" ||
-        pathname.startsWith("/admin/");
-      const returnTarget = guardedRoute
-        ? "/"
-        : pathname + window.location.search + window.location.hash;
+      const returnTarget = resolveSafeReturnPath(
+        window.location.pathname + window.location.search + window.location.hash,
+      );
       window.location.assign(logoutUrl + "?" + new URLSearchParams({
         return: returnTarget,
       }));
@@ -227,7 +222,12 @@ function createMoriAuth() {
       window.sessionStorage.removeItem("mori:github:return");
     } catch { /* Storage is optional. */ }
     void retry()?.then(() => {
-      if (failed && pendingFailure !== null) {
+      const autoRedirectsToLogin =
+        !state.authenticated &&
+        state.status !== "error" &&
+        isAuthGuardedPath(window.location.pathname) &&
+        (!import.meta.env.DEV || !/^\/admin(?:\/|$)/i.test(window.location.pathname));
+      if (failed && pendingFailure !== null && !autoRedirectsToLogin) {
         pendingFailure = null;
         if (!state.authenticated && state.status !== "error") {
           apply(null, "anonymous", authFailureMessage(failure));

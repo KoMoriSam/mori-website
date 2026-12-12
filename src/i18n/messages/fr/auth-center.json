@@ -2,6 +2,7 @@
   "authCenter": {
     "brand": "Mori",
     "backToSite": "Retour au site",
+    "backToHome": "Retour à l’accueil",
     "loading": "Chargement de la session…",
     "optional": "Optionnel",
     "required": "Requis",

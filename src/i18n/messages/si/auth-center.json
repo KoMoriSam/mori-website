@@ -2,6 +2,7 @@
   "authCenter": {
     "brand": "Mori",
     "backToSite": "අඩවියට ආපසු",
+    "backToHome": "මුල් පිටුවට",
     "loading": "පිවිසුම් තත්ත්වය පූරණය වෙමින්…",
     "optional": "විකල්ප",
     "required": "අනිවාර්ය",

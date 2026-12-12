@@ -9,6 +9,10 @@ import {
   findAuthProvider,
   validatePassword,
 } from "../../shared/auth-providers.js";
+import {
+  isAuthGuardedPath,
+  resolveSafeReturnPath,
+} from "../../shared/auth-routes.js";
 import { accountSecurityNotices } from "../../src/features/account/utils/security-notices.js";
 import { discussionScopes } from "../../shared/discussions.js";
 import { getEmailDeliveryStatus } from "../../workers/auth/email.js";
@@ -2580,6 +2584,67 @@ test("multi-slot __Host-mori-flow isolates concurrent login tabs without weakeni
       completeB.headers.getSetCookie().join("; "),
       /__Host-mori-flow=;\s*Path=\/;\s*Max-Age=0/,
     );
+  } finally {
+    db.sqlite.close();
+  }
+});
+
+test("auth-guarded return routes fall back to site home when exiting unauthenticated or logging out", async () => {
+  for (const guarded of [
+    "/account",
+    "/account/",
+    "/account?tab=1",
+    "/account/security?verifyEmail=1#email",
+    "/admin",
+    "/admin/",
+    "/admin/users?q=mori",
+    "/ADMIN/Site-Config",
+  ]) {
+    assert.equal(isAuthGuardedPath(guarded), true, guarded);
+    assert.equal(resolveSafeReturnPath(guarded), "/", guarded);
+    assert.equal(resolveSafeReturnPath(guarded, { allowGuarded: true }), guarded, guarded);
+  }
+
+  for (const safe of [
+    "/",
+    "/blog/hello-world?page=2#comments",
+    "/novel/vol-1/ch-1",
+    "/games/avalon?room=ABCD1234",
+    "/accounting",
+  ]) {
+    assert.equal(isAuthGuardedPath(safe), false, safe);
+    assert.equal(resolveSafeReturnPath(safe), safe, safe);
+    assert.equal(resolveSafeReturnPath(safe, { allowGuarded: true }), safe, safe);
+  }
+
+  for (const invalid of ["", "//evil.example/account", "https://evil.example/blog", "/\\evil"]) {
+    assert.equal(isAuthGuardedPath(invalid), false, invalid);
+    assert.equal(resolveSafeReturnPath(invalid), "/", invalid);
+    assert.equal(resolveSafeReturnPath(invalid, { allowGuarded: true }), "/", invalid);
+  }
+
+  const { db, env } = await createAuthEnv();
+  try {
+    const fromAccount = await auth.fetch(
+      new Request(`${AUTH}/logout?return=${encodeURIComponent("/account/security?verifyEmail=1")}`),
+      env,
+    );
+    assert.equal(fromAccount.status, 303);
+    assert.equal(fromAccount.headers.get("Location"), `${SITE}/`);
+
+    const fromAdmin = await auth.fetch(
+      new Request(`${AUTH}/logout?return=${encodeURIComponent("/admin/users")}`),
+      env,
+    );
+    assert.equal(fromAdmin.status, 303);
+    assert.equal(fromAdmin.headers.get("Location"), `${SITE}/`);
+
+    const fromBlog = await auth.fetch(
+      new Request(`${AUTH}/logout?return=${encodeURIComponent("/blog/hello#comments")}`),
+      env,
+    );
+    assert.equal(fromBlog.status, 303);
+    assert.equal(fromBlog.headers.get("Location"), `${SITE}/blog/hello#comments`);
   } finally {
     db.sqlite.close();
   }

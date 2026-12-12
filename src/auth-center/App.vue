@@ -10,14 +10,13 @@
         <div class="card-body gap-4">
           <div class="flex items-center justify-between gap-2">
             <a :href="backHref" class="group flex items-center gap-1">
-              <button
+              <span
                 class="btn btn-circle btn-ghost btn-xs group-hover:btn-active"
+                aria-hidden="true"
               >
-                <i class="ri-arrow-left-line text-sm" aria-hidden="true"></i>
-              </button>
-              <span class="text-sm opacity-75">{{
-                t("authCenter.backToSite")
-              }}</span>
+                <i class="ri-arrow-left-line text-sm"></i>
+              </span>
+              <span class="text-sm opacity-75">{{ t(backLabelKey) }}</span>
             </a>
 
             <div class="flex items-center gap-1">
@@ -134,6 +133,10 @@ import { useLocale } from "@/i18n";
 import { normalizeLocale } from "@/i18n/locale.js";
 import { useThemeStore } from "@/core/stores/theme";
 import { SITE_THEME_NAMES } from "@/core/utils/layout/site-theme.js";
+import {
+  isAuthGuardedPath,
+  resolveSafeReturnPath,
+} from "../../shared/auth-routes.js";
 import { authRequest, DEV_OUTBOX_URL } from "./api.js";
 
 const isDev = import.meta.env.DEV;
@@ -162,15 +165,31 @@ const flowParams = computed(() => ({
   error: typeof route.query.error === "string" ? route.query.error : "",
 }));
 
+const canReturnToGuarded = computed(() => {
+  if (loading.value) {
+    return flowParams.value.switchAccount && !route.query.auth_error;
+  }
+  return (
+    Boolean(bootstrap.value?.session) &&
+    !bootstrap.value.session.needsOnboarding &&
+    (flowParams.value.switchAccount || Boolean(bootstrap.value?.pendingOAuth))
+  );
+});
+
 const backHref = computed(() => {
   const origin =
     bootstrap.value?.siteOrigin ||
     (isDev ? window.location.origin : "https://komori.cc");
-  const target = flowParams.value.returnTo;
-  if (target.startsWith("/") && !target.startsWith("//"))
-    return `${origin}${target}`;
-  return origin;
+  return `${origin}${resolveSafeReturnPath(flowParams.value.returnTo, {
+    allowGuarded: canReturnToGuarded.value,
+  })}`;
 });
+
+const backLabelKey = computed(() =>
+  isAuthGuardedPath(flowParams.value.returnTo) && !canReturnToGuarded.value
+    ? "authCenter.backToHome"
+    : "authCenter.backToSite",
+);
 
 watch(
   () => route.name,

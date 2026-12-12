@@ -289,6 +289,7 @@ const preservedQuery = computed(() => {
   if (props.flow.challenge) query.challenge = props.flow.challenge;
   if (props.flow.returnTo && props.flow.returnTo !== "/")
     query.return = props.flow.returnTo;
+  if (props.flow.switchAccount) query.switch = "1";
   return query;
 });
 

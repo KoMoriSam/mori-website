@@ -2,6 +2,7 @@
   "authCenter": {
     "brand": "远方之森",
     "backToSite": "返回远方之森",
+    "backToHome": "返回首页",
     "loading": "正在加载认证状态…",
     "optional": "可选",
     "required": "必填",

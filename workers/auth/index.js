@@ -1,5 +1,6 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { findAuthProvider } from "../../shared/auth-providers.js";
+import { resolveSafeReturnPath } from "../../shared/auth-routes.js";
 import { hasCapability } from "../../shared/roles.js";
 import { testAuthPrefix, testCallback, testOrigin } from "../../shared/test-preview.js";
 import { deleteAccount, handleAccount, resetUserAvatar, setUserAvatar } from "./account.js";
@@ -306,7 +307,10 @@ export default {
           ? [centerCookie(remainingTokens, { hasActive: false, maxAge: SESSION_SECONDS })]
           : [];
         return redirect(
-          new URL(returnPath(url.searchParams.get("return")), siteOrigin(env)).href,
+          new URL(
+            resolveSafeReturnPath(returnPath(url.searchParams.get("return"))),
+            siteOrigin(env),
+          ).href,
           cookies,
         );
       }

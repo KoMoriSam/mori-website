@@ -12,11 +12,12 @@
         <div class="card-body gap-4">
           <div class="flex items-center justify-between gap-2">
             <RouterLink to="/" class="group flex items-center gap-1">
-              <button
+              <span
                 class="btn btn-circle btn-ghost btn-xs group-hover:btn-active"
+                aria-hidden="true"
               >
-                <i class="ri-arrow-left-line text-sm" aria-hidden="true"></i>
-              </button>
+                <i class="ri-arrow-left-line text-sm"></i>
+              </span>
               <span class="text-sm opacity-75">{{ t("admin.home") }}</span>
             </RouterLink>
 
