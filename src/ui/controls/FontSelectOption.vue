@@ -1,6 +1,6 @@
 <template>
   <button
-    class="btn btn-sm btn-block relative shrink-0 justify-start ps-7.5 font-normal before:pointer-events-none before:absolute before:left-4 before:font-mono before:opacity-0 before:content-['✓']"
+    class="btn btn-sm btn-block rounded-inner relative shrink-0 justify-start ps-7.5 font-normal before:pointer-events-none before:absolute before:left-4 before:font-mono before:opacity-0 before:content-['✓']"
     :class="[font.style, selected ? 'btn-active before:opacity-100' : 'btn-ghost']"
     :style="previewStyle"
     type="button"

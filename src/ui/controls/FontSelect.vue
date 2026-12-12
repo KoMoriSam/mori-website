@@ -26,7 +26,7 @@
       :id="popoverId"
       ref="popover"
       popover="auto"
-      class="dropdown dropdown-center dropdown-bottom m-0 max-h-72 min-w-56 overscroll-contain overflow-y-auto [overflow-anchor:none] scrollbar-thin rounded-box border border-base-300 bg-base-100! p-1 shadow-lg"
+      class="dropdown dropdown-center dropdown-bottom m-0 max-h-72 min-w-56 overscroll-contain overflow-y-auto [overflow-anchor:none] scrollbar-thin rounded-box border border-base-300 bg-base-100! p-1 [--surface-inset:calc(var(--spacing)+var(--border))] shadow-lg"
       :style="{ positionAnchor: anchorName, width: 'anchor-size(width)' }"
       role="listbox"
       :aria-label="resolvedAriaLabel"
@@ -43,7 +43,7 @@
         <input
           v-model="fontSearchQuery"
           type="search"
-          class="input input-sm w-full"
+          class="input input-sm w-full rounded-inner"
           :aria-label="translate('common.fontSelect.search')"
           :placeholder="translate('common.fontSelect.search')"
           @keydown.stop

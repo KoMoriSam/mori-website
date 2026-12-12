@@ -5,7 +5,9 @@
     popup="menu"
     :panel-class="[
       'flex flex-col select-none overflow-hidden!',
-      horizontal ? 'p-1' : '',
+      horizontal
+        ? 'p-1 [--surface-inset:calc(var(--spacing)+var(--border))]'
+        : '',
       panelClass,
     ]"
     :label="label"

@@ -113,7 +113,7 @@
                   translate("blog.article.language")
                 }}</span>
                 <select
-                  class="select select-sm w-auto max-w-36 shadow-sm backdrop-blur-sm [appearance:base-select] [&::picker(select)]:[appearance:base-select] [&::picker(select)]:mt-1 [&::picker(select)]:rounded-lg [&::picker(select)]:border [&::picker(select)]:shadow-lg [&::picker(select)]:backdrop-blur-sm [&::picker(select)]:p-1 [&_option]:rounded-md"
+                  class="select select-sm w-auto max-w-36 shadow-sm backdrop-blur-sm [appearance:base-select] [--select-picker-inset:calc(var(--spacing)+var(--border))] [&::picker(select)]:[appearance:base-select] [&::picker(select)]:mt-1 [&::picker(select)]:border [&::picker(select)]:shadow-lg [&::picker(select)]:backdrop-blur-sm [&::picker(select)]:p-1"
                   :class="
                     hasVisibleBanner
                       ? `border-white/20 bg-white/15 text-white

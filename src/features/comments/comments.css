@@ -10,7 +10,7 @@
 :is(.comment-thread, .comments-placeholder) .comment-surface {
   --surface-radius: var(--radius-box);
   --surface-inset: calc(var(--comment-inset) + var(--border));
-  --surface-min-radius: calc(var(--surface-radius) * 0.5);
+  --surface-min-radius: initial;
   --comment-edge-radius: max(0px, calc(var(--surface-radius) - var(--border)));
   border-radius: var(--surface-radius);
 }

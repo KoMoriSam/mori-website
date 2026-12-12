@@ -292,13 +292,16 @@ defineExpose({ show, close, isOpen, panel });
 </script>
 
 <style scoped>
+@layer components {
+  .popover-panel {
+    --surface-inset: calc(var(--spacing) * 2 + var(--border));
+    --surface-min-radius: initial;
+  }
+}
+
 .popover-panel {
-  --surface-radius: var(--radius-box);
-  --surface-inset: calc(var(--spacing) * 2 + var(--border));
-  --surface-min-radius: calc(var(--surface-radius) * 0.5);
   inset: auto;
   margin: 0;
   visibility: hidden;
 }
-
 </style>

@@ -6,7 +6,7 @@
         class="tabs flex max-w-full shrink-0 flex-nowrap overflow-x-auto scrollbar-thin"
         :class="
           inSidebar
-            ? 'tabs-box tabs-sm w-fit bg-base-200/70 p-1'
+            ? 'tabs-box tabs-sm w-fit bg-base-200/70'
             : 'tabs-border tabs-sm'
         "
       >
