@@ -1,4 +1,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import {
+  closePopoversOwnedBy,
+  containsOwnedPopoverTarget,
+} from "@/core/utils/layout/popover-registry";
 
 const IDLE_TIMEOUT = 5000;
 const EDGE_HEIGHT = 32;
@@ -19,8 +23,7 @@ export function useMobileNavbar(navbar, enabled) {
     visible.value = false;
     gesture = null;
     if (!active.value || !navbar.value) return;
-    for (const popover of navbar.value.querySelectorAll(":popover-open"))
-      popover.hidePopover();
+    closePopoversOwnedBy(navbar.value);
     if (navbar.value.contains(document.activeElement))
       document.activeElement.blur();
   }
@@ -39,15 +42,15 @@ export function useMobileNavbar(navbar, enabled) {
 
   function handlePointerDown(event) {
     if (!active.value || !visible.value) return;
-    if (!navbar.value?.contains(event.target)) hide();
+    if (!containsOwnedPopoverTarget(navbar.value, event.target)) hide();
     else recordActivity();
   }
 
   function handleFocusOut(event) {
     if (!active.value || !visible.value) return;
     if (
-      navbar.value?.contains(event.target) &&
-      !navbar.value.contains(event.relatedTarget)
+      containsOwnedPopoverTarget(navbar.value, event.target) &&
+      !containsOwnedPopoverTarget(navbar.value, event.relatedTarget)
     ) hide();
   }
 

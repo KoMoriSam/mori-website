@@ -25,14 +25,20 @@ export function useAccordionTransition(group, panel, body, surface, viewport) {
 
   function capture() {
     const panelBounds = panel.value.getBoundingClientRect();
-    const surfaceBounds = getComputedStyle(surface.value).visibility === "visible"
+    const panelStyle = getComputedStyle(panel.value);
+    const surfaceStyle = getComputedStyle(surface.value);
+    const surfaceBounds = surfaceStyle.display !== "none" && surfaceStyle.visibility === "visible"
       ? surface.value.getBoundingClientRect() : panelBounds;
     const bodyBounds = body.value.getBoundingClientRect();
     const viewportBounds = viewport.value.getBoundingClientRect();
+    const visibleBottom = Math.min(
+      viewportBounds.bottom,
+      panelBounds.bottom - parseFloat(panelStyle.paddingBottom) - parseFloat(panelStyle.borderBottomWidth),
+    );
     return {
       panel: { top: surfaceBounds.top, left: surfaceBounds.left, width: surfaceBounds.width, height: surfaceBounds.height },
       body: bodyBounds,
-      viewportHeight: Math.max(0, viewportBounds.height + viewportBounds.top - bodyBounds.top),
+      viewportHeight: Math.max(0, visibleBottom - bodyBounds.top),
       sections: sections().map((element) => {
         const content = element.querySelector(":scope > .collapse-content");
         const window = content.querySelector(":scope > [data-accordion-window]");
@@ -73,7 +79,11 @@ export function useAccordionTransition(group, panel, body, surface, viewport) {
       }
       sync();
     };
-    if (!panel.value.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (
+      !panel.value.animate ||
+      panel.value.scrollTop > 0 ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
       motion.cancel();
       select(true);
       return;
@@ -136,10 +146,9 @@ export function useAccordionTransition(group, panel, body, surface, viewport) {
       const viewportHeight = Math.max(before.viewportHeight, after.viewportHeight);
       const beforeHidden = viewportHeight - before.viewportHeight;
       const afterHidden = viewportHeight - after.viewportHeight;
-      // Anchor positioning would otherwise relayout this top-layer popover
-      // on every transform frame. Hold its resolved viewport placement.
+      panel.value.dataset.popoverLockPosition = "true";
       Object.assign(panel.value.style, {
-        position: "fixed", positionAnchor: "auto", positionArea: "none",
+        position: "fixed",
         inset: "auto", margin: "0", top: `${after.panel.top}px`,
         left: `${after.panel.left}px`, width: `${after.panel.width}px`,
         height: `${windowHeight}px`,
@@ -150,13 +159,18 @@ export function useAccordionTransition(group, panel, body, surface, viewport) {
       const backgroundStyle = background.style.cssText;
       const viewportStyle = viewport.value.style.cssText;
       viewport.value.style.height = `${viewportHeight}px`;
+      background.style.display = "block";
       background.style.visibility = "visible";
       animate(panel.value, [
         {
           transform: `translate(${before.panel.left - after.panel.left}px, ${before.panel.top - after.panel.top}px)`,
         },
         { transform: "translate(0, 0)" },
-      ], () => { panel.value.style.cssText = panelStyle; });
+      ], () => {
+        if (!panel.value) return;
+        panel.value.style.cssText = panelStyle;
+        delete panel.value.dataset.popoverLockPosition;
+      });
       animate(background, [
         { transform: `scaleY(${before.panel.height / windowHeight})` },
         { transform: `scaleY(${after.panel.height / windowHeight})` },

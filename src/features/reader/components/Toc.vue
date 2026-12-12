@@ -18,7 +18,7 @@
         ref="listElement"
         :class="[
           'space-y-0.5 overflow-y-auto overscroll-contain pr-1 scrollbar-none',
-          mobile ? 'max-h-[min(55vh,32rem)]' : 'h-full min-h-0',
+          mobile ? 'max-h-[min(55vh,32rem)] min-h-0' : 'h-full min-h-0',
         ]"
       >
         <li

@@ -167,8 +167,8 @@
             </Tooltip>
           </div>
           <FilterTokenSuggestions
-            v-if="isFilterMenuOpen"
-            class="z-30 mt-2"
+            :open="isFilterMenuOpen"
+            :anchor="searchBox"
             id-prefix="article-filter"
             :header="suggestionHeader"
             :groups="suggestionGroups"
@@ -176,6 +176,7 @@
             :empty-text="suggestionEmptyText"
             @update:active-index="activeFilterIndex = $event"
             @select="selectFilterOption"
+            @close="closeFilterMenu"
           />
         </div>
 
@@ -788,6 +789,7 @@ const {
   filteredFilterOptions,
   filterOptionGroups,
   updateFilterQuery,
+  closeFilterMenu,
   resetSearchText,
   selectFilterOption,
   handleInput,
@@ -800,7 +802,6 @@ const {
   handleEscape,
 } = useFilterTokenInput({
   inputRef: searchInput,
-  containerRef: searchBox,
   keyword,
   triggers: FILTER_TRIGGERS,
   syncFromKeyword: true,

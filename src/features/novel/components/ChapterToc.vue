@@ -71,7 +71,7 @@
           embedded
             ? 'max-h-[min(62dvh,34rem)] min-h-0'
             : mobile
-              ? 'max-h-[min(55vh,32rem)]'
+              ? 'max-h-[min(55vh,32rem)] min-h-0'
               : 'min-h-0 flex-1',
         ]"
       >

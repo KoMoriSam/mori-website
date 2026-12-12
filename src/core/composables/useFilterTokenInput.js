@@ -1,4 +1,4 @@
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 
 const escapeCharacterClass = (value) =>
   String(value).replace(/[\\\]^-]/g, "\\$&").replace(/\//g, "\\/");
@@ -20,7 +20,6 @@ const getPlainSearchText = (value, filterQuery) => {
 
 export function useFilterTokenInput({
   inputRef,
-  containerRef,
   keyword,
   triggers,
   getOptions,
@@ -259,10 +258,6 @@ export function useFilterTokenInput({
     onEscapeClosed?.(event);
   };
 
-  const handleOutsidePointerDown = (event) => {
-    if (!containerRef.value?.contains(event.target)) closeFilterMenu();
-  };
-
   watch(filteredFilterOptions, (options) => {
     if (!options.length) {
       activeFilterIndex.value = -1;
@@ -280,14 +275,6 @@ export function useFilterTokenInput({
   if (syncFromKeyword) {
     watch(keyword, syncSearchText);
   }
-
-  onMounted(() => {
-    document.addEventListener("pointerdown", handleOutsidePointerDown);
-  });
-
-  onBeforeUnmount(() => {
-    document.removeEventListener("pointerdown", handleOutsidePointerDown);
-  });
 
   return {
     searchText,

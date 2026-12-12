@@ -213,7 +213,7 @@ try {
           assert.ok(!html.includes(a.t('avalon.records.types.quest')), 'Unfinished quest has no fabricated result');
         }
       }
-      if (file.endsWith('/RoundTable.vue') && props.room === historyView) assert.equal((html.match(/id="quest-detail-[^"]+" role="tooltip"/g) ?? []).length, 5, 'Every quest has details');
+      if (file.endsWith('/RoundTable.vue') && props.room === historyView) assert.equal((html.match(/aria-expanded="false" aria-haspopup="dialog"/g) ?? []).length, 5, 'Every quest has details');
     }
   }
   // Exercise the shared card interactions without starting a browser.

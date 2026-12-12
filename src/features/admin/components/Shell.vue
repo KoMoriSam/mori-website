@@ -230,18 +230,34 @@
                 :placement="drawerOpen ? 'top' : 'right'"
                 :text="t('auth.devSwitcher.title')"
               >
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-square btn-sm"
-                  :popovertarget="switcherId"
-                  :style="{ anchorName: switcherAnchor }"
-                  :aria-label="t('auth.devSwitcher.title')"
+                <Popover
+                  ref="switcherPopover"
+                  :label="t('auth.devSwitcher.title')"
+                  placement="top"
+                  align="start"
+                  :gap="8"
+                  trigger-class="btn btn-ghost btn-square btn-sm"
+                  panel-class="w-72 p-2.5 shadow-xl"
+                  @open="switcherOpen = true"
+                  @close="switcherOpen = false"
                 >
-                  <i
-                    class="ri-exchange-line text-base leading-none"
-                    aria-hidden="true"
-                  ></i>
-                </button>
+                  <template #trigger>
+                    <i
+                      class="ri-exchange-line text-base leading-none"
+                      aria-hidden="true"
+                    ></i>
+                  </template>
+                  <div class="mb-2 flex items-center justify-between gap-2 px-1">
+                    <span class="text-xs font-semibold text-base-content/75">{{
+                      t("auth.devSwitcher.title")
+                    }}</span>
+                    <span class="badge badge-soft badge-warning badge-sm">DEV</span>
+                  </div>
+                  <DevAccountSwitcher
+                    :active="switcherOpen"
+                    @select="closeSwitcher"
+                  />
+                </Popover>
               </Tooltip>
               <Tooltip
                 v-else
@@ -279,26 +295,6 @@
                 </button>
               </Tooltip>
             </div>
-            <div
-              v-if="isDev"
-              :id="switcherId"
-              ref="switcherPopover"
-              popover="auto"
-              class="dropdown dropdown-top mb-2 w-72 rounded-box border border-base-300 bg-base-100 p-2.5 shadow-xl"
-              :style="{ positionAnchor: switcherAnchor }"
-              @beforetoggle="switcherOpen = $event.newState === 'open'"
-            >
-              <div class="mb-2 flex items-center justify-between gap-2 px-1">
-                <span class="text-xs font-semibold text-base-content/75">{{
-                  t("auth.devSwitcher.title")
-                }}</span>
-                <span class="badge badge-soft badge-warning badge-sm">DEV</span>
-              </div>
-              <DevAccountSwitcher
-                :active="switcherOpen"
-                @select="closeSwitcher"
-              />
-            </div>
           </div>
         </aside>
       </div>
@@ -311,6 +307,7 @@ import { computed, defineAsyncComponent, ref, useId, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useMediaQuery } from "@vueuse/core";
 import Avatar from "@/features/auth/components/Avatar.vue";
+import Popover from "@/ui/display/Popover.vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
 import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
 import { useLocale } from "@/i18n";
@@ -331,13 +328,10 @@ const { state, can, login, logout } = useMoriAuth();
 const notices = useAnnouncementStore();
 const route = useRoute();
 const drawerId = useId();
-const switcherId = `admin-dev-switcher-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-const switcherAnchor = `--${switcherId}`;
 const switcherPopover = ref(null);
 const switcherOpen = ref(false);
 const closeSwitcher = () => {
-  if (switcherPopover.value?.matches(":popover-open"))
-    switcherPopover.value.hidePopover();
+  switcherPopover.value?.close();
 };
 const isDesktop = useMediaQuery("(min-width: 1024px)");
 const mobileOpen = ref(false);

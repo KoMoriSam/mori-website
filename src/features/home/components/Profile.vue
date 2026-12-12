@@ -173,39 +173,36 @@
             }}
           </a>
         </div>
-        <button
+        <Popover
           v-if="wechat.enabled"
-          type="button"
-          class="btn-soft [--btn-color:#07c160] [--btn-fg:#000]"
-          :class="socialButtonClass"
-          popovertarget="home-wechat-qr"
-          style="anchor-name: --home-wechat-anchor"
-          aria-controls="home-wechat-qr"
+          :label="translate('home.wechat')"
+          placement="bottom"
+          align="end"
+          :gap="8"
+          :trigger-class="[
+            'btn-soft [--btn-color:#07c160] [--btn-fg:#000]',
+            socialButtonClass,
+          ]"
+          panel-class="w-48 max-w-[calc(100vw-2rem)] p-3 shadow-xl"
         >
-          <i
-            class="ri-wechat-line group-hover:hidden group-active:hidden"
-            aria-hidden="true"
-          ></i>
-          <i
-            class="ri-wechat-fill hidden group-hover:block group-active:block"
-            aria-hidden="true"
-          ></i>
-          {{ translate("home.wechat") }}
-        </button>
+          <template #trigger>
+            <i
+              class="ri-wechat-line group-hover:hidden group-active:hidden"
+              aria-hidden="true"
+            ></i>
+            <i
+              class="ri-wechat-fill hidden group-hover:block group-active:block"
+              aria-hidden="true"
+            ></i>
+            {{ translate("home.wechat") }}
+          </template>
+          <div
+            role="img"
+            :aria-label="translate('home.about.wechatQr')"
+            class="mx-auto aspect-square w-40 max-w-full bg-base-content mask-contain mask-no-repeat mask-[url(/assets/images/profile/wechat.svg)]"
+          ></div>
+        </Popover>
       </nav>
-      <div
-        v-if="wechat.enabled"
-        id="home-wechat-qr"
-        popover="auto"
-        class="dropdown dropdown-bottom dropdown-end mt-2 w-48 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-3 shadow-xl"
-        style="position-anchor: --home-wechat-anchor"
-      >
-        <div
-          role="img"
-          :aria-label="translate('home.about.wechatQr')"
-          class="mx-auto aspect-square w-40 max-w-full bg-base-content mask-contain mask-no-repeat mask-[url(/assets/images/profile/wechat.svg)]"
-        ></div>
-      </div>
       <p class="mt-3 text-xs text-pretty leading-relaxed text-base-content/50">
         {{ wechat.hint.trim() || translate("home.contactHint") }}
       </p>
@@ -217,6 +214,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useLocale } from "@/i18n";
 import { layoutMotionActive } from "@/core/composables/layout/useLayoutMotion";
+import Popover from "@/ui/display/Popover.vue";
 import ScrollableContainer from "@/ui/display/ScrollableContainer.vue";
 import { useSiteConfigStore } from "@/core/stores/site-config";
 import { moriSession } from "@/features/auth/composables/useMoriAuth";

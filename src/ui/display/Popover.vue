@@ -21,16 +21,25 @@
     <Transition
       appear
       enter-active-class="motion-safe:transition motion-safe:duration-150 motion-safe:ease-out"
-      enter-from-class="motion-safe:scale-95 motion-safe:opacity-0"
+      :enter-from-class="
+        align === 'full'
+          ? 'motion-safe:-translate-y-2 motion-safe:opacity-0'
+          : 'motion-safe:scale-95 motion-safe:opacity-0'
+      "
       leave-active-class="pointer-events-none motion-safe:transition motion-safe:duration-100 motion-safe:ease-in"
-      leave-to-class="motion-safe:scale-95 motion-safe:opacity-0"
+      :leave-to-class="
+        align === 'full'
+          ? 'motion-safe:-translate-y-2 motion-safe:opacity-0'
+          : 'motion-safe:scale-95 motion-safe:opacity-0'
+      "
     >
       <div
         v-if="open"
         :id="id"
         ref="panel"
         popover="manual"
-        class="popover-panel fixed z-[100] w-max overscroll-contain overflow-auto rounded-box border border-base-300 bg-base-100 p-2 shadow-lg"
+        :data-theme="panelTheme"
+        class="popover-panel fixed z-[100] overscroll-contain"
         :class="panelClass"
         :role="popup || 'group'"
         :aria-label="label"
@@ -51,11 +60,16 @@ import {
   nextTick, onBeforeUnmount, ref, shallowRef, useId, watch,
 } from "vue";
 import { getFloatingSize, observeFloatingPosition } from "@/core/utils/layout/observe-floating-position";
+import {
+  closeSiblingPopovers,
+  containsOwnedPopoverTarget,
+  registerOpenPopover,
+} from "@/core/utils/layout/popover-registry";
 
 const props = defineProps({
   label: { type: String, required: true },
-  triggerClass: String,
-  panelClass: [String, Array],
+  triggerClass: [String, Array, Object],
+  panelClass: [String, Array, Object],
   disabled: Boolean,
   popup: String,
   hover: Boolean,
@@ -66,7 +80,7 @@ const props = defineProps({
   align: {
     type: String,
     default: "end",
-    validator: (value) => ["start", "center", "end"].includes(value),
+    validator: (value) => ["start", "center", "end", "full"].includes(value),
   },
 });
 const emit = defineEmits(["open", "close"]);
@@ -78,13 +92,21 @@ watch(() => props.disabled, (disabled) => {
   if (disabled) close({ restoreFocus: false });
 });
 const portal = shallowRef("body");
+const panelTheme = shallowRef(undefined);
 let listeners;
 let stopFloatingPosition;
+let unregisterPopover;
 
 let anchor;
 let source;
 let hoverTimer;
 let restoringFocus = false;
+
+const registryEntry = {
+  source: () => source ?? trigger.value,
+  panel: () => panel.value,
+  close,
+};
 
 function toggle() {
   if (open.value) close();
@@ -131,26 +153,51 @@ function guardContextMenu(event) {
   if (props.preserveSelection) event.preventDefault();
 }
 
+function captureScrollPositions(root) {
+  const positions = [];
+  if (root.scrollTop || root.scrollLeft) {
+    positions.push([root, root.scrollTop, root.scrollLeft]);
+  }
+  for (const el of root.querySelectorAll("*")) {
+    if (el.scrollTop || el.scrollLeft) {
+      positions.push([el, el.scrollTop, el.scrollLeft]);
+    }
+  }
+  return positions;
+}
+
+function restoreScrollPositions(positions) {
+  for (const [el, scrollTop, scrollLeft] of positions) {
+    el.scrollTop = scrollTop;
+    el.scrollLeft = scrollLeft;
+  }
+}
+
 function positionPanel() {
   const target = anchor ?? trigger.value;
   const content = panel.value;
-  if (!target || !content || !open.value) return;
+  if (!target || !content || !open.value || content.dataset.popoverLockPosition === "true") return;
 
   const viewport = window.visualViewport;
+  const full = props.align === "full";
   const gutter = 8;
+  const horizontalGutter = full ? 0 : gutter;
   const { gap } = props;
-  const left = (viewport?.offsetLeft || 0) + gutter;
+  const left = (viewport?.offsetLeft || 0) + horizontalGutter;
   const top = (viewport?.offsetTop || 0) + gutter;
   const right =
     left +
     (viewport?.width || document.documentElement.clientWidth) -
-    gutter * 2;
+    horizontalGutter * 2;
   const bottom =
-    top +
+    (viewport?.offsetTop || 0) +
     (viewport?.height || document.documentElement.clientHeight) -
-    gutter * 2;
+    gutter;
   const rect = target instanceof Element ? target.getBoundingClientRect() : target;
+  content.style.setProperty("--popover-anchor-width", `${rect.width}px`);
   content.style.maxWidth = `${Math.max(0, right - left)}px`;
+  if (full) content.style.width = `${Math.max(0, right - left)}px`;
+  else content.style.removeProperty("width");
   const rtl = getComputedStyle(source ?? trigger.value ?? content).direction === "rtl";
 
   if (props.placement === "side") {
@@ -173,25 +220,36 @@ function positionPanel() {
 
   const below = Math.max(0, bottom - Math.max(top, rect.bottom + gap));
   const above = Math.max(0, Math.min(bottom, rect.top - gap) - top);
-  content.style.maxHeight = "none";
-  const naturalHeight = getFloatingSize(content).height;
   const preferAbove = props.placement === "top";
   const preferredSpace = preferAbove ? above : below;
   const oppositeSpace = preferAbove ? below : above;
-  const placeAbove =
-    naturalHeight <= preferredSpace || preferredSpace >= oppositeSpace
-      ? preferAbove
-      : !preferAbove;
-  content.style.maxHeight = `${placeAbove ? above : below}px`;
+  let placeAbove = preferAbove;
+  if (preferredSpace < oppositeSpace) {
+    const savedScrolls = captureScrollPositions(content);
+    content.style.maxHeight = "none";
+    const naturalHeight = getFloatingSize(content).height;
+    placeAbove = naturalHeight <= preferredSpace ? preferAbove : !preferAbove;
+    content.style.maxHeight = `${placeAbove ? above : below}px`;
+    restoreScrollPositions(savedScrolls);
+  } else {
+    content.style.maxHeight = `${placeAbove ? above : below}px`;
+  }
 
   const { width, height } = getFloatingSize(content);
   const alignLeft = (props.align === "start") !== rtl;
   let x = alignLeft ? rect.left : rect.right - width;
   if (props.align === "center") x = (rect.left + rect.right - width) / 2;
+  if (full) x = left;
   const y = placeAbove ? rect.top - gap - height : rect.bottom + gap;
   const placedX = Math.max(left, Math.min(right - width, x));
   const placedY = Math.max(top, Math.min(bottom - height, y));
-  const originX = props.align === "center" ? (rect.left + rect.right) / 2 : alignLeft ? rect.left : rect.right;
+  const originX = full
+    ? (left + right) / 2
+    : props.align === "center"
+      ? (rect.left + rect.right) / 2
+      : alignLeft
+        ? rect.left
+        : rect.right;
   placePanel(content, placedX, placedY, `${Math.max(0, Math.min(width, originX - placedX))}px ${placeAbove ? height : 0}px`);
 }
 
@@ -203,6 +261,8 @@ function placePanel(content, x, y, origin) {
 }
 
 function stopPositioning() {
+  unregisterPopover?.();
+  unregisterPopover = undefined;
   listeners?.abort();
   listeners = undefined;
   stopFloatingPosition?.();
@@ -211,6 +271,8 @@ function stopPositioning() {
 
 function observePosition() {
   positionPanel();
+  unregisterPopover?.();
+  unregisterPopover = registerOpenPopover(registryEntry);
   listeners = new AbortController();
   stopFloatingPosition = observeFloatingPosition({
     anchor: () => anchor ?? trigger.value,
@@ -220,17 +282,24 @@ function observePosition() {
     unavailable: () => close({ restoreFocus: false }),
   });
   document.addEventListener("keydown", handleEscape, { signal: listeners.signal });
-  if (!props.hover)
-    document.addEventListener("pointerdown", handleOutsidePointerDown, {
-      capture: true,
-      signal: listeners.signal,
-    });
+  document.addEventListener("pointerdown", handleOutsidePointerDown, {
+    capture: true,
+    signal: listeners.signal,
+  });
   emit("open");
+  positionPanel();
+  void nextTick(positionPanel);
 }
 
 function handleOutsidePointerDown(event) {
   const path = event.composedPath();
-  if (path.includes(panel.value) || path.includes(source ?? trigger.value)) return;
+  const triggerEl = source ?? trigger.value;
+  if (
+    path.includes(panel.value) ||
+    path.includes(triggerEl) ||
+    (triggerEl?.labels && Array.from(triggerEl.labels).some((label) => path.includes(label))) ||
+    containsOwnedPopoverTarget(panel.value, event.target)
+  ) return;
   const selection = props.preserveSelection && window.getSelection?.();
   if (selection && !selection.isCollapsed) return;
   close({ restoreFocus: false });
@@ -252,9 +321,15 @@ async function show(target, invoker) {
   if (props.disabled) return;
   anchor = target;
   source = invoker ?? (target instanceof Element ? target : trigger.value);
+  closeSiblingPopovers(registryEntry, source);
   const dialog = (source ?? document.activeElement)?.closest("dialog[open]");
   portal.value =
     dialog?.querySelector(".modal-box") ?? dialog ?? document.fullscreenElement ?? "body";
+  const scopedTheme = source?.closest?.("[data-theme]")?.getAttribute("data-theme") || undefined;
+  panelTheme.value =
+    scopedTheme && scopedTheme !== document.documentElement.dataset.theme
+      ? scopedTheme
+      : undefined;
   if (open.value && panel.value) {
     await nextTick();
     if (!open.value || !panel.value) return;
@@ -265,12 +340,13 @@ async function show(target, invoker) {
   open.value = true;
   await nextTick();
   if (open.value && panel.value && !listeners) {
-    panel.value.showPopover();
+    if (!panel.value.matches(":popover-open")) panel.value.showPopover();
     observePosition();
   }
 }
 
 function close({ restoreFocus = true } = {}) {
+  cancelHoverClose();
   if (!open.value) return;
   const focusWasInside = panel.value?.contains(document.activeElement);
   open.value = false;
@@ -288,12 +364,20 @@ onBeforeUnmount(() => {
   stopPositioning();
 });
 watch(() => [props.placement, props.align, props.gap], positionPanel, { flush: "post" });
-defineExpose({ show, close, isOpen, panel });
+defineExpose({ id, show, close, isOpen, panel });
 </script>
 
 <style scoped>
 @layer components {
   .popover-panel {
+    width: max-content;
+    overflow: auto;
+    padding: calc(var(--spacing) * 2);
+    background-color: var(--color-base-100);
+    border: var(--border) solid var(--color-base-300);
+    border-radius: var(--radius-box);
+    box-shadow: var(--shadow-lg, 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1));
+    --surface-radius: var(--radius-box);
     --surface-inset: calc(var(--spacing) * 2 + var(--border));
     --surface-min-radius: initial;
   }

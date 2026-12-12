@@ -1,24 +1,18 @@
 <template>
   <div class="min-w-0">
     <span v-if="showLabel" class="label">{{ label || translate("common.iconPicker.label") }}</span>
-    <button
-      class="select max-sm:select-sm w-full justify-start font-normal"
-      :popovertarget="popoverId"
-      :style="{ anchorName }"
-      type="button"
-      :disabled="disabled"
-    >
-      <i :class="selectedIcon" class="text-lg" aria-hidden="true"></i>
-      <span class="truncate">{{ selectedIcon }}</span>
-    </button>
-    <div
-      :id="popoverId"
+    <Popover
       ref="iconPicker"
-      popover
-      class="dropdown dropdown-end z-40 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-2 shadow-lg"
-      :style="{ positionAnchor: anchorName }"
-      @keydown.esc="closeIconPicker"
+      :label="label || translate('common.iconPicker.label')"
+      align="end"
+      :disabled="disabled"
+      trigger-class="select max-sm:select-sm w-full justify-start font-normal"
+      panel-class="flex flex-col overflow-hidden w-72 max-w-[calc(100vw-2rem)] p-2"
     >
+      <template #trigger>
+        <i :class="selectedIcon" class="text-lg" aria-hidden="true"></i>
+        <span class="truncate">{{ selectedIcon }}</span>
+      </template>
       <div class="mb-2 grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
         <input
           v-model.trim="iconSearch"
@@ -44,9 +38,9 @@
           </option>
         </select>
       </div>
-      <ScrollableContainer v-if="filteredRemixIcons.length">
+      <ScrollableContainer v-if="filteredRemixIcons.length" class="min-h-0">
         <div
-          class="grid max-h-52 grid-cols-6 gap-1 overflow-x-hidden overflow-y-auto overscroll-contain"
+          class="grid max-h-52 min-h-0 grid-cols-6 gap-1 overflow-x-hidden overflow-y-auto overscroll-contain"
           role="listbox"
           :aria-label="translate('common.iconPicker.icons')"
         >
@@ -77,12 +71,13 @@
       <p v-else class="py-4 text-center text-sm text-base-content/55">
         {{ translate("common.iconPicker.noMatches") }}
       </p>
-    </div>
+    </Popover>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref, useId } from "vue";
+import { computed, onMounted, ref } from "vue";
+import Popover from "@/ui/display/Popover.vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
 import ScrollableContainer from "@/ui/display/ScrollableContainer.vue";
 import remixIconTags from "@/core/constants/remixicon-tags.json";
@@ -147,9 +142,6 @@ const props = defineProps({
 });
 
 const { t: translate } = useLocale();
-const componentId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-const popoverId = `remix-icon-picker-${componentId}`;
-const anchorName = `--${popoverId}`;
 
 const iconPicker = ref(null);
 const iconSearch = ref("");
@@ -210,9 +202,7 @@ function collectRemixIcons() {
 }
 
 function closeIconPicker() {
-  if (iconPicker.value?.matches(":popover-open")) {
-    iconPicker.value.hidePopover();
-  }
+  iconPicker.value?.close();
 }
 
 function selectRemixIcon(icon) {

@@ -60,6 +60,7 @@
 <script setup>
 import { useLocale } from "@/i18n";
 import { gameNavbarMode, useMobileNavbar } from "@/core/composables/useMobileNavbar";
+import { closePopoversOwnedBy } from "@/core/utils/layout/popover-registry";
 import { moriSession } from "@/features/auth/composables/useMoriAuth";
 const { t: translate } = useLocale();
 
@@ -104,6 +105,7 @@ const overlayNavbarVisible = computed(() =>
 );
 const hideReaderNavbar = () => {
   readerNavbarVisible.value = false;
+  closePopoversOwnedBy(navbar.value);
 };
 const showReaderNavbar = () => {
   if (isNovelReaderRoute.value) readerNavbarVisible.value = true;
@@ -131,6 +133,7 @@ const ensureSearch = async () => {
 };
 
 const activateSearch = async () => {
+  closePopoversOwnedBy(navbar.value);
   showMobileNavbar();
   await ensureSearch();
   await searchRef.value?.activate();

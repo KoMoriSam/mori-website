@@ -1,26 +1,32 @@
 <template>
-  <div class="megamenu megamenu-full tabs tabs-border h-full">
-    <button
-      class="tab flex-nowrap whitespace-nowrap"
-      :class="projectActive || projectsOpen ? 'tab-active font-bold' : ''"
-      :aria-expanded="projectsOpen"
-      popovertarget="projects-megamenu"
-      type="button"
+  <div class="tabs tabs-border h-full">
+    <Popover
+      ref="popover"
+      :label="translate('common.projectNav.label')"
+      align="full"
+      :gap="8"
+      :trigger-class="[
+        'tab flex-nowrap whitespace-nowrap gap-2',
+        projectActive || projectsOpen ? 'tab-active font-bold' : '',
+      ]"
+      panel-class="rounded-none border-x-0 p-0 shadow-xl"
+      @open="projectsOpen = true"
+      @close="projectsOpen = false"
     >
-      <i
-        class="shrink-0 text-lg font-normal"
-        :class="projectActive ? 'ri-shapes-fill' : 'ri-shapes-line'"
-      ></i>
-      {{ translate("common.mobileNav.projects") }}
-    </button>
+      <template #trigger>
+        <i
+          class="shrink-0 text-lg font-normal"
+          :class="projectActive ? 'ri-shapes-fill' : 'ri-shapes-line'"
+          aria-hidden="true"
+        ></i>
+        {{ translate("common.mobileNav.projects") }}
+        <i
+          class="ri-arrow-down-s-line shrink-0 text-sm opacity-40 transition-transform duration-200"
+          :class="projectsOpen ? 'rotate-180 opacity-100' : ''"
+          aria-hidden="true"
+        ></i>
+      </template>
 
-    <div
-      id="projects-megamenu"
-      popover="auto"
-      class="shadow-xl"
-      :aria-label="translate('common.projectNav.label')"
-      @toggle="projectsOpen = $event.newState === 'open'"
-    >
       <div class="mx-auto w-full max-w-5xl px-6 py-7">
         <div class="mb-5 flex items-end justify-between gap-6">
           <div>
@@ -83,13 +89,12 @@
           </component>
         </div>
       </div>
-    </div>
-
-    <span class="megamenu-active hidden"></span>
+    </Popover>
   </div>
 </template>
 
 <script setup>
+import Popover from "@/ui/display/Popover.vue";
 import { useLocale } from "@/i18n";
 const { t: translate, text: localizeText } = useLocale();
 
@@ -102,6 +107,7 @@ import { PROJECTS_GITHUB_URL } from "@/core/constants/projects.js";
 
 const siteConfig = useSiteConfigStore();
 const navigationRoute = useNavigationTarget();
+const popover = ref(null);
 const projectsOpen = ref(false);
 
 const normalizePath = (path) => path.replace(/\/+$/, "") || "/";
@@ -122,11 +128,7 @@ const projectLinkProps = (project) =>
       };
 
 const closeMenus = () => {
-  if (typeof document === "undefined") return;
-
-  const popover = document.getElementById("projects-megamenu");
-  if (popover?.matches?.(":popover-open")) popover.hidePopover();
-
+  popover.value?.close({ restoreFocus: false });
   if (document.activeElement instanceof HTMLElement) {
     document.activeElement.blur();
   }

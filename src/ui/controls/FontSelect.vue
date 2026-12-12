@@ -1,44 +1,41 @@
 <template>
   <div class="min-w-0 w-full">
-    <button
-      ref="trigger"
-      class="select flex min-w-0 w-full items-center justify-between gap-2 text-left"
-      :class="size ? selectSizeClasses[size] : 'max-sm:select-sm'"
-      type="button"
-      role="combobox"
-      aria-haspopup="listbox"
-      :aria-controls="popoverId"
-      :aria-expanded="isOpen"
-      :disabled="disabled"
-      :popovertarget="popoverId"
-      :style="{ anchorName }"
-    >
-      <span
-        class="min-w-0 flex-1 truncate text-base-content"
-        :class="selectedFont?.style"
-        :style="selectedFontStyle"
-      >
-        {{ selectedFontLabel }}
-      </span>
-    </button>
-
-    <div
-      :id="popoverId"
+    <Popover
       ref="popover"
-      popover="auto"
-      class="dropdown dropdown-center dropdown-bottom m-0 max-h-72 min-w-56 overscroll-contain overflow-y-auto [overflow-anchor:none] scrollbar-thin rounded-box border border-base-300 bg-base-100! p-1 [--surface-inset:calc(var(--spacing)+var(--border))] shadow-lg"
-      :style="{ positionAnchor: anchorName, width: 'anchor-size(width)' }"
-      role="listbox"
-      :aria-label="resolvedAriaLabel"
-      @scroll.passive="onScroll"
-      @wheel="onWheel"
-      @touchstart.passive="onTouchStart"
-      @touchmove="onTouchMove"
-      @touchend="resetTouchPosition"
-      @touchcancel="resetTouchPosition"
-      @keydown="onKeydown"
-      @toggle="onPopoverToggle"
+      :label="resolvedAriaLabel"
+      popup="listbox"
+      placement="bottom"
+      align="center"
+      :disabled="disabled"
+      :trigger-class="[
+        'select flex min-w-0 w-full items-center justify-between gap-2 text-left',
+        size ? selectSizeClasses[size] : 'max-sm:select-sm',
+      ]"
+      panel-class="flex flex-col overflow-hidden w-(--popover-anchor-width) min-w-56 p-0 [--surface-inset:calc(var(--spacing)+var(--border))]"
+      @open="onPopoverOpen"
+      @close="onPopoverClose"
     >
+      <template #trigger>
+        <span
+          class="min-w-0 flex-1 truncate text-base-content"
+          :class="selectedFont?.style"
+          :style="selectedFontStyle"
+        >
+          {{ selectedFontLabel }}
+        </span>
+      </template>
+
+      <div
+        ref="list"
+        class="max-h-72 min-h-0 overscroll-contain overflow-y-auto [overflow-anchor:none] scrollbar-thin p-1"
+        @scroll.passive="onScroll"
+        @wheel="onWheel"
+        @touchstart.passive="onTouchStart"
+        @touchmove="onTouchMove"
+        @touchend="resetTouchPosition"
+        @touchcancel="resetTouchPosition"
+        @keydown="onKeydown"
+      >
       <div class="sticky top-0 z-20 bg-base-100 p-1">
         <input
           v-model="fontSearchQuery"
@@ -227,7 +224,8 @@
       >
         {{ translate("common.fontSelect.noMatches") }}
       </p>
-    </div>
+      </div>
+    </Popover>
 
     <input
       ref="fontInput"
@@ -242,6 +240,7 @@
 
 <script setup>
 import { computed, nextTick, ref, useId, watch } from "vue";
+import Popover from "@/ui/display/Popover.vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
 import FontSelectOption from "./FontSelectOption.vue";
 import { useLocale } from "@/i18n";
@@ -287,15 +286,12 @@ const emit = defineEmits([
 ]);
 
 const { t: translate, text: localizeText } = useLocale();
-const trigger = ref(null);
 const popover = ref(null);
+const list = ref(null);
 const fontSearchQuery = ref("");
 const fontInput = ref(null);
 const virtualContainer = ref(null);
-const isOpen = ref(false);
 const componentId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-const popoverId = `font-select-${componentId}`;
-const anchorName = `--${popoverId}`;
 const fallbackRadioName = `font-fallback-${componentId}`;
 const localFallbackFontId = ref(props.fallbackFontId);
 
@@ -337,7 +333,7 @@ const {
   getLocalFontFilter: () => props.localFontFilter,
   getProbeLocalFonts: () => props.probeLocalFonts,
   getCssFontMatcher: () => props.resolveCssFontMatcher,
-  onBatchLoaded: () => syncVirtualWindow(popover.value, true),
+  onBatchLoaded: () => syncVirtualWindow(list.value, true),
 });
 
 const resolvedAriaLabel = computed(() =>
@@ -434,19 +430,18 @@ const selectedFontLabel = computed(() =>
 
 watch(fontSearchQuery, async () => {
   resetVirtualWindow();
-  if (popover.value) popover.value.scrollTop = 0;
+  if (list.value) list.value.scrollTop = 0;
   await nextTick();
-  syncVirtualWindow(popover.value, true);
+  syncVirtualWindow(list.value, true);
 });
 
-function onPopoverToggle(event) {
-  isOpen.value = event.newState === "open";
-  if (isOpen.value) {
-    const list = event.currentTarget;
-    list.scrollTop = prepareSelectedFontPosition();
-    syncVirtualWindow(list, true);
-    return;
-  }
+function onPopoverOpen() {
+  if (!list.value) return;
+  list.value.scrollTop = prepareSelectedFontPosition();
+  syncVirtualWindow(list.value, true);
+}
+
+function onPopoverClose() {
   cancelPendingWork();
   fontSearchQuery.value = "";
 }
@@ -468,8 +463,7 @@ async function onFontFile(event) {
 
 function selectFont(fontId) {
   cancelPendingWork();
-  popover.value?.hidePopover();
-  trigger.value?.focus();
+  popover.value?.close();
   emit("select", fontId);
   if (fontId === props.modelValue) return;
   requestAnimationFrame(() => emit("update:modelValue", fontId));

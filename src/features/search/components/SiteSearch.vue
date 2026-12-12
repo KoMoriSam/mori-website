@@ -136,17 +136,18 @@
               </div>
 
               <FilterTokenSuggestions
-                v-if="isFilterMenuOpen"
-                class="z-40 flex max-h-[calc(82vh-6rem)] flex-col"
+                :open="isFilterMenuOpen"
+                :anchor="searchBox"
+                :gap="4"
                 id-prefix="global-filter"
                 :header="suggestionHeader"
                 :groups="suggestionGroups"
                 :active-index="activeFilterIndex"
                 :empty-text="suggestionEmptyText"
-                scrollable-class="flex-1"
-                list-class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-1.5"
+                list-class="max-h-[calc(82vh-6rem)] min-h-0 space-y-1 overflow-y-auto overscroll-contain p-1.5"
                 @update:active-index="activeFilterIndex = $event"
                 @select="selectFilterOption"
+                @close="closeFilterMenu"
               />
             </div>
 
@@ -334,7 +335,6 @@ const {
   handleEscape,
 } = useFilterTokenInput({
   inputRef: searchInput,
-  containerRef: searchBox,
   keyword,
   triggers: FILTER_TRIGGERS,
   getOptions: (filterQuery, normalizedQuery) =>

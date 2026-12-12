@@ -1,63 +1,57 @@
 <template>
   <div class="min-w-0">
-    <button
-      type="button"
-      class="btn btn-ghost rounded-full h-auto min-h-11 min-w-0 gap-2 pl-3 pr-1"
-      popovertarget="account-controls"
-      style="anchor-name: --account-controls-anchor"
-      :aria-label="t('auth.account')"
-      :aria-expanded="open"
+    <Popover
+      ref="popover"
+      :label="t('auth.account')"
+      align="end"
+      :gap="8"
+      trigger-class="btn btn-ghost rounded-full h-auto min-h-11 min-w-0 gap-2 pl-3 pr-1"
+      panel-class="isolate w-96 max-sm:w-[calc(100vw-1rem)] overflow-x-hidden overflow-y-auto scrollbar-thin p-3 shadow-xl"
+      @open="handleOpen"
+      @close="handleClose"
     >
-      <Tooltip
-        overflow-only
-        placement="bottom"
-        align="end"
-        as="span"
-        trigger-class="inline"
-        v-if="state.authenticated"
-        class="min-w-0 max-w-16 text-sm sm:max-w-32"
-        :text="state.profile?.name"
-        :aria-label="state.profile?.name"
-        ><span class="block min-w-0 truncate">{{
-          state.profile?.name || t("auth.loadingProfile")
-        }}</span></Tooltip
-      >
-      <Tooltip
-        overflow-only
-        placement="bottom"
-        align="end"
-        as="span"
-        trigger-class="inline"
-        v-else
-        class="min-w-0 max-w-16 text-sm sm:max-w-32"
-        :text="state.profile?.name"
-        :aria-label="state.profile?.name"
-        ><span class="block min-w-0 truncate">{{
-          t("auth.guest")
-        }}</span></Tooltip
-      >
-      <span class="indicator shrink-0">
-        <span
-          v-if="unreadCount"
-          class="indicator-item badge badge-error badge-xs"
-          aria-hidden="true"
-        ></span>
+      <template #trigger>
+        <Tooltip
+          overflow-only
+          placement="bottom"
+          align="end"
+          as="span"
+          trigger-class="inline"
+          v-if="state.authenticated"
+          class="min-w-0 max-w-16 text-sm sm:max-w-32"
+          :text="state.profile?.name"
+          :aria-label="state.profile?.name"
+          ><span class="block min-w-0 truncate">{{
+            state.profile?.name || t("auth.loadingProfile")
+          }}</span></Tooltip
+        >
+        <Tooltip
+          overflow-only
+          placement="bottom"
+          align="end"
+          as="span"
+          trigger-class="inline"
+          v-else
+          class="min-w-0 max-w-16 text-sm sm:max-w-32"
+          :text="state.profile?.name"
+          :aria-label="state.profile?.name"
+          ><span class="block min-w-0 truncate">{{
+            t("auth.guest")
+          }}</span></Tooltip
+        >
+        <span class="indicator shrink-0">
+          <span
+            v-if="unreadCount"
+            class="indicator-item badge badge-error badge-xs"
+            aria-hidden="true"
+          ></span>
 
-        <Avatar :src="state.profile?.avatarUrl" :name="state.profile?.name" />
-      </span>
-    </button>
-    <section
-      id="account-controls"
-      ref="panel"
-      popover="auto"
-      class="dropdown dropdown-end isolate origin-top-left mt-2 max-h-none w-96 overflow-hidden rounded-box border border-base-300 bg-base-100 p-3 shadow-xl max-sm:mt-0! max-sm:w-[calc(100vw-1rem)]! max-sm:inset-[calc(var(--navbar-height)+0.25rem)_0.5rem_auto_auto]! max-sm:[position-area:none]!"
-      style="position-anchor: --account-controls-anchor"
-      :aria-label="t('auth.account')"
-      @beforetoggle="handleBeforeToggle"
-    >
+          <Avatar :src="state.profile?.avatarUrl" :name="state.profile?.name" />
+        </span>
+      </template>
       <div
         ref="panelSurface"
-        class="pointer-events-none invisible absolute -inset-px -z-10 origin-top-left rounded-inherit border border-base-300 bg-base-100 shadow-xl"
+        class="pointer-events-none hidden absolute -inset-px -z-10 origin-top-left rounded-inherit border border-base-300 bg-base-100 shadow-xl"
         aria-hidden="true"
       ></div>
       <div ref="panelViewport" class="relative overflow-hidden">
@@ -253,6 +247,7 @@
           >
             <details
               class="collapse collapse-arrow shrink-0 rounded-box"
+              data-accordion-open="true"
               @toggle="refreshNotices"
               open
             >
@@ -293,7 +288,10 @@
                 </div>
               </div>
             </details>
-            <details class="collapse collapse-arrow shrink-0 rounded-box">
+            <details
+              class="collapse collapse-arrow shrink-0 rounded-box"
+              data-accordion-open="false"
+            >
               <summary
                 class="collapse-title flex min-h-11 items-center gap-2 py-3 pl-3 pr-9 text-sm font-medium"
               >
@@ -305,6 +303,8 @@
               </summary>
               <div
                 class="collapse-content flex min-h-0 flex-col overflow-hidden px-3 pb-0"
+                inert
+                aria-hidden="true"
               >
                 <div
                   data-accordion-window
@@ -319,7 +319,10 @@
                 </div>
               </div>
             </details>
-            <details class="collapse collapse-arrow shrink-0 rounded-box">
+            <details
+              class="collapse collapse-arrow shrink-0 rounded-box"
+              data-accordion-open="false"
+            >
               <summary
                 class="collapse-title flex min-h-11 flex-wrap items-center gap-2 py-3 pl-3 pr-9 text-sm font-medium"
               >
@@ -356,6 +359,8 @@
               </summary>
               <div
                 class="collapse-content flex min-h-0 flex-col overflow-hidden px-3 pb-2"
+                inert
+                aria-hidden="true"
               >
                 <div
                   data-accordion-window
@@ -373,6 +378,7 @@
             <details
               v-if="isDev"
               class="collapse collapse-arrow shrink-0 rounded-box"
+              data-accordion-open="false"
               @toggle="devAccountsOpen = $event.target.open"
             >
               <summary
@@ -389,6 +395,8 @@
               </summary>
               <div
                 class="collapse-content flex min-h-0 flex-col overflow-hidden px-3 pb-2"
+                inert
+                aria-hidden="true"
               >
                 <div
                   data-accordion-window
@@ -409,10 +417,11 @@
           </div>
         </div>
       </div>
-    </section>
+    </Popover>
   </div>
 </template>
 <script setup>
+import Popover from "@/ui/display/Popover.vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
 
 import { computed, defineAsyncComponent, ref, shallowRef, watch } from "vue";
@@ -425,8 +434,8 @@ import { useAnnouncementStore } from "@/features/announcements/store";
 import { useThemeStore } from "@/core/stores/theme";
 import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
 import { useAccordionTransition } from "@/core/composables/layout/useAccordionTransition";
+import { layoutMotionActive } from "@/core/composables/layout/useLayoutMotion";
 import { useLocale, LOCALES } from "@/i18n";
-import { formatUid } from "../../../shared/users.js";
 const isDev = import.meta.env.DEV;
 const DevAccountSwitcher = isDev
   ? defineAsyncComponent(() => import("@/features/auth/components/DevAccountSwitcher.vue"))
@@ -440,7 +449,8 @@ const currentTheme = computed(() => themes.currentTheme);
 const currentLanguageName = computed(
   () => LOCALES.find((item) => item.code === locale.value)?.name,
 );
-const panel = ref(null);
+const popover = ref(null);
+const panel = computed(() => popover.value?.panel ?? null);
 const panelBody = ref(null);
 const panelSurface = ref(null);
 const panelViewport = ref(null);
@@ -464,16 +474,27 @@ const accordionMotion = useAccordionTransition(
   panelSurface,
   panelViewport,
 );
-const handleBeforeToggle = (event) => {
-  open.value = event.newState === "open";
-  if (open.value) {
+const handleOpen = () => {
+  open.value = true;
+  noticesOpen.value = true;
+  devAccountsOpen.value = false;
+  panelHeight.value = null;
+  panelState.value = { ...state };
+  accordionMotion.sync();
+};
+const handleClose = () => {
+  open.value = false;
+  panelHeight.value = layoutMotionActive.value
+    ? (panelBody.value?.offsetHeight ?? null)
+    : null;
+  accordionMotion.cancel();
+};
+watch(panel, (element) => {
+  if (!element) {
     panelHeight.value = null;
     panelState.value = { ...state };
-  } else {
-    panelHeight.value = panelBody.value?.offsetHeight ?? null;
-    accordionMotion.cancel();
   }
-};
+});
 // 退场期间保留当前账户展示，下一次打开时再同步最新资料。
 watch(
   () => [
@@ -491,7 +512,7 @@ watch(
   { flush: "sync" },
 );
 const close = () => {
-  if (panel.value?.matches(":popover-open")) panel.value.hidePopover();
+  popover.value?.close();
 };
 const signOut = () => {
   close();

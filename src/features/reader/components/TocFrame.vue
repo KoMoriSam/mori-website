@@ -1,6 +1,5 @@
 <template>
   <component
-    ref="rootElement"
     :is="embedded || !mobile ? 'nav' : 'div'"
     :class="[
       'not-prose min-w-0 w-full max-w-full',
@@ -17,6 +16,7 @@
   >
     <div
       v-if="!popupOnly && !embedded"
+      ref="handleElement"
       :data-mobile-toc-handle="mobile ? '' : undefined"
       :class="[
         mobile
@@ -53,6 +53,7 @@
         >
           <component
             :is="mobile ? 'button' : 'div'"
+            ref="triggerElement"
             :type="mobile ? 'button' : undefined"
             :class="[
               'flex w-full min-w-0 items-center gap-2',
@@ -61,7 +62,15 @@
                 : 'justify-between',
             ]"
             :aria-expanded="mobile ? expanded : undefined"
-            :aria-controls="mobile ? contentId : undefined"
+            :aria-controls="
+              isMobileDropdown
+                ? expanded
+                  ? popover?.id
+                  : undefined
+                : mobile
+                  ? contentId
+                  : undefined
+            "
             @click="toggleMenu"
           >
             <i
@@ -134,17 +143,29 @@
       </div>
     </div>
 
+    <Popover
+      v-if="isMobileDropdown"
+      ref="popover"
+      :label="ariaLabel"
+      placement="bottom"
+      align="start"
+      :gap="8"
+      panel-class="flex flex-col overflow-hidden w-(--popover-anchor-width) p-3 shadow-xl"
+      @open="expanded = true"
+      @close="expanded = false"
+    >
+      <slot />
+    </Popover>
+
     <div
-      v-if="contentMounted"
+      v-else-if="contentMounted"
       v-show="contentVisible"
       :id="mobile ? contentId : undefined"
       :class="
         embedded
           ? desktopContentClass
           : mobile
-            ? popupOnly
-              ? 'fixed inset-x-4 bottom-[calc(3.5rem+env(safe-area-inset-bottom)+0.75rem)] z-[60] mx-auto max-h-[min(70dvh,36rem)] max-w-lg overflow-hidden rounded-box border border-base-300 bg-base-100 p-3 shadow-xl'
-              : 'absolute inset-x-0 top-full z-30 mt-2 rounded-box border border-base-300 bg-base-100 p-3 shadow-xl'
+            ? 'fixed inset-x-4 bottom-[calc(3.5rem+env(safe-area-inset-bottom)+0.75rem)] z-[60] mx-auto max-h-[min(70dvh,36rem)] max-w-lg overflow-hidden rounded-box border border-base-300 bg-base-100 p-3 shadow-xl'
             : desktopContentClass
       "
     >
@@ -154,12 +175,12 @@
 </template>
 
 <script setup>
+import Popover from "@/ui/display/Popover.vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
 
 import { useLocale } from '@/i18n';
 const { t: translate } = useLocale();
 
-import { onClickOutside } from "@vueuse/core";
 import { computed, onBeforeUnmount, ref, useId, watch } from "vue";
 
 const props = defineProps({
@@ -186,8 +207,13 @@ const emit = defineEmits([
 ]);
 
 const expanded = ref(false);
-const rootElement = ref(null);
+const handleElement = ref(null);
+const triggerElement = ref(null);
+const popover = ref(null);
 const contentId = useId();
+const isMobileDropdown = computed(
+  () => props.mobile && !props.popupOnly && !props.embedded,
+);
 const normalizedProgress = computed(() =>
   Math.min(100, Math.max(0, Number(props.progress) || 0)),
 );
@@ -205,7 +231,9 @@ const compactToggleLabel = computed(
 watch(
   () => props.compact,
   (compact) => {
-    if (compact) expanded.value = false;
+    if (!compact) return;
+    if (isMobileDropdown.value) popover.value?.close({ restoreFocus: false });
+    else expanded.value = false;
   },
 );
 
@@ -218,18 +246,18 @@ watch(contentVisible, (visible) => {
   emit("visibility-change", visible);
 }, { immediate: true });
 
-onClickOutside(rootElement, () => {
-  if (props.mobile && !props.popupOnly && !props.embedded && expanded.value) {
-    expanded.value = false;
-  }
-});
-
 onBeforeUnmount(() => {
   if (props.mobile && expanded.value) emit("menu-open-change", false);
 });
 
 const toggleMenu = () => {
-  if (props.mobile) expanded.value = !expanded.value;
+  if (!props.mobile) return;
+  if (isMobileDropdown.value) {
+    if (expanded.value) popover.value?.close();
+    else void popover.value?.show(handleElement.value, triggerElement.value);
+    return;
+  }
+  expanded.value = !expanded.value;
 };
 
 const toggleCompact = () => {
@@ -237,6 +265,7 @@ const toggleCompact = () => {
 };
 
 const closeMenu = () => {
+  if (isMobileDropdown.value) popover.value?.close({ restoreFocus: false });
   expanded.value = false;
 };
 

@@ -1,28 +1,26 @@
 <template>
   <div class="lg:hidden">
-    <button
-      class="btn btn-ghost btn-square"
-      type="button"
-      popovertarget="mobile-navigation"
-      style="anchor-name: --mobile-navigation-anchor"
-      :aria-label="isOpen ? translate('common.mobileNav.close') : translate('common.mobileNav.open')"
-    >
-      <i
-        class="text-xl transition-transform duration-200"
-        :class="isOpen ? 'ri-close-line rotate-90' : 'ri-menu-line'"
-      ></i>
-    </button>
-    <div
-      id="mobile-navigation"
+    <Popover
       ref="mobilePopover"
-      popover="auto"
-      class="dropdown dropdown-start bg-base-100 border-base-300 mt-2 max-h-[min(78dvh,42rem)] w-[calc(100vw-1rem)] overflow-hidden overscroll-contain rounded-box border p-3 shadow-xl sm:w-96"
-      style="position-anchor: --mobile-navigation-anchor"
-      :aria-label="translate('common.mobileNav.label')"
-      @toggle="handleToggle"
+      :label="translate('common.mobileNav.label')"
+      align="start"
+      :gap="8"
+      trigger-class="btn btn-ghost btn-square"
+      panel-class="flex flex-col w-[calc(100vw-1rem)] sm:w-96 overflow-hidden p-3 shadow-xl"
+      @open="handleOpen"
+      @close="handleClose"
     >
-      <ScrollableContainer>
-        <div class="min-h-0 overflow-y-auto overscroll-contain" style="max-height: min(calc(78dvh - 1.5rem),40.5rem)">
+      <template #trigger>
+        <i
+          class="text-xl transition-transform duration-200"
+          :class="isOpen ? 'ri-close-line rotate-90' : 'ri-menu-line'"
+          aria-hidden="true"
+        ></i>
+      </template>
+      <ScrollableContainer class="min-h-0">
+        <div
+          class="max-h-[min(calc(78dvh-1.5rem),40.5rem)] min-h-0 overflow-y-auto overscroll-contain"
+        >
           <section aria-labelledby="mobile-primary-navigation">
             <ul class="grid grid-cols-4 gap-2 sm:grid-cols-2 max-lg:gap-1.5">
               <li v-for="link in NAV_LINKS" :key="link.to.name">
@@ -108,11 +106,12 @@
 
         </div>
       </ScrollableContainer>
-</div>
+    </Popover>
   </div>
 </template>
 
 <script setup>
+import Popover from "@/ui/display/Popover.vue";
 import ScrollableContainer from "@/ui/display/ScrollableContainer.vue";
 import { useLocale } from '@/i18n';
 const { t: translate, text: localizeText } = useLocale();
@@ -144,14 +143,17 @@ const projectLinkProps = (project) =>
         rel: "noopener noreferrer",
       };
 
-const handleToggle = (event) => {
-  isOpen.value = event.newState === "open";
-  emit("open-change", isOpen.value);
+const handleOpen = () => {
+  isOpen.value = true;
+  emit("open-change", true);
+};
+
+const handleClose = () => {
+  isOpen.value = false;
+  emit("open-change", false);
 };
 
 const closeMenu = () => {
-  if (mobilePopover.value?.matches?.(":popover-open")) {
-    mobilePopover.value.hidePopover();
-  }
+  mobilePopover.value?.close();
 };
 </script>

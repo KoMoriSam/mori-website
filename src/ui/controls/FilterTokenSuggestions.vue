@@ -1,10 +1,19 @@
 <template>
-  <div
-    :id="`${idPrefix}-suggestions`"
-    class="absolute inset-x-0 top-full overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-xl"
-    role="listbox"
-    :aria-label="header.ariaLabel"
+  <Popover
+    ref="popover"
+    :label="header.ariaLabel"
+    placement="bottom"
+    align="start"
+    :gap="gap"
+    panel-class="flex flex-col w-(--popover-anchor-width) overflow-hidden p-0 shadow-xl"
+    @close="emit('close')"
   >
+    <div
+      :id="`${idPrefix}-suggestions`"
+      class="flex min-h-0 flex-col overflow-hidden"
+      role="listbox"
+      :aria-label="header.ariaLabel"
+    >
     <div
       class="flex shrink-0 items-center justify-between gap-3 border-b border-base-300 bg-base-200/45 px-3 py-2 text-xs text-base-content/55"
     >
@@ -22,7 +31,7 @@
       </span>
     </div>
 
-    <ScrollableContainer v-if="hasOptions" :class="scrollableClass">
+    <ScrollableContainer v-if="hasOptions" class="min-h-0" :class="scrollableClass">
       <ul :class="listClass">
         <li v-for="group in groups" :key="group.key" role="presentation">
           <div
@@ -94,15 +103,29 @@
     <p v-else class="px-4 py-8 text-center text-sm text-base-content/50">
       {{ emptyText }}
     </p>
-  </div>
+    </div>
+  </Popover>
 </template>
 
 <script setup>
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import { useLocale } from "@/i18n";
+import Popover from "@/ui/display/Popover.vue";
 import ScrollableContainer from "@/ui/display/ScrollableContainer.vue";
 
 const props = defineProps({
+  open: {
+    type: Boolean,
+    default: false,
+  },
+  anchor: {
+    type: Object,
+    default: null,
+  },
+  gap: {
+    type: Number,
+    default: 8,
+  },
   idPrefix: {
     type: String,
     required: true,
@@ -133,10 +156,20 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(["select", "update:activeIndex"]);
+const emit = defineEmits(["select", "update:activeIndex", "close"]);
 const { t: translate } = useLocale();
+const popover = ref(null);
 
 const hasOptions = computed(() =>
   props.groups.some((group) => group.options.length > 0),
+);
+
+watch(
+  () => [props.open, props.anchor],
+  ([open, anchor]) => {
+    if (open && anchor) void popover.value?.show(anchor, anchor);
+    else popover.value?.close({ restoreFocus: false });
+  },
+  { immediate: true, flush: "post" },
 );
 </script>
