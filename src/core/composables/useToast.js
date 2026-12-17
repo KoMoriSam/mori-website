@@ -1,5 +1,5 @@
-// src/composables/useToast.js
-import { createApp, ref, h } from "vue";
+// src/core/composables/useToast.js
+import { computed, createApp, h, ref } from "vue";
 import Toast from "@/ui/feedback/Toast.vue";
 import { useLocale } from "@/i18n";
 import {
@@ -8,9 +8,51 @@ import {
   TOAST_ICONS,
 } from "@/core/constants/toast";
 
-// 容器和状态管理
-const containerMap = new Map();
-const toastGroups = new Map();
+const DESKTOP_MEDIA_QUERY = "(min-width: 64rem)";
+
+const POSITION_ALIASES = {
+  default: "default",
+  [DEFAULT_POSITION]: "default",
+  start: "start-bottom",
+  "toast-start": "start-bottom",
+  center: "center-bottom",
+  "toast-center": "center-bottom",
+  end: "end-bottom",
+  "toast-end": "end-bottom",
+};
+
+for (const [key, className] of Object.entries(TOAST_POSITIONS)) {
+  if (key.includes("-")) {
+    POSITION_ALIASES[key] = key;
+    POSITION_ALIASES[className] = key;
+  }
+}
+
+const normalizePosition = (position) => {
+  if (!position) return "default";
+  return POSITION_ALIASES[position] || position;
+};
+
+// 响应式断点状态：使默认位置（移动端底部 / 桌面端顶部）与对应显式位置共用同一容器
+const isDesktop = ref(true);
+if (!import.meta.env.SSR && window.matchMedia) {
+  const mediaQuery = window.matchMedia(DESKTOP_MEDIA_QUERY);
+  isDesktop.value = mediaQuery.matches;
+  mediaQuery.addEventListener("change", (event) => {
+    isDesktop.value = event.matches;
+  });
+}
+
+const resolveSlot = (position) =>
+  position === "default"
+    ? isDesktop.value
+      ? "center-top"
+      : "center-bottom"
+    : position;
+
+// 统一 Toast 层与状态管理
+let toastLayerMounted = false;
+const allToasts = ref([]);
 const dismissTimers = new Map();
 const removalTimers = new Map();
 
@@ -21,51 +63,62 @@ const clearToastTimers = (id) => {
   removalTimers.delete(id);
 };
 
-// 初始化所有预设位置的响应式数组
-const initToastGroups = () => {
-  Object.keys(TOAST_POSITIONS).forEach((pos) => {
-    if (!toastGroups.has(pos)) {
-      toastGroups.set(pos, ref([]));
-    }
-  });
-};
-
-initToastGroups(); // 立即初始化
+const groupedToasts = computed(() => {
+  const groups = new Map();
+  for (const toast of allToasts.value) {
+    const slot = resolveSlot(toast.position);
+    if (!groups.has(slot)) groups.set(slot, []);
+    groups.get(slot).push(toast);
+  }
+  return Array.from(groups, ([slot, items]) => ({
+    slot,
+    className: TOAST_POSITIONS[slot] || slot,
+    toasts: items.sort((a, b) => Number(b.pinned) - Number(a.pinned)),
+  }));
+});
 
 export function useToast(defaultOptions = {}) {
   const localeService = useLocale();
-  // 初始化指定位置的容器
-  const initContainer = (position) => {
-    if (!containerMap.has(position)) {
-      const container = document.createElement("div");
-      // 添加基础类名和位置类名
-      document.body.appendChild(container);
-      container.className = `toast items-end [&.toast-start]:items-start [&.toast-center]:items-center z-20 mx-0 my-18 ${
-        TOAST_POSITIONS[position] || position
-      }`;
 
-      const app = createApp({
-        setup() {
-          const onRemove = (id, pos) => {
-            const toast = toastGroups.get(pos)?.value.find((item) => item.id === id);
-            if (!toast || toast.fading) return;
-            removeToast(id, pos);
-            toast.onDismiss?.();
-          };
+  const ensureToastLayer = () => {
+    if (import.meta.env.SSR || toastLayerMounted) return;
+    toastLayerMounted = true;
 
-          return () =>
-            h(Toast, {
-              toasts: toastGroups.get(position).value,
-              position,
-              onRemove,
-            });
-        },
-      });
+    const host = document.createElement("div");
+    host.dataset.toastLayer = "";
+    document.body.appendChild(host);
 
-      localeService.provide(app);
-      app.mount(container);
-      containerMap.set(position, { app, container });
-    }
+    const app = createApp({
+      setup() {
+        const onRemove = (id) => {
+          const toast = allToasts.value.find((item) => item.id === id);
+          if (!toast || toast.fading) return;
+          removeToast(id);
+          toast.onDismiss?.();
+        };
+
+        return () =>
+          groupedToasts.value.map(({ slot, className, toasts }) =>
+            h(
+              "div",
+              {
+                key: slot,
+                class: `toast items-end [&.toast-start]:items-start [&.toast-center]:items-center z-20 mx-0 my-18 ${className}`,
+              },
+              [
+                h(Toast, {
+                  toasts,
+                  position: slot,
+                  onRemove,
+                }),
+              ],
+            ),
+          );
+      },
+    });
+
+    localeService.provide(app);
+    app.mount(host);
   };
 
   // 添加 Toast
@@ -77,33 +130,38 @@ export function useToast(defaultOptions = {}) {
       closable: true, // 最低优先级默认值
       position: DEFAULT_POSITION, // 最低优先级默认值
       soft: false, // 最低优先级默认值
+      pinned: false, // 最低优先级默认值
       ...defaultOptions, // 中等优先级（useToast 传入的默认值）
       ...options, // 最高优先级（调用时传入的 options）
     };
 
-    const { type, duration, icon, closable, position, soft, actions = [], onDismiss = null } = mergedOptions;
+    const {
+      type,
+      duration,
+      icon,
+      closable,
+      position,
+      soft,
+      pinned,
+      actions = [],
+      onDismiss = null,
+    } = mergedOptions;
 
-    // 标准化位置
-    const normalizedPos = TOAST_POSITIONS[position] || position;
+    const normalizedPos = normalizePosition(position);
 
-    // 确保该位置的toast列表存在
-    if (!toastGroups.has(normalizedPos)) {
-      toastGroups.set(normalizedPos, ref([]));
-    }
-
-    // 初始化容器
-    initContainer(normalizedPos);
+    ensureToastLayer();
 
     const id = Date.now() + Math.random().toString(36).slice(2, 9);
-    const toastList = toastGroups.get(normalizedPos);
 
-    toastList.value.push({
+    allToasts.value.push({
       id,
       message: localeService.text(message),
       type,
       icon: icon || TOAST_ICONS[type],
       closable,
       soft,
+      pinned: Boolean(pinned),
+      position: normalizedPos,
       actions,
       onDismiss,
       duration,
@@ -112,23 +170,24 @@ export function useToast(defaultOptions = {}) {
 
     // 自动关闭
     if (duration > 0) {
-      dismissTimers.set(id, setTimeout(() => removeToast(id, normalizedPos), duration));
+      dismissTimers.set(id, setTimeout(() => removeToast(id), duration));
     }
 
     const handle = {
       id,
       position: normalizedPos,
-      update: (message, options) => updateToast(id, normalizedPos, message, options),
+      update: (nextMessage, nextOptions) => updateToast(id, normalizedPos, nextMessage, nextOptions),
     };
-    for (const type of ["card", "info", "success", "error", "warning", "loading"]) {
-      handle[type] = (message, options) => handle.update(message, { ...options, type });
+    for (const toastType of ["card", "info", "success", "error", "warning", "loading"]) {
+      handle[toastType] = (nextMessage, nextOptions) =>
+        handle.update(nextMessage, { ...nextOptions, type: toastType });
     }
     return handle;
   };
 
   // 保留同一条通知，在加载结束时恢复普通通知的关闭方式和停留时间。
-  const updateToast = (id, position, message, options = {}) => {
-    const toast = toastGroups.get(position)?.value.find((item) => item.id === id);
+  const updateToast = (id, _position, message, options = {}) => {
+    const toast = allToasts.value.find((item) => item.id === id);
     if (!toast) return false;
 
     const type = options.type ?? toast.type;
@@ -145,20 +204,20 @@ export function useToast(defaultOptions = {}) {
       duration: options.duration ?? (changedType ? defaults.duration : toast.duration),
       closable: options.closable ?? (changedType ? defaults.closable : toast.closable),
       soft: options.soft ?? toast.soft,
+      pinned: options.pinned ?? toast.pinned,
       actions: options.actions ?? toast.actions,
       onDismiss: Object.hasOwn(options, "onDismiss") ? options.onDismiss : toast.onDismiss,
       fading: false,
     });
     if (toast.duration > 0) {
-      dismissTimers.set(id, setTimeout(() => removeToast(id, position), toast.duration));
+      dismissTimers.set(id, setTimeout(() => removeToast(id), toast.duration));
     }
     return true;
   };
 
   // 移除 Toast
-  const removeToast = (id, position) => {
-    const toastList = toastGroups.get(position);
-    const toast = toastList?.value.find((item) => item.id === id);
+  const removeToast = (id) => {
+    const toast = allToasts.value.find((item) => item.id === id);
     if (!toast || toast.fading) return;
 
     clearToastTimers(id);
@@ -168,7 +227,7 @@ export function useToast(defaultOptions = {}) {
 
     // 完全移除
     removalTimers.set(id, setTimeout(() => {
-      toastList.value = toastList.value.filter((toast) => toast.id !== id);
+      allToasts.value = allToasts.value.filter((item) => item.id !== id);
       removalTimers.delete(id);
     }, 300));
   };

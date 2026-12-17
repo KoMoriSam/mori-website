@@ -4,7 +4,7 @@ import { useToast } from "@/core/composables/useToast";
 
 export function useNavigationToast({ isLoading, failedRoute, reloadHref, retry, dismissError }) {
   const { t: translate } = useLocale();
-  const toast = useToast({ position: "center-top" });
+  const toast = useToast({ position: "center-top", pinned: true });
   let notification = null;
 
   function close() {
