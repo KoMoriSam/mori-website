@@ -194,16 +194,11 @@ const injectInfo = (contentHtml, infoHtml) => {
     return `<p>${infoHtml}</p>`;
   }
 
-  return trimmed.replace(/<p([^>]*)>([\s\S]*?)<\/p>/, (match, attrs, body) => {
-    const triggerMatch = body.match(
-      /([\s\S]*?)(<button\b[^>]*\bcomment-trigger\b[\s\S]*?<\/button>\s*)$/,
-    );
-
-    const bodyHtml = triggerMatch ? triggerMatch[1] : body;
-    const triggerHtml = triggerMatch ? triggerMatch[2] : "";
-
-    return `<p${attrs}>${infoHtml}<span data-paragraph-comment-content="true">${bodyHtml}</span>${triggerHtml}</p>`;
-  });
+  return trimmed.replace(
+    /<p([^>]*)>([\s\S]*?)<\/p>/,
+    (match, attrs, body) =>
+      `<p${attrs}>${infoHtml}<span data-paragraph-comment-content="true">${body}</span></p>`,
+  );
 };
 
 const commentHtml = (comment) => {

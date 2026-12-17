@@ -196,56 +196,104 @@ export const useParagraphComments = ({ enabled, resolver } = {}) => {
         trigger.closest("[data-reader-paragraph-id]") === commentable,
     );
 
-  const insertCommentTrigger = (commentable, trigger) => {
+  const COMMENTABLE_SELECTOR =
+    "[data-reader-paragraph-id]:not([data-reader-comment-scope='chapter'])";
+
+  const ensureCommentTriggerPosition = (commentable, trigger) => {
     if (!commentable.matches("li")) {
       const anchor = commentable.querySelector(":scope > a.header-anchor");
-      commentable.insertBefore(trigger, anchor);
+      if (anchor) {
+        if (trigger.parentNode !== commentable || trigger.nextSibling !== anchor) {
+          commentable.insertBefore(trigger, anchor);
+        }
+        return;
+      }
+      if (trigger.parentNode !== commentable || commentable.lastChild !== trigger) {
+        commentable.append(trigger);
+      }
       return;
     }
 
     const paragraph = commentable.querySelector(":scope > p");
     if (paragraph) {
-      paragraph.append(trigger);
+      if (trigger.parentNode !== paragraph || paragraph.lastChild !== trigger) {
+        paragraph.append(trigger);
+      }
       return;
     }
 
     const nestedList = Array.from(commentable.children).find((child) =>
       child.matches("ul, ol"),
     );
-    commentable.insertBefore(trigger, nestedList || null);
+    if (nestedList) {
+      if (trigger.parentNode !== commentable || trigger.nextSibling !== nestedList) {
+        commentable.insertBefore(trigger, nestedList);
+      }
+      return;
+    }
+    if (trigger.parentNode !== commentable || commentable.lastChild !== trigger) {
+      commentable.append(trigger);
+    }
+  };
+
+  const isNonFinalFootnoteSplit = (node) => {
+    const splitToken = node.dataset.mobileFootnoteSplit;
+    if (!splitToken) return false;
+    const next = node.nextElementSibling;
+    return Boolean(
+      next?.classList.contains("mobile-footnote-continuation") &&
+        next.dataset.mobileFootnoteSplit === splitToken,
+    );
+  };
+
+  const syncCommentTriggerOnNode = (node, paragraphId, sourceType, count) => {
+    const triggers = getOwnedCommentTriggers(node);
+
+    if (count <= 0 || isNonFinalFootnoteSplit(node)) {
+      triggers.forEach((trigger) => trigger.remove());
+      return;
+    }
+
+    const [primaryTrigger, ...duplicateTriggers] = triggers;
+    duplicateTriggers.forEach((trigger) => trigger.remove());
+
+    if (!primaryTrigger) {
+      ensureCommentTriggerPosition(
+        node,
+        createCommentTrigger(paragraphId, sourceType, count),
+      );
+      return;
+    }
+
+    const indicator = primaryTrigger.querySelector(".paragraph-comment-count");
+    if (indicator) indicator.textContent = getCommentCountLabel(count);
+    ensureCommentTriggerPosition(node, primaryTrigger);
   };
 
   const updateCountIndicators = (paragraphId, sourceType, count) => {
-    const commentableNodes = document.querySelectorAll(
-      "[data-reader-paragraph-id]:not([data-reader-comment-scope='chapter'])",
-    );
-
-    commentableNodes.forEach((node) => {
+    document.querySelectorAll(COMMENTABLE_SELECTOR).forEach((node) => {
       if (
         node.dataset.readerParagraphId !== paragraphId ||
         (node.dataset.sourceType || "article") !== sourceType
       ) {
         return;
       }
+      syncCommentTriggerOnNode(node, paragraphId, sourceType, count);
+    });
+  };
 
-      const triggers = getOwnedCommentTriggers(node);
-
-      if (count > 0) {
-        if (!triggers.length) {
-          insertCommentTrigger(
-            node,
-            createCommentTrigger(paragraphId, sourceType, count),
-          );
-          return;
-        }
-
-        triggers.forEach((trigger) => {
-          const indicator = trigger.querySelector(".paragraph-comment-count");
-          if (indicator) indicator.textContent = getCommentCountLabel(count);
-        });
-      } else {
-        triggers.forEach((trigger) => trigger.remove());
-      }
+  const syncCommentTriggers = (root) => {
+    if (!root) return;
+    root.querySelectorAll(COMMENTABLE_SELECTOR).forEach((node) => {
+      const paragraphId = node.dataset.readerParagraphId;
+      if (!paragraphId) return;
+      const sourceType = node.dataset.sourceType || "article";
+      syncCommentTriggerOnNode(
+        node,
+        paragraphId,
+        sourceType,
+        getCount(paragraphId, sourceType),
+      );
     });
   };
 
@@ -325,12 +373,6 @@ export const useParagraphComments = ({ enabled, resolver } = {}) => {
           return self.renderToken(tokens, idx, options);
         };
 
-      const defaultParagraphClose =
-        md.renderer.rules.paragraph_close ||
-        function (tokens, idx, options, env, self) {
-          return self.renderToken(tokens, idx, options);
-        };
-
       const defaultListItemOpen =
         md.renderer.rules.list_item_open ||
         function (tokens, idx, options, env, self) {
@@ -349,30 +391,15 @@ export const useParagraphComments = ({ enabled, resolver } = {}) => {
           return self.renderToken(tokens, idx, options);
         };
 
-      const defaultHeadingClose =
-        md.renderer.rules.heading_close ||
-        function (tokens, idx, options, env, self) {
-          return self.renderToken(tokens, idx, options);
-        };
-
       const getParagraphState = (env) => {
         if (!env.__paragraphComments) {
           env.__paragraphComments = {
             counter: 1,
-            paragraphStack: [],
-            listItemStack: [],
-            headingStack: [],
+            listItemDepth: 0,
           };
         }
 
         return env.__paragraphComments;
-      };
-
-      const renderCommentTrigger = (paragraphId) => {
-        const count = getCount(paragraphId, sourceType);
-        if (count <= 0) return "";
-
-        return `<button type="button" class="comment-trigger" data-paragraph-id="${paragraphId}" data-source-type="${sourceType}" aria-label="${escapeHtml(translate("reader.paragraphComments.open"))}"><span class="paragraph-comment-count" data-paragraph-id="${paragraphId}" data-source-type="${sourceType}" aria-label="${escapeHtml(translate("reader.paragraphComments.count"))}">${getCommentCountLabel(count)}</span></button>`;
       };
 
       const assignCommentableAttributes = (
@@ -401,44 +428,16 @@ export const useParagraphComments = ({ enabled, resolver } = {}) => {
         }
         const state = getParagraphState(env);
 
-        if (state.listItemStack.length) {
-          state.paragraphStack.push(null);
+        if (state.listItemDepth > 0) {
           return defaultParagraphOpen(tokens, idx, options, env, self);
         }
 
         const paragraphId = `${uuid}-${state.counter}`;
 
         state.counter += 1;
-        state.paragraphStack.push(paragraphId);
         assignCommentableAttributes(tokens[idx], paragraphId);
 
         return defaultParagraphOpen(tokens, idx, options, env, self);
-      };
-
-      md.renderer.rules.paragraph_close = function (
-        tokens,
-        idx,
-        options,
-        env,
-        self,
-      ) {
-        if (tokens[idx].meta?.figureContinuation) {
-          return defaultParagraphClose(tokens, idx, options, env, self);
-        }
-        const state = getParagraphState(env);
-        const paragraphId = state.paragraphStack.pop();
-
-        if (paragraphId) {
-          return `${renderCommentTrigger(paragraphId)}${defaultParagraphClose(tokens, idx, options, env, self)}`;
-        }
-
-        const listItem = state.listItemStack.at(-1);
-        if (listItem && !listItem.triggerRendered) {
-          listItem.triggerRendered = true;
-          return `${renderCommentTrigger(listItem.paragraphId)}${defaultParagraphClose(tokens, idx, options, env, self)}`;
-        }
-
-        return defaultParagraphClose(tokens, idx, options, env, self);
       };
 
       md.renderer.rules.list_item_open = function (
@@ -452,7 +451,7 @@ export const useParagraphComments = ({ enabled, resolver } = {}) => {
         const paragraphId = `${uuid}-${state.counter}`;
 
         state.counter += 1;
-        state.listItemStack.push({ paragraphId, triggerRendered: false });
+        state.listItemDepth += 1;
         assignCommentableAttributes(tokens[idx], paragraphId);
 
         return defaultListItemOpen(tokens, idx, options, env, self);
@@ -466,13 +465,8 @@ export const useParagraphComments = ({ enabled, resolver } = {}) => {
         self,
       ) {
         const state = getParagraphState(env);
-        const listItem = state.listItemStack.pop();
-        const fallbackTrigger =
-          listItem && !listItem.triggerRendered
-            ? renderCommentTrigger(listItem.paragraphId)
-            : "";
-
-        return `${fallbackTrigger}${defaultListItemClose(tokens, idx, options, env, self)}`;
+        state.listItemDepth = Math.max(0, state.listItemDepth - 1);
+        return defaultListItemClose(tokens, idx, options, env, self);
       };
 
       md.renderer.rules.heading_open = function (
@@ -486,26 +480,11 @@ export const useParagraphComments = ({ enabled, resolver } = {}) => {
         const paragraphId = `${uuid}-${state.counter}`;
 
         state.counter += 1;
-        state.headingStack.push(paragraphId);
         assignCommentableAttributes(tokens[idx], paragraphId, {
           preserveId: true,
         });
 
         return defaultHeadingOpen(tokens, idx, options, env, self);
-      };
-
-      md.renderer.rules.heading_close = function (
-        tokens,
-        idx,
-        options,
-        env,
-        self,
-      ) {
-        const state = getParagraphState(env);
-        const paragraphId = state.headingStack.pop();
-        const trigger = paragraphId ? renderCommentTrigger(paragraphId) : "";
-
-        return `${trigger}${defaultHeadingClose(tokens, idx, options, env, self)}`;
       };
     };
   };
@@ -521,5 +500,5 @@ export const useParagraphComments = ({ enabled, resolver } = {}) => {
     { immediate: true },
   );
 
-  return paragraphPlugin;
+  return { paragraphPlugin, syncCommentTriggers };
 };

@@ -251,7 +251,7 @@ useParagraphCommentCounts({
   fetchEnabled: toRef(props, "fetchParagraphCounts"),
 });
 
-const paragraphPlugin = useParagraphComments({
+const { paragraphPlugin, syncCommentTriggers } = useParagraphComments({
   enabled: hasParagraphComments,
   resolver: (context) => resolveMarkdownComponent(context),
 });
@@ -598,7 +598,6 @@ const renderingPlugins = computed(() =>
 const markdownRenderer = computed(() => {
   const plugins = [...renderingPlugins.value];
   if (hasParagraphComments.value) {
-    // Wrap the heading renderer so the comment button precedes the permalink.
     plugins.push(
       paragraphPlugin(props.headerData.uuid, props.headerData.sourceType),
     );
@@ -621,6 +620,31 @@ const renderedPages = computed(() => {
     html: markdownRenderer.value(page.source),
   }));
 });
+
+watch(
+  () => [
+    renderedPages.value,
+    props.isLoading,
+    hasParagraphComments.value,
+  ],
+  () => {
+    if (import.meta.env.SSR || props.isLoading || !articleRef.value) {
+      return;
+    }
+    if (!hasParagraphComments.value) {
+      articleRef.value
+        .querySelectorAll("button.comment-trigger")
+        .forEach((trigger) => {
+          if (!trigger.closest("[data-reader-comment-scope='chapter']")) {
+            trigger.remove();
+          }
+        });
+      return;
+    }
+    syncCommentTriggers(articleRef.value);
+  },
+  { flush: "post", immediate: true },
+);
 
 // 运行时 content 变化：异步加载特性插件后渲染
 watch(
