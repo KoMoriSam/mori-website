@@ -414,8 +414,6 @@ function openDeleteModal() {
 function closeDeleteModal() {
   if (!props.deleting) {
     deleteModalOpen.value = false;
-    confirmInput.value = "";
-    confirmInputEl.value?.setCustomValidity("");
   }
 }
 

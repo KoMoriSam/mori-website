@@ -134,7 +134,7 @@
     @step="stepDiscussion"
     @moderate="openModeration"
   />
-  <ModerationModal v-if="moderation" :action="moderation.action" @confirm="submitModeration" @close="moderation = null" />
+  <ModerationModal :action="moderation?.action ?? null" @confirm="submitModeration" @close="moderation = null" />
 </template>
 
 <script setup>

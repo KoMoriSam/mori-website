@@ -37,12 +37,14 @@
 
             <div class="min-w-0 flex-1">
               <slot name="title">
-                <h3 class="font-serif text-lg font-bold">{{ localizeText(title) }}</h3>
+                <h3 class="font-serif text-lg font-bold">
+                  {{ localizeText(displayed.title) }}
+                </h3>
               </slot>
             </div>
 
             <button
-              v-if="buttonMode === 'close'"
+              v-if="displayed.buttonMode === 'close'"
               class="btn btn-sm btn-circle btn-ghost shrink-0"
               type="button"
               :aria-label="translate('common.modal.close')"
@@ -63,7 +65,10 @@
             }"
           >
             <slot name="description">
-              {{ localizeText(description) || translate('common.modal.defaultDescription') }}
+              {{
+                localizeText(displayed.description) ||
+                translate("common.modal.defaultDescription")
+              }}
             </slot>
           </section>
         </ScrollableContainer>
@@ -86,7 +91,7 @@
         >
           <slot name="leading-action"></slot>
           <button class="btn btn-primary" type="button" @click="handleSubmit">
-            {{ localizeText(buttonText) }}
+            {{ localizeText(displayed.buttonText) }}
           </button>
           <button
             v-if="hasCancel"
@@ -98,7 +103,7 @@
           </button>
         </form>
         <form
-          v-else-if="buttonMode === 'footer'"
+          v-else-if="displayed.buttonMode === 'footer'"
           method="dialog"
           class="modal-action"
           :class="{
@@ -107,7 +112,7 @@
         >
           <slot name="leading-action"></slot>
           <button class="btn" type="button" @click="handleSubmit">
-            {{ localizeText(buttonText) }}
+            {{ localizeText(displayed.buttonText) }}
           </button>
         </form>
       </template>
@@ -116,7 +121,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { onClickOutside } from "@vueuse/core";
 import ScrollableContainer from "@/ui/display/ScrollableContainer.vue";
 import { useModalClose } from "@/core/composables/useModalClose";
@@ -126,7 +131,7 @@ import {
   cancelBlockedDismissAnimation,
 } from "@/core/utils/layout/modal-history";
 
-const MODAL_EXIT_DURATION_MS = 300;
+const MODAL_EXIT_DURATION_MS = 320;
 const PLACEMENT_CLASSES = {
   default: "modal-bottom sm:modal-middle",
   top: "modal-top",
@@ -205,21 +210,53 @@ const dialogRef = ref(null);
 const rendered = ref(props.visible);
 let closeTimer = 0;
 
+// 关闭过渡期间冻结标题、正文与按钮快照，避免调用方在 @close 清空状态时提前破坏布局。
+const displayed = reactive({
+  title: props.title,
+  description: props.description,
+  buttonText: props.buttonText,
+  cancelText: props.cancelText,
+  buttonMode: props.buttonMode,
+  showBack: props.showBack,
+});
+
+watch(
+  () => [
+    props.visible,
+    props.title,
+    props.description,
+    props.buttonText,
+    props.cancelText,
+    props.buttonMode,
+    props.showBack,
+  ],
+  ([visible, title, description, buttonText, cancelText, buttonMode, showBack]) => {
+    if (!visible) return;
+    displayed.title = title;
+    displayed.description = description;
+    displayed.buttonText = buttonText;
+    displayed.cancelText = cancelText;
+    displayed.buttonMode = buttonMode;
+    displayed.showBack = showBack;
+  },
+  { immediate: true, flush: "sync" },
+);
+
 const placementClass = computed(
   () => PLACEMENT_CLASSES[props.placement] ?? PLACEMENT_CLASSES.default,
 );
 const isSidePlacement = computed(() => SIDE_PLACEMENTS.has(props.placement));
-const isConfirm = computed(() => props.buttonMode === "confirm");
-const hasBack = computed(() => Boolean(props.showBack));
+const isConfirm = computed(() => displayed.buttonMode === "confirm");
+const hasBack = computed(() => Boolean(displayed.showBack));
 const resolvedBackLabel = computed(() =>
-  typeof props.showBack === "string"
-    ? localizeText(props.showBack)
+  typeof displayed.showBack === "string"
+    ? localizeText(displayed.showBack)
     : localizeText("返回"),
 );
-const hasCancel = computed(() => Boolean(props.cancelText));
+const hasCancel = computed(() => Boolean(displayed.cancelText));
 const resolvedCancelText = computed(() =>
-  typeof props.cancelText === "string"
-    ? localizeText(props.cancelText)
+  typeof displayed.cancelText === "string"
+    ? localizeText(displayed.cancelText)
     : localizeText("取消"),
 );
 

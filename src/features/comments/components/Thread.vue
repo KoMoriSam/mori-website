@@ -298,8 +298,7 @@
       />
     </Teleport>
     <ModerationModal
-      v-if="moderation"
-      :action="moderation.action"
+      :action="moderation?.action ?? null"
       @confirm="submitModeration"
       @close="moderation = null"
     />
