@@ -1,11 +1,11 @@
 <template>
   <header
     ref="navbar"
-    class="navbar relative z-40 h-(--navbar-height) min-h-(--navbar-height) bg-base-100/90 shadow-sm backdrop-blur-md"
+    class="navbar relative z-nav h-(--navbar-height) min-h-(--navbar-height) bg-base-100/90 shadow-sm backdrop-blur-md"
     :class="
       overlayNavbar
         ? [
-            'max-lg:fixed max-lg:inset-x-0 max-lg:top-0 max-lg:z-70 max-lg:transition-transform max-lg:duration-200 motion-reduce:transition-none',
+            'max-lg:fixed max-lg:inset-x-0 max-lg:top-0 max-lg:z-overlay max-lg:transition-transform max-lg:duration-200 motion-reduce:transition-none',
             overlayNavbarVisible
               ? 'max-lg:translate-y-0'
               : 'max-lg:pointer-events-none max-lg:-translate-y-full',

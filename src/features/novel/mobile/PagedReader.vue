@@ -61,14 +61,14 @@
 
       <div
         v-if="isDevelopment"
-        class="mobile-page-baseline-grid pointer-events-none absolute inset-0 z-20"
+        class="mobile-page-baseline-grid pointer-events-none absolute inset-0 z-10"
         aria-hidden="true"
       ></div>
 
       <div
         v-show="chapterSnapshotVisible"
         ref="chapterSnapshotRef"
-        class="pointer-events-none absolute inset-0 z-30 overflow-hidden bg-base-100 transition-[transform,opacity] duration-220ms ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none"
+        class="pointer-events-none absolute inset-0 z-20 overflow-hidden bg-base-100 transition-[transform,opacity] duration-220ms ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none"
         :class="{
           'opacity-0':
             chapterSnapshotLeaving && chapterTransitionDirection === 0,

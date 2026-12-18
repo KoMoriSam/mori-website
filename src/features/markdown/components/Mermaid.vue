@@ -108,7 +108,7 @@
 
     <figure
       data-mermaid-preview
-      class="group relative min-w-0 bg-base-200/50"
+      class="group relative isolate min-w-0 bg-base-200/50"
       :class="[
         isFullscreen ? 'min-h-0 flex-1' : '',
         !isFullscreen && viewMode === 'preview' ? 'min-h-36 md:min-h-56' : '',

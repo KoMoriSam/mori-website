@@ -73,5 +73,6 @@ export const descriptions = {
     "site-perf": "网站资源加载",
     changelog: "版本更新日志",
     "release-deploy": "发版触发、流量切换与更新日志同步",
+    "z-index": "全站 z-index 层级与堆叠隔离规范",
   },
 };

@@ -112,7 +112,7 @@
     <Teleport to="body">
       <div
         v-if="drag?.moved"
-        class="pointer-events-none fixed inset-0 z-[1000] overflow-clip"
+        class="pointer-events-none fixed inset-0 z-overlay overflow-clip"
         aria-hidden="true"
       >
         <div

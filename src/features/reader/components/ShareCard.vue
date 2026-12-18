@@ -2,7 +2,7 @@
   <Teleport to="body">
     <dialog
       ref="dialogRef"
-      class="modal modal-bottom z-[120] sm:modal-middle"
+      class="modal modal-bottom sm:modal-middle"
       data-reader-interactive
       aria-labelledby="reader-share-card-title"
       @cancel.prevent="close"

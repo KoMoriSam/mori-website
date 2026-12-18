@@ -247,7 +247,7 @@
       </div>
 
       <nav
-        class="dock z-20 bg-base-100/95 shadow-sm backdrop-blur-md lg:hidden"
+        class="dock z-float bg-base-100/95 shadow-sm backdrop-blur-md lg:hidden"
         :aria-label="t('account.navigation')"
       >
         <RouterLink

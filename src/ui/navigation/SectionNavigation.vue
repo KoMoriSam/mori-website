@@ -1,7 +1,7 @@
 <template>
   <nav
     ref="navigation"
-    class="fixed top-[min(50dvh,calc(var(--footer-top,100dvh)-50dvh))] right-0 z-30 hidden -translate-y-1/2 md:right-1 md:block xl:right-3 2xl:right-6"
+    class="fixed top-[min(50dvh,calc(var(--footer-top,100dvh)-50dvh))] right-0 z-float hidden -translate-y-1/2 md:right-1 md:block xl:right-3 2xl:right-6"
     :aria-label="label"
   >
     <ul class="flex flex-col">

@@ -1,6 +1,6 @@
 <template>
   <main
-    class="relative h-[calc(100dvh-var(--navbar-height))] min-h-104 overflow-hidden max-lg:fixed max-lg:inset-0 max-lg:z-40 max-lg:h-dvh max-lg:min-h-0"
+    class="relative isolate h-[calc(100dvh-var(--navbar-height))] min-h-104 overflow-hidden max-lg:fixed max-lg:inset-0 max-lg:z-stage max-lg:h-dvh max-lg:min-h-0"
   >
     <div class="h-full overflow-hidden" aria-hidden="true" inert>
       <LoadingPlaceholder
@@ -10,7 +10,7 @@
       />
     </div>
     <div
-      class="absolute inset-0 z-50 grid place-items-center overflow-y-auto bg-base-100/50 p-4 backdrop-blur-sm"
+      class="absolute inset-0 z-10 grid place-items-center overflow-y-auto bg-base-100/50 p-4 backdrop-blur-sm"
     >
       <LoginGate class="w-full max-w-md" />
     </div>

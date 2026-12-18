@@ -87,7 +87,7 @@
 
     <Tooltip as="label" trigger-class="" activation-class="tooltip"
       v-if="!mobileFloating && !actions.length && mainOnClick"
-      class="lg:hidden tooltip-left fixed right-6 bottom-18 z-1 transition-opacity duration-500"
+      class="lg:hidden tooltip-left fixed right-6 bottom-18 z-float transition-opacity duration-500"
       :class="mainVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'"
       :aria-label="localizeText(mainLabel)"
       :aria-hidden="!mainVisible"
@@ -182,7 +182,7 @@ defineProps({
   },
   fabClass: {
     type: String,
-    default: "fixed right-6 bottom-12 z-1",
+    default: "fixed right-6 bottom-12 z-float",
   },
 });
 </script>

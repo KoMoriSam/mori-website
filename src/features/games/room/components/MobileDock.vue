@@ -1,5 +1,5 @@
 <template>
-  <nav class="dock z-30 lg:hidden" :aria-label="label">
+  <nav class="dock z-float lg:hidden" :aria-label="label">
     <button
       v-for="item in items"
       :key="item.id"

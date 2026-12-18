@@ -21,7 +21,7 @@
         :aria-label="title"
         :aria-expanded="expanded"
         :aria-controls="detailsId"
-        class="peer absolute inset-0 z-20 size-full cursor-pointer opacity-0"
+        class="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
         @change="$emit('select')"
       />
     </template>
@@ -47,13 +47,13 @@
         v-if="expanded && to"
         :to="to"
         :aria-label="title"
-        class="absolute inset-0 z-30 focus-visible:outline-none"
+        class="absolute inset-0 z-20 focus-visible:outline-none"
       />
       <button
         v-else-if="expanded"
         type="button"
         :aria-label="title"
-        class="absolute inset-0 z-30 cursor-pointer focus-visible:outline-none"
+        class="absolute inset-0 z-20 cursor-pointer focus-visible:outline-none"
         @click="$emit('activate')"
       />
     </template>

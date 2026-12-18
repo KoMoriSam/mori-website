@@ -21,7 +21,7 @@
       <i class="ri-information-line" aria-hidden="true"></i
       ><span>{{ t("fogport.errors.BOARD_VERSION") }}</span>
     </div>
-    <div class="relative flex min-h-0 flex-1 flex-col gap-2 lg:flex-row">
+    <div class="relative isolate flex min-h-0 flex-1 flex-col gap-2 lg:flex-row">
       <section
         v-show="desktop || !mobileHandPanel"
         class="relative flex min-h-0 min-w-0 flex-1 flex-col gap-2"
@@ -48,7 +48,7 @@
             game.phase === 'turn' &&
             (desktop || panel === 'board')
           "
-          class="absolute left-2 right-28 top-2 z-10 w-fit rounded-field bg-base-100/95 p-1 shadow-sm"
+          class="absolute left-2 right-28 top-2 z-1 w-fit rounded-field bg-base-100/95 p-1 shadow-sm"
         >
           <Teleport
             :to="`#${toolbarTargetId}`"
@@ -75,7 +75,7 @@
                 : 'top-12'
               : 'top-2 right-28'
           "
-          class="absolute inset-x-2 z-10 flex items-center gap-2 rounded-field border border-success/50 bg-base-100/95 px-2 py-1.5 text-xs shadow-sm"
+          class="absolute inset-x-2 z-1 flex items-center gap-2 rounded-field border border-success/50 bg-base-100/95 px-2 py-1.5 text-xs shadow-sm"
           role="status"
         >
           <button
@@ -140,7 +140,7 @@
             !mode.adding &&
             (desktop || panel === 'board')
           "
-          class="absolute inset-x-2 bottom-2 z-30 lg:left-auto lg:w-[calc(100%_-_1rem)] lg:max-w-md"
+          class="absolute inset-x-2 bottom-2 z-10 lg:left-auto lg:w-[calc(100%_-_1rem)] lg:max-w-md"
           :game="game"
           :kind="mode.kind"
           :command="mode.command"
@@ -157,7 +157,7 @@
             (desktop || panel === 'board') &&
             (liquidationHover || error)
           "
-          class="pointer-events-none absolute inset-x-2 bottom-10 z-20 rounded-box border border-warning/40 bg-base-100/95 p-3 text-xs shadow-lg lg:left-auto lg:max-w-sm"
+          class="pointer-events-none absolute inset-x-2 bottom-10 z-2 rounded-box border border-warning/40 bg-base-100/95 p-3 text-xs shadow-lg lg:left-auto lg:max-w-sm"
           role="status"
         >
           <template v-if="liquidationHover"
@@ -170,7 +170,7 @@
         </section>
         <ActionMenu
           v-if="menu && (desktop || panel === 'board')"
-          class="absolute inset-x-2 bottom-2 z-40"
+          class="absolute inset-x-2 bottom-2 z-20"
           :title="menu.title"
           :options="menu.options"
           @choose="chooseMenu"
@@ -197,7 +197,7 @@
           :class="
             mobileHandPanel
               ? 'h-full flex-1'
-              : 'absolute inset-x-2 bottom-2 z-20 shrink-0 lg:static lg:inset-auto lg:z-auto lg:h-full 2xl:w-90'
+              : 'absolute inset-x-2 bottom-2 z-2 shrink-0 lg:static lg:inset-auto lg:z-auto lg:h-full 2xl:w-90'
           "
           @pick="pick"
           @drag="startDrag"

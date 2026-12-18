@@ -1,6 +1,6 @@
 <template>
   <section
-    class="fixed inset-0 z-[95] bg-neutral/30 text-base-content"
+    class="fixed inset-0 z-modal bg-neutral/30 text-base-content"
     data-reader-interactive
     :aria-label="translate('reader.tapZones.label')"
   >

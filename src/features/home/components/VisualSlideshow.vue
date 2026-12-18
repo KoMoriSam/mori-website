@@ -7,7 +7,7 @@
         class="photo-frame @min-[30rem]/entrance:border-8 @min-[30rem]/entrance:flex @min-[30rem]/entrance:min-h-0 @min-[30rem]/entrance:flex-col"
       >
         <div
-          class="relative aspect-4/5 overflow-hidden bg-primary/10 @min-[30rem]/entrance:min-h-0"
+          class="relative isolate aspect-4/5 overflow-hidden bg-primary/10 @min-[30rem]/entrance:min-h-0"
           :aria-busy="!loaded.has(currentKey)"
         >
           <client-only>

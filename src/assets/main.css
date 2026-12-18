@@ -2,6 +2,19 @@
 
 @import "tailwindcss";
 
+@theme {
+  /* 全站全局视口层级唯一数据源（Zone 2，步长 10，最高 90）；局部层请配合 isolate 使用小整数 */
+  --z-index-sticky: 10;
+  --z-index-float: 20;
+  --z-index-nav: 30;
+  --z-index-stage: 40;
+  --z-index-drawer: 50;
+  --z-index-overlay: 60;
+  --z-index-modal: 70;
+  --z-index-toast: 80;
+  --z-index-progress: 90;
+}
+
 @plugin "daisyui";
 @import "./theme.css";
 
@@ -51,8 +64,8 @@
 
     motion-reduce:before:transition-none
 
-    [&>.hero-overlay]:z-[1]
-    [&>.hero-content]:z-[2];
+    [&>.hero-overlay]:z-1
+    [&>.hero-content]:z-2;
 }
 
 @utility fade-in-background-loaded {
@@ -66,8 +79,12 @@
 
 @layer base {
   :root {
+    --site-banner-height: 0px;
     --navbar-height: 3.5rem;
     --navbar-scroll-offset: calc(var(--navbar-height) + 2rem);
+    --toast-top-offset: calc(
+      var(--navbar-height) + var(--site-banner-height) + 1rem
+    );
   }
 
   :where(html[lang="en"], html[lang="fr"], html[lang="si"]) .btn {

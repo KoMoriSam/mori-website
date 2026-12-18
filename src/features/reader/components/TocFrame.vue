@@ -165,7 +165,7 @@
         embedded
           ? desktopContentClass
           : mobile
-            ? 'fixed inset-x-4 bottom-[calc(3.5rem+env(safe-area-inset-bottom)+0.75rem)] z-[60] mx-auto max-h-[min(70dvh,36rem)] max-w-lg overflow-hidden rounded-box border border-base-300 bg-base-100 p-3 shadow-xl'
+            ? 'fixed inset-x-4 bottom-[calc(3.5rem+env(safe-area-inset-bottom)+0.75rem)] z-drawer mx-auto max-h-[min(70dvh,36rem)] max-w-lg overflow-hidden rounded-box border border-base-300 bg-base-100 p-3 shadow-xl'
             : desktopContentClass
       "
     >

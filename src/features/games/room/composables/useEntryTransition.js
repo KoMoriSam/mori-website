@@ -76,7 +76,7 @@ export function useEntryTransition(root, mode) {
         height: `${bounds.height}px`,
         margin: "0",
         pointerEvents: "none",
-        zIndex: "20",
+        zIndex: "var(--z-index-sticky)",
       });
       document.body.appendChild(outgoing);
       animate(outgoing, [{ opacity: 1 }, { opacity: 0 }], {

@@ -3,7 +3,7 @@
     <Transition name="global-search">
       <div
         v-if="isOpen"
-        class="fixed inset-0 z-[100] flex items-start justify-center bg-black/40 px-3 pt-[8vh] sm:px-6 sm:pt-[10vh]"
+        class="fixed inset-0 z-modal flex items-start justify-center bg-black/40 px-3 pt-[8vh] sm:px-6 sm:pt-[10vh]"
         role="presentation"
         @mousedown.self="closeSearch"
       >

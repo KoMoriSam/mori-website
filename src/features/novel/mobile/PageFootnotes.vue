@@ -2,7 +2,7 @@
   <aside
     v-if="notes.length"
     ref="rootRef"
-    class="page-footnotes markdown markdown-reading prose absolute inset-x-0 z-10 max-w-none overflow-y-auto"
+    class="page-footnotes markdown markdown-reading prose absolute inset-x-0 z-1 max-w-none overflow-y-auto"
     :class="{ 'page-footnotes-measure': measure }"
     :aria-label="translate('reader.footnotes.title')"
     data-reader-interactive

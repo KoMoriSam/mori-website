@@ -242,7 +242,7 @@ async function singleCheckOptions() {
     .sort();
   const remaining = new Set([...names, "changelog", "structure"]);
   const categories = [
-    ["架构与结构", ["structure"]],
+    ["架构与结构", ["structure", "z-index"]],
     ["认证与联调", ["auth", "admin", "dev", "github-access", "github-profile", "env"]],
     [
       "博客与正文",

@@ -1,6 +1,6 @@
 <template>
   <div
-    class="relative w-full min-w-0"
+    class="relative isolate w-full min-w-0"
     :class="compact ? (catalog ? 'aspect-4/5' : 'h-52 sm:h-72') : 'aspect-2/3'"
   >
     <div

@@ -2,7 +2,7 @@
   <component
     :is="tag"
     ref="host"
-    class="scrollable-container relative min-h-0 min-w-0 flex-col"
+    class="scrollable-container relative isolate min-h-0 min-w-0 flex-col"
     :class="layout"
   >
     <slot />

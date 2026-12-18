@@ -9,8 +9,8 @@
   >
     <div
       v-if="visible"
-      class="pointer-events-none inset-0 grid place-items-center"
-      :class="isPaged ? 'absolute z-20' : 'fixed z-40'"
+      class="pointer-events-none inset-0 z-10 grid place-items-center"
+      :class="isPaged ? 'absolute' : 'fixed'"
     >
       <button
         type="button"

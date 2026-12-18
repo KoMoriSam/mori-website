@@ -296,7 +296,7 @@
     </div>
     <aside
       v-if="showSidebar"
-      class="drawer-side lg:overflow-y-hidden! lg:shadow-md lg:[clip-path:inset(0_-8px_0_-20rem)] lg:is-drawer-close:overflow-visible!"
+      class="drawer-side max-lg:z-drawer lg:overflow-y-hidden! lg:shadow-md lg:[clip-path:inset(0_-8px_0_-20rem)] lg:is-drawer-close:overflow-visible!"
     >
       <label
         :for="sidebarId"

@@ -1,6 +1,6 @@
 <template>
   <div
-    class="relative flex min-h-0 flex-col overflow-hidden rounded-box border border-base-300 bg-base-200"
+    class="relative isolate flex min-h-0 flex-col overflow-hidden rounded-box border border-base-300 bg-base-200"
     :aria-label="t('fogport.board')"
   >
     <div class="absolute right-2 top-2 z-10 flex gap-1">

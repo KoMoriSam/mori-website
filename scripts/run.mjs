@@ -156,6 +156,7 @@ async function main() {
         ".dependency-cruiser.cjs",
       ],
       ["knip"],
+      script("checks/z-index.mjs"),
     ];
     tasks.changelog = [changelog("check")];
     tasks.images = tasks["responsive-images"];

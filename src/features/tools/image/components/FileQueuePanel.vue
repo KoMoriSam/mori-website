@@ -55,7 +55,7 @@
 
     <template v-if="queue.length || loadingState.active">
       <div
-        class="relative my-2 overflow-hidden rounded-box border border-base-300 bg-base-100"
+        class="relative isolate my-2 overflow-hidden rounded-box border border-base-300 bg-base-100"
         :class="[
           loadingState.active ? 'min-h-24' : '',
           dragging ? 'border-dashed border-base-content bg-base-200/60' : '',

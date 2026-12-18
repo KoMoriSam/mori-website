@@ -486,7 +486,7 @@
     />
 
     <template #floating>
-      <aside class="max-lg:dock shadow-sm">
+      <aside class="max-lg:dock max-lg:z-float shadow-sm">
         <FloatingActionButton :actions="fabActions" main-icon="ri-menu-line" />
       </aside>
     </template>

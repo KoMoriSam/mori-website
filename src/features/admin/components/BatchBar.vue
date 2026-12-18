@@ -7,7 +7,7 @@
     leave-from-class="translate-y-0 opacity-100"
     leave-to-class="translate-y-2 opacity-0"
   >
-    <div v-if="count > 0" class="pointer-events-none sticky bottom-4 z-20 mt-4 flex justify-center">
+    <div v-if="count > 0" class="pointer-events-none sticky bottom-4 z-sticky mt-4 flex justify-center">
       <div
         role="region"
         :aria-label="label || t('admin.selectedCount', { count })"

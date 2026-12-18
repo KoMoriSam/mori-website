@@ -6,7 +6,7 @@
     <section
       id="novel-opening"
       ref="opening"
-      class="@container/novel viewport-section relative flex scroll-mt-(--navbar-scroll-offset) flex-col justify-center md:my-6 [--viewport-section-offset:calc(var(--navbar-height)+0.75rem)] md:[--viewport-section-offset:calc(var(--navbar-height)+4rem)]"
+      class="@container/novel viewport-section relative isolate flex scroll-mt-(--navbar-scroll-offset) flex-col justify-center md:my-6 [--viewport-section-offset:calc(var(--navbar-height)+0.75rem)] md:[--viewport-section-offset:calc(var(--navbar-height)+4rem)]"
       aria-labelledby="novel-title"
     >
       <div

@@ -167,7 +167,7 @@ flowchart LR
 ### 4.1 已确立的统一设施（开发时优先复用）
 
 - **共享契约（`shared/`）**：`shared/changelog.js`、`shared/announcements.js`、`shared/roles.js`、`shared/users.js`、`shared/admin.js`、`shared/discussions.js`、`shared/comment-attachments.js`、`shared/novel-release.js`、`shared/games/*` 为前后端与脚本的唯一数据源。
-- **前端核心底座（`src/core/`、`src/ui/`、`src/shell/`）**：HTTP 请求统一复用 `src/core/api/http.js`（`fetchJson` / `normalizeEndpoint`）；资源清单加载复用 `src/core/media/manifest-registry.js`；客户端持久化偏好统一通过 `src/core/composables/storage/useHydratedStorage.js`；通用无业务组件收口于 `src/ui/`；顶层应用外壳收口于 `src/shell/`；弹窗历史栈收口于 `src/core/utils/layout/modal-history.js`。
+- **前端核心底座（`src/core/`、`src/ui/`、`src/shell/`）**：HTTP 请求统一复用 `src/core/api/http.js`（`fetchJson` / `normalizeEndpoint`）；资源清单加载复用 `src/core/media/manifest-registry.js`；客户端持久化偏好统一通过 `src/core/composables/storage/useHydratedStorage.js`；通用无业务组件收口于 `src/ui/`；顶层应用外壳收口于 `src/shell/`；弹窗历史栈收口于 `src/core/utils/layout/modal-history.js`；全站全局层级令牌收口于 `src/assets/main.css`（`@theme` `--z-index-*`）。
 - **业务自包含与静态门禁**：所有业务页面、组件、样式、API、状态、工具与 Web Worker 均收口于 `src/features/<domain>/`；`workers/` 按部署单元严格隔离，公共基础库沉淀至 `workers/lib/`；`pnpm check:structure` 统一串联 `eslint`（`project-structure` + `boundaries`）、`dependency-cruiser` 与 `knip`，防止目录、命名与依赖边界退化。
 
 ### 4.2 后续迭代观察项（当前状态健康，触及时渐进收敛）

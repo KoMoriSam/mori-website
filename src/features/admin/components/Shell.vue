@@ -1,7 +1,7 @@
 <template>
   <div class="flex min-h-dvh flex-col font-sans">
     <header
-      class="navbar sticky top-0 z-40 h-(--navbar-height) min-h-(--navbar-height) bg-base-100/90 shadow-sm backdrop-blur-md"
+      class="navbar sticky top-0 z-nav h-(--navbar-height) min-h-(--navbar-height) bg-base-100/90 shadow-sm backdrop-blur-md"
     >
       <div class="navbar-start min-w-0 flex-1 gap-2">
         <Tooltip
@@ -100,7 +100,7 @@
         </main>
       </div>
       <div
-        class="drawer-side z-30 top-(--navbar-height) h-[calc(100dvh-var(--navbar-height))]"
+        class="drawer-side z-float top-(--navbar-height) h-[calc(100dvh-var(--navbar-height))]"
       >
         <label
           :for="drawerId"

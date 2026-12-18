@@ -57,7 +57,7 @@
     <!-- Mobile flush banners stacked upward directly above the bottom dock -->
     <div
       ref="mobileRootRef"
-      class="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] lg:hidden"
+      class="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-float shadow-[0_-4px_12px_rgba(0,0,0,0.06)] lg:hidden"
     >
       <div
         v-if="upperItems.length"

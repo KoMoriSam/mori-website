@@ -792,7 +792,7 @@ defineExpose({ open, close });
 .pswp.preview.image-preview--fullscreen {
   --pswp-bg: var(--color-black);
   --pswp-placeholder-bg: transparent;
-  --pswp-root-z-index: 140;
+  --pswp-root-z-index: var(--z-index-modal);
   --pswp-error-text-color: var(--color-white);
 }
 

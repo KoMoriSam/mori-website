@@ -51,6 +51,23 @@
   - 卡片统一使用 `card-sm`/`card-md`/`card-lg` 尺寸修饰符，禁止在 `.card-body` 手写 `p-*` 或在 `.card-title` 重复声明 `text-lg font-semibold`；`.stat`/`.stat-title`/`.stat-value`/`.stat-desc` 与 `.collapse-title` 优先使用原生字号和内边距。
   - 严禁使用任意像素字号与字距（如 `text-[0.6875rem]`、`text-[11px]`、`tracking-[0.16em]`），统一使用 Tailwind 标准排版阶梯。
 
+## 全站 `z-index` 层级与堆叠隔离规范
+
+- **三域分离（严禁“被挡住就随手加数字”）**：
+  - **Zone 1 · 局部堆叠域**：组件内部前后叠放（卡片封面/标题/点击层、滚动渐隐、棋盘内控件、抽屉内吸顶头尾等），**容器根部必须声明 `isolate`**（或本身已是创建独立堆叠上下文的定位节点），内部仅允许使用 `-z-10`（背景装饰）与 `z-0` / `z-1` / `z-2` / `z-10` / `z-20`，严禁使用 `z-30+`、任意值 `z-[...]` 或外泄至文档根。
+  - **Zone 2 · 全局视口层**：所有相对视口堆叠的 `fixed` / 顶层 `sticky` / Teleport 浮层，**必须使用 `src/assets/main.css` `@theme` 定义的语义令牌**，严禁手写任意值 `z-[...]` 或 `z-30` 及以上裸数字：
+    - `z-sticky` (`10`)：内容区粘性条与短暂过渡克隆体（粘性目录、移动端吸顶预览、`BatchBar`）
+    - `z-float` (`20`)：页面常驻悬浮控件、移动端底部 Dock、顶栏下挂侧栏（`FAB`、`BackToTop`、`SectionNavigation`、各页 `dock`、后台左侧导航栏）
+    - `z-nav` (`30`)：全站常驻导航外壳与高优底部提示条（`NavBar` 常态、后台吸顶顶栏、`CookieConsentBar`）
+    - `z-stage` (`40`)：移动端全屏沉浸工作区画布（沉浸小说阅读器、未登录门禁）
+    - `z-drawer` (`50`)：覆盖整屏的侧边抽屉、悬浮面板与沉浸控制蒙层（后台编辑抽屉、游戏侧栏抽屉、移动悬浮目录、阅读器控制蒙层）
+    - `z-overlay` (`60`)：沉浸浮层导航与全局拖拽跟手浮影（`NavBar` 沉浸浮层、桌游拖拽预览）
+    - `z-modal` (`70`)：非原生 `<dialog>` 的全屏模态/阻断层（全站搜索、全屏图片灯箱 `--pswp-root-z-index`、手势区编辑器、换章加载遮罩）
+    - `z-toast` (`80`)：全站通知层（`useToast` 兜底层，同时配合原生 `popover="manual"`）
+    - `z-progress` (`90`)：视口极顶非阻塞系统进度条（`NavigationFeedback`）
+  - **Zone 3 · 浏览器原生 Top Layer**：使用 `<dialog>.showModal()` 或 `popover` + `showPopover()` 的组件（`Modal.vue`、`Popover.vue`、`Tooltip.vue` 等）由浏览器顶层栈按打开先后自动叠放，高于一切 `z-index`，**严禁附加冗余 `z-*`**。
+- **显式覆写 DaisyUI 默认值与清理无效声明**：DaisyUI 5 内置 `.fab`（`999`）、`.drawer-side`（`10`）、`.dock`（`1`），全站使用时须显式声明对应全局语义类；普通非定位文档流元素（如 `SiteBanner`）禁止写无效 `z-*`。
+
 ## 组件拆分与复用规范
 
 - **单文件与 Props 拆分红线**：新增或迭代代码时，单 `.vue` 或逻辑文件超过约 **500 行**或承担 2 个以上独立职责时应拆分出子组件、Composable 或纯工具函数；通用组件 Props 原则上不超过 **10 个**，跨 3 层以上透传优先使用 `provide/inject` 或状态收口。

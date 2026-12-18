@@ -8,7 +8,7 @@
     >
       <div
         v-if="controlsOpen"
-        class="fixed inset-0 z-[60] bg-neutral/35"
+        class="fixed inset-0 z-drawer bg-neutral/35"
         data-mobile-reader-controls
         :aria-label="translate('reader.controls.dismissHint')"
         @pointerdown.self="closeAll"
@@ -146,7 +146,7 @@
 
     <dialog
       ref="panelDialogRef"
-      class="modal modal-bottom z-[90]"
+      class="modal modal-bottom"
       @cancel.prevent="requestPlatformCloseDialog"
     >
       <div

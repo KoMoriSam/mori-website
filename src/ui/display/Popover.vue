@@ -39,7 +39,7 @@
         ref="panel"
         popover="manual"
         :data-theme="panelTheme"
-        class="popover-panel fixed z-[100] overscroll-contain"
+        class="popover-panel fixed overscroll-contain"
         :class="panelClass"
         :role="popup || 'group'"
         :aria-label="label"

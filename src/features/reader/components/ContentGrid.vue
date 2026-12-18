@@ -19,7 +19,7 @@
       data-reader-mobile-toc
       :aria-label="translate('reader.body.contents')"
       :class="[
-        'sticky z-10',
+        'sticky z-sticky',
         mobileTocVisibility,
         mobileTocCompact ? 'top-0' : 'top-2',
       ]"

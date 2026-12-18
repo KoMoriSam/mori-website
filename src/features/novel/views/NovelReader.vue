@@ -108,7 +108,7 @@
       >
         <div
           v-if="currentChapter && isMobileReader && mobileChapterLoading"
-          class="fixed inset-0 z-[70] grid place-items-center backdrop-blur-[1px]"
+          class="fixed inset-0 z-modal grid place-items-center backdrop-blur-[1px]"
           style="
             color: var(
               --reader-loading-overlay-content,
@@ -200,7 +200,7 @@
     </template>
 
     <template v-if="!isMobileReader" #floating>
-      <aside class="max-lg:dock shadow-sm">
+      <aside class="max-lg:dock max-lg:z-float shadow-sm">
         <FloatingActionButton main-icon="ri-more-line" :actions="fabActions" />
       </aside>
     </template>

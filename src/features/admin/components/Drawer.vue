@@ -12,7 +12,7 @@
     <div class="drawer-content min-w-0">
       <slot name="content" />
     </div>
-    <div ref="sideRef" class="drawer-side z-50">
+    <div ref="sideRef" class="drawer-side z-drawer">
       <label
         :for="drawerId"
         class="drawer-overlay"

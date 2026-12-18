@@ -2,7 +2,7 @@
   <component
     :is="to ? RouterLink : href ? 'a' : 'div'"
     v-bind="linkAttrs"
-    class="group card card-border relative min-w-0 overflow-hidden bg-base-100 transition-[translate,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-primary motion-reduce:transform-none motion-reduce:translate-none motion-reduce:transition-none"
+    class="group card card-border relative isolate min-w-0 overflow-hidden bg-base-100 transition-[translate,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-primary motion-reduce:transform-none motion-reduce:translate-none motion-reduce:transition-none"
     :class="[
       compact ? '[--preview-width:min(40%,9rem)] min-h-24' : '',
       responsiveCompact ? '[--preview-width:min(40%,9rem)] max-md:min-h-24' : '',
@@ -78,7 +78,7 @@
       <div
         v-if="!titleInBody || compact"
         data-card-motion="title"
-        class="relative z-10 min-w-0 font-serif leading-snug peer-focus-visible:underline peer-focus-visible:decoration-primary peer-focus-visible:decoration-2 peer-focus-visible:underline-offset-4"
+        class="relative z-1 min-w-0 font-serif leading-snug peer-focus-visible:underline peer-focus-visible:decoration-primary peer-focus-visible:decoration-2 peer-focus-visible:underline-offset-4"
         :class="[
           headingClass,
           compact ? 'ml-(--preview-width) px-3 pt-3' : 'w-full p-4 sm:p-5',

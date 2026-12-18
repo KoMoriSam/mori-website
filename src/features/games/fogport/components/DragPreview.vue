@@ -2,7 +2,7 @@
   <Teleport to="body"
     ><div
       v-if="ghost"
-      class="pointer-events-none fixed z-[100] origin-center select-none overflow-hidden rounded-field border-2 shadow-2xl"
+      class="pointer-events-none fixed z-overlay origin-center select-none overflow-hidden rounded-field border-2 shadow-2xl"
       :class="[
         valid ? 'border-success' : 'border-error',
         ghost.returning ? 'transition-[left,top] duration-150' : 'rotate-3',
@@ -50,7 +50,7 @@
     </div>
     <p
       v-if="ghost && !ghost.returning"
-      class="pointer-events-none fixed z-[101] max-w-72 rounded-field px-3 py-2 text-xs font-bold shadow-xl"
+      class="pointer-events-none fixed z-overlay max-w-72 rounded-field px-3 py-2 text-xs font-bold shadow-xl"
       :class="
         valid
           ? 'bg-success text-success-content'

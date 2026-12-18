@@ -52,9 +52,26 @@ const resolveSlot = (position) =>
 
 // 统一 Toast 层与状态管理
 let toastLayerMounted = false;
+let toastHost = null;
 const allToasts = ref([]);
 const dismissTimers = new Map();
 const removalTimers = new Map();
+
+const syncToastPopover = ({ bringToFront = false } = {}) => {
+  if (!toastHost?.showPopover) return;
+  const hasToasts = allToasts.value.length > 0;
+  const isOpen = toastHost.matches(":popover-open");
+  if (!hasToasts) {
+    if (isOpen) toastHost.hidePopover();
+    return;
+  }
+  if (bringToFront && isOpen && document.querySelector("dialog[open]")) {
+    toastHost.hidePopover();
+    toastHost.showPopover();
+    return;
+  }
+  if (!isOpen) toastHost.showPopover();
+};
 
 const clearToastTimers = (id) => {
   clearTimeout(dismissTimers.get(id));
@@ -86,7 +103,11 @@ export function useToast(defaultOptions = {}) {
 
     const host = document.createElement("div");
     host.dataset.toastLayer = "";
+    host.setAttribute("popover", "manual");
+    host.className =
+      "pointer-events-none fixed inset-0 m-0 size-full max-h-none max-w-none overflow-visible border-0 bg-transparent p-0";
     document.body.appendChild(host);
+    toastHost = host;
 
     const app = createApp({
       setup() {
@@ -103,7 +124,7 @@ export function useToast(defaultOptions = {}) {
               "div",
               {
                 key: slot,
-                class: `toast items-end [&.toast-start]:items-start [&.toast-center]:items-center z-20 mx-0 my-18 ${className}`,
+                class: `toast pointer-events-none [&>*]:pointer-events-auto items-end [&.toast-start]:items-start [&.toast-center]:items-center [&.toast-top]:mt-(--toast-top-offset) z-toast mx-0 my-18 ${className}`,
               },
               [
                 h(Toast, {
@@ -175,6 +196,7 @@ export function useToast(defaultOptions = {}) {
       duration,
       fading: false, // 初始状态为不淡出
     });
+    syncToastPopover({ bringToFront: true });
 
     // 自动关闭
     if (duration > 0) {
@@ -242,6 +264,7 @@ export function useToast(defaultOptions = {}) {
     removalTimers.set(id, setTimeout(() => {
       allToasts.value = allToasts.value.filter((item) => item.id !== id);
       removalTimers.delete(id);
+      syncToastPopover();
     }, 300));
   };
 

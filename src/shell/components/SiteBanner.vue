@@ -1,6 +1,7 @@
 <template>
   <div
     v-if="visible"
+    ref="bannerRef"
     role="status"
     class="alert alert-soft alert-horizontal rounded-none border-x-0 border-t-0 border-b border-base-300/70 px-0 py-0 text-sm"
     :class="toneClass"
@@ -34,7 +35,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useLocale } from "@/i18n";
 import { useSiteConfigStore } from "@/core/stores/site-config";
 
@@ -48,6 +49,35 @@ const TONES = {
 const { t } = useLocale();
 const siteConfig = useSiteConfigStore();
 const dismissedText = ref("");
+const bannerRef = ref(null);
+let resizeObserver = null;
+
+function setBannerHeight(height) {
+  document.documentElement.style.setProperty(
+    "--site-banner-height",
+    `${Math.ceil(height)}px`,
+  );
+}
+
+watch(bannerRef, (el) => {
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  if (!el) {
+    setBannerHeight(0);
+    return;
+  }
+  setBannerHeight(el.getBoundingClientRect().height);
+  resizeObserver = new ResizeObserver(() => {
+    setBannerHeight(el.getBoundingClientRect().height);
+  });
+  resizeObserver.observe(el);
+});
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  setBannerHeight(0);
+});
 
 onMounted(() => {
   try {

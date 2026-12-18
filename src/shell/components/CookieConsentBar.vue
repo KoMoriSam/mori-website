@@ -3,7 +3,7 @@
     v-if="visible"
     role="region"
     :aria-label="t('common.cookies.title')"
-    class="fixed inset-x-4 bottom-4 z-40 sm:left-auto sm:right-6 sm:w-full sm:max-w-md"
+    class="fixed inset-x-4 bottom-4 z-nav sm:left-auto sm:right-6 sm:w-full sm:max-w-md"
   >
     <div class="card card-border card-sm border-base-300 bg-base-100/95 shadow-xl backdrop-blur-md">
       <div class="card-body gap-3">

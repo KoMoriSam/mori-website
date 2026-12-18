@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="isLoading"
-    class="pointer-events-none fixed inset-x-0 top-0 z-80 h-1 animate-pulse bg-primary motion-reduce:animate-none"
+    class="pointer-events-none fixed inset-x-0 top-0 z-progress h-1 animate-pulse bg-primary motion-reduce:animate-none"
     aria-hidden="true"
   />
 </template>
