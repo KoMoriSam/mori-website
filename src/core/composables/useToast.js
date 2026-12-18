@@ -121,29 +121,37 @@ export function useToast(defaultOptions = {}) {
     app.mount(host);
   };
 
+  const resolveDefaultClosable = (type, actions) => {
+    if (type === "loading") return false;
+    if (actions.length > 0) return true;
+    return defaultOptions.closable ?? false;
+  };
+
   // 添加 Toast
   const addToast = (message, options = {}) => {
+    const type = options.type ?? defaultOptions.type ?? "info";
+    const actions = options.actions ?? defaultOptions.actions ?? [];
     // 合并选项优先级：调用时传入的 options > useToast(defaultOptions) > 内部默认值
+    // 无操作默认触摸关闭，带 actions 时默认按钮关闭（仍可通过 options.closable 显式覆盖）
     const mergedOptions = {
-      type: "info", // 最低优先级默认值
+      type,
       duration: 1500, // 最低优先级默认值
-      closable: true, // 最低优先级默认值
       position: DEFAULT_POSITION, // 最低优先级默认值
       soft: false, // 最低优先级默认值
       pinned: false, // 最低优先级默认值
       ...defaultOptions, // 中等优先级（useToast 传入的默认值）
       ...options, // 最高优先级（调用时传入的 options）
+      actions,
+      closable: options.closable ?? resolveDefaultClosable(type, actions),
     };
 
     const {
-      type,
       duration,
       icon,
       closable,
       position,
       soft,
       pinned,
-      actions = [],
       onDismiss = null,
     } = mergedOptions;
 
@@ -191,10 +199,15 @@ export function useToast(defaultOptions = {}) {
     if (!toast) return false;
 
     const type = options.type ?? toast.type;
+    const actions = options.actions ?? toast.actions;
     const changedType = type !== toast.type;
+    const changedActions = Boolean(actions.length) !== Boolean(toast.actions.length);
     const defaults = type === "loading"
       ? { duration: 0, closable: false }
-      : { duration: defaultOptions.duration ?? 1500, closable: defaultOptions.closable ?? true };
+      : {
+          duration: defaultOptions.duration ?? 1500,
+          closable: resolveDefaultClosable(type, actions),
+        };
 
     clearToastTimers(id);
     Object.assign(toast, {
@@ -202,10 +215,10 @@ export function useToast(defaultOptions = {}) {
       type,
       icon: options.icon ?? (changedType ? defaultOptions.icon || TOAST_ICONS[type] : toast.icon),
       duration: options.duration ?? (changedType ? defaults.duration : toast.duration),
-      closable: options.closable ?? (changedType ? defaults.closable : toast.closable),
+      closable: options.closable ?? (changedType || changedActions ? defaults.closable : toast.closable),
       soft: options.soft ?? toast.soft,
       pinned: options.pinned ?? toast.pinned,
-      actions: options.actions ?? toast.actions,
+      actions,
       onDismiss: Object.hasOwn(options, "onDismiss") ? options.onDismiss : toast.onDismiss,
       fading: false,
     });
