@@ -10,9 +10,19 @@
               ? 'max-lg:translate-y-0'
               : 'max-lg:pointer-events-none max-lg:-translate-y-full',
           ]
-        : ''
+        : scrollHideEnabled
+          ? [
+              'max-lg:sticky max-lg:top-0 max-lg:transition-transform max-lg:duration-200 motion-reduce:transition-none',
+              scrollNavbarHidden
+                ? 'max-lg:pointer-events-none max-lg:-translate-y-full'
+                : 'max-lg:translate-y-0',
+            ]
+          : ''
     "
-    :inert="mobileViewport && overlayNavbar && !overlayNavbarVisible"
+    :inert="
+      (mobileViewport && overlayNavbar && !overlayNavbarVisible) ||
+      (scrollHideActive && scrollNavbarHidden)
+    "
   >
     <nav class="navbar-start">
       <SiteLogo class="hidden lg:inline-flex" />
@@ -20,7 +30,7 @@
       <button
         ref="searchTriggerButton"
         type="button"
-        class="btn btn-ghost max-lg:btn-square mx-2"
+        class="btn btn-ghost max-lg:btn-square mx-0.5 sm:mx-1 lg:mx-2"
         :aria-label="translate('common.nav.openSearch')"
         aria-keyshortcuts="Control+K Meta+K"
         @click="activateSearch"
@@ -60,9 +70,18 @@
 <script setup>
 import { useLocale } from "@/i18n";
 import { gameNavbarMode, useMobileNavbar } from "@/core/composables/useMobileNavbar";
+import { useScrollHideNavbar } from "@/core/composables/layout/useScrollHideNavbar";
 import { closePopoversOwnedBy } from "@/core/utils/layout/popover-registry";
 import { moriSession } from "@/features/auth/composables/useMoriAuth";
 const { t: translate } = useLocale();
+
+const STATIC_MOBILE_NAVBAR_ROUTES = new Set([
+  "home",
+  "novel",
+  "kaiming",
+  "novel-reader",
+  "image-converter",
+]);
 
 import {
   computed,
@@ -92,6 +111,20 @@ const isNovelReaderRoute = computed(
 const overlayNavbar = computed(
   () => gameNavbarMode.value || isNovelReaderRoute.value,
 );
+const scrollHideEnabled = computed(
+  () =>
+    !overlayNavbar.value &&
+    !route.meta.gameType &&
+    !STATIC_MOBILE_NAVBAR_ROUTES.has(route.name),
+);
+const {
+  active: scrollHideActive,
+  hidden: scrollNavbarHidden,
+  show: showScrollNavbar,
+} = useScrollHideNavbar(navbar, {
+  enabled: scrollHideEnabled,
+  syncGlobal: true,
+});
 const {
   mobile: mobileViewport,
   visible: mobileNavbarVisible,
@@ -135,12 +168,14 @@ const ensureSearch = async () => {
 const activateSearch = async () => {
   closePopoversOwnedBy(navbar.value);
   showMobileNavbar();
+  showScrollNavbar();
   await ensureSearch();
   await searchRef.value?.activate();
 };
 
 const restoreSearchTriggerFocus = () => {
   showMobileNavbar();
+  showScrollNavbar();
   nextTick(() => searchTriggerButton.value?.focus());
 };
 
@@ -158,6 +193,7 @@ watch(
   () => {
     hideMobileNavbar();
     hideReaderNavbar();
+    showScrollNavbar();
   },
 );
 

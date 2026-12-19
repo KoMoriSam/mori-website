@@ -20,7 +20,7 @@
       :data-mobile-toc-handle="mobile ? '' : undefined"
       :class="[
         mobile
-          ? 'relative rounded-box border border-transparent'
+          ? 'pointer-events-auto relative rounded-box border border-transparent'
           : 'mb-3',
         mobile && compact
           ? 'rounded-none border-0 p-0'
@@ -115,32 +115,40 @@
         </div>
       </div>
 
-      <div
-        :data-mobile-toc-track="mobile ? '' : undefined"
+      <button
+        v-if="mobile"
+        type="button"
+        data-mobile-toc-track
         :class="[
-          'relative left-1/2 h-1.5 -translate-x-1/2 rounded-full before:absolute before:inset-x-0 before:top-0 before:h-6 before:content-[\'\'] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-          mobile
-            ? compact
-              ? 'w-[calc(100%+var(--reader-page-gutter,0px)*2)] cursor-pointer rounded-none bg-base-300'
-              : 'mt-2 mb-1 w-full cursor-pointer bg-base-300/85 ring-1 ring-base-300/70'
-            : 'mt-2 w-full bg-base-300/70',
+          'relative left-1/2 block h-1.5 -translate-x-1/2 cursor-pointer border-0 bg-transparent p-0 before:absolute before:inset-x-0 before:top-0 before:h-6 before:content-[\'\'] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+          compact
+            ? 'w-[calc(100%+var(--reader-page-gutter,0px)*2)] rounded-none'
+            : 'mt-2 mb-1 w-full rounded-box',
         ]"
-        :role="mobile ? 'button' : undefined"
-        :tabindex="mobile ? 0 : undefined"
-        :aria-expanded="mobile ? !compact : undefined"
-        :aria-label="mobile ? compactToggleLabel : undefined"
+        :aria-expanded="!compact"
+        :aria-label="compactToggleLabel"
         @click="toggleCompact"
-        @keydown.enter.prevent="toggleCompact"
-        @keydown.space.prevent="toggleCompact"
       >
-        <div
+        <progress
           :class="[
-            'h-full w-full origin-left bg-primary transition-transform duration-150 ease-out motion-reduce:transition-none',
-            mobile && compact ? 'rounded-none' : 'rounded-full',
+            'progress progress-primary block h-1.5 w-full',
+            compact &&
+              'rounded-none bg-base-300 [&::-moz-progress-bar]:rounded-none [&::-webkit-progress-bar]:rounded-none [&::-webkit-progress-value]:rounded-none',
           ]"
-          :style="{ transform: `scaleX(${normalizedProgress / 100})` }"
-        ></div>
-      </div>
+          :value="normalizedProgress"
+          max="100"
+          aria-hidden="true"
+        ></progress>
+      </button>
+
+      <progress
+        v-else
+        class="progress progress-primary mt-2 block h-1.5 w-full"
+        :value="normalizedProgress"
+        max="100"
+        :aria-label="title"
+        :aria-valuetext="progressLabel"
+      ></progress>
     </div>
 
     <Popover
@@ -148,7 +156,7 @@
       ref="popover"
       :label="ariaLabel"
       placement="bottom"
-      align="start"
+      align="center"
       :gap="8"
       panel-class="flex flex-col overflow-hidden w-(--popover-anchor-width) p-3 shadow-xl"
       @open="expanded = true"

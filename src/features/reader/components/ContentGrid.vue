@@ -19,43 +19,45 @@
       data-reader-mobile-toc
       :aria-label="translate('reader.body.contents')"
       :class="[
-        'sticky z-sticky',
+        'sticky z-sticky [overflow-anchor:none]',
         mobileTocVisibility,
-        mobileTocCompact ? 'top-0' : 'top-2',
+        mobileTocTopClass,
+        mobileTocCompact && 'pointer-events-none',
       ]"
+      :style="mobileTocStyle"
       @pointerdown="handleMobileTocPointerDown"
       @pointermove="handleMobileTocPointerMove"
       @pointerup="handleMobileTocPointerEnd"
       @pointercancel="resetMobileTocPointer"
       @click.capture="handleMobileTocClickCapture"
     >
-      <div
-        data-mobile-toc-backdrop
-        aria-hidden="true"
-        :class="[
-          'pointer-events-none absolute -top-2 -bottom-4 -inset-x-(--reader-page-gutter,0px) z-0 bg-gradient-to-b from-base-100 via-base-100/80 to-transparent [contain:strict]',
-          mobileTocCompact ? 'opacity-0' : 'opacity-100',
-        ]"
-      ></div>
+      <div class="relative isolate">
+        <div
+          data-mobile-toc-backdrop
+          aria-hidden="true"
+          :class="[
+            'pointer-events-none absolute -top-2 -bottom-4 -inset-x-(--reader-page-gutter,0px) z-0 bg-gradient-to-b from-base-100 via-base-100/80 to-transparent [contain:strict]',
+            mobileTocCompact ? 'opacity-0' : 'opacity-100',
+          ]"
+        ></div>
 
-      <div class="relative z-10">
-        <slot
-          name="mobile-toc"
-          :compact="mobileTocCompact"
-          :expand="expandMobileToc"
-          :toggle="toggleMobileToc"
-          :set-menu-open="setMobileTocMenuOpen"
-        />
+        <div class="relative z-10">
+          <slot
+            name="mobile-toc"
+            :compact="mobileTocCompact"
+            :expand="expandMobileToc"
+            :toggle="toggleMobileToc"
+            :set-menu-open="setMobileTocMenuOpen"
+          />
+        </div>
       </div>
     </aside>
 
     <div
       v-if="resolvedShowToc"
       aria-hidden="true"
-      :class="[
-        mobileTocVisibility,
-        mobileTocCompact ? 'h-1' : 'h-4',
-      ]"
+      class="h-4"
+      :class="mobileTocVisibility"
     ></div>
 
     <!-- 主阅读区 -->
@@ -122,12 +124,10 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { useEventListener, useResizeObserver } from "@vueuse/core";
+import { computed, onMounted, ref } from "vue";
 
 import ScrollableContainer from "@/ui/display/ScrollableContainer.vue";
-import { layoutMotionActive } from "@/core/composables/layout/useLayoutMotion";
-import { useMobileTocTransition } from "@/features/reader/composables/useMobileTocTransition";
+import { useMobileToc } from "@/features/reader/composables/useMobileToc";
 import { useReadingLayoutContext } from "@/features/reader/composables/useReadingLayoutContext";
 import { useLocale } from "@/i18n";
 
@@ -181,266 +181,28 @@ const mobileTocBoundaryElement = ref(null);
 const mobileTocElement = ref(null);
 const bodyElement = ref(null);
 
-const mobileTocCompact = ref(false);
-const mobileTocMenuOpen = ref(false);
-const mobileTocVisibility = computed(() =>
-  resolvedScrollContainer.value ? "@min-[48rem]/reader:hidden" : "xl:hidden",
-);
-const scrollPosition = () =>
-  Math.max(0, resolvedScrollContainer.value?.scrollTop ?? window.scrollY);
-useMobileTocTransition(mobileTocElement, bodyElement, mobileTocCompact);
-
-const mobileTocScrollDirectionThreshold = 24;
-const mobileTocAutoTransitionLockDuration = 400;
-
-let mobileTocBoundaryFrame = 0;
-let mobileTocClickSuppressionTimer;
-let mobileTocLastScrollY = 0;
-let mobileTocScrollDirection = 0;
-let mobileTocScrollDistance = 0;
-let mobileTocScrollPending = false;
-let mobileTocBoundaryReached = false;
-let mobileTocAutoTransitionLockedUntil = 0;
-let suppressNextMobileTocClick = false;
-
-const mobileTocPointerStart = {
-  id: null,
-  x: 0,
-  y: 0,
-  active: false,
-};
-
-const getMobileTocBoundaryState = () => {
-  const boundary = mobileTocBoundaryElement.value;
-  if (!boundary?.getClientRects().length) return null;
-  const top = resolvedScrollContainer.value?.getBoundingClientRect().top ?? 0;
-  return boundary.getBoundingClientRect().top <= top;
-};
-
-const resetMobileTocPointer = () => {
-  mobileTocPointerStart.id = null;
-  mobileTocPointerStart.active = false;
-};
-
-const resetMobileTocScrollDirection = () => {
-  mobileTocScrollDirection = 0;
-  mobileTocScrollDistance = 0;
-};
-
-const suppressMobileTocSyntheticClick = () => {
-  window.clearTimeout(mobileTocClickSuppressionTimer);
-  suppressNextMobileTocClick = true;
-  mobileTocClickSuppressionTimer = window.setTimeout(() => {
-    suppressNextMobileTocClick = false;
-  }, 500);
-};
-
-const handleMobileTocClickCapture = (event) => {
-  if (!suppressNextMobileTocClick) return;
-
-  window.clearTimeout(mobileTocClickSuppressionTimer);
-  suppressNextMobileTocClick = false;
-  event.preventDefault();
-  event.stopPropagation();
-};
-
-const setMobileTocCompact = (value) => {
-  const nextCompact = Boolean(value) && getMobileTocBoundaryState() === true;
-  const changed = nextCompact !== mobileTocCompact.value;
-
-  mobileTocCompact.value = nextCompact;
-
-  if (nextCompact) {
-    mobileTocMenuOpen.value = false;
-  }
-
-  if (changed && !import.meta.env.SSR) {
-    mobileTocAutoTransitionLockedUntil =
-      window.performance.now() + mobileTocAutoTransitionLockDuration;
-    mobileTocLastScrollY = scrollPosition();
-    resetMobileTocScrollDirection();
-  }
-};
-
-const expandMobileToc = () => {
-  setMobileTocCompact(false);
-};
-
-const toggleMobileToc = () => {
-  setMobileTocCompact(!mobileTocCompact.value);
-};
-
-const setMobileTocMenuOpen = (open) => {
-  mobileTocMenuOpen.value = Boolean(open);
-};
-
-const handleMobileTocPointerDown = (event) => {
-  const target = event.target;
-  const handle =
-    target instanceof Element
-      ? target.closest("[data-mobile-toc-handle]")
-      : null;
-
-  if (!handle || !event.isPrimary) {
-    resetMobileTocPointer();
-    return;
-  }
-
-  mobileTocPointerStart.id = event.pointerId;
-  mobileTocPointerStart.x = event.clientX;
-  mobileTocPointerStart.y = event.clientY;
-  mobileTocPointerStart.active = true;
-};
-
-const handleMobileTocPointerMove = (event) => {
-  if (
-    !mobileTocPointerStart.active ||
-    event.pointerId !== mobileTocPointerStart.id
-  ) {
-    return;
-  }
-
-  const deltaX = event.clientX - mobileTocPointerStart.x;
-  const deltaY = event.clientY - mobileTocPointerStart.y;
-  const isVerticalSwipe = Math.abs(deltaY) > Math.abs(deltaX) * 1.2;
-
-  if (isVerticalSwipe && Math.abs(deltaY) >= 36) {
-    event.currentTarget?.setPointerCapture?.(event.pointerId);
-    if (event.cancelable) event.preventDefault();
-  }
-};
-
-const handleMobileTocPointerEnd = (event) => {
-  if (
-    !mobileTocPointerStart.active ||
-    event.pointerId !== mobileTocPointerStart.id
-  ) {
-    return;
-  }
-
-  const deltaX = event.clientX - mobileTocPointerStart.x;
-  const deltaY = event.clientY - mobileTocPointerStart.y;
-
-  if (event.currentTarget?.hasPointerCapture?.(event.pointerId)) {
-    event.currentTarget.releasePointerCapture(event.pointerId);
-  }
-  resetMobileTocPointer();
-
-  const isVerticalSwipe = Math.abs(deltaY) > Math.abs(deltaX) * 1.2;
-  if (!isVerticalSwipe || Math.abs(deltaY) < 36) return;
-
-  suppressMobileTocSyntheticClick();
-  setMobileTocCompact(deltaY < 0);
-};
-
-const updateMobileTocAtBoundary = (trackScrollDirection = false) => {
-  const currentScrollY = scrollPosition();
-  const scrollDelta = currentScrollY - mobileTocLastScrollY;
-  mobileTocLastScrollY = currentScrollY;
-
-  const reached = getMobileTocBoundaryState();
-  if (reached === null) return;
-
-  const enteredBoundary = reached && !mobileTocBoundaryReached;
-  mobileTocBoundaryReached = reached;
-
-  if (!reached) {
-    resetMobileTocScrollDirection();
-    setMobileTocCompact(false);
-    return;
-  }
-
-  const locked = window.performance.now() < mobileTocAutoTransitionLockedUntil;
-
-  if (enteredBoundary && trackScrollDirection && scrollDelta > 0 && !locked) {
-    resetMobileTocScrollDirection();
-
-    if (!mobileTocMenuOpen.value && !mobileTocCompact.value) {
-      setMobileTocCompact(true);
-    }
-
-    return;
-  }
-
-  if (!trackScrollDirection || scrollDelta === 0 || locked) {
-    if (locked) resetMobileTocScrollDirection();
-    return;
-  }
-
-  const direction = Math.sign(scrollDelta);
-
-  if (direction !== mobileTocScrollDirection) {
-    mobileTocScrollDirection = direction;
-    mobileTocScrollDistance = 0;
-  }
-
-  mobileTocScrollDistance += Math.abs(scrollDelta);
-  if (mobileTocScrollDistance < mobileTocScrollDirectionThreshold) return;
-
-  mobileTocScrollDistance = 0;
-
-  if (direction > 0) {
-    if (!mobileTocMenuOpen.value && !mobileTocCompact.value) {
-      setMobileTocCompact(true);
-    }
-  } else if (mobileTocCompact.value) {
-    setMobileTocCompact(false);
-  }
-};
-
-const scheduleMobileTocBoundaryUpdate = (event) => {
-  if (event?.type === "scroll") {
-    mobileTocScrollPending = true;
-  }
-
-  if (mobileTocBoundaryFrame || layoutMotionActive.value) return;
-
-  mobileTocBoundaryFrame = window.requestAnimationFrame(() => {
-    mobileTocBoundaryFrame = 0;
-    if (layoutMotionActive.value) return;
-
-    const trackScrollDirection = mobileTocScrollPending;
-    mobileTocScrollPending = false;
-
-    updateMobileTocAtBoundary(trackScrollDirection);
-  });
-};
-
-watch(layoutMotionActive, (active) => {
-  if (!active) scheduleMobileTocBoundaryUpdate();
+const {
+  compact: mobileTocCompact,
+  visibilityClass: mobileTocVisibility,
+  topClass: mobileTocTopClass,
+  style: mobileTocStyle,
+  expand: expandMobileToc,
+  toggle: toggleMobileToc,
+  setMenuOpen: setMobileTocMenuOpen,
+  handlePointerDown: handleMobileTocPointerDown,
+  handlePointerMove: handleMobileTocPointerMove,
+  handlePointerEnd: handleMobileTocPointerEnd,
+  resetPointer: resetMobileTocPointer,
+  handleClickCapture: handleMobileTocClickCapture,
+} = useMobileToc({
+  boundaryElement: mobileTocBoundaryElement,
+  tocElement: mobileTocElement,
+  bodyElement,
+  scrollContainer: resolvedScrollContainer,
 });
-
-const scrollTarget = computed(
-  () => resolvedScrollContainer.value || (import.meta.env.SSR ? null : window),
-);
-useEventListener(scrollTarget, "scroll", scheduleMobileTocBoundaryUpdate, {
-  passive: true,
-});
-useResizeObserver(
-  () => resolvedScrollContainer.value,
-  () => {
-    if (getMobileTocBoundaryState() === null) setMobileTocCompact(false);
-    scheduleMobileTocBoundaryUpdate();
-  },
-);
 
 onMounted(() => {
   layoutContext?.onContentReady?.(contentElement.value);
   emit("content-ready", contentElement.value);
-
-  mobileTocLastScrollY = scrollPosition();
-
-  window.addEventListener("resize", scheduleMobileTocBoundaryUpdate);
-
-  scheduleMobileTocBoundaryUpdate();
-});
-
-onBeforeUnmount(() => {
-  window.clearTimeout(mobileTocClickSuppressionTimer);
-  window.removeEventListener("resize", scheduleMobileTocBoundaryUpdate);
-
-  if (mobileTocBoundaryFrame) {
-    window.cancelAnimationFrame(mobileTocBoundaryFrame);
-  }
 });
 </script>

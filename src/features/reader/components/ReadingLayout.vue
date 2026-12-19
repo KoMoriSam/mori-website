@@ -71,25 +71,16 @@
 
 <script setup>
 import "@/assets/font/reader-fonts.css";
-import { useEventListener, useResizeObserver } from "@vueuse/core";
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  useSlots,
-  watch,
-} from "vue";
+import { computed, ref, useSlots } from "vue";
 
 import Footer from "@/features/site/components/Footer.vue";
 import ContentGrid from "@/features/reader/components/ContentGrid.vue";
 import Toc from "@/features/reader/components/Toc.vue";
 import { provideReadingLayoutContext } from "@/features/reader/composables/useReadingLayoutContext";
+import { useReadingToc } from "@/features/reader/composables/useReadingToc";
 import { useModalClose } from "@/core/composables/useModalClose";
 import { READER_GRID_CLASS, READER_PAGE_CLASS } from "@/features/reader/layout";
 import { useLocale } from "@/i18n";
-import { getNavbarScrollOffset } from "@/core/utils/layout/navbar";
 
 defineOptions({ inheritAttrs: false });
 
@@ -138,17 +129,7 @@ const layoutElement = ref(null);
 const scrollContainer = computed(() =>
   props.scrollWithin ? layoutElement.value : null,
 );
-const contentElement = ref(null);
 const formatSettingDialogRef = ref(null);
-const headings = ref([]);
-const activeHeadingId = ref("");
-const readingProgressValue = ref(0);
-let mutationObserver;
-let intersectionObserver;
-let updateTimer;
-let pendingHeadingId = "";
-let pendingHeadingTimer;
-let progressFrame = 0;
 
 const closeFormatSettingImmediately = () => {
   if (formatSettingDialogRef.value?.open) {
@@ -181,10 +162,6 @@ const resolvedAsideClass = computed(() => props.classes.aside ?? "");
 
 const showAside = computed(() => props.aside && Boolean(slots.aside));
 
-const readingProgress = computed(() => readingProgressValue.value);
-const tocScrollOffset = () =>
-  scrollContainer.value?.getBoundingClientRect().top ?? getNavbarScrollOffset();
-
 const resolvedGridClass = computed(() => {
   if (props.classes.grid) return props.classes.grid;
 
@@ -206,206 +183,20 @@ const resolvedGridClass = computed(() => {
   return "";
 });
 
-const getHeadingText = (element, index) => {
-  const heading = element.cloneNode(true);
-  heading
-    .querySelectorAll(".comment-trigger, .header-anchor")
-    .forEach((trigger) => trigger.remove());
-
-  return (
-    heading.textContent?.trim() ||
-    translate("reader.settings.heading", { p0: index + 1 })
-  );
-};
-
-const getHeadingId = (element) =>
-  element.dataset.readerHeadingId || element.id;
-
-const createHeadingId = (element, index, text) => {
-  if (getHeadingId(element)) return getHeadingId(element);
-
-  const base =
-    text
-      .toLowerCase()
-      .replace(/\s+/g, "-")
-      .replace(/[^\p{L}\p{N}\-_]/gu, "") || `heading-${index + 1}`;
-
-  let id = base;
-  let suffix = 2;
-  while (document.getElementById(id)) {
-    id = `${base}-${suffix}`;
-    suffix += 1;
-  }
-
-  element.id = id;
-  return id;
-};
-
-const observeHeadings = (elements) => {
-  intersectionObserver?.disconnect();
-
-  if (!elements.length) {
-    activeHeadingId.value = "";
-    return;
-  }
-
-  const container = scrollContainer.value;
-  const scrollOffset = container ? 0 : getNavbarScrollOffset();
-  intersectionObserver = new IntersectionObserver(
-    (entries) => {
-      const visible = entries
-        .filter((entry) => entry.isIntersecting)
-        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-
-      if (pendingHeadingId) {
-        activeHeadingId.value = pendingHeadingId;
-        return;
-      }
-
-      if (visible.length) {
-        activeHeadingId.value = getHeadingId(visible[0].target);
-        return;
-      }
-
-      const passed = elements.filter(
-        (element) =>
-          element.getBoundingClientRect().top < tocScrollOffset() + 24,
-      );
-      activeHeadingId.value = getHeadingId(passed.at(-1) || elements[0]);
-    },
-    {
-      root: container,
-      rootMargin: `-${scrollOffset}px 0px -70% 0px`,
-      threshold: [0, 1],
-    },
-  );
-
-  elements.forEach((element) => intersectionObserver.observe(element));
-  activeHeadingId.value = pendingHeadingId || getHeadingId(elements[0]);
-};
-
-const updateReadingProgress = () => {
-  const element = contentElement.value;
-  if (!element) {
-    readingProgressValue.value = 0;
-    return;
-  }
-
-  const container = scrollContainer.value;
-  const rect = element.getBoundingClientRect();
-  const viewportHeight = container?.clientHeight ?? window.innerHeight;
-  const contentHeight = container?.scrollHeight ?? element.scrollHeight;
-  const maxScrollable = Math.max(contentHeight - viewportHeight, 0);
-
-  if (maxScrollable === 0) {
-    const isVisible = container
-      ? viewportHeight > 0
-      : rect.bottom > 0 && rect.top < viewportHeight;
-    readingProgressValue.value = isVisible ? 100 : 0;
-    return;
-  }
-
-  const scrolled = container?.scrollTop ?? -rect.top;
-  const progress = Math.round((Math.max(0, scrolled) / maxScrollable) * 100);
-  readingProgressValue.value = Math.min(100, Math.max(0, progress));
-};
-
-const scheduleProgressUpdate = () => {
-  if (progressFrame) return;
-
-  progressFrame = window.requestAnimationFrame(() => {
-    progressFrame = 0;
-    updateReadingProgress();
-  });
-};
-
-const collectHeadings = () => {
-  if (!showToc.value || !contentElement.value) {
-    headings.value = [];
-    scheduleProgressUpdate();
-    return;
-  }
-
-  const elements = Array.from(
-    contentElement.value.querySelectorAll(tocSelector.value),
-  ).filter((element) => {
-    const level = Number(element.tagName.slice(1));
-    return level >= tocMinLevel.value && level <= tocMaxLevel.value;
-  });
-
-  headings.value = elements.map((element, index) => {
-    const text = getHeadingText(element, index);
-
-    return {
-      id: createHeadingId(element, index, text),
-      text,
-      level: Number(element.tagName.slice(1)),
-    };
-  });
-
-  observeHeadings(elements);
-  scheduleProgressUpdate();
-};
-
-const scheduleCollectHeadings = () => {
-  window.clearTimeout(updateTimer);
-  updateTimer = window.setTimeout(collectHeadings, 60);
-};
-
-const scrollToHeading = (id) => {
-  const element = contentElement.value?.querySelector(`#${CSS.escape(id)}`);
-  if (!element) return;
-
-  pendingHeadingId = id;
-  activeHeadingId.value = id;
-  window.clearTimeout(pendingHeadingTimer);
-  const container = scrollContainer.value;
-  if (!("onscrollend" in (container || window))) {
-    pendingHeadingTimer = window.setTimeout(() => {
-      pendingHeadingId = "";
-    }, 2000);
-  }
-
-  if (container) {
-    const mobileTocHeight =
-      container.querySelector("[data-reader-mobile-toc]")?.offsetHeight ?? 0;
-    container.scrollBy({
-      top:
-        element.getBoundingClientRect().top -
-        tocScrollOffset() -
-        (mobileTocHeight ? mobileTocHeight + 8 : 0),
-      behavior: "smooth",
-    });
-  } else {
-    element.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-  window.history.replaceState(window.history.state, "", `#${id}`);
-};
-
-const handleScrollEnd = () => {
-  if (!pendingHeadingId) return;
-
-  pendingHeadingId = "";
-  window.clearTimeout(pendingHeadingTimer);
-};
-
-const handleContentReady = async (element) => {
-  mutationObserver?.disconnect();
-  contentElement.value = element || null;
-
-  await nextTick();
-  collectHeadings();
-  scheduleProgressUpdate();
-
-  if (contentElement.value) {
-    mutationObserver = new MutationObserver(scheduleCollectHeadings);
-    mutationObserver.observe(contentElement.value, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-    });
-  }
-};
+const {
+  headings,
+  activeHeadingId,
+  readingProgress,
+  scrollToHeading,
+  handleContentReady,
+} = useReadingToc({
+  scrollContainer,
+  showToc,
+  tocSelector,
+  tocMinLevel,
+  tocMaxLevel,
+  translate,
+});
 
 provideReadingLayoutContext({
   containerClass: resolvedContainerClass,
@@ -436,45 +227,6 @@ const openFormatSetting = () => {
 const requestCloseFormatSetting = () => formatSettingModal.requestClose();
 const requestPlatformCloseFormatSetting = () =>
   formatSettingModal.requestPlatformClose();
-
-const scrollTarget = computed(
-  () => scrollContainer.value || (import.meta.env.SSR ? null : window),
-);
-useEventListener(scrollTarget, "scroll", scheduleProgressUpdate, {
-  passive: true,
-});
-useEventListener(scrollTarget, "scrollend", handleScrollEnd);
-useResizeObserver(
-  computed(() => (props.scrollWithin ? contentElement.value : null)),
-  scheduleProgressUpdate,
-);
-
-onMounted(() => {
-  scheduleProgressUpdate();
-  window.addEventListener("resize", scheduleProgressUpdate);
-});
-
-watch(
-  () => [
-    showToc.value,
-    tocSelector.value,
-    tocMinLevel.value,
-    tocMaxLevel.value,
-    scrollContainer.value,
-  ],
-  () => nextTick(collectHeadings),
-);
-
-onBeforeUnmount(() => {
-  mutationObserver?.disconnect();
-  intersectionObserver?.disconnect();
-  window.clearTimeout(updateTimer);
-  window.clearTimeout(pendingHeadingTimer);
-  window.removeEventListener("resize", scheduleProgressUpdate);
-  if (progressFrame) {
-    window.cancelAnimationFrame(progressFrame);
-  }
-});
 
 defineExpose({ layoutElement, openFormatSetting });
 </script>
