@@ -39,7 +39,7 @@
     </div>
 
     <div
-      class="card card-dash min-h-[170px] min-w-0 border-base-content bg-base-100 transition-colors lg:min-h-[234px] motion-reduce:transition-none"
+      class="card card-dash min-h-42.5 min-w-0 border-base-content bg-base-100 transition-colors lg:min-h-58.5 motion-reduce:transition-none"
       :class="{
         'border-base-content/50 bg-base-200/60': isDragging,
       }"
@@ -85,17 +85,14 @@
                 class="ri-refresh-line shrink-0 text-sm transition-transform duration-150 motion-safe:group-enabled:group-hover:rotate-12 motion-reduce:transition-none"
                 aria-hidden="true"
               ></i>
-              <span
-                class="min-w-0 whitespace-normal [overflow-wrap:anywhere]"
-                >{{ translate("sinhala.changeFileShort") }}</span
-              >
+              <span class="min-w-0 whitespace-normal wrap-anywhere">{{
+                translate("sinhala.changeFileShort")
+              }}</span>
             </button>
           </div>
 
           <div v-if="document.file" class="w-full min-w-0 space-y-1">
-            <p
-              class="min-w-0 text-sm font-medium [overflow-wrap:anywhere] sm:text-base"
-            >
+            <p class="min-w-0 text-sm font-medium wrap-anywhere sm:text-base">
               {{ document.file.name }}
             </p>
             <p
@@ -131,7 +128,7 @@
                 v-if="
                   document.reading || !document.error || document.textLength
                 "
-                class="inline-flex min-w-0 max-w-full items-center gap-1.5 [overflow-wrap:anywhere]"
+                class="inline-flex min-w-0 max-w-full items-center gap-1.5 wrap-anywhere"
               >
                 <span
                   v-if="document.reading"
@@ -144,7 +141,7 @@
             <p
               v-if="document.error"
               role="alert"
-              class="pt-1 text-sm text-error [overflow-wrap:anywhere]"
+              class="pt-1 text-sm text-error wrap-anywhere"
             >
               {{ localizeText(document.error) }}
             </p>
@@ -183,7 +180,7 @@
                   class="checkbox checkbox-xs shrink-0"
                   :disabled="document.busy || !document.textLength"
                 />
-                <span class="whitespace-normal [overflow-wrap:anywhere]">{{
+                <span class="whitespace-normal wrap-anywhere">{{
                   translate("sinhala.autoOutput")
                 }}</span>
               </label>

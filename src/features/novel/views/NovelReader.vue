@@ -170,7 +170,7 @@
       <section
         class="mb-4 flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-2"
       >
-        <h2 class="min-w-0 text-2xl font-serif font-bold break-words">
+        <h2 class="min-w-0 text-2xl font-serif font-bold wrap-break-word">
           {{
             currentMapping === "title"
               ? translate("novel.reader.chapterComments")
@@ -296,10 +296,7 @@ import {
 
 provideMarkdownAvatars(novelAssetBase);
 
-const {
-  t: translate,
-  date: formatLocalizedDate,
-} = useLocale();
+const { t: translate, date: formatLocalizedDate } = useLocale();
 
 const novelStore = useNovelStore();
 const {

@@ -75,7 +75,10 @@
               <div
                 class="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-2"
               >
-                <Tooltip as="nav" trigger-class="" activation-class="tooltip"
+                <Tooltip
+                  as="nav"
+                  trigger-class=""
+                  activation-class="tooltip"
                   class="tooltip-right"
                   :text="translate('blog.article.back')"
                 >
@@ -98,7 +101,7 @@
                   :key="tag"
                   data-pagefind-body
                   data-pagefind-filter="tag"
-                  class="badge h-auto min-h-5 max-w-full whitespace-normal break-words text-left max-lg:badge-sm"
+                  class="badge h-auto min-h-5 max-w-full whitespace-normal wrap-break-word text-left max-lg:badge-sm"
                   :class="
                     hasVisibleBanner
                       ? 'border-white/20 bg-white/15 text-white backdrop-blur-sm'
@@ -194,10 +197,13 @@
                 v-if="aliasList.length"
                 class="mt-3 flex max-w-3xl flex-wrap text-sm leading-relaxed sm:text-base"
               >
-                <Tooltip as="span" trigger-class=""
+                <Tooltip
+                  as="span"
+                  trigger-class=""
                   v-for="alias in aliasList"
                   :key="alias"
-                  :text="alias" :aria-label="alias"
+                  :text="alias"
+                  :aria-label="alias"
                   class="badge scrollbar-none mr-2 mb-2 inline-flex max-w-full items-center justify-start overflow-x-auto px-2 text-left font-bold whitespace-nowrap"
                   :class="
                     hasVisibleBanner
@@ -285,7 +291,9 @@
 
                   <I18nT
                     keypath="common.counts.comments"
-                    :plural="Number.isFinite(articleComments) ? articleComments : 2"
+                    :plural="
+                      Number.isFinite(articleComments) ? articleComments : 2
+                    "
                     tag="span"
                     scope="global"
                   >
@@ -672,9 +680,7 @@ const {
 
 const mobile = useMediaQuery("(width < 1024px)");
 const showReaderAside = computed(
-  () =>
-    props.loading ||
-    (Boolean(props.content) && props.article?.id != null),
+  () => props.loading || (Boolean(props.content) && props.article?.id != null),
 );
 
 const bannerUrl = computed(() => String(props.article?.banner || "").trim());

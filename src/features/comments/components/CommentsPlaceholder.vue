@@ -9,7 +9,7 @@
       v-if="novel"
       class="flex shrink-0 flex-wrap items-center justify-between gap-2"
     >
-      <span class="min-w-0 font-serif text-2xl font-bold break-words">{{
+      <span class="min-w-0 font-serif text-2xl font-bold wrap-break-word">{{
         t("novel.reader.chapterComments")
       }}</span>
       <span class="btn btn-info btn-soft btn-xs shrink-0">
@@ -43,7 +43,7 @@
         </span>
       </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 min-h-9">
         <div class="flex flex-wrap items-center gap-x-2 text-sm font-semibold">
           <span class="skeleton h-3.5 w-16 rounded-sm"></span>
           <span>·</span>
@@ -104,7 +104,7 @@
             </div>
           </div>
           <footer
-            class="flex flex-wrap items-center justify-between gap-2 px-2 pb-2"
+            class="flex flex-wrap items-center justify-between gap-2 min-h-9 px-2 pb-2"
           >
             <div class="flex flex-wrap items-center gap-2">
               <span class="btn btn-xs btn-circle border-base-300 bg-base-100">

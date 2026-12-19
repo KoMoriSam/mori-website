@@ -6,7 +6,7 @@
     @dragleave.prevent="onDragLeave"
     @drop.prevent="onDrop"
   >
-    <header class="flex flex-wrap items-center justify-between gap-3">
+    <header class="flex flex-wrap items-center justify-between gap-2 min-h-9">
       <hgroup>
         <h2 class="card-title font-serif">
           {{ translate("image.fileQueue") }}

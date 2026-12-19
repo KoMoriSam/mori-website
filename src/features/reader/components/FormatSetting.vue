@@ -84,13 +84,11 @@
               <span class="label block text-xs md:text-sm">
                 {{ translate("reader.format.textFont") }}
                 <Tooltip
-                  as="small"
-                  trigger-class="inline"
+                  as="i"
+                  trigger-class="ri-information-line"
                   :text="translate('reader.format.sessionFontHint')"
                   :aria-label="translate('reader.format.sessionFontHint')"
-                >
-                  {{ translate("reader.format.savedFontHint") }}
-                </Tooltip>
+                />
               </span>
               <FontSelect
                 ref="readerFontSelect"
@@ -263,7 +261,9 @@
               {{ translate("reader.format.siteTheme") }}
             </legend>
             <div class="mt-2 grid grid-cols-5 gap-2">
-              <Tooltip as="button" trigger-class="inline-flex"
+              <Tooltip
+                as="button"
+                trigger-class="inline-flex"
                 v-for="theme in siteThemeOptions"
                 :key="theme.value"
                 type="button"

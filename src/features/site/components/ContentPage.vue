@@ -1,18 +1,22 @@
 <template>
   <main
     ref="mainElement"
-    class="mx-auto w-full max-w-7xl flex-1 px-6 pt-3 pb-6 md:px-12 md:pt-4 md:pb-8 lg:px-16 xl:px-20"
-    :class="
-      [fillHeight
+    class="mx-auto w-full max-w-7xl flex-1 md:px-12 md:pt-4 md:pb-8 lg:px-16 xl:px-20"
+    :class="[
+      showHeader
+        ? 'px-4 pt-2 pb-4 sm:px-6 sm:pt-3 sm:pb-6'
+        : 'px-6 pt-3 pb-6',
+      fillHeight
         ? 'flex h-full min-h-0 flex-col overflow-hidden max-lg:pb-0 max-sm:px-4'
-        : '', viewportSection ? 'viewport-section' : '']
-    "
+        : '',
+      viewportSection ? 'viewport-section' : '',
+    ]"
     :aria-labelledby="showHeader ? titleId : undefined"
   >
     <nav
       v-if="crumbs.length && !compactHeader"
-      class="breadcrumbs text-sm"
-      aria-label="面包屑导航"
+      class="breadcrumbs py-1 text-xs md:py-2 md:text-sm"
+      :aria-label="translate('common.page.breadcrumb')"
     >
       <ul>
         <li v-for="(crumb, index) in crumbs" :key="crumb.name ?? crumb.path">
@@ -32,34 +36,34 @@
     <header
       v-if="showHeader"
       :class="[
-        compactHeader ? 'mb-2 lg:mb-3' : 'mb-6',
+        compactHeader ? 'mb-2 lg:mb-3' : 'mb-3.5 md:mb-6',
         fillHeight ? 'shrink-0' : '',
       ]"
     >
       <section
-        class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 md:flex-nowrap md:gap-4"
+        class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 md:flex-nowrap md:gap-4"
         :class="
           compactHeader ? 'max-lg:flex-nowrap max-lg:gap-2' : 'md:items-end'
         "
       >
         <hgroup
-          class="contents md:block md:max-w-3xl md:min-w-0"
-          :class="compactHeader ? 'min-w-0 flex-1' : ''"
+          class="min-w-0 md:max-w-3xl"
+          :class="compactHeader ? 'flex-1' : 'max-md:contents'"
         >
           <div
-            class="order-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 md:order-none"
-            :class="compactHeader ? 'sr-only' : 'w-full md:w-auto'"
+            class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 md:gap-x-3 md:gap-y-1"
+            :class="compactHeader ? 'sr-only' : 'order-1 w-full md:order-0 md:w-auto'"
           >
             <h1
               :id="titleId"
-              class="font-serif text-3xl font-bold md:text-4xl text-balance"
+              class="font-serif text-2xl leading-tight font-bold md:text-4xl text-balance"
             >
               <slot name="title">{{ title }}</slot>
             </h1>
 
             <span
               v-if="$slots.eyebrow || (showMeta && eyebrow)"
-              class="text-[0.675rem] font-medium tracking-wide text-base-content/40 md:text-xs"
+              class="text-xs font-medium tracking-wide text-base-content/45"
             >
               <slot name="eyebrow">{{ eyebrow }}</slot>
             </span>
@@ -67,11 +71,14 @@
 
           <div
             v-if="$slots.meta"
-            class="order-2 flex max-w-full flex-wrap items-center text-sm text-base-content/60 md:order-none"
+            class="flex max-w-full flex-wrap items-center text-xs text-base-content/60 md:text-sm"
             :class="
               compactHeader
-                ? 'min-w-0 flex-1 shrink gap-x-3 gap-y-1 max-lg:text-xs'
-                : 'shrink-0 gap-x-5 gap-y-2 md:mt-3 md:shrink'
+                ? 'min-w-0 flex-1 shrink gap-x-3 gap-y-1'
+                : [
+                    actionsFirst ? 'order-3 w-full' : 'order-2',
+                    'min-w-0 gap-x-3 gap-y-1 md:order-0 md:mt-3 md:w-auto md:gap-x-5 md:gap-y-2',
+                  ]
             "
             :aria-label="metasLabel || undefined"
           >
@@ -80,8 +87,8 @@
 
           <p
             v-if="$slots.description || (showMeta && description)"
-            class="order-4 w-full text-pretty text-base-content/70 md:order-none md:mt-3 md:w-auto"
-            :class="compactHeader ? 'hidden' : ''"
+            class="w-full text-sm leading-relaxed text-pretty text-base-content/70 md:mt-3 md:w-auto md:text-base"
+            :class="compactHeader ? 'hidden' : 'order-4 md:order-0'"
           >
             <slot name="description">{{ description }}</slot>
           </p>
@@ -89,13 +96,14 @@
 
         <aside
           v-if="$slots.actions"
-          class="order-3 flex max-w-full shrink-0 flex-wrap items-center gap-x-5 gap-y-2 md:order-none md:shrink"
+          class="flex max-w-full shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 md:shrink md:gap-x-5 md:gap-y-2"
           :class="[
             actionsEnd ? 'ml-auto justify-end' : '',
-            hideMobileActions ? 'hidden lg:flex' : '',
             compactHeader
               ? 'max-lg:flex-nowrap max-lg:shrink-0 max-lg:gap-1'
-              : '',
+              : actionsFirst
+                ? 'order-2 w-full md:order-0 md:w-auto'
+                : 'order-3 md:order-0',
           ]"
           :aria-label="translate('common.page.actions')"
         >
@@ -172,7 +180,7 @@ defineProps({
     type: Boolean,
     default: false,
   },
-  hideMobileActions: {
+  actionsFirst: {
     type: Boolean,
     default: false,
   },

@@ -39,7 +39,7 @@
         :class="group.sectionClass"
         :aria-labelledby="group.titleId"
       >
-        <header class="mb-4 flex items-end justify-between gap-4">
+        <header class="mb-3 flex items-end justify-between gap-4 sm:mb-4">
           <hgroup>
             <p class="text-sm text-base-content/55">{{ group.eyebrow }}</p>
             <h2 :id="group.titleId" class="font-serif text-2xl font-semibold">
@@ -222,7 +222,7 @@ const announcementGroups = computed(() => [
     get title() { return translate('announcements.current'); },
     titleId: "active-announcements-title",
     items: pageActiveAnnouncements.value,
-    sectionClass: "my-8",
+    sectionClass: "my-4 sm:my-8",
     emptyIcon: "ri-notification-off-line",
     get emptyText() { return translate('announcements.empty'); },
     skeletonCount: 3,
@@ -235,7 +235,7 @@ const announcementGroups = computed(() => [
     get title() { return translate('announcements.past'); },
     titleId: "history-announcements-title",
     items: historyAnnouncements.value,
-    sectionClass: "my-12",
+    sectionClass: "my-6 sm:my-12",
     emptyIcon: "ri-archive-line",
     get emptyText() { return translate('announcements.pastEmpty'); },
     skeletonCount: 2,

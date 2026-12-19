@@ -1,9 +1,7 @@
 <template>
   <footer
     class="shrink-0 border-t border-base-300 px-3 pt-2"
-    :class="
-      mobile ? 'pb-[max(0.75rem,env(safe-area-inset-bottom))]' : 'pb-3'
-    "
+    :class="mobile ? 'pb-[max(0.75rem,env(safe-area-inset-bottom))]' : 'pb-3'"
   >
     <ScrollableContainer>
       <div
@@ -236,7 +234,9 @@ const applyPreset = (preset) => {
 };
 
 const savePreset = () => {
-  if (store.saveReaderLayoutPreset(presetName.value, { mobile: props.mobile })) {
+  if (
+    store.saveReaderLayoutPreset(presetName.value, { mobile: props.mobile })
+  ) {
     presetName.value = "";
   }
 };

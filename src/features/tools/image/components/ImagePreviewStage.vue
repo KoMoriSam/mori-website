@@ -2,7 +2,7 @@
   <section
     class="min-w-0 space-y-2 overflow-hidden max-sm:sticky max-sm:top-2 max-sm:z-sticky max-sm:rounded-box max-sm:border max-sm:border-base-300 max-sm:bg-base-100/95 max-sm:p-2 max-sm:shadow-sm max-sm:backdrop-blur"
   >
-    <header class="flex flex-wrap items-center justify-between gap-2">
+    <header class="flex flex-wrap items-center justify-between gap-2 min-h-9">
       <h2 class="card-title font-serif">
         {{ translate("markdown.mermaid.preview") }}
       </h2>
@@ -40,7 +40,10 @@
         </template>
       </ImagePreview>
     </div>
-    <div v-if="item.frameCount > 1" class="space-y-1 text-xs text-base-content/60">
+    <div
+      v-if="item.frameCount > 1"
+      class="space-y-1 text-xs text-base-content/60"
+    >
       <div class="flex gap-2">
         <i class="ri-movie-2-line" aria-hidden="true"></i>
         <input

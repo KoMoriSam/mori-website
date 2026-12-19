@@ -59,7 +59,7 @@
 
     <template v-if="loading || articles.length">
       <!-- 检索区域 -->
-      <section class="my-6" :aria-label="translate('blog.list.searchLabel')">
+      <section class="my-3.5 sm:my-6" :aria-label="translate('blog.list.searchLabel')">
         <div ref="searchBox" class="relative min-w-0">
           <div class="flex gap-2">
             <div
@@ -149,7 +149,10 @@
                 <i class="ri-delete-bin-line" aria-hidden="true"></i>
               </button>
             </div>
-            <Tooltip as="div" trigger-class="" activation-class="max-sm:tooltip"
+            <Tooltip
+              as="div"
+              trigger-class=""
+              activation-class="max-sm:tooltip"
               class="tooltip-end"
               :text="translate('home.rss')"
             >
@@ -190,7 +193,7 @@
 
       <!-- 结果信息 -->
       <div
-        class="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm text-base-content/70"
+        class="mb-4 flex flex-wrap items-center justify-between gap-2 min-h-9 text-sm text-base-content/70"
         role="status"
         aria-live="polite"
         aria-atomic="true"
@@ -306,15 +309,14 @@
               layout="responsive"
             >
               <template #action>
-                <span class="max-md:sr-only">{{ translate("blog.list.readMore") }}</span>
+                <span class="max-md:sr-only">{{
+                  translate("blog.list.readMore")
+                }}</span>
               </template>
 
               <template v-if="item.tags?.length" #tags>
                 <CatalogBadge v-for="tag in item.tags" :key="tag">
-                  <HighlightedText
-                    :text="formatTag(tag)"
-                    :keyword="keyword"
-                  />
+                  <HighlightedText :text="formatTag(tag)" :keyword="keyword" />
                 </CatalogBadge>
               </template>
 
@@ -335,9 +337,15 @@
               </template>
 
               <template #meta>
-                <Tooltip as="time" trigger-class="" activation-class="max-md:tooltip" placement="top" align="start"
+                <Tooltip
+                  as="time"
+                  trigger-class=""
+                  activation-class="max-md:tooltip"
+                  placement="top"
+                  align="start"
                   class="flex min-w-0 items-center gap-1 md:gap-1.5"
-                  :text="formatLocalizedDate(item.date)" :aria-label="formatLocalizedDate(item.date)"
+                  :text="formatLocalizedDate(item.date)"
+                  :aria-label="formatLocalizedDate(item.date)"
                 >
                   <i
                     class="ri-calendar-line hidden md:inline-block"
@@ -487,12 +495,17 @@
                   </span>
                 </client-only>
 
-                <Tooltip as="span" trigger-class=""
-                  overflow-only placement="top" align="end"
+                <Tooltip
+                  as="span"
+                  trigger-class=""
+                  overflow-only
+                  placement="top"
+                  align="end"
                   v-for="meta in getAdditionalMetadata(item)"
                   :key="`${item.id}-${meta.key}`"
                   class="hidden min-w-0 max-w-full items-center gap-1.5 md:flex"
-                  :text="`${meta.label}：${meta.value}`" :aria-label="`${meta.label}：${meta.value}`"
+                  :text="`${meta.label}：${meta.value}`"
+                  :aria-label="`${meta.label}：${meta.value}`"
                 >
                   <i class="shrink-0" :class="meta.icon"></i>
                   <span class="shrink-0">{{ meta.label }}</span>

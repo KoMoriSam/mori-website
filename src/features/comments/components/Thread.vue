@@ -27,7 +27,7 @@
         <button
           v-if="moriSession.isAdmin && discussion?.viewerCanLock"
           type="button"
-          class="btn btn-sm"
+          class="btn btn-xs rounded-full"
           :disabled="busy"
           @click="openModeration(discussion.locked ? 'unlock' : 'lock')"
         >

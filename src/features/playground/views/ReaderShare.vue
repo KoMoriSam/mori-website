@@ -13,10 +13,20 @@
           生成长文截断示例
         </button>
         <button class="btn btn-sm" :disabled="auditing" @click="runAudit">
-          {{ auditing ? '正在测试所有示例…' : '测试全部 Markdown 分享' }}
+          {{ auditing ? "正在测试所有示例…" : "测试全部 Markdown 分享" }}
         </button>
-        <button class="btn btn-sm btn-outline" :disabled="auditing" @click="runAudit(resultSlug)">复测当前分类</button>
-        <button v-if="auditing" class="btn btn-sm btn-ghost" @click="cancelAudit = true">
+        <button
+          class="btn btn-sm btn-outline"
+          :disabled="auditing"
+          @click="runAudit(resultSlug)"
+        >
+          复测当前分类
+        </button>
+        <button
+          v-if="auditing"
+          class="btn btn-sm btn-ghost"
+          @click="cancelAudit = true"
+        >
           停止
         </button>
       </div>
@@ -27,22 +37,53 @@
         <label class="text-sm">
           查看测试结果
           <select v-model="resultSlug" class="select select-sm ms-2">
-            <option v-for="sample in markdownSamples" :key="sample.slug" :value="sample.slug">
+            <option
+              v-for="sample in markdownSamples"
+              :key="sample.slug"
+              :value="sample.slug"
+            >
               {{ sample.name }}
             </option>
           </select>
         </label>
-        <div v-if="auditResults.length" class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" data-share-audit-results>
-          <article v-for="result in visibleResults" :key="result.id" class="card card-border card-sm min-w-0">
+        <div
+          v-if="auditResults.length"
+          class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+          data-share-audit-results
+        >
+          <article
+            v-for="result in visibleResults"
+            :key="result.id"
+            class="card card-border card-sm min-w-0"
+          >
             <figure v-if="result.url">
-              <img :src="result.url" :alt="result.label" loading="lazy" width="1080" height="1350" class="aspect-4/5 w-full" />
+              <img
+                :src="result.url"
+                :alt="result.label"
+                loading="lazy"
+                width="1080"
+                height="1350"
+                class="aspect-4/5 w-full"
+              />
             </figure>
             <div class="card-body">
               <h3 class="card-title text-sm">{{ result.label }}</h3>
-              <p class="break-words text-xs" :class="result.error ? 'text-error' : 'text-base-content/65'">
-                {{ result.error || `${result.type} · 1080 × 1350${result.truncated ? ' · 已截断' : ''} · ${result.durationMs} ms` }}
+              <p
+                class="wrap-break-word text-xs"
+                :class="result.error ? 'text-error' : 'text-base-content/65'"
+              >
+                {{
+                  result.error ||
+                  `${result.type} · 1080 × 1350${result.truncated ? " · 已截断" : ""} · ${result.durationMs} ms`
+                }}
               </p>
-              <p v-if="result.warning" class="break-all text-xs text-warning" data-share-audit-warning>{{ result.warning }}</p>
+              <p
+                v-if="result.warning"
+                class="break-all text-xs text-warning"
+                data-share-audit-warning
+              >
+                {{ result.warning }}
+              </p>
             </div>
           </article>
         </div>
@@ -68,7 +109,14 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, provide, ref, shallowRef } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  provide,
+  ref,
+  shallowRef,
+} from "vue";
 import ShareCard from "@/features/reader/components/ShareCard.vue";
 import Renderer from "@/features/markdown/components/Renderer.vue";
 import { useReaderStore } from "@/features/reader/store";
@@ -88,25 +136,45 @@ const renderKey = ref(0);
 const activeSample = computed(() => markdownSamples[sampleIndex.value]);
 const auditing = ref(false);
 const cancelAudit = ref(false);
-const auditStatus = ref('尚未运行全部示例测试');
+const auditStatus = ref("尚未运行全部示例测试");
 const auditResults = shallowRef([]);
 const resultSlug = ref(markdownSamples[0].slug);
-const visibleResults = computed(() => auditResults.value.filter(result => result.slug === resultSlug.value));
+const visibleResults = computed(() =>
+  auditResults.value.filter((result) => result.slug === resultSlug.value),
+);
 const wikiLinkResolver = shallowRef(null);
 provide(WIKI_LINK_RESOLVER, wikiLinkResolver);
 let resolveReady;
 function handleAuditReady() {
   const root = auditRenderer.value?.$el;
-  if (!(root instanceof Element) || root.dataset.shareSample !== activeSample.value.slug) return;
-  if (activeSample.value.slug === 'LaTeX' && !root.querySelector('mjx-container[data-reader-latex-source]')) return;
-  if (activeSample.value.slug === 'code-blocks' && !root.querySelector('[class*="hljs-"]')) return;
+  if (
+    !(root instanceof Element) ||
+    root.dataset.shareSample !== activeSample.value.slug
+  )
+    return;
+  if (
+    activeSample.value.slug === "LaTeX" &&
+    !root.querySelector("mjx-container[data-reader-latex-source]")
+  )
+    return;
+  if (
+    activeSample.value.slug === "code-blocks" &&
+    !root.querySelector('[class*="hljs-"]')
+  )
+    return;
   resolveReady?.();
 }
 function clearAuditResults() {
-  auditResults.value.forEach(result => { if (result.url) URL.revokeObjectURL(result.url); });
+  auditResults.value.forEach((result) => {
+    if (result.url) URL.revokeObjectURL(result.url);
+  });
   auditResults.value = [];
 }
-onBeforeUnmount(() => { cancelAudit.value = true; resolveReady?.(); clearAuditResults(); });
+onBeforeUnmount(() => {
+  cancelAudit.value = true;
+  resolveReady?.();
+  clearAuditResults();
+});
 
 async function runAudit(onlySlug) {
   auditing.value = true;
@@ -114,12 +182,19 @@ async function runAudit(onlySlug) {
   clearAuditResults();
   let failures = 0;
   let warnings = 0;
-  const samples = typeof onlySlug === 'string' ? markdownSamples.filter(sample => sample.slug === onlySlug) : markdownSamples;
+  const samples =
+    typeof onlySlug === "string"
+      ? markdownSamples.filter((sample) => sample.slug === onlySlug)
+      : markdownSamples;
   try {
     if (!wikiLinkResolver.value) {
       try {
-        wikiLinkResolver.value = createArticleWikiLinkResolver(await useArticleApi().fetchArticleList());
-      } catch { /* 未配置文章服务时仍测试其余 Markdown 示例。 */ }
+        wikiLinkResolver.value = createArticleWikiLinkResolver(
+          await useArticleApi().fetchArticleList(),
+        );
+      } catch {
+        /* 未配置文章服务时仍测试其余 Markdown 示例。 */
+      }
     }
     for (let index = 0; index < samples.length && !cancelAudit.value; index++) {
       const sample = samples[index];
@@ -128,71 +203,164 @@ async function runAudit(onlySlug) {
       try {
         const ready = new Promise((resolve, reject) => {
           resolveReady = resolve;
-          timeout = window.setTimeout(() => reject(new Error('阅读器渲染超时')), 45000);
+          timeout = window.setTimeout(
+            () => reject(new Error("阅读器渲染超时")),
+            45000,
+          );
         });
         sampleIndex.value = markdownSamples.indexOf(sample);
         renderKey.value++;
         await ready;
         await nextTick();
         const root = auditRenderer.value?.$el;
-        if (!(root instanceof Element)) throw new Error('未找到阅读器正文');
-        for (const card of root.querySelectorAll('.markdown-link-card')) {
-          if (!card.querySelector('[data-card-motion="description"] [aria-busy="true"]')) continue;
-          card.scrollIntoView({ block: 'center' });
-          await new Promise(resolve => {
-            const done = () => { observer.disconnect(); window.clearTimeout(timer); resolve(); };
+        if (!(root instanceof Element)) throw new Error("未找到阅读器正文");
+        for (const card of root.querySelectorAll(".markdown-link-card")) {
+          if (
+            !card.querySelector(
+              '[data-card-motion="description"] [aria-busy="true"]',
+            )
+          )
+            continue;
+          card.scrollIntoView({ block: "center" });
+          await new Promise((resolve) => {
+            const done = () => {
+              observer.disconnect();
+              window.clearTimeout(timer);
+              resolve();
+            };
             const observer = new MutationObserver(() => {
-              if (!card.querySelector('[data-card-motion="description"] [aria-busy="true"]')) done();
+              if (
+                !card.querySelector(
+                  '[data-card-motion="description"] [aria-busy="true"]',
+                )
+              )
+                done();
             });
             const timer = window.setTimeout(done, 12000);
-            observer.observe(card, { subtree: true, attributes: true, childList: true });
+            observer.observe(card, {
+              subtree: true,
+              attributes: true,
+              childList: true,
+            });
           });
         }
         const range = document.createRange();
         range.selectNodeContents(root);
         const content = createReaderShareContent({ range, element: root });
-        if (!content.blocks.length) throw new Error('示例没有提取出可分享内容');
-        if (sample.slug === 'LaTeX' && !root.querySelector('mjx-container[data-reader-latex-source]')) throw new Error('公式插件尚未渲染完成');
-        if (sample.slug === 'code-blocks' && !root.querySelector('[class*="hljs-"]')) throw new Error('代码高亮尚未渲染完成');
-        if (root.querySelector('table') && !content.blocks.some(block => block.rows?.length)) throw new Error('表格结构丢失');
-        if (root.querySelector('.markdown-link-card') && !content.blocks.some(block => block.type === 'link-card')) throw new Error('链接卡片丢失');
+        if (!content.blocks.length) throw new Error("示例没有提取出可分享内容");
+        if (
+          sample.slug === "LaTeX" &&
+          !root.querySelector("mjx-container[data-reader-latex-source]")
+        )
+          throw new Error("公式插件尚未渲染完成");
+        if (
+          sample.slug === "code-blocks" &&
+          !root.querySelector('[class*="hljs-"]')
+        )
+          throw new Error("代码高亮尚未渲染完成");
+        if (
+          root.querySelector("table") &&
+          !content.blocks.some((block) => block.rows?.length)
+        )
+          throw new Error("表格结构丢失");
+        if (
+          root.querySelector(".markdown-link-card") &&
+          !content.blocks.some((block) => block.type === "link-card")
+        )
+          throw new Error("链接卡片丢失");
         const cases = [
-          { label: '全文选区', blocks: content.blocks },
+          { label: "全文选区", blocks: content.blocks },
           ...content.blocks.map((block, blockIndex) => ({
-            label: `${blockIndex + 1}. ${block.runs?.map(run => run.text).join('').slice(0, 44) || block.alt || block.type}`,
+            label: `${blockIndex + 1}. ${
+              block.runs
+                ?.map((run) => run.text)
+                .join("")
+                .slice(0, 44) ||
+              block.alt ||
+              block.type
+            }`,
             blocks: [block],
           })),
         ];
-        for (const [i, element] of [...root.querySelectorAll('.markdown-link-card, [data-markdown-alert], [data-markdown-chat], [data-markdown-moment], table, figure.markdown-figure')].entries()) {
+        for (const [i, element] of [
+          ...root.querySelectorAll(
+            ".markdown-link-card, [data-markdown-alert], [data-markdown-chat], [data-markdown-moment], table, figure.markdown-figure",
+          ),
+        ].entries()) {
           const pointContent = createReaderShareContent({ element });
-          if (pointContent.blocks.length) cases.push({ label: `块点击 ${i + 1} · ${element.textContent.trim().slice(0, 32) || element.tagName}`, blocks: pointContent.blocks });
+          if (pointContent.blocks.length)
+            cases.push({
+              label: `块点击 ${i + 1} · ${element.textContent.trim().slice(0, 32) || element.tagName}`,
+              blocks: pointContent.blocks,
+            });
         }
-        const paragraph = [...root.querySelectorAll('p')].find(p => !p.closest('[data-mermaid-viewer]') && p.textContent.trim().length > 12);
+        const paragraph = [...root.querySelectorAll("p")].find(
+          (p) =>
+            !p.closest("[data-mermaid-viewer]") &&
+            p.textContent.trim().length > 12,
+        );
         if (paragraph) {
-          const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+          const walker = document.createTreeWalker(
+            paragraph,
+            NodeFilter.SHOW_TEXT,
+          );
           let node;
-          while ((node = walker.nextNode()) && (node.textContent.trim().length < 6 || node.parentElement.closest('button, [aria-hidden="true"]'))) { /* 找到正文文字，不选 UI 标签。 */ }
+          while (
+            (node = walker.nextNode()) &&
+            (node.textContent.trim().length < 6 ||
+              node.parentElement.closest('button, [aria-hidden="true"]'))
+          ) {
+            /* 找到正文文字，不选 UI 标签。 */
+          }
           if (node) {
             const partial = document.createRange();
             partial.setStart(node, 1);
             partial.setEnd(node, Math.min(node.textContent.length, 18));
-            const selected = createReaderShareContent({ range: partial, element: paragraph });
-            const actual = selected.blocks.flatMap(block => block.runs || []).map(run => run.text).join('').trim();
-            if (actual !== partial.toString().trim()) throw new Error(`局部选区包含未选中文字：${actual}`);
-            cases.push({ label: '局部选区', blocks: selected.blocks });
+            const selected = createReaderShareContent({
+              range: partial,
+              element: paragraph,
+            });
+            const actual = selected.blocks
+              .flatMap((block) => block.runs || [])
+              .map((run) => run.text)
+              .join("")
+              .trim();
+            if (actual !== partial.toString().trim())
+              throw new Error(`局部选区包含未选中文字：${actual}`);
+            cases.push({ label: "局部选区", blocks: selected.blocks });
           }
         }
         for (const [caseIndex, item] of cases.entries()) {
           if (cancelAudit.value) break;
-          const result = { id: `${sample.slug}-${caseIndex}`, slug: sample.slug, label: item.label, type: item.blocks.map(block => block.type).filter((type, i, list) => list.indexOf(type) === i).join(', ') };
+          const result = {
+            id: `${sample.slug}-${caseIndex}`,
+            slug: sample.slug,
+            label: item.label,
+            type: item.blocks
+              .map((block) => block.type)
+              .filter((type, i, list) => list.indexOf(type) === i)
+              .join(", "),
+          };
           auditStatus.value = `${index + 1}/${samples.length} · ${sample.name} · ${caseIndex + 1}/${cases.length} · 已生成 ${auditResults.value.length} 张 · ${failures} 个错误`;
           const started = performance.now();
           try {
-            const output = await createReaderShareCard({ shareContent: { blocks: item.blocks }, meta: { ...baseMeta, title: `${sample.name} · ${item.label}`, path: `/test/markdown/${sample.slug}` } });
-            if (output.canvas.width !== 1080 || output.canvas.height !== 1350 || output.blob.type !== 'image/png') throw new Error('图片格式或尺寸错误');
+            const output = await createReaderShareCard({
+              shareContent: { blocks: item.blocks },
+              meta: {
+                ...baseMeta,
+                title: `${sample.name} · ${item.label}`,
+                path: `/test/markdown/${sample.slug}`,
+              },
+            });
+            if (
+              output.canvas.width !== 1080 ||
+              output.canvas.height !== 1350 ||
+              output.blob.type !== "image/png"
+            )
+              throw new Error("图片格式或尺寸错误");
             result.url = URL.createObjectURL(output.blob);
             result.truncated = output.truncated;
-            result.warning = output.warnings?.join('\n') || '';
+            result.warning = output.warnings?.join("\n") || "";
             if (result.warning) warnings++;
             output.canvas.width = output.canvas.height = 0;
           } catch (error) {
@@ -205,14 +373,24 @@ async function runAudit(onlySlug) {
         }
       } catch (error) {
         failures++;
-        auditResults.value = [...auditResults.value, { id: `${sample.slug}-error`, slug: sample.slug, label: sample.name, error: error.message }];
+        auditResults.value = [
+          ...auditResults.value,
+          {
+            id: `${sample.slug}-error`,
+            slug: sample.slug,
+            label: sample.name,
+            error: error.message,
+          },
+        ];
       } finally {
         window.clearTimeout(timeout);
         resolveReady = null;
       }
     }
-    auditStatus.value = `${cancelAudit.value ? '已停止' : '测试完成'} · ${samples.length} 类示例 · ${auditResults.value.length} 个分享结果 · ${failures} 个错误 · ${warnings} 个资源降级`;
-  } finally { auditing.value = false; }
+    auditStatus.value = `${cancelAudit.value ? "已停止" : "测试完成"} · ${samples.length} 类示例 · ${auditResults.value.length} 个分享结果 · ${failures} 个错误 · ${warnings} 个资源降级`;
+  } finally {
+    auditing.value = false;
+  }
 }
 
 const baseMeta = {

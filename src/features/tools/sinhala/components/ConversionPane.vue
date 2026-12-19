@@ -1,6 +1,8 @@
 <template>
   <section class="min-w-0 space-y-2" :class="isInput ? 'order-1' : 'order-3'">
-    <div class="min-w-0 flex flex-wrap items-center justify-between gap-2">
+    <div
+      class="min-w-0 flex flex-wrap items-center justify-between gap-2 min-h-9"
+    >
       <hgroup class="min-w-0">
         <h2 :id="config.labelId" class="block font-serif text-lg font-bold">
           {{ translate(config.titleKey) }}
@@ -279,7 +281,8 @@ const actionLabel = computed(() => {
 const actionIcon = computed(() => {
   if (props.isInput) {
     if (props.clipboardStatus === "pasted") return "ri-check-line";
-    if (props.clipboardStatus === "paste-failed") return "ri-error-warning-line";
+    if (props.clipboardStatus === "paste-failed")
+      return "ri-error-warning-line";
     return "ri-clipboard-line";
   }
   return props.clipboardStatus === "copied"

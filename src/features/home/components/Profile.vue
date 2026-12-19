@@ -31,7 +31,7 @@
 
       <ScrollableContainer ref="typingScroll" class="-my-4 w-full min-w-0">
         <div
-          class="w-full min-w-0 overflow-x-auto overflow-y-hidden py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          class="w-full min-w-0 overflow-x-auto overflow-y-hidden py-4 scrollbar-none [&::-webkit-scrollbar]:hidden"
         >
           <h2
             id="home-about-title"
@@ -94,22 +94,51 @@
       <p class="mt-2 text-sm text-pretty leading-6 text-base-content/60">
         {{ translate("home.about.note") }}
       </p>
-      <div v-if="(note.enabled && note.text.trim()) || moriSession.capabilities.includes('admin.siteConfig')" class="mt-3 flex items-start gap-2">
-        <p v-if="note.enabled && note.text.trim()" class="flex min-w-0 flex-1 items-start gap-2 rounded-field bg-base-200/70 p-3 text-sm">
-          <i class="ri-sticky-note-line shrink-0 text-primary" aria-hidden="true"></i>
-          <span class="min-w-0 wrap-anywhere">
-            <strong v-if="note.label" class="me-1">{{ note.label }}</strong>
-            <a v-if="note.href" class="link" :href="note.href" target="_blank" rel="noopener noreferrer">{{ note.text }}</a>
-            <span v-else>{{ note.text }}</span>
-          </span>
-        </p>
-        <RouterLink v-if="moriSession.capabilities.includes('admin.siteConfig') && note.enabled && note.text.trim()" :to="{ name: 'admin-site-config', hash: '#site' }"
-          class="btn btn-ghost btn-square btn-xs" :aria-label="translate('auth.editSiteConfig')" :title="translate('auth.editSiteConfig')">
+      <div
+        v-if="
+          (note.enabled && note.text.trim()) ||
+          moriSession.capabilities.includes('admin.siteConfig')
+        "
+        class="alert alert-soft mt-2"
+      >
+        <i
+          class="ri-sticky-note-line text-primary text-lg"
+          aria-hidden="true"
+        ></i>
+        <div>
+          <h3 v-if="note.label" class="font-bold">
+            {{ note.label }}
+          </h3>
+          <a
+            v-if="note.href"
+            class="link"
+            :href="note.href"
+            target="_blank"
+            rel="noopener noreferrer"
+            >{{ note.text }}</a
+          >
+          <span v-else>{{ note.text }}</span>
+        </div>
+        <RouterLink
+          v-if="
+            moriSession.capabilities.includes('admin.siteConfig') &&
+            note.enabled &&
+            note.text.trim()
+          "
+          :to="{ name: 'admin-site-config', hash: '#site' }"
+          class="btn btn-ghost btn-square btn-xs"
+          :aria-label="translate('auth.editSiteConfig')"
+          :title="translate('auth.editSiteConfig')"
+        >
           <i class="ri-edit-line" aria-hidden="true"></i>
         </RouterLink>
-        <RouterLink v-else-if="moriSession.capabilities.includes('admin.siteConfig')" :to="{ name: 'admin-site-config', hash: '#site' }"
-          class="btn btn-ghost btn-xs -ms-2 gap-1 text-base-content/55">
-          <i class="ri-edit-line" aria-hidden="true"></i>{{ translate("auth.editSiteConfig") }}
+        <RouterLink
+          v-else-if="moriSession.capabilities.includes('admin.siteConfig')"
+          :to="{ name: 'admin-site-config', hash: '#site' }"
+          class="btn btn-ghost btn-xs"
+        >
+          <i class="ri-edit-line" aria-hidden="true"></i>
+          {{ translate("auth.editSiteConfig") }}
         </RouterLink>
       </div>
     </div>
@@ -125,7 +154,7 @@
       </p>
       <nav
         ref="socialNav"
-        class="flex flex-wrap items-center justify-center gap-2 *:min-w-0 *:shrink-0 *:basis-[calc((100%_-_0.5rem)/2)] @min-[21rem]/social:*:basis-[calc((100%_-_1rem)/3)] @min-[34rem]/social:md:gap-2.5 @min-[34rem]/social:*:basis-[calc((100%_-_2.5rem)/5)] max-md:[&>:nth-child(-n+2)]:basis-[calc((100%_-_0.5rem)/2)] max-md:[&>:nth-child(n+3)]:basis-[calc((100%_-_1rem)/3)]"
+        class="flex flex-wrap items-center justify-center gap-2 *:min-w-0 *:shrink-0 *:basis-[calc((100%-0.5rem)/2)] @min-[21rem]/social:*:basis-[calc((100%-1rem)/3)] @min-[34rem]/social:md:gap-2.5 @min-[34rem]/social:*:basis-[calc((100%-2.5rem)/5)] max-md:[&>:nth-child(-n+2)]:basis-[calc((100%-0.5rem)/2)] max-md:[&>:nth-child(n+3)]:basis-[calc((100%-1rem)/3)]"
         :aria-label="translate('home.about.contact')"
       >
         <div
@@ -305,7 +334,9 @@ const socialStyles = [
     key: "qq",
   },
 ];
-const socials = computed(() => socialStyles
-  .map((item) => ({ ...item, ...siteConfig.config.socials[item.key] }))
-  .filter(({ enabled, href }) => enabled && href));
+const socials = computed(() =>
+  socialStyles
+    .map((item) => ({ ...item, ...siteConfig.config.socials[item.key] }))
+    .filter(({ enabled, href }) => enabled && href),
+);
 </script>

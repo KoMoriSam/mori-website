@@ -76,7 +76,7 @@
       </p>
     </section>
 
-    <div v-else class="min-w-0 space-y-10 py-8">
+    <div v-else class="min-w-0 space-y-6 py-4 sm:space-y-10 sm:py-8">
       <details
         v-for="group in groupedLogs"
         :id="`year-${group.year}`"

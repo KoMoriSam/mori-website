@@ -21,18 +21,18 @@
         :text="label(action)"
         :disabled="disabled"
       >
-      <button
-        type="button"
-        class="btn btn-ghost btn-xs btn-square"
-        :class="{ 'btn-active': action === 'monospace' && monospace }"
-        :aria-pressed="action === 'monospace' ? monospace : undefined"
-        :aria-label="label(action)"
-        :disabled="disabled"
-        @mousedown.prevent
-        @click="choose(action)"
-      >
-        <i :class="icon" aria-hidden="true"></i>
-      </button>
+        <button
+          type="button"
+          class="btn btn-ghost btn-xs btn-square"
+          :class="{ 'btn-active': action === 'monospace' && monospace }"
+          :aria-pressed="action === 'monospace' ? monospace : undefined"
+          :aria-label="label(action)"
+          :disabled="disabled"
+          @mousedown.prevent
+          @click="choose(action)"
+        >
+          <i :class="icon" aria-hidden="true"></i>
+        </button>
       </Tooltip>
     </div>
 
@@ -103,9 +103,11 @@ const allFormatGroups = [
   [["monospace", "ri-font-mono"]],
 ];
 const excluded = computed(() => new Set(props.exclude));
-const formatGroups = computed(() => allFormatGroups
-  .map((group) => group.filter(([action]) => !excluded.value.has(action)))
-  .filter((group) => group.length));
+const formatGroups = computed(() =>
+  allFormatGroups
+    .map((group) => group.filter(([action]) => !excluded.value.has(action)))
+    .filter((group) => group.length),
+);
 const actions = computed(() => formatGroups.value.flat());
 const allPriority = [
   "bold",
@@ -126,12 +128,17 @@ const allPriority = [
   "math",
   "monospace",
 ];
-const priority = computed(() => allPriority.filter((action) => !excluded.value.has(action)));
-const groupByAction = computed(() => new Map(
-  formatGroups.value.flatMap((group, index) =>
-    group.map(([action]) => [action, index]),
-  ),
-));
+const priority = computed(() =>
+  allPriority.filter((action) => !excluded.value.has(action)),
+);
+const groupByAction = computed(
+  () =>
+    new Map(
+      formatGroups.value.flatMap((group, index) =>
+        group.map(([action]) => [action, index]),
+      ),
+    ),
+);
 const visible = ref(new Set());
 const visibleGroups = computed(() =>
   formatGroups.value
@@ -177,7 +184,8 @@ function updateToolbar() {
   if (!button) return;
 
   if (
-    actions.value.length * button + (formatGroups.value.length - 1) * groupSpace <=
+    actions.value.length * button +
+      (formatGroups.value.length - 1) * groupSpace <=
     width
   ) {
     showActions(new Set(priority.value));

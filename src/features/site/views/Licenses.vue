@@ -40,7 +40,7 @@
       </span>
     </template>
 
-    <section id="project-license" class="scroll-mt-24 my-8">
+    <section id="project-license" class="scroll-mt-24 my-5 sm:my-8">
       <div
         class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between"
       >
@@ -70,14 +70,14 @@
           <ScrollableContainer>
             <pre
               lang="en"
-              class="overflow-x-auto whitespace-pre-wrap break-words rounded-box bg-base-200 p-5 text-xs leading-relaxed"
+              class="overflow-x-auto whitespace-pre-wrap wrap-break-word rounded-box bg-base-200 p-5 text-xs leading-relaxed"
             ><code>{{ licenseData.projectLicense }}</code></pre>
           </ScrollableContainer>
         </div>
       </details>
     </section>
 
-    <section id="content-rights" class="scroll-mt-24 my-8">
+    <section id="content-rights" class="scroll-mt-24 my-5 sm:my-8">
       <h2 class="font-serif text-2xl font-semibold">
         {{ translate("licenses.contentRights") }}
       </h2>
@@ -85,7 +85,7 @@
       <ContentRights kind="novel" class="mt-3" />
     </section>
 
-    <section id="notices" class="scroll-mt-24 my-8 min-w-0">
+    <section id="notices" class="scroll-mt-24 my-5 sm:my-8 min-w-0">
       <div
         class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between"
       >
@@ -139,7 +139,7 @@
 
     <section
       id="dependencies"
-      class="scroll-mt-24 my-8"
+      class="scroll-mt-24 my-5 sm:my-8"
       data-pagefind-ignore="all"
     >
       <div
@@ -224,7 +224,7 @@
                 </h3>
                 <ScrollableContainer>
                   <pre
-                    class="overflow-x-auto whitespace-pre-wrap break-words rounded-box bg-base-200 p-5 text-xs leading-relaxed"
+                    class="overflow-x-auto whitespace-pre-wrap wrap-break-word rounded-box bg-base-200 p-5 text-xs leading-relaxed"
                   ><code>{{ license.text }}</code></pre>
                 </ScrollableContainer>
               </section>
@@ -236,7 +236,7 @@
 
     <section
       id="supplemental"
-      class="scroll-mt-24 my-8"
+      class="scroll-mt-24 my-5 sm:my-8"
       data-pagefind-ignore="all"
     >
       <div class="mb-4">
@@ -265,7 +265,7 @@
           >
             <ScrollableContainer>
               <pre
-                class="overflow-x-auto whitespace-pre-wrap break-words rounded-box bg-base-200 p-5 text-xs leading-relaxed"
+                class="overflow-x-auto whitespace-pre-wrap wrap-break-word rounded-box bg-base-200 p-5 text-xs leading-relaxed"
               ><code>{{ license.text }}</code></pre>
             </ScrollableContainer>
           </div>
@@ -296,8 +296,11 @@ const noticesByLanguage = {
   en: licenseData.noticesMarkdownEn,
   si: licenseData.noticesMarkdownSi,
 };
-const noticeLanguages = LOCALES.filter(({ code }) => Object.hasOwn(noticesByLanguage, code));
-const resolveNoticeLanguage = (language) => Object.hasOwn(noticesByLanguage, language) ? language : "en";
+const noticeLanguages = LOCALES.filter(({ code }) =>
+  Object.hasOwn(noticesByLanguage, code),
+);
+const resolveNoticeLanguage = (language) =>
+  Object.hasOwn(noticesByLanguage, language) ? language : "en";
 const noticeLanguage = ref(resolveNoticeLanguage(locale.value));
 watch(locale, (language) => {
   noticeLanguage.value = resolveNoticeLanguage(language);

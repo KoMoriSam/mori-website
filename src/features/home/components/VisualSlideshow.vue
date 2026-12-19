@@ -144,7 +144,7 @@
           <time
             v-if="slideYearOf(slide.shotDate)"
             :datetime="slide.shotDate"
-            class="inline-flex items-center gap-1 font-mono tabular-nums text-base-content/40"
+            class="inline-flex items-center gap-1 font-mono text-base-content/40"
           >
             <i class="ri-calendar-fill" aria-hidden="true"></i>
             {{ slideYearOf(slide.shotDate) }}
@@ -165,7 +165,10 @@ import {
   ref,
   watch,
 } from "vue";
-import { BUILTIN_SLIDE_CAPTIONS, HOME_SLIDES } from "@/core/constants/home-slides";
+import {
+  BUILTIN_SLIDE_CAPTIONS,
+  HOME_SLIDES,
+} from "@/core/constants/home-slides";
 import { useLiveClock } from "@/features/home/composables/useLiveClock";
 import { useLocale } from "@/i18n";
 import { useSiteConfigStore } from "@/core/stores/site-config";
@@ -181,17 +184,30 @@ const siteConfig = useSiteConfigStore();
 const slideshow = ref(null);
 const current = ref(0);
 const clockUnits = ["hours", "minutes", "seconds"];
-const { localNow, localClock, start: startClock, setInView: setClockInView } = useLiveClock(formatLocalizedDate);
+const {
+  localNow,
+  localClock,
+  start: startClock,
+  setInView: setClockInView,
+} = useLiveClock(formatLocalizedDate);
 const loaded = reactive(new Set());
 const failed = new Set();
 
 const slides = computed(() => {
-  const enabled = siteConfig.config.homeSlides.items.filter((item) => item.enabled !== false);
+  const enabled = siteConfig.config.homeSlides.items.filter(
+    (item) => item.enabled !== false,
+  );
   return enabled.length ? enabled : [HOME_SLIDES[0]];
 });
-const intervalMs = computed(() => siteConfig.config.homeSlides.intervalMs || 6000);
-const playbackOrder = computed(() => siteConfig.config.homeSlides.order || "shuffle");
-const activeIndex = computed(() => (current.value < slides.value.length ? current.value : 0));
+const intervalMs = computed(
+  () => siteConfig.config.homeSlides.intervalMs || 6000,
+);
+const playbackOrder = computed(
+  () => siteConfig.config.homeSlides.order || "shuffle",
+);
+const activeIndex = computed(() =>
+  current.value < slides.value.length ? current.value : 0,
+);
 
 const slideKey = (slide) => `${slide.id}:${slide.src}`;
 const currentKey = computed(() => slideKey(slides.value[activeIndex.value]));
@@ -206,15 +222,27 @@ function builtinCaption(slide, field) {
 }
 
 function slideLocation(slide) {
-  return resolveSlideLocalizedText(slide.location, locale.value, builtinCaption(slide, "location"));
+  return resolveSlideLocalizedText(
+    slide.location,
+    locale.value,
+    builtinCaption(slide, "location"),
+  );
 }
 
 function slideDescription(slide) {
-  return resolveSlideLocalizedText(slide.description, locale.value, builtinCaption(slide, "description"));
+  return resolveSlideLocalizedText(
+    slide.description,
+    locale.value,
+    builtinCaption(slide, "description"),
+  );
 }
 
 function slideAlt(slide) {
-  return [slideLocation(slide), slideDescription(slide), slideYearOf(slide.shotDate) ?? ""]
+  return [
+    slideLocation(slide),
+    slideDescription(slide),
+    slideYearOf(slide.shotDate) ?? "",
+  ]
     .filter(Boolean)
     .join(" · ");
 }
@@ -294,10 +322,14 @@ onMounted(() => {
     }
     const candidates = list
       .map((slide, index) => ({ index, key: slideKey(slide) }))
-      .filter(({ index, key }) => (!excludeCurrent || index !== cur) && !failed.has(key))
+      .filter(
+        ({ index, key }) =>
+          (!excludeCurrent || index !== cur) && !failed.has(key),
+      )
       .map(({ index }) => index);
     const shuffled = shuffle(candidates);
-    if (shuffled.length > 1 && shuffled[0] === cur) shuffled.push(shuffled.shift());
+    if (shuffled.length > 1 && shuffled[0] === cur)
+      shuffled.push(shuffled.shift());
     return shuffled;
   }
 
@@ -306,7 +338,9 @@ onMounted(() => {
   function nextSlide() {
     const list = slides.value;
     const cur = activeIndex.value;
-    remaining = remaining.filter((index) => index < list.length && !failed.has(slideKey(list[index])));
+    remaining = remaining.filter(
+      (index) => index < list.length && !failed.has(slideKey(list[index])),
+    );
     if (!remaining.length) {
       remaining = buildQueue(false);
     }
@@ -341,7 +375,8 @@ onMounted(() => {
     const load = () => {
       preloadIdle = undefined;
       preloadTimer = undefined;
-      if (!active || !inView || document.hidden || reducedMotion.matches) return;
+      if (!active || !inView || document.hidden || reducedMotion.matches)
+        return;
       requested.add(nextKey);
     };
     if (window.requestIdleCallback) {
@@ -353,11 +388,13 @@ onMounted(() => {
   preloadNext = schedulePreload;
 
   function hydrateCompletedImages() {
-    slideshow.value?.querySelectorAll("img[data-slide-key]").forEach((image) => {
-      if (!image.complete) return;
-      if (image.naturalWidth) handleSlideLoad({ currentTarget: image });
-      else handleSlideError({ currentTarget: image });
-    });
+    slideshow.value
+      ?.querySelectorAll("img[data-slide-key]")
+      .forEach((image) => {
+        if (!image.complete) return;
+        if (image.naturalWidth) handleSlideLoad({ currentTarget: image });
+        else handleSlideError({ currentTarget: image });
+      });
   }
   hydrateCompletedImages();
 
@@ -370,8 +407,9 @@ onMounted(() => {
   }
 
   function findSlideImage(key) {
-    return Array.from(slideshow.value?.querySelectorAll("img[data-slide-key]") || [])
-      .find((image) => image.dataset.slideKey === key);
+    return Array.from(
+      slideshow.value?.querySelectorAll("img[data-slide-key]") || [],
+    ).find((image) => image.dataset.slideKey === key);
   }
 
   function waitForDisplay(key) {
@@ -454,9 +492,10 @@ onMounted(() => {
     if (firstKey === previousKey) {
       current.value = 0;
     } else {
-      const existing = current.value > 0
-        ? list.findIndex((slide) => slideKey(slide) === previousKey)
-        : -1;
+      const existing =
+        current.value > 0
+          ? list.findIndex((slide) => slideKey(slide) === previousKey)
+          : -1;
       if (existing >= 0) {
         current.value = existing;
       } else {
@@ -513,7 +552,9 @@ onMounted(() => {
     pausePlayback();
     cancelAnimationFrame(displayFrame);
     observer.disconnect();
-    events.forEach((event) => element.removeEventListener(event, syncAfterFocus));
+    events.forEach((event) =>
+      element.removeEventListener(event, syncAfterFocus),
+    );
     document.removeEventListener("visibilitychange", syncPlayback);
     reducedMotion.removeEventListener("change", syncPlayback);
     window.removeEventListener("load", schedulePreload);

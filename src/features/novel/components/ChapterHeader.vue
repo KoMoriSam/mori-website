@@ -15,7 +15,10 @@
           class="hidden min-w-0 items-center gap-2 lg:flex mb-1"
         >
           <!-- 返回封面 -->
-          <Tooltip as="nav" trigger-class="" activation-class="tooltip"
+          <Tooltip
+            as="nav"
+            trigger-class=""
+            activation-class="tooltip"
             :aria-label="translate('reader.header.navigation')"
             class="tooltip-right shrink-0"
             :text="translate('reader.header.backToCover')"
@@ -44,7 +47,7 @@
           data-source-type="novel"
           data-reader-comment-scope="chapter"
           :tabindex="headerParagraphId ? 0 : undefined"
-          class="chapter-header-title m-0! min-w-0 max-w-full p-0! text-left! text-pretty! text-3xl! leading-tight! font-serif font-bold tracking-normal! text-base-content break-words indent-0! [overflow-wrap:anywhere] md:text-4xl!"
+          class="chapter-header-title m-0! min-w-0 max-w-full p-0! text-left! text-pretty! text-3xl! leading-tight! font-serif font-bold tracking-normal! text-base-content wrap-break-word indent-0! wrap-anywhere md:text-4xl!"
         >
           {{ chapter?.title }}
 

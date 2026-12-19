@@ -3,7 +3,10 @@
     :title="translate('sinhala.title')"
     :metas-label="translate('tools.info')"
   >
-    <template v-if="siteConfig.hasModuleNotice('sinhala-font-converter')" #header-notice>
+    <template
+      v-if="siteConfig.hasModuleNotice('sinhala-font-converter')"
+      #header-notice
+    >
       <ModuleNotice module-id="sinhala-font-converter" />
     </template>
     <template #meta>
@@ -17,7 +20,7 @@
       </span>
     </template>
     <template #actions>
-      <div role="tablist" class="tabs tabs-box w-fit">
+      <div role="tablist" class="tabs tabs-box tabs-sm w-fit">
         <button
           type="button"
           role="tab"
@@ -96,9 +99,7 @@
               fontWeight: unicodeFont.bold ? 700 : 400,
               fontSize: unicodeFont.previewSize,
             }"
-            :contenteditable="
-              isDirectionReversed ? 'false' : 'plaintext-only'
-            "
+            :contenteditable="isDirectionReversed ? 'false' : 'plaintext-only'"
             :aria-readonly="isDirectionReversed"
             :data-placeholder="
               !isDirectionReversed
@@ -162,9 +163,7 @@
             id="sinhala-fm-text-preview"
             ref="fmPreviewInput"
             role="textbox"
-            :contenteditable="
-              isDirectionReversed ? 'plaintext-only' : 'false'
-            "
+            :contenteditable="isDirectionReversed ? 'plaintext-only' : 'false'"
             :aria-readonly="!isDirectionReversed"
             aria-multiline="true"
             aria-labelledby="sinhala-legacy-label"

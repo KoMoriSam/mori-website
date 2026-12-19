@@ -21,7 +21,7 @@
       </span>
     </template>
 
-    <div class="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_22rem]">
+    <div class="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_22rem] md:gap-6">
       <div class="contents">
         <ImagePreviewStage
           v-if="selectedItem"

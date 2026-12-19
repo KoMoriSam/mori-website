@@ -2,7 +2,7 @@
   <section class="not-prose w-auto">
     <!-- 搜索栏 -->
     <fieldset
-      class="fieldset bg-base-200/60 border-base-300 rounded-box border w-full p-4 sm:p-5 mb-6"
+      class="fieldset bg-base-200/60 border-base-300 rounded-box border w-full p-3 sm:p-5 mb-4 sm:mb-6"
     >
       <legend class="fieldset-legend">{{ translate('server.lookupTitle') }}</legend>
       <div class="join">
@@ -65,12 +65,12 @@
     <!-- 服务器信息卡片网格 -->
     <section
       v-if="serverInfo"
-      class="grid grid-cols-1 sm:grid-cols-2 gap-4"
+      class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4"
       :aria-label="translate('server.cardLabel')"
     >
       <!-- 卡片：服务器 -->
       <article
-        class="rounded-box bg-base-200/60 text-base-content border border-base-300 p-5 flex flex-col items-center gap-2"
+        class="rounded-box bg-base-200/60 text-base-content border border-base-300 p-3.5 sm:p-5 flex flex-col items-center gap-2"
       >
         <h3
           class="text-sm text-base-content/75 flex items-center gap-2 self-start"
@@ -109,7 +109,7 @@
 
       <!-- 卡片：当前状态 -->
       <article
-        class="rounded-box bg-base-200/60 text-base-content border border-base-300 p-5 flex flex-col gap-2"
+        class="rounded-box bg-base-200/60 text-base-content border border-base-300 p-3.5 sm:p-5 flex flex-col gap-2"
       >
         <h3 class="text-sm text-base-content/75 flex items-center gap-2">
           <div
@@ -125,7 +125,7 @@
           </div>
           {{ translate('server.status') }}
         </h3>
-        <p class="text-2xl font-bold my-3">
+        <p class="text-2xl font-bold my-1.5 sm:my-3">
           {{ serverInfo.ping === null ? translate('server.offlineOrNotFound') : translate('server.online') }}
         </p>
         <p class="text-rotate text-sm text-base-content/75">
@@ -149,13 +149,13 @@
       <!-- 卡片：在线人数 -->
       <article
         v-if="serverInfo.ping !== null"
-        class="rounded-box bg-base-200/60 text-base-content border border-base-300 p-5 flex flex-col gap-2"
+        class="rounded-box bg-base-200/60 text-base-content border border-base-300 p-3.5 sm:p-5 flex flex-col gap-2"
       >
         <h3 class="text-sm text-base-content/75 flex items-center gap-2">
           <i class="ri-user-3-line"></i>
           {{ translate('server.players') }}
         </h3>
-        <p class="text-2xl font-bold my-3">
+        <p class="text-2xl font-bold my-1.5 sm:my-3">
           {{ serverInfo.p }} / {{ serverInfo.mp }}
         </p>
         <p class="text-sm text-base-content/75">
@@ -178,13 +178,13 @@
       <!-- 卡片：网络延迟 -->
       <article
         v-if="serverInfo.ping !== null"
-        class="rounded-box bg-base-200/60 text-base-content border border-base-300 p-5 flex flex-col gap-2"
+        class="rounded-box bg-base-200/60 text-base-content border border-base-300 p-3.5 sm:p-5 flex flex-col gap-2"
       >
         <h3 class="text-sm text-base-content/75 flex items-center gap-2">
           <i class="ri-timer-line"></i>
           {{ translate('server.latency') }}
         </h3>
-        <p class="text-2xl font-bold my-3">{{ serverInfo.ping }} ms</p>
+        <p class="text-2xl font-bold my-1.5 sm:my-3">{{ serverInfo.ping }} ms</p>
         <p class="text-sm text-base-content/75">
           <span
             class="badge badge-sm badge-error"

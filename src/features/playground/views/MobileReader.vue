@@ -83,7 +83,9 @@
       </aside>
 
       <section class="min-w-0" aria-label="小说移动端阅读器预览">
-        <header class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <header
+          class="mb-3 flex flex-wrap items-center justify-between gap-2 min-h-9"
+        >
           <div>
             <h2 class="font-semibold">实际阅读器预览</h2>
             <p class="text-xs text-base-content/55">
