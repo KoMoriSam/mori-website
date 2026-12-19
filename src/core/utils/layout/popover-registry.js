@@ -48,6 +48,17 @@ export function closeSiblingPopovers(currentEntry, nextSource) {
 }
 
 /**
+ * Report whether any open Popover is owned by `container`.
+ */
+export function hasOpenPopoverOwnedBy(container) {
+  if (!container) return false;
+  for (const entry of openPopovers) {
+    if (containsOwnedPopoverTarget(container, entry.source())) return true;
+  }
+  return false;
+}
+
+/**
  * Close every open Popover whose source lives inside `container`.
  */
 export function closePopoversOwnedBy(container) {

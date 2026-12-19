@@ -36,7 +36,7 @@
         @keydown="navigate"
         @focusout="closeOnFocusOut"
       >
-        <li v-if="title" class="menu-title break-words" role="presentation">
+        <li v-if="title" class="menu-title wrap-break-word" role="presentation">
           {{ title }}
         </li>
         <template v-for="(group, index) in menuGroups" :key="group.items[0].id">

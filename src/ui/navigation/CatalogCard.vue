@@ -5,7 +5,9 @@
     class="group card card-border relative isolate min-w-0 overflow-hidden bg-base-100 transition-[translate,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-primary motion-reduce:transform-none motion-reduce:translate-none motion-reduce:transition-none"
     :class="[
       compact ? '[--preview-width:min(40%,9rem)] min-h-24' : '',
-      responsiveCompact ? '[--preview-width:min(40%,9rem)] max-md:min-h-24' : '',
+      responsiveCompact
+        ? '[--preview-width:min(40%,9rem)] max-md:min-h-24'
+        : '',
       to || href
         ? 'cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary'
         : '',
@@ -31,7 +33,9 @@
           compact
             ? 'absolute inset-y-0 left-0 w-(--preview-width)'
             : 'absolute inset-0',
-          responsiveCompact ? 'max-md:right-auto max-md:w-(--preview-width)' : '',
+          responsiveCompact
+            ? 'max-md:right-auto max-md:w-(--preview-width)'
+            : '',
         ]"
         :aria-busy="hasCover && !coverLoaded"
       >
@@ -94,7 +98,9 @@
           class="mb-2 flex flex-wrap gap-1.5 font-sans font-normal"
         >
           <slot name="tags" :cover-loaded="overlayTitle">
-            <CatalogBadge v-for="tag in tags" :key="tag">{{ tag }}</CatalogBadge>
+            <CatalogBadge v-for="tag in tags" :key="tag">{{
+              tag
+            }}</CatalogBadge>
           </slot>
         </div>
         <component
@@ -113,7 +119,9 @@
       :id="detailsId"
       class="card-body min-w-0 gap-0"
       :class="[
-        compact ? 'ml-(--preview-width) px-3 pt-2 pb-3' : 'flex-none p-5 sm:p-6',
+        compact
+          ? 'ml-(--preview-width) px-3 pt-2 pb-3'
+          : 'flex-none p-5 sm:p-6',
         responsiveCompact
           ? 'max-md:px-3 max-md:pt-2 max-md:pb-3 max-md:ml-(--preview-width)'
           : '',
@@ -125,7 +133,9 @@
           class="mb-2 flex flex-wrap gap-1.5"
         >
           <slot name="tags" :cover-loaded="false">
-            <CatalogBadge v-for="tag in tags" :key="tag">{{ tag }}</CatalogBadge>
+            <CatalogBadge v-for="tag in tags" :key="tag">{{
+              tag
+            }}</CatalogBadge>
           </slot>
         </div>
         <component
@@ -183,7 +193,9 @@
             <slot name="action">{{ action }}</slot>
           </span>
           <i
-            :class="href && !to ? 'ri-external-link-line' : 'ri-arrow-right-line'"
+            :class="
+              href && !to ? 'ri-external-link-line' : 'ri-arrow-right-line'
+            "
             class="shrink-0"
             aria-hidden="true"
           ></i>
@@ -267,7 +279,7 @@ const coverConfig = computed(() => {
 const coverSrc = computed(() => coverConfig.value.src);
 
 const headingClass = computed(() => [
-  compact.value ? "text-base" : "text-xl sm:text-2xl",
+  compact.value ? "text-base sm:text-lg" : "text-xl",
   responsiveCompact.value ? "max-md:text-base" : "",
 ]);
 const linkAttrs = computed(() =>

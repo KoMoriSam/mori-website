@@ -105,7 +105,7 @@
         <form
           v-else-if="displayed.buttonMode === 'footer'"
           method="dialog"
-          class="modal-action"
+          class="modal-action flex-wrap"
           :class="{
             'm-0 shrink-0 border-t border-base-300 px-5 py-4': scrollContent,
           }"

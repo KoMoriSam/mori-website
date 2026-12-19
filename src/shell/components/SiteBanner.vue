@@ -3,34 +3,31 @@
     v-if="visible"
     ref="bannerRef"
     role="status"
-    class="alert alert-soft alert-horizontal rounded-none border-x-0 border-t-0 border-b border-base-300/70 px-0 py-0 text-sm"
+    class="alert alert-soft rounded-none border-x-0 border-b border-base-300/70"
     :class="toneClass"
   >
-    <div
-      class="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8"
+    <i :class="toneIcon" class="shrink-0 text-base" aria-hidden="true"></i>
+    <a
+      v-if="banner.href"
+      :href="banner.href"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="link link-hover min-w-0 wrap-anywhere font-medium self-center"
+      >{{ banner.text }}</a
     >
-      <div class="flex min-w-0 flex-1 items-center gap-2">
-        <i :class="toneIcon" class="shrink-0 text-base" aria-hidden="true"></i>
-        <a
-          v-if="banner.href"
-          :href="banner.href"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="link link-hover min-w-0 wrap-anywhere font-medium"
-          >{{ banner.text }}</a
-        >
-        <span v-else class="min-w-0 wrap-anywhere">{{ banner.text }}</span>
-      </div>
-      <button
-        v-if="banner.dismissible"
-        type="button"
-        class="btn btn-ghost btn-xs btn-square shrink-0"
-        :aria-label="t('common.modal.close')"
-        @click="dismiss"
-      >
-        <i class="ri-close-line text-base" aria-hidden="true"></i>
-      </button>
-    </div>
+    <span v-else class="min-w-0 wrap-anywhere self-center">{{
+      banner.text
+    }}</span>
+    <button
+      v-if="banner.dismissible"
+      type="button"
+      class="btn btn-ghost btn-xs btn-circle"
+      :class="toneButton"
+      :aria-label="t('common.modal.close')"
+      @click="dismiss"
+    >
+      <i class="ri-close-line text-base" aria-hidden="true"></i>
+    </button>
   </div>
 </template>
 
@@ -41,9 +38,9 @@ import { useSiteConfigStore } from "@/core/stores/site-config";
 
 const STORAGE_KEY = "mori:top-banner-dismissed";
 const TONES = {
-  info: ["alert-info", "ri-information-line"],
-  warning: ["alert-warning", "ri-alert-line"],
-  error: ["alert-error", "ri-error-warning-line"],
+  info: ["alert-info", "ri-information-line", "btn-info"],
+  warning: ["alert-warning", "ri-alert-line", "btn-warning"],
+  error: ["alert-error", "ri-error-warning-line", "btn-error"],
 };
 
 const { t } = useLocale();
@@ -97,6 +94,7 @@ const visible = computed(
 );
 const toneClass = computed(() => (TONES[banner.value.tone] ?? TONES.info)[0]);
 const toneIcon = computed(() => (TONES[banner.value.tone] ?? TONES.info)[1]);
+const toneButton = computed(() => (TONES[banner.value.tone] ?? TONES.info)[2]);
 
 function dismiss() {
   dismissedText.value = trimmedText.value;

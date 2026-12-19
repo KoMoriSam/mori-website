@@ -22,8 +22,12 @@
           class="max-h-[min(calc(78dvh-1.5rem),40.5rem)] min-h-0 overflow-y-auto overscroll-contain"
         >
           <section aria-labelledby="mobile-primary-navigation">
-            <ul class="grid grid-cols-4 gap-2 sm:grid-cols-2 max-lg:gap-1.5">
-              <li v-for="link in NAV_LINKS" :key="link.to.name">
+            <ul class="grid grid-cols-5 gap-2 max-lg:gap-1.5 sm:grid-cols-6">
+              <li
+                v-for="(link, index) in NAV_LINKS"
+                :key="link.to.name"
+                :class="index < 2 ? 'sm:col-span-3' : 'sm:col-span-2'"
+              >
                 <RouterLink
                   :to="link.to"
                   class="btn h-fit flex-col sm:flex-row gap-0 sm:gap-2 py-2 w-full max-lg:min-h-11 max-lg:px-2 max-lg:py-1.5"
@@ -37,7 +41,9 @@
                   <i
                     class="text-lg"
                     :class="`${link.icon}-${
-                      isNavigationLinkActive(navigationRoute, link) ? 'fill' : 'line'
+                      isNavigationLinkActive(navigationRoute, link)
+                        ? 'fill'
+                        : 'line'
                     }`"
                   ></i>
                   {{ localizeText(link.name) }}
@@ -48,7 +54,7 @@
           <section aria-labelledby="mobile-project-navigation">
             <div class="divider my-3 justify-between max-lg:my-2">
               <h2 class="text-base-content/55 text-xs font-bold">
-                {{ translate('common.mobileNav.projects') }}
+                {{ translate("common.mobileNav.projects") }}
                 <span class="badge badge-ghost badge-xs mb-0.75">
                   {{ siteConfig.projects.length }}
                 </span>
@@ -61,7 +67,7 @@
                 @click="closeMenu"
               >
                 <i class="ri-github-fill text-base"></i>
-                <span>{{ translate('common.mobileNav.repositories') }}</span>
+                <span>{{ translate("common.mobileNav.repositories") }}</span>
                 <i class="ri-arrow-right-up-line"></i>
               </a>
             </div>
@@ -73,7 +79,9 @@
                 v-bind="projectLinkProps(project)"
                 class="border-base-300 hover:bg-base-200 focus-visible:outline-primary group flex min-h-16 items-center gap-3 rounded-box border p-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 max-lg:min-h-12 max-lg:gap-2 max-lg:p-2"
                 :class="
-                  isProjectActive(project) ? 'border-primary/50 bg-primary/10' : ''
+                  isProjectActive(project)
+                    ? 'border-primary/50 bg-primary/10'
+                    : ''
                 "
                 @click="closeMenu"
               >
@@ -89,7 +97,9 @@
                 </span>
                 <span class="min-w-0 flex-1">
                   <span class="flex items-center gap-2 font-semibold">
-                    <span class="truncate">{{ localizeText(project.name) }}</span>
+                    <span class="truncate">{{
+                      localizeText(project.name)
+                    }}</span>
                     <i
                       v-if="project.href"
                       class="ri-arrow-right-up-line text-base-content/45 ml-auto shrink-0"
@@ -102,8 +112,6 @@
               </component>
             </div>
           </section>
-
-
         </div>
       </ScrollableContainer>
     </Popover>
@@ -113,14 +121,17 @@
 <script setup>
 import Popover from "@/ui/display/Popover.vue";
 import ScrollableContainer from "@/ui/display/ScrollableContainer.vue";
-import { useLocale } from '@/i18n';
+import { useLocale } from "@/i18n";
 const { t: translate, text: localizeText } = useLocale();
 
 import { ref } from "vue";
 import { RouterLink } from "vue-router";
 import { useNavigationTarget } from "@/core/composables/useNavigationFeedback";
 
-import { NAV_LINKS, isNavigationLinkActive } from "@/core/constants/navigation.js";
+import {
+  NAV_LINKS,
+  isNavigationLinkActive,
+} from "@/core/constants/navigation.js";
 import { useSiteConfigStore } from "@/core/stores/site-config";
 import { PROJECTS_GITHUB_URL } from "@/core/constants/projects.js";
 
@@ -132,7 +143,10 @@ const isOpen = ref(false);
 
 const normalizePath = (path) => path.replace(/\/+$/, "") || "/";
 const isProjectActive = (project) =>
-  Boolean(project.to && normalizePath(navigationRoute.value.path) === normalizePath(project.to));
+  Boolean(
+    project.to &&
+    normalizePath(navigationRoute.value.path) === normalizePath(project.to),
+  );
 
 const projectLinkProps = (project) =>
   project.to

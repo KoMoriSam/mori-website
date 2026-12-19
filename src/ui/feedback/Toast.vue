@@ -39,14 +39,21 @@
           ></i>
         </Transition>
       </span>
-      <span data-toast-message class="min-w-0 flex-1 wrap-anywhere leading-6">{{ toast.message }}</span>
-      <div v-if="toast.actions?.length" class="flex shrink-0 flex-wrap items-center gap-1">
-        <Tooltip trigger-class="inline-flex"
+      <span data-toast-message class="min-w-0 flex-1 wrap-anywhere leading-6">{{
+        toast.message
+      }}</span>
+      <div
+        v-if="toast.actions?.length"
+        class="flex shrink-0 flex-wrap items-center gap-1"
+      >
+        <Tooltip
+          trigger-class="inline-flex"
           :as="action.href ? 'a' : 'button'"
           v-for="(action, index) in toast.actions"
           :key="index"
           :href="action.href || undefined"
-          :text="action.description" :aria-label="action.description"
+          :text="action.description"
+          :aria-label="action.description"
           :type="action.href ? undefined : 'button'"
           class="btn btn-ghost btn-xs shrink-0"
           @click="action.onClick?.()"
@@ -112,12 +119,19 @@ const vToastSize = {
   },
   updated(element) {
     const previous = sizeTransitions.get(element);
-    if (!previous || !element.animate ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (
+      !previous ||
+      !element.animate ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
 
     const { width, height } = measureToast(element);
-    if (Math.abs(width - previous.width) < 0.5 &&
-      Math.abs(height - previous.height) < 0.5) return;
+    if (
+      Math.abs(width - previous.width) < 0.5 &&
+      Math.abs(height - previous.height) < 0.5
+    )
+      return;
 
     // 按最终可用宽度排版文字，外壳伸缩时只裁切，不挤压内容。
     const message = element.querySelector("[data-toast-message]");
@@ -131,10 +145,13 @@ const vToastSize = {
       message.style.flex = originalFlex;
     };
 
-    previous.animation = element.animate([
-      { width: `${previous.width}px`, height: `${previous.height}px` },
-      { width: `${width}px`, height: `${height}px` },
-    ], { duration: 300, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+    previous.animation = element.animate(
+      [
+        { width: `${previous.width}px`, height: `${previous.height}px` },
+        { width: `${width}px`, height: `${height}px` },
+      ],
+      { duration: 300, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
     previous.animation.onfinish = () => {
       previous.restore();
       previous.restore = null;

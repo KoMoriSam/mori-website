@@ -32,7 +32,12 @@
       <header v-if="mode === 'fullscreen'" class="preview-header">
         <p
           class="preview-info ps-2.5 pt-2.5 text-center text-xs tabular-nums leading-relaxed text-gray-300 text-shadow-xs/90"
-          :aria-label="translate('common.imagePreview.position', { p0: currentIndex + 1, p1: totalImages })"
+          :aria-label="
+            translate('common.imagePreview.position', {
+              p0: currentIndex + 1,
+              p1: totalImages,
+            })
+          "
         >
           <span class="font-bold">{{ currentIndex + 1 }}</span>
           <span class="text-gray-300/50"> / {{ totalImages }}</span>
@@ -45,7 +50,11 @@
           {{ caption }}
         </p>
 
-        <Tooltip placement="bottom" align="end" as="button" trigger-class="inline-flex"
+        <Tooltip
+          placement="bottom"
+          align="end"
+          as="button"
+          trigger-class="inline-flex"
           type="button"
           class="btn btn-circle btn-ghost btn-neutral disabled:text-gray-300/25 text-gray-300 preview-close text-shadow-xs/90"
           data-preview-control
@@ -57,7 +66,11 @@
         </Tooltip>
       </header>
 
-      <Tooltip placement="right" align="center" as="button" trigger-class="inline-flex"
+      <Tooltip
+        placement="right"
+        align="center"
+        as="button"
+        trigger-class="inline-flex"
         type="button"
         class="btn btn-square btn-lg btn-ghost btn-neutral disabled:text-gray-300/25 text-gray-300 preview-prev text-shadow-xs/90"
         data-preview-control
@@ -69,7 +82,11 @@
         <i class="ri-arrow-left-wide-line text-3xl" aria-hidden="true"></i>
       </Tooltip>
 
-      <Tooltip placement="left" align="center" as="button" trigger-class="inline-flex"
+      <Tooltip
+        placement="left"
+        align="center"
+        as="button"
+        trigger-class="inline-flex"
         type="button"
         class="btn btn-square btn-lg btn-ghost btn-neutral disabled:text-gray-300/25 text-gray-300 preview-next text-shadow-xs/90"
         data-preview-control
@@ -86,7 +103,11 @@
         data-preview-control
         :aria-label="translate('common.imagePreview.controls')"
       >
-        <Tooltip placement="top" align="center" as="button" trigger-class="inline-flex"
+        <Tooltip
+          placement="top"
+          align="center"
+          as="button"
+          trigger-class="inline-flex"
           type="button"
           class="btn btn-square btn-ghost btn-neutral disabled:text-gray-300/25 text-gray-300 text-shadow-xs/90"
           :disabled="cannotZoomOut"
@@ -96,11 +117,17 @@
         >
           <i class="ri-zoom-out-line text-lg" aria-hidden="true"></i>
         </Tooltip>
-        <Tooltip placement="top" align="center" as="button" trigger-class="inline-flex"
+        <Tooltip
+          placement="top"
+          align="center"
+          as="button"
+          trigger-class="inline-flex"
           type="button"
-          class="btn btn-ghost font-mono tabular-nums btn-neutral disabled:text-gray-300/25 text-gray-300 text-shadow-xs/90"
+          class="btn btn-ghost font-mono btn-neutral disabled:text-gray-300/25 text-gray-300 text-shadow-xs/90"
           :disabled="cannotResetZoom"
-          :aria-label="translate('common.imagePreview.zoomHint', { p0: zoomPercent })"
+          :aria-label="
+            translate('common.imagePreview.zoomHint', { p0: zoomPercent })
+          "
           :text="translate('common.imagePreview.fit')"
           @click="resetZoom"
         >
@@ -111,7 +138,11 @@
             aria-hidden="true"
           ></i>
         </Tooltip>
-        <Tooltip placement="top" align="center" as="button" trigger-class="inline-flex"
+        <Tooltip
+          placement="top"
+          align="center"
+          as="button"
+          trigger-class="inline-flex"
           type="button"
           class="btn btn-square btn-ghost btn-neutral disabled:text-gray-300/25 text-gray-300 text-shadow-xs/90"
           :disabled="cannotZoomIn"
@@ -139,7 +170,7 @@
 <script setup>
 import Tooltip from "@/ui/display/Tooltip.vue";
 
-import { useLocale } from '@/i18n';
+import { useLocale } from "@/i18n";
 const { t: translate, text: localizeText } = useLocale();
 
 import {
@@ -440,7 +471,8 @@ const createPreview = async ({ slides, index = 0, pointer = null } = {}) => {
     PhotoSwipe = await loadPhotoSwipe();
   } catch (error) {
     console.error("图片预览模块加载失败", error);
-    if (requestId === openRequestId) toast.error(translate('common.imagePreview.loadFailed'));
+    if (requestId === openRequestId)
+      toast.error(translate("common.imagePreview.loadFailed"));
     return;
   }
   if (requestId !== openRequestId) return;
@@ -495,7 +527,9 @@ const createPreview = async ({ slides, index = 0, pointer = null } = {}) => {
     close: false,
     zoom: false,
     preloader: false,
-    get errorMsg() { return translate('common.imagePreview.imageFailed'); },
+    get errorMsg() {
+      return translate("common.imagePreview.imageFailed");
+    },
     paddingFn: (_viewportSize, itemData) => ({
       top: 16,
       right: 16,
@@ -619,7 +653,7 @@ const createPreview = async ({ slides, index = 0, pointer = null } = {}) => {
     photoSwipe = null;
     resetPreviewState();
     if (!inline) modalClose.discard({ close: false });
-    toast.error(translate('common.imagePreview.openFailed'));
+    toast.error(translate("common.imagePreview.openFailed"));
   }
 };
 
@@ -646,8 +680,7 @@ const inlineSlideKeys = () =>
 const captureSlideViewState = (slide) => {
   if (!slide) return null;
   return {
-    zoomRatio:
-      slide.currZoomLevel / Math.max(slide.zoomLevels.initial, 0.001),
+    zoomRatio: slide.currZoomLevel / Math.max(slide.zoomLevels.initial, 0.001),
     pan: { x: slide.pan.x, y: slide.pan.y },
   };
 };
@@ -666,12 +699,12 @@ const getMountedSlide = (slideIndex) =>
 const canSwapSlideImageInPlace = (previousSlide, nextSlide, slide) =>
   Boolean(
     previousSlide &&
-      previousSlide.src !== nextSlide.src &&
-      previousSlide.width === nextSlide.width &&
-      previousSlide.height === nextSlide.height &&
-      slide?.content?.element instanceof HTMLImageElement &&
-      slide.content.element.isConnected &&
-      !slide.content.isError(),
+    previousSlide.src !== nextSlide.src &&
+    previousSlide.width === nextSlide.width &&
+    previousSlide.height === nextSlide.height &&
+    slide?.content?.element instanceof HTMLImageElement &&
+    slide.content.element.isConnected &&
+    !slide.content.isError(),
   );
 
 const syncInlineSlides = () => {

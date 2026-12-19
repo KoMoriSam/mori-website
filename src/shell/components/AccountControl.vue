@@ -2,10 +2,14 @@
   <div class="min-w-0">
     <Popover
       ref="popover"
-      :label="t('auth.account')"
+      :label="
+        state.authenticated && state.profile?.name
+          ? `${t('auth.account')} · ${state.profile.name}`
+          : t('auth.account')
+      "
       align="end"
       :gap="8"
-      trigger-class="btn btn-ghost rounded-full h-auto min-h-11 min-w-0 gap-2 pl-3 pr-1"
+      trigger-class="btn btn-ghost rounded-full max-md:btn-circle min-w-0 md:ps-2.5 md:pe-0.25"
       panel-class="isolate w-96 max-sm:w-[calc(100vw-1rem)] overflow-x-hidden overflow-y-auto scrollbar-thin p-3 shadow-xl"
       @open="handleOpen"
       @close="handleClose"
@@ -16,9 +20,9 @@
           placement="bottom"
           align="end"
           as="span"
-          trigger-class="inline"
+          trigger-class=""
           v-if="state.authenticated"
-          class="min-w-0 max-w-16 text-sm sm:max-w-32"
+          class="hidden min-w-0 text-sm md:inline md:max-w-32"
           :text="state.profile?.name"
           :aria-label="state.profile?.name"
           ><span class="block min-w-0 truncate">{{
@@ -30,11 +34,11 @@
           placement="bottom"
           align="end"
           as="span"
-          trigger-class="inline"
+          trigger-class=""
           v-else
-          class="min-w-0 max-w-16 text-sm sm:max-w-32"
-          :text="state.profile?.name"
-          :aria-label="state.profile?.name"
+          class="hidden min-w-0 text-sm md:inline md:max-w-32"
+          :text="t('auth.guest')"
+          :aria-label="t('auth.guest')"
           ><span class="block min-w-0 truncate">{{
             t("auth.guest")
           }}</span></Tooltip
@@ -457,7 +461,9 @@ import { layoutMotionActive } from "@/core/composables/layout/useLayoutMotion";
 import { useLocale, LOCALES } from "@/i18n";
 const isDev = import.meta.env.DEV;
 const DevAccountSwitcher = isDev
-  ? defineAsyncComponent(() => import("@/features/auth/components/DevAccountSwitcher.vue"))
+  ? defineAsyncComponent(
+      () => import("@/features/auth/components/DevAccountSwitcher.vue"),
+    )
   : null;
 const { state, login, logout, retry } = useMoriAuth();
 const { t, locale } = useLocale();
