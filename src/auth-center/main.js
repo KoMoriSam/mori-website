@@ -1,5 +1,5 @@
-import "remixicon/fonts/remixicon.css";
 import "@/assets/main.css";
+import "@/assets/font/core-fonts.css";
 import { createPinia } from "pinia";
 import { createApp } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
