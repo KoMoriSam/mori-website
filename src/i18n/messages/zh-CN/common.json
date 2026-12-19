@@ -543,6 +543,8 @@
       "zoom": "图表缩放",
       "zoomInLabel": "放大图表",
       "zoomIn": "放大",
+      "resetLabel": "复位图表",
+      "reset": "复位",
       "zoomOutLabel": "缩小图表",
       "zoomOut": "缩小",
       "invalidSvg": "Mermaid 未返回有效 SVG",

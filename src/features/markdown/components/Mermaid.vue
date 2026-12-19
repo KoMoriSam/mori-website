@@ -18,7 +18,9 @@
             :aria-label="translate('markdown.mermaid.switchView')"
             class="tabs tabs-box tabs-xs shrink-0"
           >
-            <Tooltip as="button" trigger-class="block"
+            <Tooltip
+              as="button"
+              trigger-class="block"
               role="tab"
               class="tab markdown-diagram-tab"
               :class="viewMode === 'code' ? 'tab-active' : ''"
@@ -32,7 +34,9 @@
                 aria-hidden="true"
               ></i>
             </Tooltip>
-            <Tooltip as="button" trigger-class="block"
+            <Tooltip
+              as="button"
+              trigger-class="block"
               role="tab"
               class="tab markdown-diagram-tab"
               :class="viewMode === 'preview' ? 'tab-active' : ''"
@@ -47,8 +51,11 @@
               ></i>
             </Tooltip>
           </div>
-          <Tooltip as="aside" trigger-class="" activation-class="tooltip"
-            class="tooltip-left font-mono"
+          <Tooltip
+            as="aside"
+            trigger-class=""
+            activation-class="tooltip"
+            class="font-mono"
             :class="copied ? 'tooltip-success' : ''"
             :text="
               viewMode === 'preview'
@@ -70,7 +77,6 @@
                   : translate('markdown.mermaid.fullscreenLabel')
               "
               :aria-pressed="isFullscreen"
-
               :disabled="!canFullscreen"
               @click="toggleFullscreen"
             >
@@ -93,7 +99,6 @@
                   ? translate('markdown.mermaid.copied')
                   : translate('markdown.mermaid.copyLabel')
               "
-
               @click="copy(source)"
             >
               <i
@@ -149,7 +154,7 @@
         tabindex="0"
         role="img"
         :aria-label="translate('markdown.mermaid.diagramLabel')"
-        class="absolute inset-0 cursor-grab touch-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-base-content/30 active:cursor-grabbing"
+        class="mermaid-canvas absolute inset-0 cursor-grab touch-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-base-content/30 active:cursor-grabbing"
         @keydown="handleCanvasKeydown"
         @wheel.prevent="handleCanvasWheel"
         @pointerdown="startPan"
@@ -177,23 +182,52 @@
         class="join join-vertical pointer-events-none absolute end-2 bottom-2 z-10 overflow-hidden rounded-full border border-base-300 bg-base-100 opacity-0 shadow-sm transition-opacity duration-200 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100"
         :aria-label="translate('markdown.mermaid.zoom')"
       >
-        <Tooltip as="button" trigger-class="inline-flex"
+        <Tooltip
+          placement="left"
+          as="button"
+          trigger-class="inline-flex"
           type="button"
           class="btn btn-sm btn-square markdown-control btn-ghost join-item"
           :aria-label="translate('markdown.mermaid.zoomInLabel')"
           :text="translate('markdown.mermaid.zoomIn')"
-          :disabled="zoom >= MAX_ZOOM"
-          @click="changeZoom(ZOOM_STEP)"
+          :disabled="!canZoomIn"
+          @pointerdown="startHoldZoom(1, $event)"
+          @pointerup="stopHoldZoom()"
+          @pointercancel="stopHoldZoom()"
+          @pointerleave="stopHoldZoom()"
+          @blur="stopHoldZoom()"
+          @click="handleZoomButtonClick(1)"
         >
           <i class="ri-add-line" aria-hidden="true"></i>
         </Tooltip>
-        <Tooltip as="button" trigger-class="inline-flex"
+        <Tooltip
+          placement="left"
+          as="button"
+          trigger-class="inline-flex"
+          type="button"
+          class="btn btn-sm btn-square markdown-control btn-ghost join-item"
+          :aria-label="translate('markdown.mermaid.resetLabel')"
+          :text="translate('markdown.mermaid.reset')"
+          :disabled="isDefaultView"
+          @click="resetView"
+        >
+          <i class="ri-reset-left-line" aria-hidden="true"></i>
+        </Tooltip>
+        <Tooltip
+          placement="left"
+          as="button"
+          trigger-class="inline-flex"
           type="button"
           class="btn btn-sm btn-square markdown-control btn-ghost join-item"
           :aria-label="translate('markdown.mermaid.zoomOutLabel')"
           :text="translate('markdown.mermaid.zoomOut')"
-          :disabled="zoom <= MIN_ZOOM"
-          @click="changeZoom(-ZOOM_STEP)"
+          :disabled="!canZoomOut"
+          @pointerdown="startHoldZoom(-1, $event)"
+          @pointerup="stopHoldZoom()"
+          @pointercancel="stopHoldZoom()"
+          @pointerleave="stopHoldZoom()"
+          @blur="stopHoldZoom()"
+          @click="handleZoomButtonClick(-1)"
         >
           <i class="ri-subtract-line" aria-hidden="true"></i>
         </Tooltip>
@@ -204,10 +238,7 @@
 
 <script setup>
 import Tooltip from "@/ui/display/Tooltip.vue";
-
 import { useLocale } from "@/i18n";
-const { t: translate } = useLocale();
-
 import { useClipboard } from "@vueuse/core";
 import {
   computed,
@@ -219,10 +250,13 @@ import {
 } from "vue";
 import CodeHeader from "@/features/markdown/components/CodeHeader.vue";
 import CodeView from "@/features/markdown/components/CodeView.vue";
+import { useMermaidViewport } from "@/features/markdown/composables/useMermaidViewport";
 import {
   styleMermaidSvg,
   renderMermaidSource,
 } from "@/features/markdown/plugins/markdown-it-mermaid";
+
+const { t: translate } = useLocale();
 
 const props = defineProps({
   source: {
@@ -232,21 +266,8 @@ const props = defineProps({
 });
 const emit = defineEmits(["render-complete"]);
 
-const MIN_ZOOM = 0.25;
-const MAX_ZOOM = 5;
-const ZOOM_STEP = 0.25;
-const MOBILE_TARGET_LABEL_FONT_SIZE = 10;
 const DESKTOP_TARGET_LABEL_FONT_SIZE = 14;
-const DESKTOP_MEDIA_QUERY = "(min-width: 48rem)";
-const PAN_BOUNDARY_SPACE = 48;
-const MOBILE_DIAGRAM_EDGE_INSET = 12;
-const DESKTOP_DIAGRAM_EDGE_INSET = 24;
 const viewMode = ref("code");
-const zoom = ref(MIN_ZOOM);
-const defaultZoom = ref(MIN_ZOOM);
-const panX = ref(0);
-const panY = ref(0);
-const dragging = ref(false);
 const viewerRoot = ref(null);
 const previewStage = ref(null);
 const previewCanvas = ref(null);
@@ -255,19 +276,8 @@ const diagramElement = ref(null);
 const isFullscreen = ref(false);
 const canFullscreen = ref(false);
 const renderStatus = ref("idle");
-let panStart = null;
-let pinchStart = null;
-let resizeObserver = null;
-let svgElement = null;
-let diagramViewport = null;
-let initialViewBox = null;
-let defaultRenderScale = 1;
-let defaultPanX = 0;
-let sourceLabelFontSize = DESKTOP_TARGET_LABEL_FONT_SIZE;
-let desktopMediaQuery = null;
 let renderRequestId = 0;
 let requestedWidth = 0;
-const activePointers = new Map();
 
 const { copy, copied } = useClipboard({
   source: computed(() => props.source),
@@ -360,90 +370,43 @@ const isRightToLeftDiagram = computed(() => {
   return false;
 });
 
-const getViewportSize = () => {
-  const canvas = previewCanvas.value;
-  if (!canvas) return { width: 0, height: 0 };
-
-  return {
-    width: canvas.clientWidth,
-    height: canvas.clientHeight,
-  };
-};
-
-const getBaseScale = () => {
-  if (!initialViewBox) return 0;
-
-  const { width, height } = getViewportSize();
-  if (width <= 0 || height <= 0) return 0;
-
-  const edgeInset = getDiagramEdgeInset();
-  return Math.min(
-    Math.max(0, width - edgeInset * 2) / initialViewBox.width,
-    Math.max(0, height - edgeInset * 2) / initialViewBox.height,
-  );
-};
-
-const getLabelFontSize = (svg) => {
-  const fontSizes = [
-    ...svg.querySelectorAll(
-      "text, foreignObject p, foreignObject span, foreignObject div",
-    ),
-  ]
-    .map((element) => Number.parseFloat(getComputedStyle(element).fontSize))
-    .filter((fontSize) => Number.isFinite(fontSize) && fontSize > 0)
-    .sort((a, b) => a - b);
-
-  if (!fontSizes.length) {
-    return (
-      Number.parseFloat(getComputedStyle(svg).fontSize) ||
-      DESKTOP_TARGET_LABEL_FONT_SIZE
-    );
-  }
-
-  return fontSizes[Math.floor(fontSizes.length / 2)];
-};
-
-const getTargetLabelFontSize = () =>
-  desktopMediaQuery?.matches
-    ? DESKTOP_TARGET_LABEL_FONT_SIZE
-    : MOBILE_TARGET_LABEL_FONT_SIZE;
-
-const getDiagramEdgeInset = () =>
-  desktopMediaQuery?.matches
-    ? DESKTOP_DIAGRAM_EDGE_INSET
-    : MOBILE_DIAGRAM_EDGE_INSET;
-
-const getDiagramWidth = () => {
-  const containerWidth =
-    previewCanvas.value?.clientWidth || viewerRoot.value?.clientWidth || 0;
-  return Math.max(0, containerWidth - getDiagramEdgeInset() * 2);
-};
+const {
+  canZoomIn,
+  canZoomOut,
+  isDefaultView,
+  getDiagramWidth,
+  getViewportOffsets,
+  syncSvgCanvasSize,
+  initializeSvgViewport,
+  resetViewport,
+  syncResponsiveLayout,
+  syncResponsiveLabelScale,
+  handleCanvasKeydown,
+  handleCanvasWheel,
+  startPan,
+  movePan,
+  endPan,
+  startHoldZoom,
+  stopHoldZoom,
+  handleZoomButtonClick,
+  resetView,
+} = useMermaidViewport({
+  viewerRoot,
+  previewStage,
+  previewCanvas,
+  diagramHost,
+  viewMode,
+  renderStatus,
+  isLeftToRightDiagram,
+  isRightToLeftDiagram,
+  onReflowWidth: (width) => {
+    if (width !== requestedWidth) renderDiagram(width);
+  },
+});
 
 const resetRenderedDiagram = () => {
-  svgElement = null;
-  diagramViewport = null;
-  initialViewBox = null;
   requestedWidth = 0;
-  defaultRenderScale = 1;
-  defaultPanX = 0;
-  sourceLabelFontSize = DESKTOP_TARGET_LABEL_FONT_SIZE;
-  zoom.value = MIN_ZOOM;
-  defaultZoom.value = MIN_ZOOM;
-  panX.value = 0;
-  panY.value = 0;
-  previewStage.value?.style.removeProperty("--mermaid-canvas-height");
-};
-
-const syncSvgCanvasSize = (svg = svgElement) => {
-  if (!svg) return;
-
-  svg.removeAttribute("width");
-  svg.removeAttribute("height");
-  svg.style.removeProperty("width");
-  svg.style.removeProperty("height");
-  svg.style.removeProperty("max-width");
-  svg.style.removeProperty("max-height");
-  svg.style.aspectRatio = "auto";
+  resetViewport();
 };
 
 const insertRenderedSvg = (svg) => {
@@ -456,6 +419,12 @@ const insertRenderedSvg = (svg) => {
   const wrapper = document.createElement("div");
   wrapper.className = "mermaid-svg-wrapper";
   const diagram = document.importNode(parsedSvg, true);
+  const initialWidth = Number.parseFloat(diagram.getAttribute("width"));
+  const initialHeight = Number.parseFloat(diagram.getAttribute("height"));
+  if (initialWidth > 0 && initialHeight > 0) {
+    wrapper.style.width = `${initialWidth}px`;
+    wrapper.style.height = `${initialHeight}px`;
+  }
   syncSvgCanvasSize(diagram);
   wrapper.appendChild(diagram);
   diagramElement.value.replaceChildren(wrapper);
@@ -535,329 +504,6 @@ const renderDiagram = async (reflowWidth) => {
   }
 };
 
-const syncSvgViewport = () => {
-  if (!svgElement || !diagramViewport || !initialViewBox) return;
-
-  const { width: viewportWidth, height: viewportHeight } = getViewportSize();
-  if (viewportWidth <= 0 || viewportHeight <= 0) return;
-
-  const baseScale = getBaseScale();
-  const diagramCenterX = initialViewBox.x + initialViewBox.width / 2;
-  const diagramCenterY = initialViewBox.y + initialViewBox.height / 2;
-
-  svgElement.setAttribute("viewBox", `0 0 ${viewportWidth} ${viewportHeight}`);
-  svgElement.setAttribute("preserveAspectRatio", "none");
-  diagramViewport.setAttribute(
-    "transform",
-    `translate(${viewportWidth / 2 + panX.value} ${
-      viewportHeight / 2 + panY.value
-    }) scale(${baseScale * zoom.value}) translate(${-diagramCenterX} ${-diagramCenterY})`,
-  );
-};
-
-const syncCanvasDimensions = () => {
-  if (!svgElement || !initialViewBox || !previewStage.value) return;
-
-  defaultRenderScale = getTargetLabelFontSize() / sourceLabelFontSize;
-  const preferredHeight = Math.ceil(
-    initialViewBox.height * defaultRenderScale + getDiagramEdgeInset() * 2,
-  );
-  previewStage.value.style.setProperty(
-    "--mermaid-canvas-height",
-    `${preferredHeight}px`,
-  );
-  syncSvgCanvasSize();
-};
-
-const initializeSvgViewport = (view) => {
-  const nextSvg = diagramHost.value?.querySelector("svg");
-  if (!nextSvg || nextSvg === svgElement) return;
-
-  const viewBox = nextSvg.viewBox?.baseVal;
-  if (!viewBox || viewBox.width <= 0 || viewBox.height <= 0) return;
-
-  svgElement = nextSvg;
-  sourceLabelFontSize = getLabelFontSize(nextSvg);
-  let contentBounds = null;
-  try {
-    contentBounds = nextSvg.getBBox();
-  } catch {
-    // 不支持 getBBox 时沿用 Mermaid 提供的 viewBox。
-  }
-  const fittedBounds =
-    contentBounds?.width > 0 && contentBounds?.height > 0
-      ? contentBounds
-      : viewBox;
-  initialViewBox = {
-    x: fittedBounds.x,
-    y: fittedBounds.y,
-    width: fittedBounds.width,
-    height: fittedBounds.height,
-  };
-  syncCanvasDimensions();
-  const svgNamespace = "http://www.w3.org/2000/svg";
-  const staticElements = new Set([
-    "defs",
-    "desc",
-    "metadata",
-    "style",
-    "title",
-  ]);
-  diagramViewport = document.createElementNS(svgNamespace, "g");
-  diagramViewport.dataset.mermaidViewport = "";
-  [...nextSvg.children]
-    .filter((child) => !staticElements.has(child.localName))
-    .forEach((child) => diagramViewport.appendChild(child));
-  nextSvg.appendChild(diagramViewport);
-  syncResponsiveViewport(view);
-  syncSvgViewport();
-};
-
-const getPanBounds = (targetZoom = zoom.value) => {
-  const { width: viewportWidth, height: viewportHeight } = getViewportSize();
-
-  if (!initialViewBox || viewportWidth <= 0 || viewportHeight <= 0) {
-    return { x: 0, y: 0 };
-  }
-
-  const baseScale = getBaseScale();
-  const contentWidth = initialViewBox.width * baseScale * targetZoom;
-  const contentHeight = initialViewBox.height * baseScale * targetZoom;
-  const getBoundary = (contentSize, viewportSize) =>
-    contentSize >= viewportSize
-      ? (contentSize - viewportSize) / 2 + PAN_BOUNDARY_SPACE
-      : Math.max(
-          PAN_BOUNDARY_SPACE,
-          (viewportSize - contentSize) / 2 - PAN_BOUNDARY_SPACE,
-        );
-
-  return {
-    x: getBoundary(contentWidth, viewportWidth),
-    y: getBoundary(contentHeight, viewportHeight),
-  };
-};
-
-const getDefaultPanX = () => {
-  const { width: viewportWidth } = getViewportSize();
-  if (
-    (!isLeftToRightDiagram.value && !isRightToLeftDiagram.value) ||
-    !initialViewBox ||
-    viewportWidth <= 0
-  ) {
-    return 0;
-  }
-
-  const contentWidth =
-    initialViewBox.width * getBaseScale() * defaultZoom.value;
-  if (contentWidth <= viewportWidth) return 0;
-  const horizontalOffset =
-    (contentWidth - viewportWidth) / 2 + getDiagramEdgeInset();
-  return isLeftToRightDiagram.value ? horizontalOffset : -horizontalOffset;
-};
-
-const resetDefaultPan = () => {
-  defaultPanX = getDefaultPanX();
-  panX.value = defaultPanX;
-  panY.value = 0;
-};
-
-const getViewportOffsets = () => ({
-  zoomRatio: zoom.value / defaultZoom.value,
-  x: panX.value - defaultPanX,
-  y: panY.value,
-});
-
-const syncResponsiveViewport = (view = getViewportOffsets()) => {
-  const { width, height } = getViewportSize();
-  if (width <= 0 || height <= 0 || !initialViewBox) return;
-  const baseScale = getBaseScale();
-  defaultZoom.value = Math.min(
-    MAX_ZOOM,
-    Math.max(
-      MIN_ZOOM,
-      baseScale > 0 ? defaultRenderScale / baseScale : MIN_ZOOM,
-    ),
-  );
-
-  zoom.value = Math.min(
-    MAX_ZOOM,
-    Math.max(MIN_ZOOM, defaultZoom.value * view.zoomRatio),
-  );
-  defaultPanX = getDefaultPanX();
-  clampPan(defaultPanX + view.x, view.y);
-};
-
-const syncResponsiveLayout = () => {
-  if (viewMode.value !== "preview" || renderStatus.value !== "ready") return;
-  syncResponsiveViewport();
-  syncSvgViewport();
-  const width = getDiagramWidth();
-  if (width > 0 && width !== requestedWidth) renderDiagram(width);
-};
-
-const syncResponsiveLabelScale = () => {
-  syncCanvasDimensions();
-  syncResponsiveLayout();
-};
-
-const clampPan = (
-  nextX = panX.value,
-  nextY = panY.value,
-  targetZoom = zoom.value,
-) => {
-  const bounds = getPanBounds(targetZoom);
-  panX.value = Math.min(bounds.x, Math.max(-bounds.x, nextX));
-  panY.value = Math.min(bounds.y, Math.max(-bounds.y, nextY));
-};
-
-const changeZoom = (delta) => {
-  const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom.value + delta));
-  zoom.value = nextZoom;
-  clampPan(panX.value, panY.value, nextZoom);
-};
-
-const handleCanvasKeydown = (event) => {
-  if (["+", "="].includes(event.key)) {
-    event.preventDefault();
-    changeZoom(ZOOM_STEP);
-  } else if (event.key === "-") {
-    event.preventDefault();
-    changeZoom(-ZOOM_STEP);
-  } else if (event.key === "0") {
-    event.preventDefault();
-    zoom.value = defaultZoom.value;
-    resetDefaultPan();
-  }
-};
-
-const handleCanvasWheel = (event) => {
-  if (event.deltaY === 0) return;
-  changeZoom(event.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP);
-};
-
-const startPan = (event) => {
-  if (event.pointerType === "touch") {
-    activePointers.set(event.pointerId, {
-      x: event.clientX,
-      y: event.clientY,
-    });
-    event.currentTarget.setPointerCapture(event.pointerId);
-
-    if (activePointers.size === 2) {
-      const pointers = [...activePointers.entries()].slice(0, 2);
-      const [, first] = pointers[0];
-      const [, second] = pointers[1];
-      pinchStart = {
-        pointerIds: pointers.map(([pointerId]) => pointerId),
-        distance: Math.hypot(second.x - first.x, second.y - first.y),
-        midpointX: (first.x + second.x) / 2,
-        midpointY: (first.y + second.y) / 2,
-        zoom: zoom.value,
-        panX: panX.value,
-        panY: panY.value,
-      };
-      panStart = null;
-      dragging.value = true;
-      return;
-    }
-
-    if (activePointers.size > 2) return;
-  }
-
-  if (event.button !== 0) return;
-
-  dragging.value = true;
-  panStart = {
-    pointerX: event.clientX,
-    pointerY: event.clientY,
-    panX: panX.value,
-    panY: panY.value,
-  };
-  event.currentTarget.setPointerCapture(event.pointerId);
-};
-
-const movePan = (event) => {
-  if (activePointers.has(event.pointerId)) {
-    activePointers.set(event.pointerId, {
-      x: event.clientX,
-      y: event.clientY,
-    });
-  }
-
-  if (pinchStart) {
-    const [first, second] = pinchStart.pointerIds.map((pointerId) =>
-      activePointers.get(pointerId),
-    );
-    if (!first || !second) return;
-
-    const distance = Math.hypot(second.x - first.x, second.y - first.y);
-    const nextZoom = Math.min(
-      MAX_ZOOM,
-      Math.max(
-        MIN_ZOOM,
-        pinchStart.zoom * (distance / Math.max(1, pinchStart.distance)),
-      ),
-    );
-    const midpointX = (first.x + second.x) / 2;
-    const midpointY = (first.y + second.y) / 2;
-    const canvasBounds = previewCanvas.value?.getBoundingClientRect();
-    const canvasCenterX =
-      (canvasBounds?.left ?? 0) + (canvasBounds?.width ?? 0) / 2;
-    const canvasCenterY =
-      (canvasBounds?.top ?? 0) + (canvasBounds?.height ?? 0) / 2;
-    const startFocalX = pinchStart.midpointX - canvasCenterX;
-    const startFocalY = pinchStart.midpointY - canvasCenterY;
-    const currentFocalX = midpointX - canvasCenterX;
-    const currentFocalY = midpointY - canvasCenterY;
-    const zoomRatio = nextZoom / pinchStart.zoom;
-
-    zoom.value = nextZoom;
-    clampPan(
-      currentFocalX - (startFocalX - pinchStart.panX) * zoomRatio,
-      currentFocalY - (startFocalY - pinchStart.panY) * zoomRatio,
-      nextZoom,
-    );
-    return;
-  }
-
-  if (!dragging.value || !panStart) return;
-
-  clampPan(
-    panStart.panX + event.clientX - panStart.pointerX,
-    panStart.panY + event.clientY - panStart.pointerY,
-  );
-};
-
-const endPan = (event) => {
-  activePointers.delete(event.pointerId);
-
-  if (pinchStart?.pointerIds.includes(event.pointerId)) {
-    pinchStart = null;
-    const remainingPointer = activePointers.entries().next().value;
-
-    if (remainingPointer) {
-      const [, point] = remainingPointer;
-      panStart = {
-        pointerX: point.x,
-        pointerY: point.y,
-        panX: panX.value,
-        panY: panY.value,
-      };
-      dragging.value = true;
-    } else {
-      panStart = null;
-      dragging.value = false;
-    }
-  } else if (activePointers.size === 0) {
-    dragging.value = false;
-    panStart = null;
-  }
-
-  if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-    event.currentTarget.releasePointerCapture(event.pointerId);
-  }
-};
-
 const syncFullscreenState = () => {
   isFullscreen.value = document.fullscreenElement === viewerRoot.value;
   nextTick(syncResponsiveLabelScale);
@@ -876,13 +522,6 @@ const toggleFullscreen = async () => {
 
 onMounted(() => {
   viewMode.value = "preview";
-  desktopMediaQuery = window.matchMedia(DESKTOP_MEDIA_QUERY);
-  desktopMediaQuery.addEventListener("change", syncResponsiveLabelScale);
-
-  if (typeof ResizeObserver !== "undefined") {
-    resizeObserver = new ResizeObserver(syncResponsiveLayout);
-    if (previewCanvas.value) resizeObserver.observe(previewCanvas.value);
-  }
   canFullscreen.value = Boolean(
     viewerRoot.value?.requestFullscreen && document.exitFullscreen,
   );
@@ -891,7 +530,6 @@ onMounted(() => {
   renderDiagram();
 });
 
-watch([zoom, panX, panY], syncSvgViewport, { flush: "post" });
 watch(
   viewMode,
   (mode) => {
@@ -918,8 +556,6 @@ watch(
 
 onBeforeUnmount(() => {
   renderRequestId += 1;
-  resizeObserver?.disconnect();
-  desktopMediaQuery?.removeEventListener("change", syncResponsiveLabelScale);
   document.removeEventListener("fullscreenchange", syncFullscreenState);
 });
 </script>
@@ -954,20 +590,25 @@ onBeforeUnmount(() => {
   --tab-p: var(--md-component-gap);
 }
 
-[data-mermaid-viewer]:not(:fullscreen) [data-mermaid-preview][data-mermaid-ready] {
+[data-mermaid-viewer]:not(:fullscreen)
+  [data-mermaid-preview][data-mermaid-ready] {
   height: var(--mermaid-canvas-height, auto);
 }
 
+.mermaid-canvas {
+  contain: layout style;
+}
+
 pre.mermaid {
-  @apply m-0 block size-full max-w-full overflow-hidden p-0 font-sans leading-normal tracking-normal;
+  @apply relative m-0 block size-full max-w-full overflow-hidden p-0 font-sans leading-normal tracking-normal;
 }
 
 :deep(.mermaid-svg-wrapper) {
-  @apply block size-full max-w-full overflow-hidden;
+  @apply pointer-events-none absolute top-1/2 left-1/2 origin-top-left select-none;
 }
 
 pre.mermaid :deep(svg) {
-  @apply pointer-events-none m-0 block size-full max-w-none max-h-none overflow-hidden select-none;
+  @apply pointer-events-none m-0 block size-full max-w-none max-h-none overflow-visible select-none;
 }
 
 [data-mermaid-viewer]:fullscreen {

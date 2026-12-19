@@ -543,6 +543,8 @@
       "zoom": "Zoom du diagramme",
       "zoomInLabel": "Agrandir le diagramme",
       "zoomIn": "Agrandir",
+      "resetLabel": "Réinitialiser la vue du diagramme",
+      "reset": "Réinitialiser",
       "zoomOutLabel": "Réduire le diagramme",
       "zoomOut": "Réduire",
       "invalidSvg": "Mermaid n’a pas renvoyé de SVG valide",
