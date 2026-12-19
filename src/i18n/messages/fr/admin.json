@@ -155,6 +155,7 @@
     "revoke": "Déconnecter tous les appareils",
     "defaultUserRole": "Rôle par défaut des nouveaux inscrits",
     "selectAll": "Tout sélectionner sur cette page",
+    "sort": "Trier",
     "selectItem": "Sélectionner cet élément",
     "selectUser": "Sélectionner l’utilisateur",
     "selectedCount": "{count} sélectionné(s)",

@@ -1,9 +1,16 @@
 <template>
   <div class="flex min-h-dvh flex-col font-sans">
     <header
-      class="navbar sticky top-0 z-nav h-(--navbar-height) min-h-(--navbar-height) bg-base-100/90 shadow-sm backdrop-blur-md"
+      ref="navbar"
+      class="navbar sticky top-0 z-nav h-(--navbar-height) min-h-(--navbar-height) bg-base-100/90 shadow-sm backdrop-blur-md max-lg:transition-transform max-lg:duration-200 motion-reduce:transition-none"
+      :class="
+        navbarHidden
+          ? 'max-lg:pointer-events-none max-lg:-translate-y-full'
+          : 'max-lg:translate-y-0'
+      "
+      :inert="navbarHideActive && navbarHidden"
     >
-      <div class="navbar-start min-w-0 flex-1 gap-2">
+      <div class="navbar-start min-w-0 flex-1 gap-1 sm:gap-2">
         <Tooltip
           placement="bottom"
           :text="
@@ -90,11 +97,11 @@
         type="checkbox"
         :aria-label="t('admin.navigation')"
       />
-      <div
-        class="drawer-content min-w-0"
-        :class="dashboard ? 'bg-base-200/45' : 'bg-base-100'"
-      >
-        <main id="admin-content" class="mx-auto max-w-360 p-4 sm:p-6 lg:p-8">
+      <div class="drawer-content min-w-0 bg-base-100">
+        <main
+          id="admin-content"
+          class="mx-auto max-w-360 px-3 py-3 sm:p-6 lg:p-8"
+        >
           <slot />
         </main>
       </div>
@@ -108,8 +115,7 @@
         ></label>
         <aside
           :aria-label="t('admin.navigation')"
-          :class="dashboard ? 'bg-base-100' : 'bg-base-100 lg:bg-base-200/45'"
-          class="flex min-h-full flex-col items-start border-e border-base-300 is-drawer-close:w-14 is-drawer-open:w-64"
+          class="flex min-h-full flex-col items-start border-e border-base-300 bg-base-100 lg:bg-base-200/45 is-drawer-close:w-14 is-drawer-open:w-64"
         >
           <ul class="menu w-full grow">
             <template
@@ -196,7 +202,10 @@
               :aria-label="t('auth.accountSettings')"
               @click="closeOnMobile"
             >
-              <Avatar :src="state.profile.avatarUrl" :name="state.profile.name" />
+              <Avatar
+                :src="state.profile.avatarUrl"
+                :name="state.profile.name"
+              />
               <div class="min-w-0 flex-1 is-drawer-close:hidden">
                 <div class="flex items-center gap-1.5">
                   <p class="truncate text-sm font-semibold">
@@ -208,11 +217,9 @@
                   >
                 </div>
                 <p class="truncate text-xs text-base-content/65">
-                  <span
-                    v-if="state.profile.uid != null"
-                    class="font-mono tabular-nums"
-                    >{{ formatUid(state.profile.uid) }}</span
-                  >
+                  <span v-if="state.profile.uid != null" class="font-mono">{{
+                    formatUid(state.profile.uid)
+                  }}</span>
                   <span v-if="state.profile.uid != null"> · </span>@{{
                     state.profile.username || state.profile.login
                   }}
@@ -245,11 +252,15 @@
                       aria-hidden="true"
                     ></i>
                   </template>
-                  <div class="mb-2 flex items-center justify-between gap-2 px-1">
+                  <div
+                    class="mb-2 flex items-center justify-between gap-2 px-1"
+                  >
                     <span class="text-xs font-semibold text-base-content/75">{{
                       t("auth.devSwitcher.title")
                     }}</span>
-                    <span class="badge badge-soft badge-warning badge-sm">DEV</span>
+                    <span class="badge badge-soft badge-warning badge-sm"
+                      >DEV</span
+                    >
                   </div>
                   <DevAccountSwitcher
                     :active="switcherOpen"
@@ -308,6 +319,7 @@ import Tooltip from "@/ui/display/Tooltip.vue";
 import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
 import { useLocale } from "@/i18n";
 import { useAnnouncementStore } from "@/features/announcements/store";
+import { useScrollHideNavbar } from "@/core/composables/layout/useScrollHideNavbar";
 import { useHydratedStorage } from "@/core/composables/storage/useHydratedStorage";
 import PreferenceMenus from "@/ui/controls/PreferenceMenus.vue";
 import { adminNavigation, adminLabel } from "@/features/admin/navigation";
@@ -323,6 +335,7 @@ const { t } = useLocale();
 const { state, can, login, logout } = useMoriAuth();
 const notices = useAnnouncementStore();
 const route = useRoute();
+const navbar = ref(null);
 const drawerId = useId();
 const switcherPopover = ref(null);
 const switcherOpen = ref(false);
@@ -342,6 +355,11 @@ const drawerOpen = computed({
     else mobileOpen.value = value;
   },
 });
+const {
+  active: navbarHideActive,
+  hidden: navbarHidden,
+  show: showNavbar,
+} = useScrollHideNavbar(navbar, { enabled: true, locked: drawerOpen });
 const visibleNavigation = computed(() =>
   adminNavigation
     .map((group) => ({
@@ -351,9 +369,6 @@ const visibleNavigation = computed(() =>
       ),
     }))
     .filter((group) => group.items.length),
-);
-const dashboard = computed(() =>
-  ["admin", "admin-analytics", "admin-system"].includes(route.name),
 );
 const items = computed(() =>
   visibleNavigation.value.flatMap(({ items }) => items),
@@ -368,5 +383,11 @@ const title = computed(() =>
 const closeOnMobile = () => {
   if (!isDesktop.value) mobileOpen.value = false;
 };
-watch(() => route.name, closeOnMobile);
+watch(
+  () => route.name,
+  () => {
+    closeOnMobile();
+    showNavbar();
+  },
+);
 </script>

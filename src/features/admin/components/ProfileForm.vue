@@ -104,7 +104,7 @@
               :min="minAssignableUid"
               :max="MAX_MANUAL_UID"
               step="1"
-              class="input validator join-item w-full font-mono tabular-nums"
+              class="input validator join-item w-full font-mono"
               :placeholder="t('admin.uidInputPlaceholder')"
               :aria-label="t('admin.uid')"
               :disabled="busy"
@@ -141,10 +141,7 @@
                 max: RESERVED_UID_MAX,
               })
             }}</span>
-            <span
-              v-if="pool"
-              class="badge badge-soft badge-sm font-mono tabular-nums"
-            >
+            <span v-if="pool" class="badge badge-soft badge-sm font-mono">
               {{ pool.availableCount }}/{{ pool.total }}
             </span>
           </summary>
@@ -164,7 +161,7 @@
                 >
                   <button
                     type="button"
-                    class="btn btn-xs btn-disabled w-full font-mono tabular-nums"
+                    class="btn btn-xs btn-disabled w-full font-mono"
                     disabled
                     :aria-label="slot.uid + ' · ' + slot.holder.displayName"
                   >
@@ -174,7 +171,7 @@
                 <button
                   v-else
                   type="button"
-                  class="btn btn-xs w-full font-mono tabular-nums"
+                  class="btn btn-xs w-full font-mono"
                   :class="
                     slot.isCurrent
                       ? 'btn-primary'

@@ -1,14 +1,16 @@
 <template>
-  <section class="space-y-5" aria-labelledby="admin-games-title">
-    <header class="flex flex-wrap items-end justify-between gap-4">
+  <section class="space-y-3.5 sm:space-y-5" aria-labelledby="admin-games-title">
+    <header
+      class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:items-end sm:gap-4"
+    >
       <div class="min-w-0">
         <p
           lang="en"
-          class="mb-1.5 text-xs font-semibold tracking-widest text-base-content/60 uppercase"
+          class="mb-1.5 hidden text-xs font-semibold tracking-widest text-base-content/60 uppercase sm:block"
         >
           Multiplayer Rooms
         </p>
-        <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
           <h1
             id="admin-games-title"
             class="font-serif text-2xl font-bold tracking-tight sm:text-3xl"
@@ -50,43 +52,59 @@
         </button>
         <button
           type="button"
-          class="btn btn-outline border-base-300"
+          class="btn btn-outline max-sm:btn-square border-base-300"
+          :aria-label="t('admin.refresh')"
           :disabled="busy"
           @click="load"
         >
           <i class="ri-refresh-line text-base" aria-hidden="true"></i
-          >{{ t("admin.refresh") }}
+          ><span class="hidden sm:inline">{{ t("admin.refresh") }}</span>
         </button>
       </div>
     </header>
 
     <div
       v-if="result"
-      class="stats stats-vertical w-full border border-base-300 bg-base-100 sm:stats-horizontal"
+      class="stats w-full border border-base-300 bg-base-100 max-sm:grid max-sm:grid-flow-row max-sm:grid-cols-2 max-sm:overflow-visible sm:stats-horizontal"
     >
-      <div class="stat">
+      <div
+        class="stat min-w-0 max-sm:border-0 max-sm:odd:border-e max-sm:odd:border-dashed max-sm:odd:border-base-content/10 max-sm:[&:nth-child(-n+2)]:border-b max-sm:[&:nth-child(-n+2)]:border-dashed max-sm:[&:nth-child(-n+2)]:border-base-content/10"
+      >
         <div class="stat-figure text-base-content/50">
-          <i class="ri-door-open-line text-xl" aria-hidden="true"></i>
+          <i
+            class="ri-door-open-line text-lg sm:text-xl"
+            aria-hidden="true"
+          ></i>
         </div>
-        <div class="stat-title">{{ t("admin.games.activeRooms") }}</div>
+        <div class="stat-title truncate">
+          {{ t("admin.games.activeRooms") }}
+        </div>
         <div class="stat-value tabular-nums">
           {{ number(stats.activeRooms) }}
         </div>
       </div>
-      <div class="stat">
+      <div
+        class="stat min-w-0 max-sm:border-0 max-sm:odd:border-e max-sm:odd:border-dashed max-sm:odd:border-base-content/10 max-sm:[&:nth-child(-n+2)]:border-b max-sm:[&:nth-child(-n+2)]:border-dashed max-sm:[&:nth-child(-n+2)]:border-base-content/10"
+      >
         <div class="stat-figure text-base-content/50">
-          <i class="ri-sword-line text-xl" aria-hidden="true"></i>
+          <i class="ri-sword-line text-lg sm:text-xl" aria-hidden="true"></i>
         </div>
-        <div class="stat-title">{{ t("admin.games.statuses.playing") }}</div>
+        <div class="stat-title truncate">
+          {{ t("admin.games.statuses.playing") }}
+        </div>
         <div class="stat-value tabular-nums">
           {{ number(stats.playingRooms) }}
         </div>
       </div>
-      <div class="stat">
+      <div
+        class="stat min-w-0 max-sm:border-0 max-sm:odd:border-e max-sm:odd:border-dashed max-sm:odd:border-base-content/10 max-sm:[&:nth-child(-n+2)]:border-b max-sm:[&:nth-child(-n+2)]:border-dashed max-sm:[&:nth-child(-n+2)]:border-base-content/10"
+      >
         <div class="stat-figure text-base-content/50">
-          <i class="ri-group-line text-xl" aria-hidden="true"></i>
+          <i class="ri-group-line text-lg sm:text-xl" aria-hidden="true"></i>
         </div>
-        <div class="stat-title">{{ t("admin.games.onlinePlayers") }}</div>
+        <div class="stat-title truncate">
+          {{ t("admin.games.onlinePlayers") }}
+        </div>
         <div class="stat-value tabular-nums">
           {{ number(stats.onlinePlayers) }}
           <span class="text-sm font-normal text-base-content/55"
@@ -94,11 +112,13 @@
           >
         </div>
       </div>
-      <div class="stat">
+      <div
+        class="stat min-w-0 max-sm:border-0 max-sm:odd:border-e max-sm:odd:border-dashed max-sm:odd:border-base-content/10 max-sm:[&:nth-child(-n+2)]:border-b max-sm:[&:nth-child(-n+2)]:border-dashed max-sm:[&:nth-child(-n+2)]:border-base-content/10"
+      >
         <div class="stat-figure text-base-content/50">
-          <i class="ri-moon-line text-xl" aria-hidden="true"></i>
+          <i class="ri-moon-line text-lg sm:text-xl" aria-hidden="true"></i>
         </div>
-        <div class="stat-title">{{ t("admin.games.idleRooms") }}</div>
+        <div class="stat-title truncate">{{ t("admin.games.idleRooms") }}</div>
         <div class="stat-value tabular-nums">{{ number(stats.idleRooms) }}</div>
       </div>
     </div>
@@ -107,39 +127,41 @@
 
     <div v-if="result">
       <div
-        class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-base-300"
+        class="flex flex-col gap-2 xl:flex-row xl:flex-nowrap xl:items-end xl:justify-between xl:gap-x-4 xl:border-b xl:border-base-300"
       >
-        <div
-          class="-mb-px flex max-w-full min-w-0 items-center overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
+        <div class="min-w-0 flex-1 max-xl:border-b max-xl:border-base-300">
           <div
-            class="tabs tabs-border flex-nowrap"
-            role="group"
-            :aria-label="t('admin.status')"
+            class="-mb-px flex items-center overflow-x-auto scrollbar-none [&::-webkit-scrollbar]:hidden"
           >
-            <button
-              v-for="option in adminGameStatuses"
-              :key="option"
-              type="button"
-              class="tab shrink-0 gap-1.5 whitespace-nowrap"
-              :class="{ 'tab-active': status === option }"
-              :aria-pressed="status === option"
-              @click="
-                status = option;
-                load();
-              "
+            <div
+              class="tabs tabs-border flex-nowrap"
+              role="group"
+              :aria-label="t('admin.status')"
             >
-              {{ t("admin.games.statuses." + option) }}
-              <span class="tabular-nums text-base-content/65">{{
-                result.counts[option]
-              }}</span>
-            </button>
+              <button
+                v-for="option in adminGameStatuses"
+                :key="option"
+                type="button"
+                class="tab shrink-0 gap-1.5 whitespace-nowrap"
+                :class="{ 'tab-active font-medium': status === option }"
+                :aria-pressed="status === option"
+                @click="
+                  status = option;
+                  load();
+                "
+              >
+                {{ t("admin.games.statuses." + option) }}
+                <span class="text-xs opacity-65 tabular-nums">{{
+                  result.counts[option]
+                }}</span>
+              </button>
+            </div>
           </div>
         </div>
         <div
-          class="flex w-full flex-wrap items-center justify-end gap-2 pb-2 sm:w-auto"
+          class="flex w-full shrink-0 flex-wrap items-center justify-end gap-2 pb-1 md:border-b md:border-base-300/70 md:pb-2 xl:w-auto xl:border-b-0"
         >
-          <label class="select select-sm w-44">
+          <label class="select select-sm w-full sm:w-44">
             <span class="label">{{ t("admin.games.gameFilter") }}</span>
             <select
               v-model="game"
@@ -186,99 +208,47 @@
 
       <StateNotice :empty="!rooms.length" />
 
-      <table v-if="rooms.length" class="table table-sm max-md:block">
-        <thead class="max-md:hidden">
-          <tr>
-            <th class="w-px">
+      <template v-if="rooms.length">
+        <MobileTableBar
+          :selection="selection"
+          :sort="sort"
+          :columns="sortColumns"
+          :disabled="busy"
+        />
+
+        <ul class="divide-y divide-base-300/75 md:hidden">
+          <li v-for="room in rooms" :key="room.code" class="px-1 py-2.5">
+            <div class="flex items-center gap-2.5">
               <input
                 type="checkbox"
-                class="checkbox checkbox-xs"
-                :aria-label="t('admin.selectAll')"
-                :checked="selection.allSelected.value"
-                :indeterminate="selection.someSelected.value"
-                @change="selection.toggleAll($event.target.checked)"
+                class="checkbox checkbox-xs shrink-0"
+                :checked="selection.isSelected(room.code)"
+                :disabled="busy"
+                :aria-label="t('admin.selectItem') + ' · ' + room.code"
+                @change="selection.toggle(room.code, $event.target.checked)"
               />
-            </th>
-            <SortHeader
-              :sort="sort"
-              column="code"
-              :label="t('admin.games.room')"
-            />
-            <SortHeader
-              :sort="sort"
-              column="status"
-              :label="t('admin.status')"
-              class="whitespace-nowrap"
-            />
-            <SortHeader
-              :sort="sort"
-              column="players"
-              :label="t('admin.games.players')"
-              class="whitespace-nowrap"
-            />
-            <SortHeader
-              :sort="sort"
-              column="hostName"
-              :label="t('admin.games.host')"
-            />
-            <SortHeader
-              :sort="sort"
-              column="lastActivityAt"
-              :label="t('admin.lastActive')"
-              class="whitespace-nowrap"
-            />
-            <th class="w-px whitespace-nowrap text-end">
-              {{ t("admin.actions") }}
-            </th>
-          </tr>
-        </thead>
-        <tbody class="max-md:block max-md:divide-y max-md:divide-base-300/70">
-          <template v-for="room in rooms" :key="room.code">
-            <tr
-              class="hover:bg-base-200/45 max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-3 max-md:gap-y-1.5 max-md:py-3"
-            >
-              <td class="md:w-px max-md:hidden">
-                <input
-                  type="checkbox"
-                  class="checkbox checkbox-xs"
-                  :checked="selection.isSelected(room.code)"
-                  :disabled="busy"
-                  :aria-label="t('admin.selectItem') + ' · ' + room.code"
-                  @change="selection.toggle(room.code, $event.target.checked)"
-                />
-              </td>
-              <th scope="row" class="min-w-0 max-md:w-full max-md:p-0">
-                <div class="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    class="checkbox checkbox-xs shrink-0 md:hidden"
-                    :checked="selection.isSelected(room.code)"
-                    :disabled="busy"
-                    :aria-label="t('admin.selectItem') + ' · ' + room.code"
-                    @change="selection.toggle(room.code, $event.target.checked)"
-                  />
-                  <button
-                    type="button"
-                    class="link link-hover font-mono text-sm font-semibold tracking-wider"
-                    @click="toggleExpand(room.code)"
-                  >
-                    {{ room.code }}
-                  </button>
-                  <span class="badge badge-soft badge-xs gap-1">
-                    <i :class="gameIcons[room.gameType]" aria-hidden="true"></i>
-                    {{ t("admin.moduleNames." + room.gameType) }}
-                  </span>
-                  <span
-                    v-if="room.onlineCount === 0"
-                    class="badge badge-ghost badge-xs"
-                  >
-                    {{ t("admin.games.allOffline") }}
-                  </span>
-                </div>
-              </th>
-              <td class="max-md:p-0">
+              <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  class="link link-hover font-mono text-sm font-semibold tracking-wider"
+                  @click="toggleExpand(room.code)"
+                >
+                  {{ room.code }}
+                </button>
+                <span class="badge badge-soft badge-xs gap-1">
+                  <i :class="gameIcons[room.gameType]" aria-hidden="true"></i>
+                  {{ t("admin.moduleNames." + room.gameType) }}
+                </span>
                 <span
-                  class="badge badge-soft badge-sm"
+                  v-if="room.onlineCount === 0"
+                  class="badge badge-ghost badge-xs"
+                >
+                  {{ t("admin.games.allOffline") }}
+                </span>
+              </div>
+              <div class="flex shrink-0 items-center gap-1">
+                <span
+                  class="badge badge-soft badge-xs"
                   :class="statusStyle[room.status]"
                 >
                   {{ t("admin.games.statuses." + room.status) }}
@@ -286,282 +256,276 @@
                     · #{{ room.round }}</template
                   >
                 </span>
-              </td>
-              <td class="tabular-nums max-md:p-0 max-md:text-xs">
-                <span class="inline-flex items-center gap-1.5">
-                  <span
-                    class="status status-xs"
-                    :class="
-                      room.onlineCount > 0 ? 'status-success' : 'status-neutral'
-                    "
-                  ></span>
-                  <span>{{ room.onlineCount }} / {{ room.playerCount }}</span>
-                </span>
-              </td>
-              <td
-                class="max-w-36 truncate text-sm max-md:p-0 max-md:text-xs max-md:text-base-content/75"
-                :title="room.hostName"
-              >
-                {{ room.hostName || "—" }}
-              </td>
-              <td
-                class="whitespace-nowrap text-xs text-base-content/70 max-md:p-0"
-              >
-                <span>{{ formatDate(room.lastActivityAt) }}</span>
-                <span class="block text-xs text-base-content/55">{{
-                  formatExpiry(room.expiresAt)
-                }}</span>
-              </td>
-              <td
-                class="whitespace-nowrap text-end md:w-px max-md:ms-auto max-md:p-0"
-              >
-                <div class="inline-flex justify-end gap-1">
-                  <button
-                    type="button"
-                    class="btn btn-ghost btn-sm"
-                    @click="toggleExpand(room.code)"
-                  >
-                    <i
-                      :class="
-                        expanded.has(room.code)
-                          ? 'ri-arrow-up-s-line'
-                          : 'ri-group-line'
-                      "
-                      class="text-sm"
-                      aria-hidden="true"
-                    ></i>
-                    {{ t("admin.games.members") }}
-                  </button>
-                  <ActionMenu
-                    :label="t('admin.actions') + ' · ' + room.code"
-                    :disabled="busy"
-                    :groups="roomActionGroups(room)"
-                    trigger-class="btn btn-ghost btn-square btn-sm"
-                    @select="(action) => chooseRoomAction(action, room)"
-                  >
-                    <template #trigger
-                      ><i
-                        class="ri-more-2-fill text-base"
-                        aria-hidden="true"
-                      ></i
-                    ></template>
-                  </ActionMenu>
-                </div>
-              </td>
-            </tr>
+                <ActionMenu
+                  :label="t('admin.actions') + ' · ' + room.code"
+                  :disabled="busy"
+                  :groups="roomActionGroups(room)"
+                  align="end"
+                  trigger-class="btn btn-ghost btn-square btn-sm"
+                  @select="(action) => chooseRoomAction(action, room)"
+                >
+                  <template #trigger>
+                    <i class="ri-more-2-fill text-base" aria-hidden="true"></i>
+                  </template>
+                </ActionMenu>
+              </div>
+            </div>
 
-            <tr
-              v-if="expanded.has(room.code)"
-              class="bg-base-200/45 max-md:block"
+            <div
+              class="mt-1.5 flex items-center justify-between gap-2 ps-6 text-xs"
             >
-              <td colspan="7" class="p-3 md:ps-10 max-md:block">
+              <div class="min-w-0 flex-1 space-y-0.5 text-base-content/70">
                 <div
-                  v-if="detailLoading.has(room.code) && !details[room.code]"
-                  class="flex items-center gap-2 py-4 text-xs text-base-content/65"
+                  class="flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums"
                 >
-                  <span class="loading loading-spinner loading-xs"></span
-                  >{{ t("admin.loading") }}
+                  <span class="inline-flex items-center gap-1.5">
+                    <span
+                      class="status status-xs"
+                      :class="
+                        room.onlineCount > 0
+                          ? 'status-success'
+                          : 'status-neutral'
+                      "
+                    ></span>
+                    <span>{{ room.onlineCount }} / {{ room.playerCount }}</span>
+                  </span>
+                  <span class="truncate" :title="room.hostName">{{
+                    room.hostName || "—"
+                  }}</span>
                 </div>
                 <div
-                  v-else-if="detailErrors[room.code]"
-                  class="alert alert-warning alert-soft"
+                  class="flex flex-wrap items-center gap-x-1.5 text-base-content/55 tabular-nums"
                 >
-                  <span>{{ detailErrors[room.code] }}</span>
+                  <span>{{ formatDate(room.lastActivityAt) }}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{{ formatExpiry(room.expiresAt) }}</span>
                 </div>
-                <div v-else-if="details[room.code]" class="space-y-3">
-                  <div
-                    class="flex flex-wrap items-center justify-between gap-2 min-h-9 text-xs text-base-content/70"
-                  >
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span
-                        v-if="details[room.code].phase"
-                        class="badge badge-ghost badge-xs font-mono"
-                      >
-                        {{ details[room.code].phase }}
-                      </span>
-                      <span
-                        >{{ t("admin.games.createdAt") }} ·
-                        {{ formatDate(details[room.code].createdAt) }}</span
-                      >
-                      <span>{{
-                        t("admin.games.playerLimit", details[room.code].limits)
-                      }}</span>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-1">
+              </div>
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm shrink-0"
+                @click="toggleExpand(room.code)"
+              >
+                <i
+                  :class="
+                    expanded.has(room.code)
+                      ? 'ri-arrow-up-s-line'
+                      : 'ri-group-line'
+                  "
+                  class="text-sm"
+                  aria-hidden="true"
+                ></i>
+                {{ t("admin.games.members") }}
+              </button>
+            </div>
+
+            <div
+              v-if="expanded.has(room.code)"
+              class="mt-2.5 rounded-box border border-base-300/80 bg-base-200/45 p-2.5"
+            >
+              <GameRoomDetail
+                :detail="details[room.code]"
+                :loading="detailLoading.has(room.code)"
+                :error="detailErrors[room.code]"
+                :busy="busy"
+                :format-date="formatDate"
+                @copy-invite="copyInvite"
+                @refresh="inspectRoom"
+                @transfer-host="
+                  (code, playerId) =>
+                    runRoomAction(code, 'transfer-host', { playerId })
+                "
+                @kick="
+                  (code, player) => openConfirm({ kind: 'kick', code, player })
+                "
+              />
+            </div>
+          </li>
+        </ul>
+
+        <div class="hidden overflow-x-auto md:block">
+          <table class="table table-sm">
+            <thead>
+              <tr>
+                <th class="w-px">
+                  <input
+                    type="checkbox"
+                    class="checkbox checkbox-xs"
+                    :aria-label="t('admin.selectAll')"
+                    :checked="selection.allSelected.value"
+                    :indeterminate="selection.someSelected.value"
+                    @change="selection.toggleAll($event.target.checked)"
+                  />
+                </th>
+                <SortHeader
+                  :sort="sort"
+                  column="code"
+                  :label="t('admin.games.room')"
+                />
+                <SortHeader
+                  :sort="sort"
+                  column="status"
+                  :label="t('admin.status')"
+                  class="whitespace-nowrap"
+                />
+                <SortHeader
+                  :sort="sort"
+                  column="players"
+                  :label="t('admin.games.players')"
+                  class="whitespace-nowrap"
+                />
+                <SortHeader
+                  :sort="sort"
+                  column="hostName"
+                  :label="t('admin.games.host')"
+                />
+                <SortHeader
+                  :sort="sort"
+                  column="lastActivityAt"
+                  :label="t('admin.lastActive')"
+                  class="whitespace-nowrap"
+                />
+                <th class="w-px whitespace-nowrap text-end">
+                  {{ t("admin.actions") }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <template v-for="room in rooms" :key="room.code">
+                <tr class="hover:bg-base-200/45">
+                  <td class="w-px">
+                    <input
+                      type="checkbox"
+                      class="checkbox checkbox-xs"
+                      :checked="selection.isSelected(room.code)"
+                      :disabled="busy"
+                      :aria-label="t('admin.selectItem') + ' · ' + room.code"
+                      @change="
+                        selection.toggle(room.code, $event.target.checked)
+                      "
+                    />
+                  </td>
+                  <th scope="row" class="min-w-0">
+                    <div class="flex items-center gap-2">
                       <button
                         type="button"
-                        class="btn btn-ghost btn-xs"
-                        @click="copyInvite(details[room.code])"
+                        class="link link-hover font-mono text-sm font-semibold tracking-wider"
+                        @click="toggleExpand(room.code)"
                       >
-                        <i class="ri-link text-xs" aria-hidden="true"></i
-                        >{{ t("admin.games.copyInvite") }}
+                        {{ room.code }}
                       </button>
-                      <RouterLink
-                        :to="{
-                          name: details[room.code].gameType,
-                          query: { room: details[room.code].code },
-                        }"
-                        class="btn btn-ghost btn-xs"
-                      >
+                      <span class="badge badge-soft badge-xs gap-1">
                         <i
-                          class="ri-external-link-line text-xs"
-                          aria-hidden="true"
-                        ></i
-                        >{{ t("admin.games.openRoom") }}
-                      </RouterLink>
-                      <button
-                        type="button"
-                        class="btn btn-ghost btn-square btn-xs"
-                        :aria-label="t('admin.refresh')"
-                        :disabled="detailLoading.has(room.code)"
-                        @click="inspectRoom(room.code)"
-                      >
-                        <i
-                          class="ri-refresh-line text-sm"
+                          :class="gameIcons[room.gameType]"
                           aria-hidden="true"
                         ></i>
-                      </button>
-                    </div>
-                  </div>
-
-                  <ul
-                    class="list rounded-box border border-base-300 bg-base-100"
-                  >
-                    <li
-                      v-for="player in details[room.code].players"
-                      :key="player.id"
-                      class="list-row items-center gap-3"
-                    >
+                        {{ t("admin.moduleNames." + room.gameType) }}
+                      </span>
                       <span
-                        class="w-6 shrink-0 font-mono text-xs text-base-content/50 tabular-nums"
-                        >#{{ player.seat + 1 }}</span
+                        v-if="room.onlineCount === 0"
+                        class="badge badge-ghost badge-xs"
                       >
-                      <Avatar
-                        :src="player.avatarUrl"
-                        :icon="playerAvatarIcon(player)"
-                        :name="player.nickname"
-                        class="shrink-0"
-                      />
-                      <div class="list-col-grow min-w-0">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                          <span
-                            class="max-w-44 truncate font-medium"
-                            :title="player.nickname"
-                            >{{ player.nickname }}</span
-                          >
-                          <span
-                            v-if="player.isHost"
-                            class="badge badge-soft badge-primary badge-xs"
-                          >
-                            {{ t("admin.games.host") }}
-                          </span>
-                          <span class="badge badge-ghost badge-xs">
-                            {{
-                              t(
-                                player.profileSource === "account"
-                                  ? "admin.games.accountPlayer"
-                                  : "admin.games.anonymousPlayer",
-                              )
-                            }}
-                          </span>
-                          <span
-                            v-if="formatAccountTrace(player)"
-                            class="max-w-52 truncate font-mono text-xs text-base-content/60"
-                            :title="formatAccountTrace(player)"
-                          >
-                            {{ formatAccountTrace(player) }}
-                          </span>
-                          <span
-                            class="badge badge-soft badge-xs"
-                            :class="
-                              player.online ? 'badge-success' : 'badge-ghost'
-                            "
-                          >
-                            {{
-                              t(
-                                player.online
-                                  ? "admin.games.online"
-                                  : "admin.games.offline",
-                              )
-                            }}
-                          </span>
-                          <span
-                            v-if="
-                              details[room.code].status === 'lobby' &&
-                              player.ready
-                            "
-                            class="badge badge-soft badge-info badge-xs"
-                          >
-                            {{ t("admin.games.ready") }}
-                          </span>
-                          <span
-                            v-if="player.departed"
-                            class="badge badge-soft badge-warning badge-xs"
-                          >
-                            {{ t("admin.games.departed") }}
-                          </span>
-                        </div>
-                      </div>
-                      <div class="flex shrink-0 items-center gap-1">
-                        <Tooltip
-                          v-if="!player.isHost"
-                          as="button"
-                          type="button"
-                          :text="t('admin.games.transferHost')"
-                          :aria-label="
-                            t('admin.games.transferHost') +
-                            ' · ' +
-                            player.nickname
+                        {{ t("admin.games.allOffline") }}
+                      </span>
+                    </div>
+                  </th>
+                  <td>
+                    <span
+                      class="badge badge-soft badge-sm"
+                      :class="statusStyle[room.status]"
+                    >
+                      {{ t("admin.games.statuses." + room.status) }}
+                      <template v-if="room.round > 0">
+                        · #{{ room.round }}</template
+                      >
+                    </span>
+                  </td>
+                  <td class="tabular-nums">
+                    <span class="inline-flex items-center gap-1.5">
+                      <span
+                        class="status status-xs"
+                        :class="
+                          room.onlineCount > 0
+                            ? 'status-success'
+                            : 'status-neutral'
+                        "
+                      ></span>
+                      <span
+                        >{{ room.onlineCount }} / {{ room.playerCount }}</span
+                      >
+                    </span>
+                  </td>
+                  <td class="max-w-36 truncate text-sm" :title="room.hostName">
+                    {{ room.hostName || "—" }}
+                  </td>
+                  <td class="whitespace-nowrap text-xs text-base-content/70">
+                    <span>{{ formatDate(room.lastActivityAt) }}</span>
+                    <span class="block text-xs text-base-content/55">{{
+                      formatExpiry(room.expiresAt)
+                    }}</span>
+                  </td>
+                  <td class="w-px whitespace-nowrap text-end">
+                    <div class="inline-flex justify-end gap-1">
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-sm"
+                        @click="toggleExpand(room.code)"
+                      >
+                        <i
+                          :class="
+                            expanded.has(room.code)
+                              ? 'ri-arrow-up-s-line'
+                              : 'ri-group-line'
                           "
-                          :disabled="busy"
-                          trigger-class="btn btn-ghost btn-square btn-xs"
-                          placement="top"
-                          @click="
-                            runRoomAction(room.code, 'transfer-host', {
-                              playerId: player.id,
-                            })
-                          "
-                        >
-                          <i
-                            class="ri-vip-crown-line text-sm"
+                          class="text-sm"
+                          aria-hidden="true"
+                        ></i>
+                        {{ t("admin.games.members") }}
+                      </button>
+                      <ActionMenu
+                        :label="t('admin.actions') + ' · ' + room.code"
+                        :disabled="busy"
+                        :groups="roomActionGroups(room)"
+                        trigger-class="btn btn-ghost btn-square btn-sm"
+                        @select="(action) => chooseRoomAction(action, room)"
+                      >
+                        <template #trigger
+                          ><i
+                            class="ri-more-2-fill text-base"
                             aria-hidden="true"
-                          ></i>
-                        </Tooltip>
-                        <Tooltip
-                          v-if="details[room.code].status !== 'playing'"
-                          as="button"
-                          type="button"
-                          :text="t('admin.games.kickPlayer')"
-                          :aria-label="
-                            t('admin.games.kickPlayer') +
-                            ' · ' +
-                            player.nickname
-                          "
-                          :disabled="busy"
-                          trigger-class="btn btn-ghost btn-square btn-xs text-error"
-                          placement="top"
-                          @click="
-                            openConfirm({
-                              kind: 'kick',
-                              code: room.code,
-                              player,
-                            })
-                          "
-                        >
-                          <i
-                            class="ri-user-unfollow-line text-sm"
-                            aria-hidden="true"
-                          ></i>
-                        </Tooltip>
-                      </div>
-                    </li>
-                  </ul>
-                </div>
-              </td>
-            </tr>
-          </template>
-        </tbody>
-      </table>
+                          ></i
+                        ></template>
+                      </ActionMenu>
+                    </div>
+                  </td>
+                </tr>
+
+                <tr v-if="expanded.has(room.code)" class="bg-base-200/45">
+                  <td colspan="7" class="p-3 ps-10">
+                    <GameRoomDetail
+                      :detail="details[room.code]"
+                      :loading="detailLoading.has(room.code)"
+                      :error="detailErrors[room.code]"
+                      :busy="busy"
+                      :format-date="formatDate"
+                      @copy-invite="copyInvite"
+                      @refresh="inspectRoom"
+                      @transfer-host="
+                        (code, playerId) =>
+                          runRoomAction(code, 'transfer-host', { playerId })
+                      "
+                      @kick="
+                        (code, player) =>
+                          openConfirm({ kind: 'kick', code, player })
+                      "
+                    />
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </template>
 
       <BatchBar
         :count="selection.count.value"
@@ -608,14 +572,12 @@ import { useBatchSelection } from "@/features/admin/composables/useBatchSelectio
 import { useTableSort } from "@/features/admin/composables/useTableSort";
 import { useToast } from "@/core/composables/useToast";
 import { fetchJson } from "@/core/api/http";
-import Avatar from "@/features/auth/components/Avatar.vue";
-import Tooltip from "@/ui/display/Tooltip.vue";
 import ActionMenu from "@/ui/display/ActionMenu.vue";
 import Modal from "@/ui/overlay/Modal.vue";
 import { adminGameStatuses, adminPath } from "../../../../shared/admin.js";
-import { playerAvatarIcon } from "../../../../shared/games/identity.js";
-import { formatUid } from "../../../../shared/users.js";
 import BatchBar from "@/features/admin/components/BatchBar.vue";
+import GameRoomDetail from "@/features/admin/components/GameRoomDetail.vue";
+import MobileTableBar from "@/features/admin/components/MobileTableBar.vue";
 import SortHeader from "@/features/admin/components/SortHeader.vue";
 import StateNotice from "@/features/admin/components/StateNotice.vue";
 
@@ -687,25 +649,19 @@ const pausedModules = computed(() =>
 );
 const selection = useBatchSelection(rooms, { idKey: "code" });
 
+const sortColumns = computed(() => [
+  { id: "lastActivityAt", label: t("admin.lastActive") },
+  { id: "status", label: t("admin.status") },
+  { id: "players", label: t("admin.games.players") },
+  { id: "code", label: t("admin.games.room") },
+  { id: "hostName", label: t("admin.games.host") },
+]);
+
 const formatDate = (value) =>
   new Intl.DateTimeFormat(locale.value, {
     dateStyle: "short",
     timeStyle: "short",
   }).format(new Date(value));
-
-function formatAccountTrace(player) {
-  const account = player?.account;
-  if (!account) return "";
-  const parts = [];
-  const uidLabel = formatUid(account.uid);
-  if (uidLabel) parts.push(uidLabel);
-  if (account.username) {
-    parts.push(`@${account.username}`);
-  } else if (account.nickname && account.nickname !== player.nickname) {
-    parts.push(account.nickname);
-  }
-  return parts.join(" · ");
-}
 
 function formatExpiry(expiresAt) {
   const remainingMs = expiresAt - (result.value?.serverNow ?? Date.now());

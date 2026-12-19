@@ -128,12 +128,12 @@
             type="button"
             role="tab"
             :aria-selected="filter === tab.id"
-            class="tab gap-1"
+            class="tab gap-1.5"
             :class="{ 'tab-active font-medium': filter === tab.id }"
             @click="filter = tab.id"
           >
             {{ tab.label }}
-            <span class="font-mono text-xs opacity-70 tabular-nums">{{
+            <span class="text-xs opacity-65 tabular-nums">{{
               tab.count
             }}</span>
           </button>

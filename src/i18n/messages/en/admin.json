@@ -155,6 +155,7 @@
     "revoke": "Sign out all devices",
     "defaultUserRole": "Default role for new accounts",
     "selectAll": "Select all items on this page",
+    "sort": "Sort",
     "selectItem": "Select item",
     "selectUser": "Select user",
     "selectedCount": "{count} selected",

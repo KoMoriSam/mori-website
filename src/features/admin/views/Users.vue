@@ -1,10 +1,12 @@
 <template>
-  <section aria-labelledby="admin-users-title" class="space-y-5">
-    <header class="flex flex-wrap items-end justify-between gap-4">
+  <section aria-labelledby="admin-users-title" class="space-y-3.5 sm:space-y-5">
+    <header
+      class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:items-end sm:gap-4"
+    >
       <div class="min-w-0">
         <p
           lang="en"
-          class="mb-1.5 text-xs font-semibold tracking-widest text-base-content/60 uppercase"
+          class="mb-1.5 hidden text-xs font-semibold tracking-widest text-base-content/60 uppercase sm:block"
         >
           Accounts &amp; Access
         </p>
@@ -28,15 +30,19 @@
       </div>
     </header>
 
-    <div v-if="result" class="space-y-3">
+    <div v-if="result" class="space-y-2.5 sm:space-y-3">
       <div
-        class="stats stats-vertical w-full border border-base-300 bg-base-100 sm:stats-horizontal"
+        class="stats w-full border border-base-300 bg-base-100 max-sm:grid max-sm:grid-flow-row max-sm:grid-cols-2 max-sm:overflow-visible sm:stats-horizontal"
       >
-        <div v-for="[key, label, icon] in metrics" :key="key" class="stat">
+        <div
+          v-for="[key, label, icon] in metrics"
+          :key="key"
+          class="stat min-w-0 max-sm:border-0 max-sm:odd:border-e max-sm:odd:border-dashed max-sm:odd:border-base-content/10 max-sm:[&:nth-child(-n+2)]:border-b max-sm:[&:nth-child(-n+2)]:border-dashed max-sm:[&:nth-child(-n+2)]:border-base-content/10"
+        >
           <div class="stat-figure text-base-content/50">
-            <i :class="icon" class="text-xl" aria-hidden="true"></i>
+            <i :class="icon" class="text-lg sm:text-xl" aria-hidden="true"></i>
           </div>
-          <div class="stat-title">{{ t(label) }}</div>
+          <div class="stat-title truncate">{{ t(label) }}</div>
           <div class="stat-value tabular-nums">
             {{ number(result.stats[key]) }}
           </div>
@@ -77,40 +83,42 @@
 
     <div v-if="result">
       <div
-        class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-base-300"
+        class="flex flex-col gap-2 md:flex-row md:flex-nowrap md:items-end md:justify-between md:gap-x-4 md:border-b md:border-base-300"
       >
-        <div
-          class="-mb-px flex max-w-full min-w-0 items-center overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
+        <div class="min-w-0 flex-1 max-md:border-b max-md:border-base-300">
           <div
-            class="tabs tabs-border flex-nowrap"
-            role="group"
-            :aria-label="t('admin.role')"
+            class="-mb-px flex items-center overflow-x-auto scrollbar-none [&::-webkit-scrollbar]:hidden"
           >
-            <button
-              v-for="option in adminUserFilters"
-              :key="option"
-              type="button"
-              class="tab shrink-0 whitespace-nowrap"
-              :class="{ 'tab-active': filter === option }"
-              :aria-pressed="filter === option"
-              @click="
-                filter = option;
-                search();
-              "
+            <div
+              class="tabs tabs-border flex-nowrap"
+              role="group"
+              :aria-label="t('admin.role')"
             >
-              {{ t("admin.userFilters." + option) }}
-            </button>
+              <button
+                v-for="option in adminUserFilters"
+                :key="option"
+                type="button"
+                class="tab shrink-0 whitespace-nowrap"
+                :class="{ 'tab-active font-medium': filter === option }"
+                :aria-pressed="filter === option"
+                @click="
+                  filter = option;
+                  search();
+                "
+              >
+                {{ t("admin.userFilters." + option) }}
+              </button>
+            </div>
           </div>
         </div>
         <div
-          class="flex w-full flex-wrap items-center justify-end gap-2 pb-2 sm:w-auto"
+          class="flex w-full shrink-0 flex-wrap items-center justify-end gap-2 pb-1 md:w-auto md:pb-2"
         >
           <form
-            class="flex w-full items-center gap-2 sm:w-auto"
+            class="flex w-full items-center gap-2 md:w-auto"
             @submit.prevent="search"
           >
-            <label class="input input-sm min-w-0 flex-1 sm:w-56">
+            <label class="input input-sm min-w-0 flex-1 md:w-56">
               <i
                 class="ri-search-line text-sm text-base-content/60"
                 aria-hidden="true"
@@ -135,65 +143,20 @@
 
       <StateNotice :empty="!users.length" />
 
-      <table v-if="users.length" class="table table-sm max-md:block">
-        <thead class="max-md:hidden">
-          <tr>
-            <th class="w-px">
-              <input
-                type="checkbox"
-                class="checkbox checkbox-xs"
-                :aria-label="t('admin.selectAll')"
-                :checked="selection.allSelected.value"
-                :indeterminate="selection.someSelected.value"
-                :disabled="!hasSelectable"
-                @change="selection.toggleAll($event.target.checked)"
-              />
-            </th>
-            <SortHeader
-              :sort="sort"
-              column="uid"
-              :label="t('admin.uid')"
-              class="w-px whitespace-nowrap"
-            />
-            <SortHeader
-              :sort="sort"
-              column="account"
-              :label="t('admin.account')"
-            />
-            <SortHeader
-              :sort="sort"
-              column="createdAt"
-              :label="t('admin.registered')"
-              class="whitespace-nowrap"
-            />
-            <SortHeader
-              :sort="sort"
-              column="sessions"
-              :label="t('admin.sessions')"
-              class="whitespace-nowrap"
-            />
-            <SortHeader
-              :sort="sort"
-              column="role"
-              :label="t('admin.role')"
-              class="whitespace-nowrap"
-            />
-            <SortHeader
-              :sort="sort"
-              column="status"
-              :label="t('admin.status')"
-              class="whitespace-nowrap"
-            />
-            <th class="w-px whitespace-nowrap text-end">
-              {{ t("admin.actions") }}
-            </th>
-          </tr>
-        </thead>
-        <tbody class="max-md:block max-md:divide-y max-md:divide-base-300/70">
-          <tr
+      <template v-if="users.length">
+        <MobileTableBar
+          :selection="selection"
+          :sort="sort"
+          :columns="sortColumns"
+          :disabled="busy"
+          :select-disabled="!hasSelectable"
+        />
+
+        <ul class="divide-y divide-base-300/75 md:hidden">
+          <li
             v-for="user in users"
             :key="user.id"
-            class="transition-colors max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-3 max-md:gap-y-1.5 max-md:py-3"
+            class="px-1 py-2.5 transition-colors"
             :class="[
               user.manageable || user.current ? 'cursor-pointer' : '',
               inspectingId === user.id
@@ -202,124 +165,81 @@
             ]"
             @click="onRowClick(user, $event)"
           >
-            <td class="md:w-px max-md:hidden">
+            <div class="flex items-start gap-2.5">
               <input
                 type="checkbox"
-                class="checkbox checkbox-xs"
+                class="checkbox checkbox-xs mt-2 shrink-0"
                 :checked="selection.isSelected(user.id)"
                 :disabled="busy || !user.manageable"
                 :aria-label="t('admin.selectUser') + ' · ' + user.displayName"
                 @change="selection.toggle(user.id, $event.target.checked)"
               />
-            </td>
-            <td class="whitespace-nowrap md:w-px max-md:hidden">
-              <template v-if="canEditUid">
-                <span
-                  v-if="user.uid == null"
-                  class="badge badge-soft badge-warning badge-xs"
-                >
-                  {{ t("admin.uidUnassigned") }}
-                </span>
-                <span
-                  v-else-if="
-                    uidTier(user.uid) === 'owner' ||
-                    uidTier(user.uid) === 'reserved'
-                  "
-                  class="badge badge-soft badge-sm font-mono tabular-nums"
-                  :class="
-                    uidTier(user.uid) === 'owner'
-                      ? 'badge-primary'
-                      : 'badge-info'
-                  "
-                >
-                  {{ user.uid }}
-                </span>
-                <span
-                  v-else
-                  class="font-mono text-xs tabular-nums text-base-content/75"
-                >
-                  {{ user.uid }}
-                </span>
-              </template>
-              <span
-                v-else-if="user.uid != null"
-                class="font-mono text-xs tabular-nums text-base-content/75"
-              >
-                {{ user.uid }}
-              </span>
-              <span v-else class="text-xs text-base-content/45">—</span>
-            </td>
-            <th scope="row" class="max-md:w-full max-md:p-0">
-              <div class="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  class="checkbox checkbox-xs shrink-0 md:hidden"
-                  :checked="selection.isSelected(user.id)"
-                  :disabled="busy || !user.manageable"
-                  :aria-label="t('admin.selectUser') + ' · ' + user.displayName"
-                  @change="selection.toggle(user.id, $event.target.checked)"
-                />
-                <Avatar
-                  :src="user.avatarUrl"
-                  :name="user.displayName"
-                  class="shrink-0"
-                />
-                <div class="min-w-0">
-                  <div class="flex items-center gap-1.5">
-                    <span
-                      v-if="user.uid != null || canEditUid"
-                      class="badge badge-soft badge-xs shrink-0 font-mono tabular-nums md:hidden"
-                      :class="
-                        canEditUid ? uidBadgeClass(user.uid) : 'badge-ghost'
-                      "
-                    >
-                      {{
-                        user.uid != null
-                          ? formatUid(user.uid)
-                          : t("admin.uidUnassigned")
-                      }}
-                    </span>
-                    <span
-                      class="max-w-32 truncate font-semibold sm:max-w-60"
-                      :title="user.displayName"
-                      >{{ user.displayName }}</span
-                    >
-                    <span
-                      v-if="user.current"
-                      class="badge badge-soft badge-primary badge-xs shrink-0 whitespace-nowrap"
-                      >{{ t("admin.currentAccount") }}</span
-                    >
-                  </div>
-                  <p
-                    class="max-w-44 truncate text-sm font-normal text-base-content/70 sm:max-w-72"
-                    :title="accountSubtitle(user)"
+              <Avatar
+                :src="user.avatarUrl"
+                :name="user.displayName"
+                class="shrink-0"
+              />
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <span
+                    class="truncate text-sm font-semibold"
+                    :title="user.displayName"
+                    >{{ user.displayName }}</span
                   >
+                  <span
+                    v-if="user.current"
+                    class="badge badge-soft badge-primary badge-xs shrink-0 whitespace-nowrap"
+                    >{{ t("admin.currentAccount") }}</span
+                  >
+                </div>
+                <div
+                  class="mt-0.5 flex items-center gap-1.5 text-xs text-base-content/65"
+                >
+                  <span
+                    v-if="user.uid != null || canEditUid"
+                    class="badge badge-soft badge-xs shrink-0 font-mono"
+                    :class="
+                      canEditUid ? uidBadgeClass(user.uid) : 'badge-ghost'
+                    "
+                  >
+                    {{
+                      user.uid != null
+                        ? formatUid(user.uid)
+                        : t("admin.uidUnassigned")
+                    }}
+                  </span>
+                  <span class="min-w-0 truncate" :title="accountSubtitle(user)">
                     {{ accountSubtitle(user) }}
-                  </p>
+                  </span>
                 </div>
               </div>
-            </th>
-            <td class="max-md:p-0 max-md:text-xs max-md:text-base-content/70">
-              {{ new Date(user.createdAt).toLocaleDateString(locale) }}
-            </td>
-            <td
-              class="tabular-nums max-md:p-0 max-md:text-xs max-md:text-base-content/70"
+              <div class="flex shrink-0 items-center gap-1">
+                <span
+                  class="badge badge-soft badge-xs"
+                  :class="userStatusClass(user)"
+                  :title="userStatusTitle(user)"
+                >
+                  {{ userStatusLabel(user) }}
+                </span>
+                <ActionMenu
+                  v-if="user.manageable || user.current"
+                  :label="t('admin.actions') + ' · ' + user.displayName"
+                  :disabled="busy"
+                  :groups="userActionGroups(user)"
+                  align="end"
+                  trigger-class="btn btn-ghost btn-square btn-sm"
+                  @select="(action) => chooseUserAction(action, user)"
+                >
+                  <template #trigger>
+                    <i class="ri-more-2-fill text-base" aria-hidden="true"></i>
+                  </template>
+                </ActionMenu>
+              </div>
+            </div>
+
+            <div
+              class="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 ps-6 text-xs"
             >
-              <button
-                v-if="user.manageable || user.current"
-                type="button"
-                class="link link-hover"
-                @click="openDetail(user.id, 'sessions')"
-              >
-                <span class="md:hidden">{{ t("admin.sessions") }} · </span
-                >{{ user.activeSessions }}
-              </button>
-              <span v-else
-                ><span class="md:hidden">{{ t("admin.sessions") }} · </span
-                >{{ user.activeSessions }}</span
-              >
-            </td>
-            <td class="max-md:p-0">
               <ActionMenu
                 v-if="user.manageable && assignableRoles.length"
                 :label="t('admin.role') + ' · ' + user.displayName"
@@ -341,111 +261,323 @@
               </ActionMenu>
               <span
                 v-else
-                class="badge badge-soft badge-sm gap-1"
+                class="badge badge-soft badge-xs gap-1"
                 :class="roleBadgeStyle[user.role]"
               >
                 <i :class="roleIcon[user.role]" aria-hidden="true"></i
                 >{{ t("auth.roles." + user.role) }}
               </span>
-            </td>
-            <td class="max-md:p-0">
-              <div class="flex flex-col items-start gap-0.5">
-                <span
-                  class="badge badge-soft badge-sm whitespace-nowrap"
-                  :class="userStatusClass(user)"
+
+              <div
+                class="ms-auto flex items-center gap-2 text-base-content/65 tabular-nums"
+              >
+                <button
+                  v-if="user.manageable || user.current"
+                  type="button"
+                  class="link link-hover"
+                  @click="openDetail(user.id, 'sessions')"
                 >
-                  {{ userStatusLabel(user) }}
-                </span>
-                <span
-                  v-if="userRemainingLabel(user)"
-                  class="text-xs text-base-content/60 tabular-nums whitespace-nowrap"
-                  :title="userStatusTitle(user)"
+                  {{ t("admin.sessions") }} {{ user.activeSessions }}
+                </button>
+                <span v-else
+                  >{{ t("admin.sessions") }} {{ user.activeSessions }}</span
                 >
-                  {{
-                    t("auth.disabledNotice.remainingBadge", {
-                      duration: userRemainingLabel(user),
-                    })
-                  }}
-                </span>
+                <span aria-hidden="true">·</span>
+                <span>{{ formatShortDate(user.createdAt) }}</span>
               </div>
-            </td>
-            <td
-              class="whitespace-nowrap text-end md:w-px max-md:ms-auto max-md:p-0"
-            >
-              <div class="inline-flex justify-end gap-1">
-                <Tooltip
-                  as="button"
-                  type="button"
-                  :text="t('admin.userDetail')"
-                  :aria-label="t('admin.userDetail')"
-                  :disabled="busy || (!user.manageable && !user.current)"
-                  trigger-class="btn btn-square btn-ghost btn-sm"
-                  placement="top"
-                  @click="openDetail(user.id, 'profile')"
-                >
-                  <i
-                    class="ri-user-settings-line text-base"
-                    aria-hidden="true"
-                  ></i>
-                </Tooltip>
-                <Tooltip
-                  as="button"
-                  type="button"
-                  :text="
-                    t(
-                      user.status === 'active'
-                        ? 'admin.disable'
-                        : 'admin.disableSettings',
-                    )
-                  "
-                  :aria-label="
-                    t(
-                      user.status === 'active'
-                        ? 'admin.disable'
-                        : 'admin.disableSettings',
-                    )
-                  "
-                  :disabled="!user.manageable || busy"
-                  trigger-class="btn btn-square btn-ghost btn-sm"
-                  placement="top"
-                  @click="openDisableModal(user, user.status === 'disabled')"
-                >
-                  <i
-                    class="ri-user-forbid-line text-base"
-                    :class="
-                      user.status === 'disabled'
-                        ? isTempDisabled(user)
-                          ? 'text-warning'
-                          : 'text-error'
-                        : ''
+            </div>
+          </li>
+        </ul>
+
+        <div class="hidden overflow-x-auto md:block">
+          <table class="table table-sm">
+            <thead>
+              <tr>
+                <th class="w-px">
+                  <input
+                    type="checkbox"
+                    class="checkbox checkbox-xs"
+                    :aria-label="t('admin.selectAll')"
+                    :checked="selection.allSelected.value"
+                    :indeterminate="selection.someSelected.value"
+                    :disabled="!hasSelectable"
+                    @change="selection.toggleAll($event.target.checked)"
+                  />
+                </th>
+                <SortHeader
+                  :sort="sort"
+                  column="uid"
+                  :label="t('admin.uid')"
+                  class="w-px whitespace-nowrap"
+                />
+                <SortHeader
+                  :sort="sort"
+                  column="account"
+                  :label="t('admin.account')"
+                />
+                <SortHeader
+                  :sort="sort"
+                  column="createdAt"
+                  :label="t('admin.registered')"
+                  class="whitespace-nowrap"
+                />
+                <SortHeader
+                  :sort="sort"
+                  column="sessions"
+                  :label="t('admin.sessions')"
+                  class="whitespace-nowrap"
+                />
+                <SortHeader
+                  :sort="sort"
+                  column="role"
+                  :label="t('admin.role')"
+                  class="whitespace-nowrap"
+                />
+                <SortHeader
+                  :sort="sort"
+                  column="status"
+                  :label="t('admin.status')"
+                  class="whitespace-nowrap"
+                />
+                <th class="w-px whitespace-nowrap text-end">
+                  {{ t("admin.actions") }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="user in users"
+                :key="user.id"
+                class="transition-colors"
+                :class="[
+                  user.manageable || user.current ? 'cursor-pointer' : '',
+                  inspectingId === user.id
+                    ? 'bg-primary/6'
+                    : 'hover:bg-base-200/45',
+                ]"
+                @click="onRowClick(user, $event)"
+              >
+                <td class="w-px">
+                  <input
+                    type="checkbox"
+                    class="checkbox checkbox-xs"
+                    :checked="selection.isSelected(user.id)"
+                    :disabled="busy || !user.manageable"
+                    :aria-label="
+                      t('admin.selectUser') + ' · ' + user.displayName
                     "
-                    aria-hidden="true"
-                  ></i>
-                </Tooltip>
-                <Tooltip
-                  as="button"
-                  type="button"
-                  :text="t('admin.revoke')"
-                  :aria-label="t('admin.revoke')"
-                  :disabled="!user.manageable || busy"
-                  trigger-class="btn btn-square btn-ghost btn-sm"
-                  placement="top"
-                  @click="confirm(user, 'revoke')"
-                >
-                  <i
-                    class="ri-logout-box-r-line text-base"
-                    aria-hidden="true"
-                  ></i>
-                </Tooltip>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+                    @change="selection.toggle(user.id, $event.target.checked)"
+                  />
+                </td>
+                <td class="w-px whitespace-nowrap">
+                  <template v-if="canEditUid">
+                    <span
+                      v-if="user.uid == null"
+                      class="badge badge-soft badge-warning badge-xs"
+                    >
+                      {{ t("admin.uidUnassigned") }}
+                    </span>
+                    <span
+                      v-else-if="
+                        uidTier(user.uid) === 'owner' ||
+                        uidTier(user.uid) === 'reserved'
+                      "
+                      class="badge badge-soft badge-sm font-mono"
+                      :class="
+                        uidTier(user.uid) === 'owner'
+                          ? 'badge-primary'
+                          : 'badge-info'
+                      "
+                    >
+                      {{ user.uid }}
+                    </span>
+                    <span
+                      v-else
+                      class="font-mono text-xs tabular-nums text-base-content/75"
+                    >
+                      {{ user.uid }}
+                    </span>
+                  </template>
+                  <span
+                    v-else-if="user.uid != null"
+                    class="font-mono text-xs tabular-nums text-base-content/75"
+                  >
+                    {{ user.uid }}
+                  </span>
+                  <span v-else class="text-xs text-base-content/45">—</span>
+                </td>
+                <th scope="row">
+                  <div class="flex items-center gap-2">
+                    <Avatar
+                      :src="user.avatarUrl"
+                      :name="user.displayName"
+                      class="shrink-0"
+                    />
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <span
+                          class="max-w-60 truncate font-semibold"
+                          :title="user.displayName"
+                          >{{ user.displayName }}</span
+                        >
+                        <span
+                          v-if="user.current"
+                          class="badge badge-soft badge-primary badge-xs shrink-0 whitespace-nowrap"
+                          >{{ t("admin.currentAccount") }}</span
+                        >
+                      </div>
+                      <p
+                        class="max-w-72 truncate text-xs font-mono font-normal text-base-content/70"
+                        :title="accountSubtitle(user)"
+                      >
+                        {{ accountSubtitle(user) }}
+                      </p>
+                    </div>
+                  </div>
+                </th>
+                <td class="whitespace-nowrap">
+                  {{ new Date(user.createdAt).toLocaleDateString(locale) }}
+                </td>
+                <td class="tabular-nums">
+                  <button
+                    v-if="user.manageable || user.current"
+                    type="button"
+                    class="link link-hover"
+                    @click="openDetail(user.id, 'sessions')"
+                  >
+                    {{ user.activeSessions }}
+                  </button>
+                  <span v-else>{{ user.activeSessions }}</span>
+                </td>
+                <td>
+                  <ActionMenu
+                    v-if="user.manageable && assignableRoles.length"
+                    :label="t('admin.role') + ' · ' + user.displayName"
+                    :disabled="busy"
+                    :groups="roleGroupsFor(user)"
+                    :trigger-class="
+                      'btn btn-xs font-medium ' + roleButtonStyle[user.role]
+                    "
+                    @select="(role) => setRole(user, role)"
+                  >
+                    <template #trigger>
+                      <i :class="roleIcon[user.role]" aria-hidden="true"></i>
+                      <span>{{ t("auth.roles." + user.role) }}</span>
+                      <i
+                        class="ri-arrow-down-s-line text-xs opacity-70"
+                        aria-hidden="true"
+                      ></i>
+                    </template>
+                  </ActionMenu>
+                  <span
+                    v-else
+                    class="badge badge-soft badge-sm gap-1"
+                    :class="roleBadgeStyle[user.role]"
+                  >
+                    <i :class="roleIcon[user.role]" aria-hidden="true"></i
+                    >{{ t("auth.roles." + user.role) }}
+                  </span>
+                </td>
+                <td>
+                  <div class="flex flex-col items-start gap-0.5">
+                    <span
+                      class="badge badge-soft badge-sm whitespace-nowrap"
+                      :class="userStatusClass(user)"
+                    >
+                      {{ userStatusLabel(user) }}
+                    </span>
+                    <span
+                      v-if="userRemainingLabel(user)"
+                      class="text-xs text-base-content/60 tabular-nums whitespace-nowrap"
+                      :title="userStatusTitle(user)"
+                    >
+                      {{
+                        t("auth.disabledNotice.remainingBadge", {
+                          duration: userRemainingLabel(user),
+                        })
+                      }}
+                    </span>
+                  </div>
+                </td>
+                <td class="w-px whitespace-nowrap text-end">
+                  <div class="inline-flex justify-end gap-1">
+                    <Tooltip
+                      as="button"
+                      type="button"
+                      :text="t('admin.userDetail')"
+                      :aria-label="t('admin.userDetail')"
+                      :disabled="busy || (!user.manageable && !user.current)"
+                      trigger-class="btn btn-square btn-ghost btn-sm"
+                      placement="top"
+                      @click="openDetail(user.id, 'profile')"
+                    >
+                      <i
+                        class="ri-user-settings-line text-base"
+                        aria-hidden="true"
+                      ></i>
+                    </Tooltip>
+                    <Tooltip
+                      as="button"
+                      type="button"
+                      :text="
+                        t(
+                          user.status === 'active'
+                            ? 'admin.disable'
+                            : 'admin.disableSettings',
+                        )
+                      "
+                      :aria-label="
+                        t(
+                          user.status === 'active'
+                            ? 'admin.disable'
+                            : 'admin.disableSettings',
+                        )
+                      "
+                      :disabled="!user.manageable || busy"
+                      trigger-class="btn btn-square btn-ghost btn-sm"
+                      placement="top"
+                      @click="
+                        openDisableModal(user, user.status === 'disabled')
+                      "
+                    >
+                      <i
+                        class="ri-user-forbid-line text-base"
+                        :class="
+                          user.status === 'disabled'
+                            ? isTempDisabled(user)
+                              ? 'text-warning'
+                              : 'text-error'
+                            : ''
+                        "
+                        aria-hidden="true"
+                      ></i>
+                    </Tooltip>
+                    <Tooltip
+                      as="button"
+                      type="button"
+                      :text="t('admin.revoke')"
+                      :aria-label="t('admin.revoke')"
+                      :disabled="!user.manageable || busy"
+                      trigger-class="btn btn-square btn-ghost btn-sm"
+                      placement="top"
+                      @click="confirm(user, 'revoke')"
+                    >
+                      <i
+                        class="ri-logout-box-r-line text-base"
+                        aria-hidden="true"
+                      ></i>
+                    </Tooltip>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
 
       <div
         v-if="pages > 1"
-        class="flex justify-end border-t border-base-300/70 px-4 py-3"
+        class="flex justify-end border-t border-base-300/70 px-0 py-3 md:px-4"
       >
         <div class="join">
           <button
@@ -559,7 +691,9 @@
           v-if="displayedPendingTargets.length > 1"
           class="text-xs font-medium text-base-content/65"
         >
-          {{ t("admin.selectedCount", { count: displayedPendingTargets.length }) }}
+          {{
+            t("admin.selectedCount", { count: displayedPendingTargets.length })
+          }}
         </p>
         <AccountList
           :accounts="displayedPendingTargets"
@@ -590,6 +724,7 @@ import { DEFAULT_USER_ROLES } from "../../../../shared/roles.js";
 import { formatUid, uidTier } from "../../../../shared/users.js";
 import BatchBar from "@/features/admin/components/BatchBar.vue";
 import DisableUserModal from "@/features/admin/components/DisableUserModal.vue";
+import MobileTableBar from "@/features/admin/components/MobileTableBar.vue";
 import SortHeader from "@/features/admin/components/SortHeader.vue";
 import StateNotice from "@/features/admin/components/StateNotice.vue";
 import DetailDrawer from "@/features/admin/components/DetailDrawer.vue";
@@ -695,17 +830,15 @@ const batchRoleGroups = computed(() => [
     })),
   },
 ]);
-const roleGroupsFor = (user) => [
-  {
-    items: assignableRoles.value.map((role) => ({
-      id: role,
-      icon: roleIcon[role],
-      label: t("auth.roles." + role),
-      active: user.role === role,
-      checked: user.role === role,
-    })),
-  },
-];
+const formatShortDate = (value) => date(value, { dateStyle: "short" });
+const sortColumns = computed(() => [
+  { id: "createdAt", label: t("admin.registered") },
+  { id: "uid", label: t("admin.uid") },
+  { id: "account", label: t("admin.account") },
+  { id: "sessions", label: t("admin.sessions") },
+  { id: "role", label: t("admin.role") },
+  { id: "status", label: t("admin.status") },
+]);
 function isTempDisabled(user) {
   return (
     user.status === "disabled" &&
@@ -729,6 +862,61 @@ function userStatusTitle(user) {
   if (!isTempDisabled(user)) return undefined;
   return `${t("admin.disabledUntilLabel")} ${date(user.disabledUntil, { dateStyle: "medium", timeStyle: "short" })}`;
 }
+function userActionGroups(user) {
+  const inspect = [
+    {
+      id: "profile",
+      icon: "ri-user-settings-line",
+      label: t("admin.userDetail"),
+    },
+    { id: "sessions", icon: "ri-device-line", label: t("admin.userSessions") },
+  ];
+  if (!user.manageable) return [{ items: inspect }];
+  const statusAction =
+    user.status === "active"
+      ? {
+          id: "disable",
+          icon: "ri-user-forbid-line",
+          label: t("admin.disable"),
+        }
+      : {
+          id: "disableSettings",
+          icon: "ri-user-forbid-line",
+          label: t("admin.disableSettings"),
+        };
+  return [
+    { items: inspect },
+    {
+      items: [
+        statusAction,
+        {
+          id: "revoke",
+          icon: "ri-logout-box-r-line",
+          label: t("admin.revoke"),
+          destructive: true,
+        },
+      ],
+    },
+  ];
+}
+function chooseUserAction(action, user) {
+  if (action === "profile" || action === "sessions")
+    openDetail(user.id, action);
+  else if (action === "disable") openDisableModal(user, false);
+  else if (action === "disableSettings") openDisableModal(user, true);
+  else confirm(user, action);
+}
+const roleGroupsFor = (user) => [
+  {
+    items: assignableRoles.value.map((role) => ({
+      id: role,
+      icon: roleIcon[role],
+      label: t("auth.roles." + role),
+      active: user.role === role,
+      checked: user.role === role,
+    })),
+  },
+];
 const disableDialogTargets = computed(() => {
   if (!disableDialog.value) return [];
   if (disableDialog.value.batchUsers) return disableDialog.value.batchUsers;

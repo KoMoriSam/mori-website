@@ -25,7 +25,7 @@
       >
         <header
           v-if="title || $slots.title || $slots['header-details']"
-          class="sticky top-0 z-10 border-b border-base-300 bg-base-100 px-5 py-4"
+          class="sticky top-0 z-10 border-b border-base-300 bg-base-100 px-4 py-3 sm:px-5 sm:py-4"
         >
           <div class="flex min-w-0 items-start gap-2">
             <div class="min-w-0 flex-1">
@@ -59,7 +59,7 @@
 
         <footer
           v-if="$slots.footer"
-          class="sticky bottom-0 z-10 border-t border-base-300 bg-base-100 px-5 py-3.5"
+          class="sticky bottom-0 z-10 border-t border-base-300 bg-base-100 px-4 py-2.5 sm:px-5 sm:py-3.5"
         >
           <slot name="footer" />
         </footer>
@@ -77,7 +77,7 @@ const props = defineProps({
   title: { type: String, default: "" },
   busy: Boolean,
   panelClass: { type: [String, Array], default: "max-w-md" },
-  bodyClass: { type: [String, Array], default: "p-5" },
+  bodyClass: { type: [String, Array], default: "p-4 sm:p-5" },
   scrollKey: { type: [String, Number], default: "" },
 });
 const emit = defineEmits(["close"]);

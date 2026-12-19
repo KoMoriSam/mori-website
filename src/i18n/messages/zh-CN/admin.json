@@ -155,6 +155,7 @@
     "revoke": "强制下线",
     "defaultUserRole": "新注册用户默认分类",
     "selectAll": "全选当前页记录",
+    "sort": "排序",
     "selectItem": "选择此条记录",
     "selectUser": "选择用户",
     "selectedCount": "已选 {count} 项",

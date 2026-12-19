@@ -1,10 +1,15 @@
 <template>
-  <section class="space-y-5" aria-labelledby="admin-announcements-title">
-    <header class="flex flex-wrap items-end justify-between gap-4">
+  <section
+    class="space-y-3.5 sm:space-y-5"
+    aria-labelledby="admin-announcements-title"
+  >
+    <header
+      class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:items-end sm:gap-4"
+    >
       <div class="min-w-0">
         <p
           lang="en"
-          class="mb-1.5 text-xs font-semibold tracking-widest text-base-content/60 uppercase"
+          class="mb-1.5 hidden text-xs font-semibold tracking-widest text-base-content/60 uppercase sm:block"
         >
           Site Updates
         </p>
@@ -18,7 +23,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          class="btn btn-outline border-base-300"
+          class="btn btn-outline hidden border-base-300 sm:inline-flex"
           :disabled="!result"
           @click="history = true"
         >
@@ -27,7 +32,7 @@
         </button>
         <button
           type="button"
-          class="btn btn-outline border-base-300"
+          class="btn btn-outline hidden border-base-300 sm:inline-flex"
           :disabled="!result?.items.length || exporting"
           @click="exportItems(result.items, 'announcements.zip')"
         >
@@ -36,7 +41,7 @@
         </button>
         <button
           type="button"
-          class="btn btn-outline border-base-300"
+          class="btn btn-outline hidden border-base-300 sm:inline-flex"
           :disabled="busy"
           @click="load"
         >
@@ -52,45 +57,58 @@
           <i class="ri-add-line text-base" aria-hidden="true"></i
           >{{ t("admin.newAnnouncement") }}
         </button>
+        <ActionMenu
+          :label="t('admin.actions')"
+          :groups="headerActionGroups"
+          align="end"
+          trigger-class="btn btn-outline btn-square border-base-300 sm:hidden"
+          @select="chooseHeaderAction"
+        >
+          <template #trigger>
+            <i class="ri-more-2-fill text-base" aria-hidden="true"></i>
+          </template>
+        </ActionMenu>
       </div>
     </header>
     <StateNotice :error="!editor ? error : ''" :loading="busy && !result" />
     <div v-if="result">
       <div
-        class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-base-300"
+        class="flex flex-col gap-2 md:flex-row md:flex-nowrap md:items-end md:justify-between md:gap-x-4 md:border-b md:border-base-300"
       >
-        <div
-          class="-mb-px flex max-w-full min-w-0 items-center overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
+        <div class="min-w-0 flex-1 max-md:border-b max-md:border-base-300">
           <div
-            class="tabs tabs-border flex-nowrap"
-            role="group"
-            :aria-label="t('admin.status')"
+            class="-mb-px flex items-center overflow-x-auto scrollbar-none [&::-webkit-scrollbar]:hidden"
           >
-            <button
-              v-for="(count, status) in filters"
-              :key="status"
-              type="button"
-              class="tab shrink-0 whitespace-nowrap gap-1.5"
-              :class="{ 'tab-active': filter === status }"
-              :aria-pressed="filter === status"
-              @click="filter = status"
+            <div
+              class="tabs tabs-border flex-nowrap"
+              role="group"
+              :aria-label="t('admin.status')"
             >
-              {{
-                t(
-                  status === "all"
-                    ? "admin.all"
-                    : "admin.announcementStatus." + status,
-                )
-              }}
-              <span class="tabular-nums text-base-content/65">{{ count }}</span>
-            </button>
+              <button
+                v-for="(count, status) in filters"
+                :key="status"
+                type="button"
+                class="tab shrink-0 whitespace-nowrap gap-1.5"
+                :class="{ 'tab-active font-medium': filter === status }"
+                :aria-pressed="filter === status"
+                @click="filter = status"
+              >
+                {{
+                  t(
+                    status === "all"
+                      ? "admin.all"
+                      : "admin.announcementStatus." + status,
+                  )
+                }}
+                <span class="text-xs opacity-65 tabular-nums">{{ count }}</span>
+              </button>
+            </div>
           </div>
         </div>
         <div
-          class="flex w-full flex-wrap items-center justify-end gap-2 pb-2 sm:w-auto"
+          class="flex w-full shrink-0 flex-wrap items-center justify-end gap-2 pb-1 md:w-auto md:pb-2"
         >
-          <label class="input input-sm w-full sm:w-56">
+          <label class="input input-sm w-full md:w-56">
             <i
               class="ri-search-line text-sm text-base-content/60"
               aria-hidden="true"
@@ -105,108 +123,200 @@
         </div>
       </div>
       <StateNotice :empty="!items.length" />
-      <table v-if="items.length" class="table table-sm max-md:block">
-        <thead class="max-md:hidden">
-          <tr>
-            <th class="w-px">
-              <input
-                type="checkbox"
-                class="checkbox checkbox-xs"
-                :aria-label="t('admin.selectAll')"
-                :checked="selection.allSelected.value"
-                :indeterminate="selection.someSelected.value"
-                @change="selection.toggleAll($event.target.checked)"
-              />
-            </th>
-            <SortHeader
-              :sort="sort"
-              column="tone"
-              :label="t('admin.fields.tone')"
-              class="w-px whitespace-nowrap"
-            />
-            <SortHeader
-              :sort="sort"
-              column="priority"
-              :label="t('admin.fields.priority')"
-              class="w-px whitespace-nowrap"
-            />
-            <SortHeader
-              :sort="sort"
-              column="title"
-              :label="t('admin.fields.title')"
-            />
-            <SortHeader
-              :sort="sort"
-              column="revision"
-              :label="t('admin.revision')"
-              class="w-px whitespace-nowrap"
-            />
-            <SortHeader
-              :sort="sort"
-              column="status"
-              :label="t('admin.status')"
-              class="w-px whitespace-nowrap"
-            />
-            <SortHeader
-              :sort="sort"
-              column="startsAt"
-              :label="t('admin.range')"
-              class="whitespace-nowrap"
-            />
-            <th class="w-px whitespace-nowrap text-end">
-              {{ t("admin.actions") }}
-            </th>
-          </tr>
-        </thead>
-        <tbody class="max-md:block max-md:divide-y max-md:divide-base-300/70">
-          <tr
+      <template v-if="items.length">
+        <MobileTableBar
+          :selection="selection"
+          :sort="sort"
+          :columns="sortColumns"
+          :disabled="busy"
+        />
+
+        <ul class="divide-y divide-base-300/75 md:hidden">
+          <li
             v-for="item in items"
             :key="item.id"
-            class="hover:bg-base-200/45 max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-3 max-md:gap-y-1.5 max-md:py-3"
+            class="cursor-pointer px-1 py-2.5 transition-colors hover:bg-base-200/45"
+            @click="onRowClick(item, $event)"
           >
-            <td class="md:w-px max-md:hidden">
+            <div class="flex items-start gap-2.5">
               <input
                 type="checkbox"
-                class="checkbox checkbox-xs"
+                class="checkbox checkbox-xs mt-1 shrink-0"
                 :checked="selection.isSelected(item.id)"
                 :disabled="busy"
                 :aria-label="t('admin.selectItem') + ' · ' + item.title"
                 @change="selection.toggle(item.id, $event.target.checked)"
               />
-            </td>
-            <td class="whitespace-nowrap max-md:order-2 max-md:p-0">
-              <span
-                class="badge badge-sm badge-soft"
-                :class="toneStyles[item.tone]"
-                >{{ text(announcementToneLabel[item.tone]) }}</span
-              >
-            </td>
-            <td class="whitespace-nowrap max-md:order-2 max-md:p-0">
-              <span
-                class="badge badge-sm"
-                :class="
-                  item.priority === 'important'
-                    ? 'badge-soft badge-warning'
-                    : 'badge-ghost'
-                "
-              >
-                {{ t("admin.priorities." + item.priority) }}
-              </span>
-            </td>
-            <th
-              scope="row"
-              class="min-w-0 max-md:order-1 max-md:w-full max-md:p-0"
-            >
-              <div class="flex items-start gap-2">
-                <input
-                  type="checkbox"
-                  class="checkbox checkbox-xs mt-1 shrink-0 md:hidden"
-                  :checked="selection.isSelected(item.id)"
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span
+                    v-if="item.pinned"
+                    class="badge badge-xs badge-soft badge-primary shrink-0"
+                    >{{ t("common.badges.pinned") }}</span
+                  >
+                  <p
+                    class="min-w-0 text-sm leading-snug font-semibold wrap-anywhere"
+                  >
+                    {{ item.title }}
+                  </p>
+                </div>
+                <p
+                  class="mt-0.5 line-clamp-2 wrap-anywhere text-xs text-base-content/65"
+                >
+                  {{ item.summary }}
+                </p>
+              </div>
+              <div class="flex shrink-0 items-center gap-1">
+                <span
+                  class="badge badge-soft badge-xs shrink-0"
+                  :class="statusStyle[item.status]"
+                  >{{ t("admin.announcementStatus." + item.status) }}</span
+                >
+                <ActionMenu
+                  :label="t('admin.actions') + ' · ' + item.title"
                   :disabled="busy"
-                  :aria-label="t('admin.selectItem') + ' · ' + item.title"
-                  @change="selection.toggle(item.id, $event.target.checked)"
+                  :groups="actionGroups(item, true)"
+                  align="end"
+                  trigger-class="btn btn-ghost btn-square btn-sm"
+                  @select="(action) => chooseAction(action, item)"
+                >
+                  <template #trigger>
+                    <i class="ri-more-2-fill text-base" aria-hidden="true"></i>
+                  </template>
+                </ActionMenu>
+              </div>
+            </div>
+
+            <div
+              class="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 ps-6 text-xs"
+            >
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span
+                  class="badge badge-xs badge-soft"
+                  :class="toneStyles[item.tone]"
+                  >{{ text(announcementToneLabel[item.tone]) }}</span
+                >
+                <span
+                  class="badge badge-xs"
+                  :class="
+                    item.priority === 'important'
+                      ? 'badge-soft badge-warning'
+                      : 'badge-ghost'
+                  "
+                >
+                  {{ t("admin.priorities." + item.priority) }}
+                </span>
+                <span class="badge badge-xs badge-ghost font-mono"
+                  >r{{ item.revision }}</span
+                >
+              </div>
+              <div
+                class="ms-auto flex flex-wrap items-center gap-1 text-base-content/60 tabular-nums"
+              >
+                <time :datetime="item.startsAt">{{
+                  formatShortDate(item.startsAt)
+                }}</time>
+                <template v-if="item.endsAt">
+                  <span aria-hidden="true">–</span>
+                  <time :datetime="item.endsAt">{{
+                    formatShortDate(item.endsAt)
+                  }}</time>
+                </template>
+              </div>
+            </div>
+          </li>
+        </ul>
+
+        <div class="hidden overflow-x-auto md:block">
+          <table class="table table-sm">
+            <thead>
+              <tr>
+                <th class="w-px">
+                  <input
+                    type="checkbox"
+                    class="checkbox checkbox-xs"
+                    :aria-label="t('admin.selectAll')"
+                    :checked="selection.allSelected.value"
+                    :indeterminate="selection.someSelected.value"
+                    @change="selection.toggleAll($event.target.checked)"
+                  />
+                </th>
+                <SortHeader
+                  :sort="sort"
+                  column="tone"
+                  :label="t('admin.fields.tone')"
+                  class="w-px whitespace-nowrap"
                 />
-                <div class="min-w-0 flex-1">
+                <SortHeader
+                  :sort="sort"
+                  column="priority"
+                  :label="t('admin.fields.priority')"
+                  class="w-px whitespace-nowrap"
+                />
+                <SortHeader
+                  :sort="sort"
+                  column="title"
+                  :label="t('admin.fields.title')"
+                />
+                <SortHeader
+                  :sort="sort"
+                  column="revision"
+                  :label="t('admin.revision')"
+                  class="w-px whitespace-nowrap"
+                />
+                <SortHeader
+                  :sort="sort"
+                  column="status"
+                  :label="t('admin.status')"
+                  class="w-px whitespace-nowrap"
+                />
+                <SortHeader
+                  :sort="sort"
+                  column="startsAt"
+                  :label="t('admin.range')"
+                  class="whitespace-nowrap"
+                />
+                <th class="w-px whitespace-nowrap text-end">
+                  {{ t("admin.actions") }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="item in items"
+                :key="item.id"
+                class="hover:bg-base-200/45"
+              >
+                <td class="w-px">
+                  <input
+                    type="checkbox"
+                    class="checkbox checkbox-xs"
+                    :checked="selection.isSelected(item.id)"
+                    :disabled="busy"
+                    :aria-label="t('admin.selectItem') + ' · ' + item.title"
+                    @change="selection.toggle(item.id, $event.target.checked)"
+                  />
+                </td>
+                <td class="whitespace-nowrap">
+                  <span
+                    class="badge badge-sm badge-soft"
+                    :class="toneStyles[item.tone]"
+                    >{{ text(announcementToneLabel[item.tone]) }}</span
+                  >
+                </td>
+                <td class="whitespace-nowrap">
+                  <span
+                    class="badge badge-sm"
+                    :class="
+                      item.priority === 'important'
+                        ? 'badge-soft badge-warning'
+                        : 'badge-ghost'
+                    "
+                  >
+                    {{ t("admin.priorities." + item.priority) }}
+                  </span>
+                </td>
+                <th scope="row" class="min-w-0">
                   <div class="flex flex-wrap items-center gap-1.5">
                     <span
                       v-if="item.pinned"
@@ -222,60 +332,62 @@
                   >
                     {{ item.summary }}
                   </p>
-                </div>
-              </div>
-            </th>
-            <td class="whitespace-nowrap max-md:order-2 max-md:p-0">
-              <span class="badge badge-sm badge-ghost font-mono tabular-nums"
-                >r{{ item.revision }}</span
-              >
-            </td>
-            <td class="whitespace-nowrap max-md:order-2 max-md:p-0">
-              <span
-                class="badge badge-soft badge-sm shrink-0"
-                :class="statusStyle[item.status]"
-                >{{ t("admin.announcementStatus." + item.status) }}</span
-              >
-            </td>
-            <td
-              class="whitespace-nowrap text-xs text-base-content/70 max-md:order-3 max-md:p-0"
-            >
-              <time :datetime="item.startsAt">{{
-                formatDate(item.startsAt)
-              }}</time>
-              <time v-if="item.endsAt" :datetime="item.endsAt" class="block">{{
-                formatDate(item.endsAt)
-              }}</time>
-            </td>
-            <td
-              class="whitespace-nowrap text-end md:w-px max-md:order-4 max-md:ms-auto max-md:p-0"
-            >
-              <div class="flex justify-end gap-1">
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-sm"
-                  :disabled="busy"
-                  @click="openEditor(item)"
-                >
-                  <i class="ri-edit-line text-sm" aria-hidden="true"></i
-                  >{{ t("admin.edit") }}
-                </button>
-                <ActionMenu
-                  :label="t('admin.actions')"
-                  :disabled="busy"
-                  :groups="actionGroups(item)"
-                  trigger-class="btn btn-ghost btn-square btn-sm"
-                  @select="(action) => chooseAction(action, item)"
-                >
-                  <template #trigger
-                    ><i class="ri-more-2-fill text-base" aria-hidden="true"></i
-                  ></template>
-                </ActionMenu>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+                </th>
+                <td class="whitespace-nowrap">
+                  <span class="badge badge-sm badge-ghost font-mono"
+                    >r{{ item.revision }}</span
+                  >
+                </td>
+                <td class="whitespace-nowrap">
+                  <span
+                    class="badge badge-soft badge-sm shrink-0"
+                    :class="statusStyle[item.status]"
+                    >{{ t("admin.announcementStatus." + item.status) }}</span
+                  >
+                </td>
+                <td class="whitespace-nowrap text-xs text-base-content/70">
+                  <time :datetime="item.startsAt">{{
+                    formatDate(item.startsAt)
+                  }}</time>
+                  <time
+                    v-if="item.endsAt"
+                    :datetime="item.endsAt"
+                    class="block"
+                    >{{ formatDate(item.endsAt) }}</time
+                  >
+                </td>
+                <td class="w-px whitespace-nowrap text-end">
+                  <div class="flex justify-end gap-1">
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-sm"
+                      :disabled="busy"
+                      @click="openEditor(item)"
+                    >
+                      <i class="ri-edit-line text-sm" aria-hidden="true"></i
+                      >{{ t("admin.edit") }}
+                    </button>
+                    <ActionMenu
+                      :label="t('admin.actions')"
+                      :disabled="busy"
+                      :groups="actionGroups(item)"
+                      trigger-class="btn btn-ghost btn-square btn-sm"
+                      @select="(action) => chooseAction(action, item)"
+                    >
+                      <template #trigger
+                        ><i
+                          class="ri-more-2-fill text-base"
+                          aria-hidden="true"
+                        ></i
+                      ></template>
+                    </ActionMenu>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
       <BatchBar
         :count="selection.count.value"
         :busy="busy || exporting"
@@ -375,6 +487,7 @@ import ActionMenu from "@/ui/display/ActionMenu.vue";
 import { downloadBlob } from "@/core/utils/dom/download";
 import { useToast } from "@/core/composables/useToast";
 import BatchBar from "@/features/admin/components/BatchBar.vue";
+import MobileTableBar from "@/features/admin/components/MobileTableBar.vue";
 import SortHeader from "@/features/admin/components/SortHeader.vue";
 import StateNotice from "@/features/admin/components/StateNotice.vue";
 import { announcementToneLabel } from "@/features/announcements/utils/format";
@@ -469,10 +582,55 @@ const pendingDescription = computed(() => {
   return pending.value.item?.title ?? t("admin.confirmRestore");
 });
 
-function actionGroups(item) {
+const sortColumns = computed(() => [
+  { id: "startsAt", label: t("admin.range") },
+  { id: "status", label: t("admin.status") },
+  { id: "priority", label: t("admin.fields.priority") },
+  { id: "tone", label: t("admin.fields.tone") },
+  { id: "title", label: t("admin.fields.title") },
+  { id: "revision", label: t("admin.revision") },
+]);
+const headerActionGroups = computed(() => [
+  {
+    items: [
+      {
+        id: "refresh",
+        icon: "ri-refresh-line",
+        label: t("admin.refresh"),
+        disabled: busy.value,
+      },
+      {
+        id: "history",
+        icon: "ri-history-line",
+        label: t("admin.history"),
+        disabled: !result.value,
+      },
+      {
+        id: "export-all",
+        icon: "ri-download-2-line",
+        label: t("admin.exportAll"),
+        disabled: !result.value?.items.length || exporting.value,
+      },
+    ],
+  },
+]);
+function chooseHeaderAction(action) {
+  if (action === "refresh") void load();
+  else if (action === "history") history.value = true;
+  else if (action === "export-all")
+    void exportItems(result.value.items, "announcements.zip");
+}
+function onRowClick(item, event) {
+  if (busy.value || event.target.closest("a, button, input, label")) return;
+  openEditor(item);
+}
+function actionGroups(item, includeEdit = false) {
   return [
     {
       items: [
+        ...(includeEdit
+          ? [{ id: "edit", icon: "ri-edit-line", label: t("admin.edit") }]
+          : []),
         {
           id: "pin",
           icon: "ri-pushpin-line",
@@ -502,7 +660,8 @@ function actionGroups(item) {
   ];
 }
 function chooseAction(action, item) {
-  if (action === "pin") void update(item, { pinned: !item.pinned });
+  if (action === "edit") openEditor(item);
+  else if (action === "pin") void update(item, { pinned: !item.pinned });
   else if (action === "bump") void update(item, {}, true);
   else if (action === "export") download(item);
   else confirm(action, item);
@@ -510,6 +669,11 @@ function chooseAction(action, item) {
 const formatDate = (date) =>
   new Intl.DateTimeFormat(locale.value, {
     dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(date));
+const formatShortDate = (date) =>
+  new Intl.DateTimeFormat(locale.value, {
+    dateStyle: "short",
     timeStyle: "short",
   }).format(new Date(date));
 const resource = "announcements";
