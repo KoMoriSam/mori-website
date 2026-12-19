@@ -5,9 +5,9 @@
     class="card card-border min-w-0"
     :class="
       result.winner === 'good'
-        ? 'border-success/40 bg-success/10'
+        ? 'border-success/40 bg-success/5'
         : result.winner === 'evil'
-          ? 'border-error/40 bg-error/10'
+          ? 'border-error/40 bg-error/5'
           : 'border-base-300 bg-base-200/40'
     "
   >

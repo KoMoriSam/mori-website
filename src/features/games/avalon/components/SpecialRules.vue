@@ -105,7 +105,7 @@
               >{{ t(`avalon.specialRules.labels.${line.label}`) }}
             </dt>
             <dd
-              class="min-w-0 break-words"
+              class="min-w-0 wrap-break-word"
               :class="
                 line.emphasis
                   ? 'font-medium text-base-content'

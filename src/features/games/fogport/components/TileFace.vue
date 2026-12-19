@@ -14,27 +14,39 @@
     :title="statsLabel"
   >
     <template #overlay>
-    <Tooltip placement="bottom" align="start" as="span" trigger-class="inline-flex"
-      v-if="!building"
-      class="badge badge-sm absolute left-2 top-2 z-20 border-warning/30 bg-neutral/90 text-neutral-content"
-      :text="t('fogport.visual.copies', { n: quantity })" :aria-label="t('fogport.visual.copies', { n: quantity })"
-      >×{{ quantity }}</Tooltip>
-    <Tooltip placement="bottom" align="end" as="span" trigger-class="inline-flex"
-      class="badge badge-sm absolute right-2 top-2 z-20 gap-1 border-warning/30 bg-neutral/90 text-neutral-content"
-      :text="t('fogport.industry')" :aria-label="t('fogport.industry')"
-      ><i :class="INDUSTRY_ICONS[tile.type]" aria-hidden="true"></i
-      >{{ roman[tile.level - 1] }}</Tooltip>
-    <div
-      v-if="!detail"
-      class="pointer-events-none invisible absolute inset-x-2 top-9 z-20 space-y-1 bg-neutral/95 p-1 text-[11px] text-neutral-content opacity-0 transition-opacity group-hover/tile:visible group-hover/tile:opacity-100 group-focus-visible/industry:visible group-focus-visible/industry:opacity-100"
-      aria-hidden="true"
-    >
-      <ValueStats /><ResourceStats />
-    </div>
+      <Tooltip
+        placement="bottom"
+        align="start"
+        as="span"
+        trigger-class="inline-flex"
+        v-if="!building"
+        class="badge badge-sm absolute left-2 top-2 z-20 border-warning/30 bg-neutral/90 text-neutral-content"
+        :text="t('fogport.visual.copies', { n: quantity })"
+        :aria-label="t('fogport.visual.copies', { n: quantity })"
+        >×{{ quantity }}</Tooltip
+      >
+      <Tooltip
+        placement="bottom"
+        align="end"
+        as="span"
+        trigger-class="inline-flex"
+        class="badge badge-sm absolute right-2 top-2 z-20 gap-1 border-warning/30 bg-neutral/90 text-neutral-content"
+        :text="t('fogport.industry')"
+        :aria-label="t('fogport.industry')"
+        ><i :class="INDUSTRY_ICONS[tile.type]" aria-hidden="true"></i
+        >{{ roman[tile.level - 1] }}</Tooltip
+      >
+      <div
+        v-if="!detail"
+        class="pointer-events-none invisible absolute inset-x-2 top-9 z-20 space-y-1 bg-neutral/95 p-1 text-[11px] text-neutral-content opacity-0 transition-opacity group-hover/tile:visible group-hover/tile:opacity-100 group-focus-visible/industry:visible group-focus-visible/industry:opacity-100"
+        aria-hidden="true"
+      >
+        <ValueStats /><ResourceStats />
+      </div>
     </template>
     <div class="pointer-events-none">
       <h4
-        class="break-words font-serif font-bold leading-snug"
+        class="wrap-break-word font-serif font-bold leading-snug"
         :class="detail ? 'text-sm' : 'text-xs'"
       >
         {{ t(`fogport.industries.${tile.type}`) }}
@@ -51,10 +63,17 @@
           class="ri-checkbox-circle-fill text-primary"
           aria-hidden="true"
         ></i
-        ><Tooltip placement="bottom" align="start" as="span" trigger-class=""
+        ><Tooltip
+          placement="bottom"
+          align="start"
+          as="span"
+          trigger-class=""
           class="flex items-center gap-0.5"
           :class="building.flipped ? 'text-success' : 'text-neutral-content/75'"
-          :text="t(building.flipped ? 'fogport.flipped' : 'fogport.unflipped')" :aria-label="t(building.flipped ? 'fogport.flipped' : 'fogport.unflipped')"
+          :text="t(building.flipped ? 'fogport.flipped' : 'fogport.unflipped')"
+          :aria-label="
+            t(building.flipped ? 'fogport.flipped' : 'fogport.unflipped')
+          "
           ><i
             :class="
               building.flipped
@@ -68,14 +87,18 @@
           ><span v-if="building.resources">{{ building.resources }}</span
           ><span class="sr-only">{{
             t(building.flipped ? "fogport.flipped" : "fogport.unflipped")
-          }}</span></Tooltip>
+          }}</span></Tooltip
+        >
       </div>
       <div v-else class="mt-1 flex items-center gap-1 text-xs">
         <i class="ri-coins-line text-warning" aria-hidden="true"></i
         ><b class="tabular-nums">{{ tile.cost }}</b
         ><span class="sr-only">{{ t("fogport.cash") }}</span>
       </div>
-      <div v-if="detail" class="mt-2 space-y-1.5 text-[11px] text-neutral-content/85">
+      <div
+        v-if="detail"
+        class="mt-2 space-y-1.5 text-[11px] text-neutral-content/85"
+      >
         <ResourceStats /><ValueStats />
         <p class="leading-snug">
           {{ eraLabel
@@ -159,15 +182,38 @@ const ValueStats = defineComponent({
         ["income", "ri-arrow-up-circle-line", "fogport.incomeSpaces"],
         ["link", "ri-route-line", "fogport.linkValue"],
       ].map(([key, icon, label]) =>
-        h(Tooltip, { as: "span", triggerClass: "", placement: "bottom", align: "start", disabled: props.detail, class: "flex items-center gap-1", text: t(label) }, { default: () => [
-          h("i", { class: icon, "aria-hidden": true }),
-          props.detail
-            ? h(I18nT, { keypath: "fogport.statCount", tag: "span", scope: "global" }, {
-                n: () => String(props.tile[key]),
-                label: () => h("small", { class: "text-[9px]" }, t(label)),
-              })
-            : String(props.tile[key]),
-        ] }),
+        h(
+          Tooltip,
+          {
+            as: "span",
+            triggerClass: "",
+            placement: "bottom",
+            align: "start",
+            disabled: props.detail,
+            class: "flex items-center gap-1",
+            text: t(label),
+          },
+          {
+            default: () => [
+              h("i", { class: icon, "aria-hidden": true }),
+              props.detail
+                ? h(
+                    I18nT,
+                    {
+                      keypath: "fogport.statCount",
+                      tag: "span",
+                      scope: "global",
+                    },
+                    {
+                      n: () => String(props.tile[key]),
+                      label: () =>
+                        h("small", { class: "text-[9px]" }, t(label)),
+                    },
+                  )
+                : String(props.tile[key]),
+            ],
+          },
+        ),
       ),
     ),
 });
@@ -193,10 +239,12 @@ const ResourceStats = defineComponent({
               class: "flex items-center gap-1",
               text: t("fogport.resources." + key),
             },
-            { default: () => [
-              h(ArtIcon, { asset: "resource-" + key, icon }),
-              String(props.tile[key]),
-            ] },
+            {
+              default: () => [
+                h(ArtIcon, { asset: "resource-" + key, icon }),
+                String(props.tile[key]),
+              ],
+            },
           ),
         ),
     ),

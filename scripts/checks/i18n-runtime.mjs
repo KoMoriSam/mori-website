@@ -200,7 +200,7 @@ try {
         assert.ok(html.includes('aria-pressed="true"'), 'Leader approval card is selected');
       }
       if (file.endsWith('/IdentityCard.vue')) {
-        assert.ok(html.includes(props.self.role === 'merlin' ? 'bg-success/10' : 'bg-error/10'), 'Identity face uses faction color');
+        assert.ok(html.includes(props.self.role === 'merlin' ? 'bg-success/5' : 'bg-error/5'), 'Identity face uses faction color');
         assert.ok(!html.includes(a.t('avalon.roleDetails')), 'Night card shows details directly');
         assert.ok(html.includes(a.t(`avalon.roleHints.${props.self.role}`)), 'Night role ability is present');
       }

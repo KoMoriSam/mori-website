@@ -15,10 +15,10 @@
       >
         <section class="card shrink-0">
           <div class="card-body gap-3 p-0">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <h2
-                class="card-title font-serif max-lg:text-lg max-lg:leading-7"
-              >
+            <div
+              class="flex flex-wrap items-center justify-between gap-2 min-h-9"
+            >
+              <h2 class="card-title font-serif max-lg:text-lg max-lg:leading-7">
                 <i
                   class="ri-question-answer-line font-normal"
                   aria-hidden="true"
@@ -240,9 +240,7 @@
                   room.phase === 'vote' && !room.self.voted && canAct
                 "
                 :submitted="room.phase === 'vote' && room.self.voted"
-                :auto-approved="
-                  room.phase === 'vote' && room.self.autoApproved
-                "
+                :auto-approved="room.phase === 'vote' && room.self.autoApproved"
                 :context="`${room.code}:${room.game}:${room.stage}`"
                 @vote="emit('vote', $event)"
               />

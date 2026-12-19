@@ -1,11 +1,7 @@
 <template>
-  <CardSurface
-    :artwork="artwork"
-    fit="cover"
-    class="w-full"
-  >
+  <CardSurface :artwork="artwork" fit="cover" class="w-full">
     <p
-      class="break-words font-serif font-bold leading-snug"
+      class="wrap-break-word font-serif font-bold leading-snug"
       :class="compact || dense ? 'text-xs' : 'text-sm'"
     >
       {{ cardName(card, t) }}

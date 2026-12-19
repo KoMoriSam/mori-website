@@ -70,8 +70,8 @@ function questClasses(index) {
   const result = questResult(index);
   return result
     ? result.success
-      ? "border-success/40 bg-success/10"
-      : "border-error/40 bg-error/10"
+      ? "border-success/40 bg-success/5"
+      : "border-error/40 bg-error/5"
     : props.room && index === props.room.questIndex
       ? "border-base-content/40 bg-base-200"
       : "border-base-300";

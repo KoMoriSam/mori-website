@@ -51,7 +51,10 @@
         :actions-end="!!room"
         hide-mobile-footer
       >
-        <template v-if="$slots.notice || ($slots['page-notice'] && room)" #header-notice>
+        <template
+          v-if="$slots.notice || ($slots['page-notice'] && room)"
+          #header-notice
+        >
           <div class="space-y-2">
             <slot name="notice"></slot>
             <slot v-if="room" name="page-notice"></slot>
@@ -130,7 +133,7 @@
                     ? t(roomProgress.textKey)
                     : t("games.progress.online")
                 }}</span>
-                <span class="font-mono tabular-nums" aria-hidden="true"
+                <span class="font-mono" aria-hidden="true"
                   >{{ avatarSummary.count }}/{{ avatarSummary.total }}</span
                 >
                 <span class="sr-only">{{ avatarSummary.label }}</span>
@@ -139,11 +142,7 @@
           </template>
         </template>
         <template #actions>
-          <div
-            v-if="!room"
-            role="tablist"
-            class="tabs tabs-box w-fit bg-base-100/60 backdrop-blur-sm"
-          >
+          <div v-if="!room" role="tablist" class="tabs tabs-box w-fit">
             <button
               v-for="mode in ['create', 'join']"
               :key="mode"
@@ -357,7 +356,15 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, useId, useSlots, watch } from "vue";
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useId,
+  useSlots,
+  watch,
+} from "vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
 import ContentPage from "@/features/site/components/ContentPage.vue";
 import Footer from "@/features/site/components/Footer.vue";

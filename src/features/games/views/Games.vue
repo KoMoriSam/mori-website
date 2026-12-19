@@ -54,8 +54,12 @@
           </CatalogBadge>
         </template>
         <template #description>
-          <template v-if="isPaused(game.id) && siteConfig.moduleNotice(game.id)">
-            <span class="font-medium text-warning">{{ siteConfig.moduleNotice(game.id) }}</span>
+          <template
+            v-if="isPaused(game.id) && siteConfig.moduleNotice(game.id)"
+          >
+            <span class="font-medium text-warning">{{
+              siteConfig.moduleNotice(game.id)
+            }}</span>
             <span> · </span>
           </template>
           {{ t(game.descriptionKey) }}
@@ -63,7 +67,7 @@
         <template #meta>
           <span class="flex min-w-0 max-w-full items-center gap-1.5">
             <i class="ri-group-line shrink-0" aria-hidden="true"></i>
-            <span class="min-w-0 break-words">{{
+            <span class="min-w-0 wrap-break-word">{{
               t("games.playerRange", {
                 min: game.minPlayers,
                 max: game.maxPlayers,
@@ -94,7 +98,8 @@ const actionLabel = (id) =>
   t(canEnter(id) ? "games.play" : "common.moduleMaintenance.viewDetails");
 
 function onCardClick(game) {
-  if (!canEnter(game.id)) siteConfig.notifyModuleMaintenance(game.id, `/games/${game.id}`);
+  if (!canEnter(game.id))
+    siteConfig.notifyModuleMaintenance(game.id, `/games/${game.id}`);
 }
 
 function onCardKeydown(event, game) {

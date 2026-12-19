@@ -30,8 +30,8 @@
         :class="
           (faceUp || privateSwitch) && self.role
             ? faceAlignment === 'evil'
-              ? 'border-error/40 bg-error/10'
-              : 'border-success/40 bg-success/10'
+              ? 'border-error/40 bg-error/5'
+              : 'border-success/40 bg-success/5'
             : 'border-base-300 bg-base-200/50'
         "
       >
@@ -48,16 +48,18 @@
             class="relative h-full min-h-0 w-full overflow-hidden"
           >
             <img
-              v-bind="getImageAttrs(
-                roleImage(
-                  privateSwitch
-                    ? faceAlignment === 'evil'
-                      ? 'evil_lancelot'
-                      : 'good_lancelot'
-                    : self.role,
-                ),
-                cardImageSizes,
-              )"
+              v-bind="
+                getImageAttrs(
+                  roleImage(
+                    privateSwitch
+                      ? faceAlignment === 'evil'
+                        ? 'evil_lancelot'
+                        : 'good_lancelot'
+                      : self.role,
+                  ),
+                  cardImageSizes,
+                )
+              "
               alt=""
               class="absolute inset-0 h-full w-full object-cover object-[center_20%]"
               @error="$event.currentTarget.style.opacity = '0'"
@@ -184,7 +186,12 @@
             class="relative h-full min-h-0 w-full overflow-hidden"
           >
             <img
-              v-bind="getImageAttrs('/assets/images/games/avalon/card.webp', cardImageSizes)"
+              v-bind="
+                getImageAttrs(
+                  '/assets/images/games/avalon/card.webp',
+                  cardImageSizes,
+                )
+              "
               alt=""
               class="absolute inset-0 h-full w-full object-cover"
             />
@@ -215,7 +222,10 @@
         :adaptive="false"
         trigger-class=""
         content-tag="div"
-        :content-class="[&quot;max-h-[65dvh] overflow-y-auto overscroll-contain space-y-2 text-left! leading-6! scrollbar-thin&quot;, (detailsOpen ? 'pointer-events-auto!' : 'hidden')]"
+        :content-class="[
+          'max-h-[65dvh] overflow-y-auto overscroll-contain space-y-2 text-left! leading-6! scrollbar-thin',
+          detailsOpen ? 'pointer-events-auto!' : 'hidden',
+        ]"
         :content-attrs="{ id: detailsId }"
         ref="detailsTooltip"
         @position="alignDetails"
@@ -265,21 +275,17 @@
 import Tooltip from "@/ui/display/Tooltip.vue";
 
 import { getImageAttrs } from "@/core/media/responsive-images";
-import {
-  computed,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  useId,
-  watch,
-} from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import { useLocale } from "@/i18n";
 import {
   LANCELOTS,
   selfAlignment,
   roleHintKey,
 } from "../../../../../shared/games/avalon/index.js";
-import { roleImage, loyaltyWarningKeys } from "@/features/games/avalon/utils/presentation";
+import {
+  roleImage,
+  loyaltyWarningKeys,
+} from "@/features/games/avalon/utils/presentation";
 const props = defineProps({
   self: { type: Object, required: true },
   selfId: { type: String, required: true },
@@ -341,7 +347,10 @@ function closeDetails() {
   detailsTooltip.value?.element?.querySelector("button")?.blur();
 }
 function dismissDetails(event) {
-  if (detailsOpen.value && !detailsTooltip.value?.element?.contains(event.target))
+  if (
+    detailsOpen.value &&
+    !detailsTooltip.value?.element?.contains(event.target)
+  )
     closeDetails();
 }
 watch([() => props.faceUp, () => props.self.role], () => {

@@ -2,10 +2,15 @@
   <div class="relative min-w-0">
     <ScrollableContainer>
       <div
-        class="overflow-x-auto overflow-y-hidden overscroll-x-contain touch-pan-x py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        class="overflow-x-auto overflow-y-hidden overscroll-x-contain touch-pan-x py-1 scrollbar-none [&::-webkit-scrollbar]:hidden"
       >
-        <div class="flex w-max flex-nowrap" :class="compact ? 'gap-1' : 'gap-2'">
-          <Tooltip as="button" trigger-class="inline-flex"
+        <div
+          class="flex w-max flex-nowrap"
+          :class="compact ? 'gap-1' : 'gap-2'"
+        >
+          <Tooltip
+            as="button"
+            trigger-class="inline-flex"
             v-for="kind in actions"
             :key="kind"
             type="button"

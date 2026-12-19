@@ -12,12 +12,19 @@
           <div class="demo-flip night-flip flow-cycle">
             <img
               class="demo-face"
-              v-bind="getImageAttrs('/assets/images/games/avalon/card.webp', '96px')"
+              v-bind="
+                getImageAttrs('/assets/images/games/avalon/card.webp', '96px')
+              "
               alt=""
             />
             <div class="demo-face demo-face-front overflow-hidden">
               <img
-                v-bind="getImageAttrs('/assets/images/games/avalon/merlin.webp', '96px')"
+                v-bind="
+                  getImageAttrs(
+                    '/assets/images/games/avalon/merlin.webp',
+                    '96px',
+                  )
+                "
                 alt=""
                 class="h-full w-full object-cover object-[center_20%]"
               />
@@ -44,7 +51,7 @@
             >
               <span class="avatar avatar-placeholder">
                 <span
-                  class="flex size-7 items-center justify-center rounded-full border border-error/40 bg-error/10 text-error"
+                  class="flex size-7 items-center justify-center rounded-full border border-error/40 bg-error/5 text-error"
                 >
                   <i class="ri-user-line"></i>
                 </span>
@@ -146,7 +153,9 @@
       </div>
       <div class="flex w-full min-w-0 items-center gap-3 px-4 pt-5">
         <img
-          v-bind="getImageAttrs('/assets/images/games/avalon/assassin.webp', '96px')"
+          v-bind="
+            getImageAttrs('/assets/images/games/avalon/assassin.webp', '96px')
+          "
           alt=""
           class="h-24 w-16 shrink-0 rounded-box object-cover object-[center_15%]"
         />
@@ -182,7 +191,9 @@
           class="relative aspect-[2/3] w-full max-w-20 justify-self-center overflow-hidden rounded-box"
         >
           <img
-            v-bind="getImageAttrs('/assets/images/games/avalon/assassin.webp', '96px')"
+            v-bind="
+              getImageAttrs('/assets/images/games/avalon/assassin.webp', '96px')
+            "
             alt=""
             class="h-full w-full object-cover object-[center_15%]"
           />
@@ -207,12 +218,22 @@
               <div class="demo-flip target-flip">
                 <img
                   class="demo-face"
-                  v-bind="getImageAttrs('/assets/images/games/avalon/card.webp', '96px')"
+                  v-bind="
+                    getImageAttrs(
+                      '/assets/images/games/avalon/card.webp',
+                      '96px',
+                    )
+                  "
                   alt=""
                 />
                 <div class="demo-face demo-face-front overflow-hidden">
                   <img
-                    v-bind="getImageAttrs(`/assets/images/games/avalon/${outcome.role}.webp`, '96px')"
+                    v-bind="
+                      getImageAttrs(
+                        `/assets/images/games/avalon/${outcome.role}.webp`,
+                        '96px',
+                      )
+                    "
                     alt=""
                     class="h-full w-full object-cover object-[center_20%]"
                   />
