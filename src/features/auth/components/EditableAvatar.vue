@@ -31,7 +31,6 @@
     </button>
 
     <Tooltip
-      adaptive
       v-if="showCornerAction"
       :text="cornerActionLabel"
       triggerClass="absolute right-0 bottom-0"

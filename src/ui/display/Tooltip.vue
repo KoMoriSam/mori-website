@@ -56,7 +56,7 @@ const props = defineProps({
   text: String,
   disabled: Boolean,
   overflowOnly: Boolean,
-  adaptive: Boolean,
+  adaptive: { type: Boolean, default: true },
   triggerClass: { type: [String, Array, Object], default: "inline-flex" },
   activationClass: { type: [String, Array, Object], default: "tooltip" },
   placement: String,
@@ -106,16 +106,28 @@ const colors = {
   warning: "tooltip-warning",
   error: "tooltip-error",
 };
+const placementClassPattern = /(?:^|:)tooltip-(?:top|bottom|left|right)$/u;
+const alignClassPattern = /(?:^|:)tooltip-(?:start|center|end)$/u;
+const positionClassPattern =
+  /(?:^|:)tooltip-(?:top|bottom|left|right|start|center|end)$/u;
+const layoutVariables = new Set([
+  "--tt-trans",
+  "--tt-inset",
+  "--tt-tail-inset",
+  "--tt-pos",
+]);
+function hasOpenClass() {
+  return normalizeClass([props.tooltipClass, attrs.class])
+    .split(/\s+/u)
+    .includes("tooltip-open");
+}
+function isAlwaysOpen() {
+  return Boolean(open.value || hasOpenClass());
+}
 const rootClasses = computed(() => [
   props.activationClass,
-  placements[
-    props.adaptive
-      ? fittedPosition.value?.placement || props.placement
-      : props.placement
-  ],
-  alignments[
-    props.adaptive ? fittedPosition.value?.align || props.align : props.align
-  ],
+  placements[props.placement],
+  alignments[props.align],
   colors[props.color],
   props.tooltipClass,
   { "tooltip-open": open.value },
@@ -146,20 +158,20 @@ function floatingClasses() {
         /(?:^|:)(?:before|after):/u.test(name) ||
         name.includes("--tt-"),
     );
+  const adapted = Boolean(props.adaptive && fittedPosition.value);
   return [
     "tooltip",
-    placements[
-      props.adaptive
-        ? fittedPosition.value?.placement || props.placement
-        : props.placement
-    ],
-    alignments[
-      props.adaptive ? fittedPosition.value?.align || props.align : props.align
-    ],
+    placements[adapted ? fittedPosition.value.placement : props.placement],
+    alignments[adapted ? fittedPosition.value.align : props.align],
     colors[props.color],
     ...normalizeClass([props.tooltipClass, decorations])
       .split(/\s+/u)
-      .filter((name) => name !== "tooltip-open"),
+      .filter(
+        (name) =>
+          name &&
+          name !== "tooltip-open" &&
+          (!adapted || !positionClassPattern.test(name)),
+      ),
     { "tooltip-open": visible.value },
   ];
 }
@@ -226,6 +238,7 @@ let timer;
 let closeFrame;
 let stopPositioning;
 let opening;
+let detectedPlacement;
 let touchInteraction = false;
 
 function hasVisibleFocus() {
@@ -247,9 +260,8 @@ function wantsTooltip() {
     isAnchorVisible(trigger.value) &&
     content.value &&
     !content.value.matches(":empty") &&
-    (open.value ||
-      trigger.value.matches(":hover, :focus-visible, :has(:focus-visible)") ||
-      trigger.value.classList.contains("tooltip-open")),
+    (isAlwaysOpen() ||
+      trigger.value.matches(":hover, :focus-visible, :has(:focus-visible)")),
   );
 }
 function refreshEnabled() {
@@ -311,7 +323,7 @@ function syncLayerVariables() {
   const css = getComputedStyle(trigger.value);
   for (const name of css) {
     // Keep theme/custom variables live across the extra surface wrapper.
-    if (name.startsWith("--tt-"))
+    if (name.startsWith("--tt-") && !layoutVariables.has(name))
       layer.value.style.setProperty(name, "inherit");
   }
   for (const name of trigger.value.getAttributeNames()) {
@@ -345,6 +357,9 @@ async function updatePosition(rect = trigger.value?.getBoundingClientRect()) {
     await fitPosition();
     if (!layerActive.value) return;
     syncLayerVariables();
+  } else if (fittedPosition.value) {
+    fittedPosition.value = null;
+    detectedPlacement = undefined;
   }
   emit("position", { trigger: trigger.value, content: content.value });
 }
@@ -364,12 +379,12 @@ function startOpenListeners() {
         touchInteraction = event.pointerType === "touch";
         return;
       }
-      if (!open.value) {
+      if (!isAlwaysOpen()) {
         dismissed.value = true;
         hide();
       } else {
         void nextTick(() => {
-          if (!open.value) {
+          if (!isAlwaysOpen()) {
             dismissed.value = true;
             hide();
           }
@@ -386,7 +401,7 @@ function startOpenListeners() {
         isLabeledByTrigger(event.target)
       )
         return;
-      if (touchInteraction && !open.value) {
+      if (touchInteraction && !isAlwaysOpen()) {
         dismissed.value = true;
         hide();
       } else if (!wantsTooltip()) {
@@ -398,7 +413,7 @@ function startOpenListeners() {
   window.addEventListener(
     "blur",
     () => {
-      if (!open.value) {
+      if (!isAlwaysOpen()) {
         dismissed.value = true;
         hide();
       }
@@ -408,7 +423,7 @@ function startOpenListeners() {
   document.addEventListener(
     "visibilitychange",
     () => {
-      if (document.hidden && !open.value) {
+      if (document.hidden && !isAlwaysOpen()) {
         dismissed.value = true;
         hide(true);
       }
@@ -427,7 +442,7 @@ function pointerLeave(event) {
   leave();
 }
 function pointerCancel(event) {
-  if (event.pointerType === "touch" && !open.value) {
+  if (event.pointerType === "touch" && !isAlwaysOpen()) {
     dismissed.value = true;
     hide();
     return;
@@ -483,6 +498,55 @@ async function enter() {
   } else hide(true);
   opening = false;
 }
+function readPreferredPosition() {
+  const extraClasses = normalizeClass([props.tooltipClass, attrs.class]).split(
+    /\s+/u,
+  );
+  let placement = props.placement;
+  if (!placement) {
+    if (detectedPlacement) {
+      placement = detectedPlacement;
+    } else if (
+      !fittedPosition.value &&
+      layer.value &&
+      extraClasses.some((name) => placementClassPattern.test(name))
+    ) {
+      const match = getComputedStyle(layer.value, "::after").transform.match(
+        /^matrix\(([^,]+),\s*([^,]+)/u,
+      );
+      if (match) {
+        const a = parseFloat(match[1]);
+        const b = parseFloat(match[2]);
+        detectedPlacement =
+          a < -0.5 ? "bottom" : b < -0.5 ? "left" : b > 0.5 ? "right" : "top";
+      } else {
+        detectedPlacement = "top";
+      }
+      placement = detectedPlacement;
+    } else {
+      placement = "top";
+    }
+  }
+  let align = props.align;
+  if (!align) {
+    if (
+      trigger.value &&
+      extraClasses.some((name) => alignClassPattern.test(name))
+    ) {
+      const inset = getComputedStyle(trigger.value)
+        .getPropertyValue("--tt-inset")
+        .trim();
+      align = inset.startsWith("0")
+        ? "start"
+        : inset.startsWith("auto")
+          ? "end"
+          : "center";
+    } else {
+      align = "center";
+    }
+  }
+  return { placement, align };
+}
 async function fitPosition() {
   if (
     !trigger.value?.getClientRects().length ||
@@ -502,7 +566,8 @@ async function fitPosition() {
   const viewportWidth = document.documentElement.clientWidth;
   const viewportHeight = window.innerHeight;
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-  const preferred = props.placement || "top";
+  const { placement: preferred, align: preferredAlign } =
+    readPreferredPosition();
   const opposite = {
     top: "bottom",
     bottom: "top",
@@ -520,7 +585,7 @@ async function fitPosition() {
     ]),
   ];
   const aligns = [
-    ...new Set([props.align || "center", "center", "start", "end"]),
+    ...new Set([preferredAlign, "center", "start", "end"]),
   ];
   let best;
   // Choose a native class before changing it. Measuring each class in turn would
@@ -559,8 +624,13 @@ async function fitPosition() {
     }
     if (!best.overflow) break;
   }
-  fittedPosition.value = best;
-  await nextTick();
+  if (
+    fittedPosition.value?.placement !== best.placement ||
+    fittedPosition.value?.align !== best.align
+  ) {
+    fittedPosition.value = best;
+    await nextTick();
+  }
 }
 
 function closeLayer() {
@@ -569,6 +639,8 @@ function closeLayer() {
   stopOpenListeners();
   if (layer.value?.matches(":popover-open")) layer.value.hidePopover();
   layerActive.value = false;
+  fittedPosition.value = null;
+  detectedPlacement = undefined;
 }
 function hide(immediate = false) {
   if (!layerActive.value) return;
@@ -642,9 +714,18 @@ onMounted(() => {
     "keydown",
     (event) => {
       if (event.key === "Escape" && layerActive.value) {
-        dismissed.value = true;
-        open.value = false;
-        hide();
+        if (open.value) {
+          open.value = false;
+          void nextTick(() => {
+            if (!isAlwaysOpen()) {
+              dismissed.value = true;
+              hide();
+            }
+          });
+        } else if (!hasOpenClass()) {
+          dismissed.value = true;
+          hide();
+        }
       }
     },
     { signal: listeners.signal },
@@ -656,7 +737,7 @@ onMounted(() => {
       (event.type === "close" || event.newState === "closed")
     ) {
       touchInteraction = false;
-      dismissed.value = true;
+      if (!isAlwaysOpen()) dismissed.value = true;
       hide(true);
     }
   };

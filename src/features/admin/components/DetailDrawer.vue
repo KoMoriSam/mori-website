@@ -31,7 +31,7 @@
     </template>
 
     <template #header-actions>
-      <Tooltip adaptive placement="bottom" :text="t('admin.prevUser')">
+      <Tooltip placement="bottom" :text="t('admin.prevUser')">
         <button
           type="button"
           class="btn btn-ghost btn-square btn-sm"
@@ -42,7 +42,7 @@
           <i class="ri-arrow-up-s-line text-base" aria-hidden="true"></i>
         </button>
       </Tooltip>
-      <Tooltip adaptive placement="bottom" :text="t('admin.nextUser')">
+      <Tooltip placement="bottom" :text="t('admin.nextUser')">
         <button
           type="button"
           class="btn btn-ghost btn-square btn-sm"

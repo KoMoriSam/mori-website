@@ -119,7 +119,6 @@
                       as="span"
                       trigger-class=""
                       overflow-only
-                      adaptive
                       placement="top"
                       align="end"
                       content-class="max-w-56 sm:max-w-80"

@@ -91,7 +91,6 @@
               <template v-for="slot in reservedSlots" :key="slot.uid">
                 <Tooltip
                   v-if="slot.holder && !slot.isCurrent"
-                  adaptive
                   placement="top"
                   :text="slot.uid + ' · ' + slot.holder.displayName"
                 >

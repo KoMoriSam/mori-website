@@ -20,7 +20,7 @@
       </div>
       <DailyTrendChart v-model="days" :rows="windowRows" :windows="adminAnalyticsWindows">
         <template #actions>
-          <Tooltip adaptive placement="top" :text="t('admin.refresh')">
+          <Tooltip placement="top" :text="t('admin.refresh')">
             <button type="button" class="btn btn-outline btn-square btn-sm border-base-300" :aria-label="t('admin.refresh')" :disabled="busy" @click="load">
               <i class="ri-refresh-line text-base leading-none" aria-hidden="true"></i>
             </button>

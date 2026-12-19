@@ -16,7 +16,6 @@
         class="self-stretch border-s border-base-300 px-1"
       ></div>
       <Tooltip
-        adaptive
         v-for="[action, icon] in group"
         :key="action"
         :text="label(action)"

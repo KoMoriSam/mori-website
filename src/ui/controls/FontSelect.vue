@@ -57,7 +57,6 @@
         >
           <span class="px-3">{{ translate("common.fontSelect.site") }}</span>
           <Tooltip
-            adaptive
             placement="left"
             content-class="max-w-56 sm:max-w-80"
             as="span"
@@ -82,7 +81,6 @@
           <Tooltip
             as="label"
             trigger-class=""
-            adaptive
             placement="left"
             content-class="max-w-56 sm:max-w-80"
             :text="translate('common.fontSelect.setFallback', { p0: font.label })"

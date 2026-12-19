@@ -172,7 +172,6 @@
                   @input="setShotDate($event.target.value, $event.target)"
                 />
                 <Tooltip
-                  adaptive
                   placement="top"
                   :text="t('admin.homeSlides.pickDate')"
                 >
@@ -200,7 +199,6 @@
                 </Tooltip>
                 <Tooltip
                   v-if="activeSlide.shotDate"
-                  adaptive
                   placement="top"
                   :text="t('admin.homeSlides.clearDate')"
                 >

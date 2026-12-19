@@ -90,7 +90,6 @@
               v-if="!isCurrent(account)"
               as="button"
               type="button"
-              adaptive
               placement="left"
               :text="t('auth.devSwitcher.deleteAccount')"
               :aria-label="t('auth.devSwitcher.deleteAccount') + ' · ' + account.name"

@@ -49,7 +49,6 @@
             :key="icon"
             as="button"
             trigger-class="inline-flex"
-            adaptive
             placement="top"
             content-class="max-w-48 sm:max-w-80"
             :text="icon"

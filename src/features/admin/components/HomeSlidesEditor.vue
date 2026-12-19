@@ -282,7 +282,6 @@
               :aria-label="t('admin.enabled') + ' · ' + cardTitle(slide)"
             />
             <Tooltip
-              adaptive
               placement="top"
               :text="
                 localeInfo.missing.length
@@ -309,7 +308,6 @@
           </div>
           <div class="flex items-center gap-0.5">
             <Tooltip
-              adaptive
               placement="top"
               :text="
                 index > 0
@@ -337,7 +335,6 @@
             </Tooltip>
             <Tooltip
               v-if="isSequential"
-              adaptive
               placement="top"
               :text="t('admin.homeSlides.dragToReorder')"
             >

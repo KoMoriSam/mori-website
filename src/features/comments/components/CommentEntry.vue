@@ -19,7 +19,6 @@
       >
         <div ref="metadataRow" class="flex w-full min-w-0 items-center gap-1.5">
           <Tooltip
-            adaptive
             align="start"
             content-class="max-w-[min(20rem,calc(100cqw-3rem))]"
             :text="authorLabel"
@@ -41,7 +40,6 @@
             >
           </Tooltip>
           <Tooltip
-            adaptive
             align="end"
             v-if="badgeLabels.length"
             :text="badgeLabels.join(' · ')"
@@ -84,7 +82,6 @@
         </div>
         <div class="flex min-w-0 max-w-full items-center gap-1.5">
           <Tooltip
-            adaptive
             content-class="max-w-[min(20rem,calc(100cqw-3rem))]"
             :text="publishedAt"
             placement="bottom"

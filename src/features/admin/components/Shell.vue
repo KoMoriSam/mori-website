@@ -5,7 +5,6 @@
     >
       <div class="navbar-start min-w-0 flex-1 gap-2">
         <Tooltip
-          adaptive
           placement="bottom"
           :text="
             t(
@@ -225,7 +224,6 @@
             >
               <Tooltip
                 v-if="isDev"
-                adaptive
                 :disabled="switcherOpen"
                 :placement="drawerOpen ? 'top' : 'right'"
                 :text="t('auth.devSwitcher.title')"
@@ -261,7 +259,6 @@
               </Tooltip>
               <Tooltip
                 v-else
-                adaptive
                 :placement="drawerOpen ? 'top' : 'right'"
                 :text="t('auth.switchAccount')"
               >
@@ -278,7 +275,6 @@
                 </button>
               </Tooltip>
               <Tooltip
-                adaptive
                 :placement="drawerOpen ? 'top' : 'right'"
                 :text="t('auth.logout')"
               >

@@ -116,7 +116,6 @@
       class="m-(--comment-inset) flex flex-wrap items-center justify-between gap-2 min-h-9"
     >
       <Tooltip
-        adaptive
         content-class="max-w-[min(20rem,calc(100cqw-2rem))]"
         :text="t('comments.markdownHelp')"
         align="start"

@@ -58,7 +58,7 @@
               <i v-else class="ri-upload-2-line text-sm" aria-hidden="true"></i>
               {{ t("admin.homeSlides.uploadPhoto") }}
             </button>
-            <Tooltip adaptive placement="top" :text="t('admin.refresh')">
+            <Tooltip placement="top" :text="t('admin.refresh')">
               <button
                 type="button"
                 class="btn btn-ghost btn-square btn-sm"
@@ -143,7 +143,7 @@
                     >
                       {{ t("admin.homeSlides.useInSlideshow") }}
                     </button>
-                    <Tooltip adaptive placement="top" :text="t('admin.delete')">
+                    <Tooltip placement="top" :text="t('admin.delete')">
                       <button
                         type="button"
                         class="btn btn-ghost btn-square btn-xs text-error"

@@ -33,7 +33,6 @@
 
     <template v-if="discussion" #header-actions>
       <Tooltip
-        adaptive
         placement="bottom"
         :text="t('admin.commentDrawer.prevDiscussion')"
       >
@@ -48,7 +47,6 @@
         </button>
       </Tooltip>
       <Tooltip
-        adaptive
         placement="bottom"
         :text="t('admin.commentDrawer.nextDiscussion')"
       >

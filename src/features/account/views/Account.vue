@@ -29,7 +29,6 @@
                 {{ headerUser.displayName }}
               </h2>
               <Tooltip
-                adaptive
                 v-if="headerUser.uid != null"
                 :text="t('account.copyUid')"
                 placement="bottom"

@@ -212,6 +212,7 @@
     >
       <Tooltip
         as="div"
+        :adaptive="false"
         trigger-class=""
         content-tag="div"
         :content-class="[&quot;max-h-[65dvh] overflow-y-auto overscroll-contain space-y-2 text-left! leading-6! scrollbar-thin&quot;, (detailsOpen ? 'pointer-events-auto!' : 'hidden')]"

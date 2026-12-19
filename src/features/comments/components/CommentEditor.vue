@@ -153,7 +153,6 @@
           >
             <div class="min-w-0 flex-1">
               <Tooltip
-                adaptive
                 content-class="max-w-[min(20rem,calc(100cqw-2rem))]"
                 overflow-only
                 placement="bottom"

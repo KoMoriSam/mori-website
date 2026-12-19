@@ -39,7 +39,7 @@
               :aria-label="t('admin.enabled') + ' · ' + (project.name || t('admin.newProject'))"
               @click.stop
             />
-            <Tooltip adaptive placement="top" :text="t('admin.up')">
+            <Tooltip placement="top" :text="t('admin.up')">
               <button
                 type="button"
                 class="btn btn-ghost btn-square btn-sm"
@@ -50,7 +50,7 @@
                 <i class="ri-arrow-up-line text-base" aria-hidden="true"></i>
               </button>
             </Tooltip>
-            <Tooltip adaptive placement="top" :text="t('admin.down')">
+            <Tooltip placement="top" :text="t('admin.down')">
               <button
                 type="button"
                 class="btn btn-ghost btn-square btn-sm"

@@ -88,7 +88,6 @@
                       class="font-serif font-semibold min-w-0 flex gap-1 items-center group-hover:text-primary group-hover:underline"
                     >
                       <Tooltip
-                        adaptive
                         overflow-only
                         as="span"
                         trigger-class="block min-w-0 truncate"
@@ -108,7 +107,6 @@
 
                       <Tooltip
                         v-if="panelState.isAdmin"
-                        adaptive
                         overflow-only
                         as="span"
                         trigger-class="badge badge-primary badge-xs min-w-0"
@@ -134,7 +132,6 @@
                         "
                       >
                         <Tooltip
-                          adaptive
                           overflow-only
                           as="span"
                           trigger-class="block min-w-0 truncate"
@@ -174,7 +171,6 @@
               >
                 <Tooltip
                   v-if="panelState.authenticated"
-                  adaptive
                   :text="t('auth.switchAccount')"
                 >
                   <button
