@@ -107,12 +107,15 @@
     </CodeHeader>
 
     <figure
+      ref="previewStage"
       data-mermaid-preview
-      class="group relative isolate min-w-0 bg-base-200/50"
+      :data-mermaid-ready="
+        viewMode === 'preview' && renderStatus === 'ready' ? '' : undefined
+      "
+      class="group relative isolate min-w-0 overflow-hidden bg-base-200/50"
       :class="[
         isFullscreen ? 'min-h-0 flex-1' : '',
         !isFullscreen && viewMode === 'preview' ? 'min-h-36 md:min-h-56' : '',
-        'overflow-hidden',
       ]"
     >
       <div
@@ -146,11 +149,7 @@
         tabindex="0"
         role="img"
         :aria-label="translate('markdown.mermaid.diagramLabel')"
-        class="min-h-[inherit] touch-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-base-content/30"
-        :class="[
-          isFullscreen ? 'absolute inset-0' : 'relative',
-          'cursor-grab active:cursor-grabbing',
-        ]"
+        class="absolute inset-0 cursor-grab touch-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-base-content/30 active:cursor-grabbing"
         @keydown="handleCanvasKeydown"
         @wheel.prevent="handleCanvasWheel"
         @pointerdown="startPan"
@@ -158,11 +157,7 @@
         @pointerup="endPan"
         @pointercancel="endPan"
       >
-        <div
-          ref="diagramHost"
-          class="flex min-h-[inherit] w-full items-center justify-center"
-          :class="isFullscreen ? 'h-full' : ''"
-        >
+        <div ref="diagramHost" class="size-full">
           <pre
             ref="diagramElement"
             class="mermaid"
@@ -253,6 +248,7 @@ const panX = ref(0);
 const panY = ref(0);
 const dragging = ref(false);
 const viewerRoot = ref(null);
+const previewStage = ref(null);
 const previewCanvas = ref(null);
 const diagramHost = ref(null);
 const diagramElement = ref(null);
@@ -364,13 +360,26 @@ const isRightToLeftDiagram = computed(() => {
   return false;
 });
 
-const getBaseScale = (svg = svgElement) => {
-  if (!svg || !initialViewBox) return 0;
+const getViewportSize = () => {
+  const canvas = previewCanvas.value;
+  if (!canvas) return { width: 0, height: 0 };
+
+  return {
+    width: canvas.clientWidth,
+    height: canvas.clientHeight,
+  };
+};
+
+const getBaseScale = () => {
+  if (!initialViewBox) return 0;
+
+  const { width, height } = getViewportSize();
+  if (width <= 0 || height <= 0) return 0;
 
   const edgeInset = getDiagramEdgeInset();
   return Math.min(
-    Math.max(0, svg.clientWidth - edgeInset * 2) / initialViewBox.width,
-    Math.max(0, svg.clientHeight - edgeInset * 2) / initialViewBox.height,
+    Math.max(0, width - edgeInset * 2) / initialViewBox.width,
+    Math.max(0, height - edgeInset * 2) / initialViewBox.height,
   );
 };
 
@@ -404,8 +413,11 @@ const getDiagramEdgeInset = () =>
     ? DESKTOP_DIAGRAM_EDGE_INSET
     : MOBILE_DIAGRAM_EDGE_INSET;
 
-const getDiagramWidth = () =>
-  Math.max(0, (viewerRoot.value?.clientWidth ?? 0) - getDiagramEdgeInset() * 2);
+const getDiagramWidth = () => {
+  const containerWidth =
+    previewCanvas.value?.clientWidth || viewerRoot.value?.clientWidth || 0;
+  return Math.max(0, containerWidth - getDiagramEdgeInset() * 2);
+};
 
 const resetRenderedDiagram = () => {
   svgElement = null;
@@ -419,6 +431,19 @@ const resetRenderedDiagram = () => {
   defaultZoom.value = MIN_ZOOM;
   panX.value = 0;
   panY.value = 0;
+  previewStage.value?.style.removeProperty("--mermaid-canvas-height");
+};
+
+const syncSvgCanvasSize = (svg = svgElement) => {
+  if (!svg) return;
+
+  svg.removeAttribute("width");
+  svg.removeAttribute("height");
+  svg.style.removeProperty("width");
+  svg.style.removeProperty("height");
+  svg.style.removeProperty("max-width");
+  svg.style.removeProperty("max-height");
+  svg.style.aspectRatio = "auto";
 };
 
 const insertRenderedSvg = (svg) => {
@@ -431,6 +456,7 @@ const insertRenderedSvg = (svg) => {
   const wrapper = document.createElement("div");
   wrapper.className = "mermaid-svg-wrapper";
   const diagram = document.importNode(parsedSvg, true);
+  syncSvgCanvasSize(diagram);
   wrapper.appendChild(diagram);
   diagramElement.value.replaceChildren(wrapper);
   styleMermaidSvg(diagram, getComputedStyle(viewerRoot.value));
@@ -512,8 +538,7 @@ const renderDiagram = async (reflowWidth) => {
 const syncSvgViewport = () => {
   if (!svgElement || !diagramViewport || !initialViewBox) return;
 
-  const viewportWidth = svgElement.clientWidth;
-  const viewportHeight = svgElement.clientHeight;
+  const { width: viewportWidth, height: viewportHeight } = getViewportSize();
   if (viewportWidth <= 0 || viewportHeight <= 0) return;
 
   const baseScale = getBaseScale();
@@ -530,28 +555,18 @@ const syncSvgViewport = () => {
   );
 };
 
-const syncSvgCanvasWidth = () => {
-  if (!svgElement) return;
-
-  svgElement.style.setProperty("width", "100%", "important");
-  svgElement.style.setProperty("max-width", "none", "important");
-};
-
-const syncSvgDimensions = () => {
-  if (!svgElement || !initialViewBox || !previewCanvas.value) return;
+const syncCanvasDimensions = () => {
+  if (!svgElement || !initialViewBox || !previewStage.value) return;
 
   defaultRenderScale = getTargetLabelFontSize() / sourceLabelFontSize;
-  const minimumViewportHeight = Number.parseFloat(
-    getComputedStyle(previewCanvas.value).minHeight,
-  );
-  const viewportHeight = Math.max(
-    Number.isFinite(minimumViewportHeight) ? minimumViewportHeight : 0,
+  const preferredHeight = Math.ceil(
     initialViewBox.height * defaultRenderScale + getDiagramEdgeInset() * 2,
   );
-
-  svgElement.style.aspectRatio = "auto";
-  svgElement.style.height = `${viewportHeight}px`;
-  syncSvgCanvasWidth();
+  previewStage.value.style.setProperty(
+    "--mermaid-canvas-height",
+    `${preferredHeight}px`,
+  );
+  syncSvgCanvasSize();
 };
 
 const initializeSvgViewport = (view) => {
@@ -579,7 +594,7 @@ const initializeSvgViewport = (view) => {
     width: fittedBounds.width,
     height: fittedBounds.height,
   };
-  syncSvgDimensions();
+  syncCanvasDimensions();
   const svgNamespace = "http://www.w3.org/2000/svg";
   const staticElements = new Set([
     "defs",
@@ -599,14 +614,13 @@ const initializeSvgViewport = (view) => {
 };
 
 const getPanBounds = (targetZoom = zoom.value) => {
-  const canvas = previewCanvas.value;
-  const svg = svgElement || diagramHost.value?.querySelector("svg");
+  const { width: viewportWidth, height: viewportHeight } = getViewportSize();
 
-  if (!canvas || !svg || !initialViewBox) {
+  if (!initialViewBox || viewportWidth <= 0 || viewportHeight <= 0) {
     return { x: 0, y: 0 };
   }
 
-  const baseScale = getBaseScale(svg);
+  const baseScale = getBaseScale();
   const contentWidth = initialViewBox.width * baseScale * targetZoom;
   const contentHeight = initialViewBox.height * baseScale * targetZoom;
   const getBoundary = (contentSize, viewportSize) =>
@@ -618,25 +632,26 @@ const getPanBounds = (targetZoom = zoom.value) => {
         );
 
   return {
-    x: getBoundary(contentWidth, canvas.clientWidth),
-    y: getBoundary(contentHeight, canvas.clientHeight),
+    x: getBoundary(contentWidth, viewportWidth),
+    y: getBoundary(contentHeight, viewportHeight),
   };
 };
 
 const getDefaultPanX = () => {
+  const { width: viewportWidth } = getViewportSize();
   if (
     (!isLeftToRightDiagram.value && !isRightToLeftDiagram.value) ||
-    !svgElement ||
-    !initialViewBox
+    !initialViewBox ||
+    viewportWidth <= 0
   ) {
     return 0;
   }
 
   const contentWidth =
-    initialViewBox.width * getBaseScale(svgElement) * defaultZoom.value;
-  if (contentWidth <= svgElement.clientWidth) return 0;
+    initialViewBox.width * getBaseScale() * defaultZoom.value;
+  if (contentWidth <= viewportWidth) return 0;
   const horizontalOffset =
-    (contentWidth - svgElement.clientWidth) / 2 + getDiagramEdgeInset();
+    (contentWidth - viewportWidth) / 2 + getDiagramEdgeInset();
   return isLeftToRightDiagram.value ? horizontalOffset : -horizontalOffset;
 };
 
@@ -653,9 +668,9 @@ const getViewportOffsets = () => ({
 });
 
 const syncResponsiveViewport = (view = getViewportOffsets()) => {
-  if (!svgElement?.clientWidth || !svgElement.clientHeight || !initialViewBox)
-    return;
-  const baseScale = getBaseScale(svgElement);
+  const { width, height } = getViewportSize();
+  if (width <= 0 || height <= 0 || !initialViewBox) return;
+  const baseScale = getBaseScale();
   defaultZoom.value = Math.min(
     MAX_ZOOM,
     Math.max(
@@ -681,7 +696,7 @@ const syncResponsiveLayout = () => {
 };
 
 const syncResponsiveLabelScale = () => {
-  syncSvgDimensions();
+  syncCanvasDimensions();
   syncResponsiveLayout();
 };
 
@@ -866,7 +881,7 @@ onMounted(() => {
 
   if (typeof ResizeObserver !== "undefined") {
     resizeObserver = new ResizeObserver(syncResponsiveLayout);
-    if (viewerRoot.value) resizeObserver.observe(viewerRoot.value);
+    if (previewCanvas.value) resizeObserver.observe(previewCanvas.value);
   }
   canFullscreen.value = Boolean(
     viewerRoot.value?.requestFullscreen && document.exitFullscreen,
@@ -939,28 +954,27 @@ onBeforeUnmount(() => {
   --tab-p: var(--md-component-gap);
 }
 
+[data-mermaid-viewer]:not(:fullscreen) [data-mermaid-preview][data-mermaid-ready] {
+  height: var(--mermaid-canvas-height, auto);
+}
+
 pre.mermaid {
-  @apply m-0 flex h-full w-full max-w-full items-center justify-center p-0 font-sans leading-normal tracking-normal;
-  min-height: inherit;
+  @apply m-0 block size-full max-w-full overflow-hidden p-0 font-sans leading-normal tracking-normal;
 }
 
 :deep(.mermaid-svg-wrapper) {
-  @apply flex h-auto w-full max-w-full items-center justify-center;
-  min-height: inherit;
+  @apply block size-full max-w-full overflow-hidden;
 }
 
 pre.mermaid :deep(svg) {
-  @apply pointer-events-none m-0 block h-auto w-full max-w-none overflow-hidden select-none;
-  min-height: inherit;
+  @apply pointer-events-none m-0 block size-full max-w-none max-h-none overflow-hidden select-none;
 }
 
 [data-mermaid-viewer]:fullscreen {
   @apply m-0 h-screen w-screen max-w-none overflow-hidden rounded-none border-0 bg-base-100 p-0 shadow-none;
 }
 
-[data-mermaid-viewer]:fullscreen :deep(.mermaid-svg-wrapper),
-[data-mermaid-viewer]:fullscreen pre.mermaid :deep(svg) {
-  height: 100%;
-  max-height: none;
+[data-mermaid-viewer]:fullscreen [data-mermaid-preview] {
+  @apply min-h-0 flex-1;
 }
 </style>
