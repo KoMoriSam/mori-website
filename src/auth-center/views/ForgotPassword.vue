@@ -1,16 +1,38 @@
 <template>
   <div class="space-y-4">
-    <div
-      v-if="errorMessage"
-      role="alert"
-      class="alert alert-error alert-soft text-sm"
+    <AccountDisabledNotice
+      v-if="disabledNotice"
+      context="login"
+      :account="disabledNotice.account"
+      :disabled-at="disabledNotice.disabledAt"
+      :disabled-until="disabledNotice.disabledUntil"
+      :reason="disabledNotice.disabledReason"
+      :show-appeal-hint="!disabledContactHref"
     >
-      <i class="ri-error-warning-line shrink-0 text-lg" aria-hidden="true"></i>
-      <span>{{ errorMessage }}</span>
-    </div>
+      <template #actions>
+        <a
+          v-if="contactHref"
+          :href="contactHref"
+          class="btn btn-outline border-base-300 w-full"
+        >
+          <i class="ri-mail-line text-base" aria-hidden="true"></i>
+          <span>{{ t("auth.disabledNotice.contactAction") }}</span>
+        </a>
+      </template>
+    </AccountDisabledNotice>
 
-    <div
-      v-if="step === 'request' && !emailConfigured"
+    <template v-else>
+      <div
+        v-if="errorMessage"
+        role="alert"
+        class="alert alert-error alert-soft text-sm"
+      >
+        <i class="ri-error-warning-line shrink-0 text-lg" aria-hidden="true"></i>
+        <span>{{ errorMessage }}</span>
+      </div>
+
+      <div
+        v-if="step === 'request' && !emailConfigured"
       role="status"
       class="alert alert-warning alert-soft text-sm"
     >
@@ -178,6 +200,7 @@
         </button>
       </form>
     </template>
+    </template>
 
     <div class="divider"></div>
 
@@ -197,6 +220,8 @@ import {
   PASSWORD_MIN_LENGTH,
   evaluatePasswordStrength,
 } from "../../../shared/password.js";
+import AccountDisabledNotice from "@/features/auth/components/AccountDisabledNotice.vue";
+import { buildAccountDisabledMailHref } from "@/core/utils/contact-mail";
 import OtpInput from "@/ui/controls/OtpInput.vue";
 import PasswordStrengthMeter from "@/ui/controls/PasswordStrengthMeter.vue";
 import { useLocale } from "@/i18n";
@@ -208,7 +233,7 @@ const props = defineProps({
 });
 const emit = defineEmits(["refresh-outbox", "refresh-bootstrap"]);
 
-const { t, locale } = useLocale();
+const { t, date, locale } = useLocale();
 
 const step = ref("request");
 const email = ref("");
@@ -219,6 +244,19 @@ const showPassword = ref(false);
 const busy = ref(false);
 const errorCode = ref("");
 const errorReason = ref("");
+const disabledNotice = ref(null);
+const contactEmail = computed(() => props.bootstrap?.contactEmail || "");
+const contactHref = computed(() =>
+  buildAccountDisabledMailHref({
+    recipient: contactEmail.value,
+    account: disabledNotice.value?.account,
+    disabledAt: disabledNotice.value?.disabledAt,
+    disabledUntil: disabledNotice.value?.disabledUntil,
+    reason: disabledNotice.value?.disabledReason,
+    t,
+    date,
+  }),
+);
 
 const passwordInputEl = ref(null);
 const confirmInputEl = ref(null);
@@ -341,8 +379,19 @@ async function submitReset() {
     redirected = true;
     window.location.replace(result.redirectTo);
   } catch (error) {
-    errorCode.value = error.code || "OTP_INVALID";
-    errorReason.value = error.reason || "";
+    if (error?.code === "ACCOUNT_DISABLED") {
+      disabledNotice.value = {
+        disabledAt: error.payload?.disabledAt ?? null,
+        disabledUntil: error.payload?.disabledUntil ?? null,
+        disabledReason: error.payload?.disabledReason || "",
+        account: error.payload?.account ?? null,
+      };
+      errorCode.value = "";
+      errorReason.value = "";
+    } else {
+      errorCode.value = error.code || "OTP_INVALID";
+      errorReason.value = error.reason || "";
+    }
   } finally {
     if (!redirected) busy.value = false;
   }

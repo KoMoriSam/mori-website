@@ -16,7 +16,7 @@
             size-class="size-14 md:size-18"
             text-class="text-xl"
             :saving="savingAvatar"
-            :disabled="loading && !account"
+            :disabled="(loading && !account) || isRestricted"
             @upload="handleUploadAvatar"
             @remove="resetAvatar"
             @invalid-file="handleAvatarInvalidFile"
@@ -129,7 +129,7 @@
       <div
         class="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8 lg:pb-0"
         :class="
-          securityNotices.length
+          hasMobileFloatingAlert
             ? 'pb-[calc(10.5rem+env(safe-area-inset-bottom))]'
             : 'pb-[calc(4rem+env(safe-area-inset-bottom))]'
         "
@@ -192,7 +192,33 @@
           </div>
 
           <template v-else-if="account">
+            <div
+              v-if="restriction"
+              class="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-float shadow-[0_-4px_12px_rgba(0,0,0,0.06)] lg:static lg:mb-6 lg:shadow-none"
+            >
+              <AccountDisabledNotice
+                class="max-lg:max-h-[40dvh] max-lg:overflow-y-auto max-lg:rounded-none max-lg:border-x-0 max-lg:border-b-0"
+                compact
+                context="session"
+                scope="account"
+                :disabled-at="restriction.disabledAt"
+                :disabled-until="restriction.disabledUntil"
+                :reason="restriction.disabledReason"
+              >
+                <template v-if="appealHref" #actions>
+                  <a :href="appealHref" class="btn btn-xs lg:btn-sm">
+                    <i
+                      class="ri-mail-line text-sm lg:text-base"
+                      aria-hidden="true"
+                    ></i>
+                    {{ t("auth.disabledNotice.contactAction") }}
+                  </a>
+                </template>
+              </AccountDisabledNotice>
+            </div>
+
             <SecurityNotices
+              v-else
               :groups="securityNotices"
               :security="accountSecurity"
               :busy="busySecurity"
@@ -217,6 +243,7 @@
               :busy="busySession"
               :busy-security="busySecurity"
               :deleting="deleting"
+              :restricted="isRestricted"
               :on-save-password="savePassword"
               :on-change-email="changeEmail"
               :on-cancel-email-change="cancelPendingEmail"
@@ -239,6 +266,7 @@
               :identities="account.identities || []"
               :limits="account.limits"
               :saving-profile="savingProfile"
+              :restricted="isRestricted"
               @save-profile="handleSaveProfile"
             />
           </template>
@@ -279,12 +307,15 @@ import Privacy from "@/features/account/views/Privacy.vue";
 import Profile from "@/features/account/views/Profile.vue";
 import Security from "@/features/account/views/Security.vue";
 import SecurityNotices from "@/features/account/components/SecurityNotices.vue";
+import AccountDisabledNotice from "@/features/auth/components/AccountDisabledNotice.vue";
 import EditableAvatar from "@/features/auth/components/EditableAvatar.vue";
 import ContentPage from "@/features/site/components/ContentPage.vue";
 import { useAccount } from "@/features/account/composables/useAccount";
 import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
+import { useSiteConfigStore } from "@/core/stores/site-config";
 import { useToast } from "@/core/composables/useToast";
 import { useLocale } from "@/i18n";
+import { buildAccountDisabledMailHref } from "@/core/utils/contact-mail";
 import { accountSecurityNotices } from "@/features/account/utils/security-notices.js";
 import { meetsAdminEmailRequirement } from "../../../../shared/email-access.js";
 import { formatUid } from "../../../../shared/users.js";
@@ -296,6 +327,23 @@ const securityView = ref(null);
 const { t, date: formatDate } = useLocale();
 const toast = useToast({ soft: true });
 const auth = useMoriAuth();
+const siteConfig = useSiteConfigStore();
+const restriction = computed(() =>
+  auth.state.authenticated ? auth.state.restriction : null,
+);
+const isRestricted = computed(() => Boolean(restriction.value));
+const appealHref = computed(() => {
+  if (!restriction.value) return "";
+  return buildAccountDisabledMailHref({
+    recipient: siteConfig.emailAddress("feedback"),
+    account: account.value?.user || auth.state.profile,
+    disabledAt: restriction.value.disabledAt,
+    disabledUntil: restriction.value.disabledUntil,
+    reason: restriction.value.disabledReason,
+    t,
+    date: formatDate,
+  });
+});
 const {
   account,
   loading,
@@ -359,6 +407,9 @@ const securityNotices = computed(() => {
     adminEmailRequired,
   });
 });
+const hasMobileFloatingAlert = computed(() =>
+  Boolean(account.value && (restriction.value || securityNotices.value.length)),
+);
 
 const navItems = [
   { name: "account", labelKey: "account.nav.profile", icon: "ri-user-3-line" },
@@ -405,6 +456,7 @@ watch(
       !checking &&
       !authenticated &&
       status !== "error" &&
+      status !== "disabled" &&
       !loggingOut
     ) {
       auth.login({ replace: true });
@@ -414,7 +466,7 @@ watch(
 );
 
 watch(
-  () => [auth.state.authenticated, auth.state.profile?.id],
+  () => [auth.state.authenticated, auth.state.profile?.id, isRestricted.value],
   ([authenticated, userId]) => {
     if (authenticated && userId) {
       void load();

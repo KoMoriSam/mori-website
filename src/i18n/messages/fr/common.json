@@ -174,7 +174,10 @@
       "other": "Abonnements et retours",
       "issues": "GitHub Issues",
       "discussions": "GitHub Discussions",
-      "email": "Retour par e-mail",
+      "issueEmail": "Signaler un bug par e-mail",
+      "feedbackEmail": "Envoyer un retour",
+      "contactEmail": "Contacter le propriétaire",
+      "security": "Sécurité et confidentialité",
       "social": "Réseaux sociaux",
       "oldSiteHint": "Vous cherchez l’ancien site ?",
       "oldSiteLink": "Le visiter ici",
@@ -499,7 +502,92 @@
       "reserved": "L’auteur conserve les droits sur le contenu original de l’article.",
       "publicDomain": "Le contenu original est proposé selon la déclaration de mise à disposition dans le domaine public CC0 1.0 et ses conditions.",
       "custom": "Les conditions d’utilisation de cet article suivent la déclaration de l’auteur concernant cette licence.",
-      "thirdParty": "Les éléments tiers restent soumis à leurs propres conditions."
+      "thirdParty": "Les éléments tiers restent soumis à leurs propres conditions.",
+      "contactCopyright": "Droits d’auteur et licences"
+    },
+    "contactMail": {
+      "fields": {
+        "displayName": "Nom du compte : {value}",
+        "uid": "UID : {value}",
+        "handle": "Nom d’utilisateur : {value}",
+        "email": "E-mail : {value}",
+        "disabledType": "Type de désactivation : {value}",
+        "disabledAt": "Désactivé le : {value}",
+        "disabledUntil": "Fin : {value}",
+        "disabledReason": "Motif : {value}",
+        "module": "Module concerné : {value}",
+        "pageUrl": "Page concernée : {value}",
+        "locale": "Langue de l’interface : {value}",
+        "userAgent": "Navigateur : {value}",
+        "contentType": "Type de contenu : {value}",
+        "contentTitle": "Titre : {value}",
+        "license": "Licence : {value}"
+      },
+      "disabledTypes": {
+        "temporary": "Désactivation temporaire",
+        "permanent": "Désactivation permanente"
+      },
+      "contentTypes": {
+        "blog": "Article de blog",
+        "novel": "Roman original"
+      },
+      "accountDisabled": {
+        "subject": "Contestation de compte désactivé",
+        "subjectWithAccount": "Contestation de compte désactivé ({account})",
+        "intro": "Bonjour, mon compte a été désactivé et je souhaite demander un réexamen :",
+        "details": "Précisions :"
+      },
+      "novelAccess": {
+        "subject": "Demande d’accès au roman",
+        "subjectWithAccount": "Demande d’accès au roman ({account})",
+        "intro": "Bonjour, je souhaite demander l’accès à la lecture du roman pour mon compte :",
+        "details": "Message :"
+      },
+      "moduleMaintenance": {
+        "subject": "Question sur la maintenance : {module}",
+        "intro": "Bonjour, je souhaite me renseigner sur le module en maintenance suivant :",
+        "details": "Votre message :"
+      },
+      "contact": {
+        "subject": "Contacter le propriétaire du site",
+        "intro": "Bonjour, je souhaite vous contacter au sujet de :",
+        "details": "Message :"
+      },
+      "feedback": {
+        "subject": "Retour sur le site",
+        "intro": "Bonjour, je souhaite partager la suggestion ou le retour suivant :",
+        "details": "Votre retour :"
+      },
+      "issue": {
+        "subject": "Signalement de bug sur le site",
+        "intro": "Bonjour, j’ai rencontré le problème suivant sur le site :",
+        "details": "Description du problème :\n\nÉtapes pour reproduire :\n\nComportement attendu :"
+      },
+      "security": {
+        "subject": "Signalement sécurité et confidentialité",
+        "intro": "Bonjour, je souhaite signaler un problème de sécurité ou de confidentialité :",
+        "details": "Résumé :\n\nImpact ou étapes de reproduction :"
+      },
+      "privacy": {
+        "subject": "Question sur la confidentialité et les données",
+        "subjectWithAccount": "Question sur la confidentialité ({account})",
+        "intro": "Bonjour, j’ai une question concernant la confidentialité ou les données de mon compte :",
+        "details": "Précisions :"
+      },
+      "copyright": {
+        "subject": "Droits d’auteur et autorisations",
+        "subjectWithTitle": "Droits d’auteur et autorisations : {title}",
+        "intro": "Bonjour, je vous contacte au sujet des droits d’auteur, d’une autorisation de réutilisation ou d’une attribution pour le contenu suivant :",
+        "details": "Précisions :"
+      }
+    },
+    "duration": {
+      "lessThanMinute": "moins d’1 min",
+      "minutes": "{minutes} min",
+      "hours": "{hours} h",
+      "hoursMinutes": "{hours} h {minutes} min",
+      "days": "{days} j",
+      "daysHours": "{days} j {hours} h"
     }
   },
   "markdown": {
@@ -791,6 +879,7 @@
       "link-session": "Votre session a expiré. Reconnectez-vous pour associer un compte.",
       "link-unavailable": "L’association avec ce fournisseur est actuellement indisponible.",
       "link-rate-limited": "Trop de tentatives d’association. Réessayez dans un instant.",
+      "account-disabled": "Ce compte a été désactivé. Contactez le propriétaire du site ou un administrateur.",
       "provider-taken": "Ce compte tiers est déjà associé à un autre compte.",
       "email-exists": "Un compte utilise déjà cet e-mail. Connectez-vous d’abord puis associez ce service dans Sécurité.",
       "session-invalid": "Impossible de décoder l’identifiant de connexion. Reconnectez-vous.",
@@ -804,6 +893,7 @@
       "storage": "Impossible de lire ou d’effacer les données de connexion. Autorisez le stockage du navigateur et réessayez."
     },
     "administrator": "Administrateur",
+    "currentBadge": "Actuel",
     "roles": {
       "owner": "Propriétaire",
       "admin": "Administrateur",
@@ -814,6 +904,7 @@
       "title": "Comptes de test locaux",
       "current": "Actif",
       "disabled": "Désactivé",
+      "tempDisabled": "Temporaire",
       "switchTab": "Changer",
       "createTab": "Nouveau",
       "presetsGroup": "Comptes prédéfinis",
@@ -849,6 +940,29 @@
     "manageAnnouncements": "Gérer les annonces",
     "editAnnouncement": "Modifier l’annonce",
     "expireAnnouncement": "Clôturer l’annonce",
-    "verifyEmailAction": "Vérifier l’e-mail"
+    "verifyEmailAction": "Vérifier l’e-mail",
+    "disabledNotice": {
+      "title": "Compte désactivé",
+      "loginSummary": "Ce compte ne peut pas se connecter.",
+      "temporaryLoginSummary": "Cette action est indisponible jusqu’à la fin de la restriction.",
+      "sessionSummary": "Votre session actuelle a pris fin.",
+      "temporarySessionSummary": "Certaines fonctionnalités sont indisponibles et seront rétablies automatiquement.",
+      "disabledAt": "Désactivé le",
+      "disabledUntil": "Fin",
+      "remainingBadge": "{duration} restantes",
+      "compactRemaining": "Compte désactivé ( {duration} )",
+      "unbannedToast": "L’accès à votre compte a été rétabli.",
+      "reason": "Motif",
+      "appeal": "Contactez le propriétaire du site ou un administrateur en cas de question.",
+      "contactAction": "Envoyer un recours",
+      "useAnotherAccount": "Utiliser un autre compte",
+      "acknowledge": "Compris",
+      "scopes": {
+        "comments": "Compte désactivé — les commentaires et réactions sont indisponibles.",
+        "novel": "La lecture et la recherche de romans sont indisponibles jusqu’à la fin de la restriction.",
+        "admin": "Compte désactivé — l’administration du site est indisponible.",
+        "account": "Compte désactivé — les modifications du profil et de la sécurité sont indisponibles."
+      }
+    }
   }
 }

@@ -1,4 +1,5 @@
 import { isGithubAttachmentAsset, isLocalCommentAttachment, mediaAttachmentType } from "../../../shared/comment-attachments.js";
+import { useMoriAuth } from "../auth/composables/useMoriAuth.js";
 
 const endpoint = (target) => "/api/comments/attachments?" + new URLSearchParams({ scope: target.scope, target: target.target });
 const rejected = (error, status, retryAfter) => Object.assign(new Error(error || "ATTACHMENT_UPLOAD_FAILED"), {
@@ -8,6 +9,12 @@ const rejected = (error, status, retryAfter) => Object.assign(new Error(error ||
 export async function fetchAttachmentCapabilities(target, signal) {
   const response = await fetch(endpoint(target), { credentials: "same-origin", cache: "no-store", signal });
   const data = await response.json();
+  if (
+    response.status === 401 ||
+    (response.status === 403 && data?.error === "ACCOUNT_DISABLED")
+  ) {
+    void useMoriAuth().retry();
+  }
   if (!response.ok) throw rejected(data.error, response.status, response.headers.get("Retry-After"));
   return data;
 }
@@ -30,6 +37,12 @@ export function uploadCommentAttachment(file, target, { signal, onProgress }) {
       cleanup();
       const data = xhr.response;
       if (xhr.status !== 201) {
+        if (
+          xhr.status === 401 ||
+          (xhr.status === 403 && data?.error === "ACCOUNT_DISABLED")
+        ) {
+          void useMoriAuth().retry();
+        }
         reject(rejected(data?.error, xhr.status, xhr.getResponseHeader("Retry-After")));
         return;
       }

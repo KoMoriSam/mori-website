@@ -40,6 +40,8 @@ test("Mori OAuth, credential refresh, binding authorization and logout", async (
   db.sqlite.exec(await readFile("migrations/auth/0004_user_profiles_and_uid.sql", "utf8"));
   db.sqlite.exec(await readFile("migrations/auth/0005_account_self_service.sql", "utf8"));
   db.sqlite.exec(await readFile("migrations/auth/0006_first_party_auth.sql", "utf8"));
+  db.sqlite.exec(await readFile("migrations/auth/0007_user_disabled_metadata.sql", "utf8"));
+  db.sqlite.exec(await readFile("migrations/auth/0008_user_disabled_until.sql", "utf8"));
   const secret = Buffer.alloc(32, 7).toString("base64");
   const env = { AUTH_DB: db, GITHUB_CLIENT_ID: "test-id", GITHUB_CLIENT_SECRET: "test-secret", TOKEN_ENCRYPTION_KEY: secret };
   env.MORI_AUTH = new SiteAuth(null, env);
@@ -164,6 +166,8 @@ test("OAuth prompt=select_account, switch account and reauthorize semantics", as
   db.sqlite.exec(await readFile("migrations/auth/0004_user_profiles_and_uid.sql", "utf8"));
   db.sqlite.exec(await readFile("migrations/auth/0005_account_self_service.sql", "utf8"));
   db.sqlite.exec(await readFile("migrations/auth/0006_first_party_auth.sql", "utf8"));
+  db.sqlite.exec(await readFile("migrations/auth/0007_user_disabled_metadata.sql", "utf8"));
+  db.sqlite.exec(await readFile("migrations/auth/0008_user_disabled_until.sql", "utf8"));
   const env = {
     AUTH_DB: db,
     GITHUB_CLIENT_ID: "test-id",
@@ -288,6 +292,8 @@ test("test Preview keeps OAuth on its own origin and uses test permissions", asy
   db.sqlite.exec(await readFile("migrations/auth/0004_user_profiles_and_uid.sql", "utf8"));
   db.sqlite.exec(await readFile("migrations/auth/0005_account_self_service.sql", "utf8"));
   db.sqlite.exec(await readFile("migrations/auth/0006_first_party_auth.sql", "utf8"));
+  db.sqlite.exec(await readFile("migrations/auth/0007_user_disabled_metadata.sql", "utf8"));
+  db.sqlite.exec(await readFile("migrations/auth/0008_user_disabled_until.sql", "utf8"));
   const authEnv = {
     AUTH_DB: db, MORI_ENV: "test", MORI_TEST_READER_IDS: "42",
     MORI_SITE_ORIGIN: testOrigin, MORI_AUTH_ORIGIN: "https://auth-test.komori.cc",
@@ -964,6 +970,8 @@ test("comment authors and edit history map bound GitHub accounts to site nicknam
     "0004_user_profiles_and_uid.sql",
     "0005_account_self_service.sql",
     "0006_first_party_auth.sql",
+    "0007_user_disabled_metadata.sql",
+    "0008_user_disabled_until.sql",
   ]) {
     db.sqlite.exec(await readFile(`migrations/auth/${migration}`, "utf8"));
   }

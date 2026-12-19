@@ -13,11 +13,13 @@ import { randomToken } from "../lib/crypto.js";
 import { getEmailDeliveryStatus, sendAuthEmail } from "./email.js";
 import {
   authenticatePassword,
+  disabledAccountPayload,
   enforcePasswordRateLimit,
   finishOrComplete,
   finishWithGrant,
   jsonWithCookies,
   loadCompletionState,
+  loadDisabledUserMeta,
   suggestUsernameFromLogin,
 } from "./first-party-session.js";
 import { credentials } from "./github.js";
@@ -85,7 +87,10 @@ async function finish(request, env, pending, userId, { issueGrant = true, entry,
   const center = entry
     ? { token: entry.token, family: entry.session.family }
     : await createCenterSession(env, userId, request.headers.get("User-Agent") || "");
-  if (!center) return json({ error: "ACCOUNT_DISABLED" }, 403);
+  if (!center) {
+    const disabled = await loadDisabledUserMeta(env, userId);
+    return json(disabledAccountPayload(disabled), 403);
+  }
   const { cookie } = await upsertCenterVault(env, request, center.token, userId);
   let redirectTo;
   if (issueGrant) {
@@ -102,6 +107,10 @@ async function finish(request, env, pending, userId, { issueGrant = true, entry,
 }
 
 async function bindExisting(request, env, pending, userId, entry) {
+  const existingDisabled = await loadDisabledUserMeta(env, userId);
+  if (existingDisabled) {
+    return json(disabledAccountPayload(existingDisabled), 403);
+  }
   const db = env.AUTH_DB;
   const { provider, identityId, login } = pending.metadata;
   const claim = randomToken();
@@ -130,7 +139,9 @@ async function bindExisting(request, env, pending, userId, entry) {
   }
   if (!inserted.results.length) {
     const stillPending = await readPendingOAuth(request, env, pending.id);
-    return stillPending ? json({ error: "ACCOUNT_DISABLED" }, 403) : expired();
+    if (!stillPending) return expired();
+    const disabled = await loadDisabledUserMeta(env, userId);
+    return json(disabledAccountPayload(disabled), 403);
   }
   if (provider === "github") await ensureOwnerUid(env, userId, identityId);
   return finish(request, env, pending, userId, { entry, linkedProvider: provider });
@@ -246,8 +257,16 @@ export async function handlePendingOAuth(request, env, action, input) {
 
   switch (action) {
     case "bind-password": {
-      const { userId, error, status } = await authenticatePassword(env, input);
-      return error ? json({ error }, status) : bindExisting(request, env, pending, userId);
+      const authResult = await authenticatePassword(env, input, { allowTempDisabled: false });
+      if (authResult.error) {
+        return json(
+          authResult.error === "ACCOUNT_DISABLED"
+            ? disabledAccountPayload(authResult)
+            : { error: authResult.error },
+          authResult.status,
+        );
+      }
+      return bindExisting(request, env, pending, authResult.userId);
     }
     case "bind-passkey/options": {
       const options = await beginPasskeyAuthentication(env, { pendingId: pending.id });
@@ -257,7 +276,12 @@ export async function handlePendingOAuth(request, env, action, input) {
       const verified = await finishPasskeyAuthentication(env, { ...input, pendingId: pending.id });
       return verified.ok
         ? bindExisting(request, env, pending, verified.userId)
-        : json({ error: verified.error }, verified.status);
+        : json(
+            verified.error === "ACCOUNT_DISABLED"
+              ? disabledAccountPayload(verified)
+              : { error: verified.error },
+            verified.status,
+          );
     }
     case "bind-session": {
       const { entries } = await resolveCenterVault(env, request);

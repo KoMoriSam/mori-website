@@ -84,6 +84,9 @@ export async function handleCommentAttachment(request, env, token, target, {
       throw failure(403, "INVALID_ORIGIN");
     const user = token && await env.MORI_COMMENT_AUTH.user(token);
     if (!user?.id) throw failure(401, "LOGIN_REQUIRED");
+    if (user.restriction) {
+      throw Object.assign(failure(403, "ACCOUNT_DISABLED"), { restriction: user.restriction });
+    }
     if (request.method === "POST" && !user.emailVerified) throw failure(403, "EMAIL_VERIFICATION_REQUIRED");
     if (!user.login) throw failure(409, "GITHUB_NOT_LINKED");
     const limiter = request.method === "GET" ? env.COMMENT_READ_LIMIT : env.COMMENT_WRITE_LIMIT;
@@ -167,7 +170,8 @@ export async function handleCommentAttachment(request, env, token, target, {
       console.error(JSON.stringify({ event: "comment_attachment_failed", stage, status, code, upstreamStatus }));
     }
     return {
-      status, body: { error: code },
+      status,
+      body: { error: code, ...(error.restriction && error.restriction) },
       ...(error.status === 429 && { headers: { "Retry-After": error.retryAfter || "60" } }),
     };
   }

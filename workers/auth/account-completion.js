@@ -41,6 +41,9 @@ export async function handleCompleteOnboarding(request, env, input) {
   if (limited) return limited;
   const { active: central } = await resolveCenterVault(env, request);
   if (!central) return json({ error: "LOGIN_REQUIRED" }, 401);
+  if (central.restriction) {
+    return json({ error: "ACCOUNT_DISABLED", ...central.restriction }, 403);
+  }
 
   const now = Date.now();
   const db = env.AUTH_DB;

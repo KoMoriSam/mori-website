@@ -15,6 +15,9 @@ import {
 import {
   RESERVED_UID_MAX,
   RESERVED_UID_MIN,
+  isDisableExpired,
+  normalizeDisabledReason,
+  normalizeDisabledUntil,
   parseStoredProfileMeta,
   parseUidQuery,
   resolveDisplayName,
@@ -23,7 +26,14 @@ import {
 import { auditInsert, handleAdminAudit } from "./audit.js";
 import { json } from "../lib/auth-http.js";
 import { updateUserProfile } from "./profile.js";
-import { findSession, ownerIdentityIds, ownerUserIds, resolveUserRole } from "./session.js";
+import {
+  findSession,
+  ownerIdentityIds,
+  ownerUserIds,
+  releaseAllExpiredDisables,
+  releaseExpiredUserDisable,
+  resolveUserRole,
+} from "./session.js";
 import {
   assignAutoUid,
   assignManualUid,
@@ -43,7 +53,8 @@ const USER_DETAIL_SELECT = `
   (SELECT count(*) FROM passkeys p WHERE p.user_id = u.id) AS passkeyCount,
   (SELECT group_concat(i2.provider) FROM identities i2 WHERE i2.user_id = u.id) AS linkedProvidersCsv,
   u.bio, u.website, u.location, u.locale, u.profile_meta AS profileMeta, u.avatar_url AS avatarUrl, u.avatar_source AS avatarSource,
-  u.admin_note AS adminNote, u.status, u.role AS storedRole, u.can_read_novel AS canReadNovel,
+  u.admin_note AS adminNote, u.status, u.disabled_at AS disabledAt, u.disabled_until AS disabledUntil, u.disabled_reason AS disabledReason,
+  u.role AS storedRole, u.can_read_novel AS canReadNovel,
   u.created_at AS createdAt, u.updated_at AS updatedAt, u.last_login_at AS lastLoginAt,
   i.login, i.provider_user_id AS providerUserId
 `;
@@ -93,6 +104,9 @@ function serializeUserRow(env, operator, row) {
     location: user.location || "",
     locale: user.locale || null,
     avatarSource: user.avatarSource || "oauth",
+    disabledAt: user.disabledAt ?? null,
+    disabledUntil: user.disabledUntil ?? null,
+    disabledReason: user.disabledReason || "",
     emailPublic,
     ...((canViewPrivate || emailPublic) && {
       email: email || null,
@@ -109,13 +123,20 @@ function serializeUserRow(env, operator, row) {
   };
 }
 
-async function loadTarget(db, env, id) {
+async function loadTarget(db, env, id, now = Date.now()) {
   const row = await db.prepare(`
     SELECT ${USER_DETAIL_SELECT}
     FROM users u LEFT JOIN identities i ON i.user_id = u.id AND i.provider = 'github'
     WHERE u.id = ?
   `).bind(id).first();
   if (!row) return null;
+  if (isDisableExpired(row, now)) {
+    await releaseExpiredUserDisable(db, id, now);
+    row.status = "active";
+    row.disabledAt = null;
+    row.disabledUntil = null;
+    row.disabledReason = "";
+  }
   return {
     ...row,
     role: resolveUserRole(env, row.providerUserId, row.storedRole, row.canReadNovel, row.isOwnerFlag, row.id),
@@ -137,6 +158,7 @@ export async function handleAdminUsers(env, request, token, input) {
     if (request.method !== "GET") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
     if (!hasCapability(operator.role, "admin.users.roles")) return json({ error: adminErrors.forbidden }, 403);
     await ensurePrimaryOwnerClaimed(env);
+    await releaseAllExpiredDisables(db, now);
     return json(await readReservedUidPool(db));
   }
 
@@ -157,6 +179,7 @@ export async function handleAdminUsers(env, request, token, input) {
       return json({ error: "INVALID_QUERY" }, 400);
     }
     await ensurePrimaryOwnerClaimed(env);
+    await releaseAllExpiredDisables(db, now);
     const owner = ownerSqlClause(env);
     const dirSql = dir === "asc" ? "ASC" : "DESC";
     const uidQuery = parseUidQuery(q);
@@ -199,7 +222,7 @@ export async function handleAdminUsers(env, request, token, input) {
     const [users, count, stats, policy] = await db.batch([
       db.prepare(`SELECT ${USER_DETAIL_SELECT},
         (SELECT count(*) FROM sessions s WHERE s.user_id = u.id AND s.audience = 'website'
-          AND u.status = 'active' AND s.revoked_at IS NULL AND s.expires_at > ?) AS activeSessions ${source}
+          AND (u.status = 'active' OR u.disabled_until IS NOT NULL) AND s.revoked_at IS NULL AND s.expires_at > ?) AS activeSessions ${source}
         ORDER BY ${sortSql.sql}, u.created_at DESC, u.id ASC LIMIT ? OFFSET ?`)
         .bind(now, ...searchBind, ...filterSql.bind, ...sortSql.bind, adminPageSize, (page - 1) * adminPageSize),
       db.prepare(`SELECT count(*) AS total ${source}`).bind(...searchBind, ...filterSql.bind),
@@ -213,7 +236,7 @@ export async function handleAdminUsers(env, request, token, input) {
         (SELECT count(*) FROM users WHERE uid IS NULL) AS unassignedUid,
         (SELECT count(*) FROM users WHERE uid BETWEEN ? AND ?) AS reservedUid,
         (SELECT count(*) FROM sessions s JOIN users u ON u.id = s.user_id WHERE
-          u.status = 'active' AND s.audience = 'website' AND s.revoked_at IS NULL
+          (u.status = 'active' OR u.disabled_until IS NOT NULL) AND s.audience = 'website' AND s.revoked_at IS NULL
           AND s.expires_at > ?) AS activeSessions`)
         .bind(...owner.bind, ...owner.bind, RESERVED_UID_MIN, RESERVED_UID_MAX, now),
       db.prepare("SELECT value FROM auth_settings WHERE key = 'default_user_role'"),
@@ -277,6 +300,14 @@ export async function handleAdminUsers(env, request, token, input) {
     const allowedRoles = assignableRolesFor(operator.role);
     if (action === "role" && !allowedRoles.includes(input?.role))
       return json({ error: "INVALID_USER_UPDATE" }, 400);
+    const batchReason = action === "disable"
+      ? normalizeDisabledReason(input?.disabledReason)
+      : { ok: true, value: "" };
+    const batchUntil = action === "disable"
+      ? normalizeDisabledUntil(input?.disabledUntil, now)
+      : { ok: true, value: null };
+    if (!batchUntil.ok) return json({ error: batchUntil.error }, 400);
+    if (!batchReason.ok) return json({ error: batchReason.error }, 400);
     const placeholders = ids.map(() => "?").join(", ");
     const rows = (await db.prepare(`
       SELECT u.id, u.role AS storedRole, u.can_read_novel AS canReadNovel,
@@ -302,15 +333,33 @@ export async function handleAdminUsers(env, request, token, input) {
           .bind(nextRole, canRead, now, ...targetIds),
       );
     } else if (action === "enable" || action === "disable") {
-      const nextStatus = action === "disable" ? "disabled" : "active";
-      statements.push(
-        db.prepare(`UPDATE users SET status = ?, updated_at = ? WHERE id IN (${targetPlaceholders}) RETURNING id`)
-          .bind(nextStatus, now, ...targetIds),
-      );
       if (action === "disable") {
         statements.push(
-          db.prepare(`DELETE FROM login_grants WHERE family IN (SELECT family FROM sessions WHERE user_id IN (${targetPlaceholders}))`).bind(...targetIds),
-          db.prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id IN (${targetPlaceholders}) AND revoked_at IS NULL`).bind(now, ...targetIds),
+          db.prepare(`
+            UPDATE users
+            SET status = 'disabled',
+                disabled_at = CASE WHEN status = 'disabled' AND disabled_at IS NOT NULL THEN disabled_at ELSE ? END,
+                disabled_until = ?,
+                disabled_reason = ?,
+                updated_at = ?
+            WHERE id IN (${targetPlaceholders})
+            RETURNING id
+          `).bind(now, batchUntil.value, batchReason.value, now, ...targetIds),
+        );
+        if (batchUntil.value === null) {
+          statements.push(
+            db.prepare(`DELETE FROM login_grants WHERE family IN (SELECT family FROM sessions WHERE user_id IN (${targetPlaceholders}))`).bind(...targetIds),
+            db.prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id IN (${targetPlaceholders}) AND revoked_at IS NULL`).bind(now, ...targetIds),
+          );
+        }
+      } else {
+        statements.push(
+          db.prepare(`
+            UPDATE users
+            SET status = 'active', disabled_at = NULL, disabled_until = NULL, disabled_reason = '', updated_at = ?
+            WHERE id IN (${targetPlaceholders})
+            RETURNING id
+          `).bind(now, ...targetIds),
         );
       }
     } else if (action === "revoke") {
@@ -320,7 +369,11 @@ export async function handleAdminUsers(env, request, token, input) {
         db.prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id IN (${targetPlaceholders}) AND revoked_at IS NULL`).bind(now, ...targetIds),
       );
     }
-    const summary = action === "role" ? `role=${input.role}` : action;
+    const summary = action === "role"
+      ? `role=${input.role}`
+      : action === "disable"
+        ? `disable (${batchUntil.value ? `until=${new Date(batchUntil.value).toISOString()}` : "permanent"})`
+        : action;
     statements.push(auditInsert(db, {
       ...actorMeta(operator), action: "batch-" + action, resource: "users",
       targetId: `${targetIds.length} users`, summary,
@@ -434,29 +487,82 @@ export async function handleAdminUsers(env, request, token, input) {
   if (!canManageUser(operator.role, target.role)) return json({ error: adminErrors.forbidden }, 403);
 
   const { status, role } = input;
+  const reasonCheck = status === "disabled"
+    ? normalizeDisabledReason(input?.disabledReason)
+    : { ok: true, value: "" };
+  const untilCheck = status === "disabled"
+    ? normalizeDisabledUntil(input?.disabledUntil, now)
+    : { ok: true, value: null };
   const allowedRoles = assignableRolesFor(operator.role);
+  if (!revoke && !untilCheck.ok) return json({ error: untilCheck.error }, 400);
   if (!revoke && (
+    !reasonCheck.ok ||
     (status === undefined && role === undefined) ||
     (status !== undefined && !["active", "disabled"].includes(status)) ||
     (role !== undefined && !allowedRoles.includes(role))
   )) return json({ error: "INVALID_USER_UPDATE" }, 400);
 
   const nextCanRead = role !== undefined ? (hasCapability(role, "novel.read") ? 1 : 0) : null;
+  const hasExplicitReason = status === "disabled" && input?.disabledReason !== undefined;
+  const isPermanentDisable = status === "disabled" && untilCheck.value === null;
   const statements = [
     revoke
       ? db.prepare("SELECT id FROM users WHERE id = ?").bind(id)
-      : db.prepare(`UPDATE users SET status = coalesce(?, status), role = coalesce(?, role),
-          can_read_novel = coalesce(?, can_read_novel), updated_at = ? WHERE id = ? RETURNING id`)
-        .bind(status ?? null, role ?? null, nextCanRead, now, id),
+      : db.prepare(`
+          UPDATE users
+          SET status = coalesce(?, status),
+              disabled_at = CASE
+                WHEN ? = 'disabled' THEN CASE WHEN status = 'disabled' AND disabled_at IS NOT NULL THEN disabled_at ELSE ? END
+                WHEN ? = 'active' THEN NULL
+                ELSE disabled_at
+              END,
+              disabled_until = CASE
+                WHEN ? = 'disabled' THEN ?
+                WHEN ? = 'active' THEN NULL
+                ELSE disabled_until
+              END,
+              disabled_reason = CASE
+                WHEN ? = 'disabled' THEN CASE WHEN ? = 1 THEN ? WHEN status != 'disabled' THEN '' ELSE disabled_reason END
+                WHEN ? = 'active' THEN ''
+                ELSE disabled_reason
+              END,
+              role = coalesce(?, role),
+              can_read_novel = coalesce(?, can_read_novel),
+              updated_at = ?
+          WHERE id = ?
+          RETURNING id
+        `).bind(
+          status ?? null,
+          status ?? null,
+          now,
+          status ?? null,
+          status ?? null,
+          untilCheck.value,
+          status ?? null,
+          status ?? null,
+          hasExplicitReason ? 1 : 0,
+          reasonCheck.value,
+          status ?? null,
+          role ?? null,
+          nextCanRead,
+          now,
+          id,
+        ),
   ];
-  if (revoke || status === "disabled") {
+  if (revoke || isPermanentDisable) {
     statements.push(
       db.prepare("DELETE FROM login_grants WHERE family IN (SELECT family FROM sessions WHERE user_id = ?)").bind(id),
       db.prepare("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").bind(now, id),
     );
   }
   const action = revoke ? "revoke-sessions" : status !== undefined ? (status === "disabled" ? "disable" : "enable") : "role";
-  const summary = revoke ? "all sessions" : [status !== undefined && `status=${status}`, role !== undefined && `role=${role}`].filter(Boolean).join(", ");
+  const summary = revoke
+    ? "all sessions"
+    : [
+        status !== undefined && `status=${status}`,
+        status === "disabled" && (untilCheck.value ? `until=${new Date(untilCheck.value).toISOString()}` : "permanent"),
+        role !== undefined && `role=${role}`,
+      ].filter(Boolean).join(", ");
   statements.push(auditInsert(db, { ...actorMeta(operator), action, resource: "users", targetId: id, summary }, now));
   const [result] = await db.batch(statements);
   return result.results.length ? json({ ok: true }) : json({ error: "NOT_FOUND" }, 404);

@@ -107,6 +107,20 @@
             </button>
           </div>
         </li>
+        <li v-if="privacyContactHref" class="list-row items-center">
+          <div class="list-col-grow min-w-0">
+            <div class="text-sm font-medium">
+              {{ t("account.privacy.contactTitle") }}
+            </div>
+            <div class="mt-0.5 text-xs opacity-60">
+              {{ t("account.privacy.contactDesc") }}
+            </div>
+          </div>
+          <a :href="privacyContactHref" class="btn btn-ghost btn-sm shrink-0">
+            <i class="ri-mail-line text-base" aria-hidden="true"></i>
+            {{ t("account.privacy.contactButton") }}
+          </a>
+        </li>
       </ul>
     </section>
 
@@ -255,6 +269,9 @@ import { useReadingStateStorage } from "@/core/composables/storage/useReadingSta
 import { useToast } from "@/core/composables/useToast";
 import { useLocale } from "@/i18n";
 import { useCookieConsentStore } from "@/core/stores/cookie-consent";
+import { useSiteConfigStore } from "@/core/stores/site-config";
+import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
+import { buildSecurityPrivacyMailHref } from "@/core/utils/contact-mail";
 import {
   READING_BACKUP_MAX_BYTES,
   createReadingBackupPayload,
@@ -272,6 +289,8 @@ const emit = defineEmits(["export"]);
 
 const { t } = useLocale();
 const consent = useCookieConsentStore();
+const siteConfig = useSiteConfigStore();
+const auth = useMoriAuth();
 const toast = useToast({ soft: true });
 const { READING_STATE } = useReadingStateStorage();
 const { READER_SETTINGS } = useReaderSettingsStorage();
@@ -286,6 +305,16 @@ const backupInput = ref(null);
 const gameCacheCount = ref(0);
 const bannerDismissed = ref(false);
 const confirmClearAllOpen = ref(false);
+const pageUrl = ref("https://komori.cc/account/privacy");
+const privacyContactHref = computed(() =>
+  buildSecurityPrivacyMailHref({
+    recipient: siteConfig.emailAddress("security"),
+    pageUrl: pageUrl.value,
+    account: auth.state.profile,
+    scope: "privacy",
+    t,
+  }),
+);
 
 function refreshLocalMeta() {
   try {
@@ -306,7 +335,10 @@ function refreshLocalMeta() {
   }
 }
 
-onMounted(refreshLocalMeta);
+onMounted(() => {
+  pageUrl.value = window.location.href;
+  refreshLocalMeta();
+});
 
 const readingChaptersCount = computed(() =>
   Array.isArray(READING_STATE.value?.READ_CHS)

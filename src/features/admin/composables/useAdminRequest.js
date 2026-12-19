@@ -43,7 +43,13 @@ export function useAdminRequest() {
     } catch (failure) {
       if (controller.signal.aborted) return;
       const code = failure.payload?.error;
-      if (failure.status === 401 || code === "ADMIN_FORBIDDEN") void auth.retry();
+      if (
+        failure.status === 401 ||
+        code === "ADMIN_FORBIDDEN" ||
+        code === "ACCOUNT_DISABLED"
+      ) {
+        void auth.retry();
+      }
       const messages = {
         CONFLICT: "conflict", DUPLICATE_ANNOUNCEMENT_ID: "duplicateAnnouncementId",
         INVALID_SITE_CONFIG: "invalidConfig",
@@ -56,6 +62,8 @@ export function useAdminRequest() {
         INVALID_USERNAME: "invalidUsername",
         EMAIL_TAKEN: "emailTaken",
         INVALID_PROFILE: "invalidProfile",
+        INVALID_DISABLED_UNTIL: "invalidDisabledUntil",
+        ACCOUNT_DISABLED: "accountDisabled",
         GITHUB_UNAVAILABLE: "githubUnavailable",
         ROOM_NOT_FOUND: "gameRoomNotFound",
         ROOM_PHASE_CONFLICT: "gameRoomPhaseConflict",

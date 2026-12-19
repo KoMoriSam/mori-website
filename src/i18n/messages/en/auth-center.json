@@ -28,7 +28,6 @@
       "title": "Sign in",
       "chooseTitle": "Choose an account",
       "chooseSubtitle": "Pick an account to continue, or sign in with another",
-      "currentBadge": "Current",
       "identifier": "Email or username",
       "identifierPlaceholder": "name{'@'}example.com or username",
       "password": "Password",

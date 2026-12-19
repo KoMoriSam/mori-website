@@ -59,6 +59,7 @@
             :bootstrap="bootstrap"
             :flow="flowParams"
             @refresh-bootstrap="loadBootstrap({ silent: true })"
+            @clear-disabled-notice="clearDisabledNotice"
             @refresh-outbox="loadDevOutbox"
             @title-change="titleKeyOverride = $event || ''"
           />
@@ -131,6 +132,7 @@ import { useAuthNotice } from "@/features/auth/composables/useAuthNotice";
 import { useGlobalStorage } from "@/core/composables/storage/useGlobalStorage";
 import { useLocale } from "@/i18n";
 import { normalizeLocale } from "@/i18n/locale.js";
+import { siteConfigDefaults } from "@/core/constants/site-config";
 import { useThemeStore } from "@/core/stores/theme";
 import { SITE_THEME_NAMES } from "@/core/utils/layout/site-theme.js";
 import {
@@ -140,6 +142,9 @@ import {
 import { authRequest, DEV_OUTBOX_URL } from "./api.js";
 
 const isDev = import.meta.env.DEV;
+const defaultContactEmail = siteConfigDefaults.emails.feedback.enabled
+  ? siteConfigDefaults.emails.feedback.address
+  : "";
 
 const route = useRoute();
 const router = useRouter();
@@ -160,6 +165,8 @@ const flowParams = computed(() => ({
     typeof route.query.challenge === "string" ? route.query.challenge : "",
   returnTo: typeof route.query.return === "string" ? route.query.return : "/",
   pending: typeof route.query.pending === "string" ? route.query.pending : "",
+  disabled:
+    typeof route.query.disabled === "string" ? route.query.disabled : "",
   switchAccount: route.query.switch === "1",
   reauthorize: route.query.reauthorize === "1",
   error: typeof route.query.error === "string" ? route.query.error : "",
@@ -244,13 +251,23 @@ async function initPreferences() {
 
 async function loadBootstrap({ silent = false } = {}) {
   if (!silent) loading.value = true;
+  const disabledParam = flowParams.value.disabled;
   try {
     const params = new URLSearchParams();
     if (flowParams.value.challenge)
       params.set("challenge", flowParams.value.challenge);
     if (flowParams.value.pending)
       params.set("pending", flowParams.value.pending);
-    bootstrap.value = await authRequest(`/bootstrap?${params}`);
+    if (disabledParam) params.set("disabled", disabledParam);
+    const data = await authRequest(`/bootstrap?${params}`);
+    bootstrap.value = {
+      ...data,
+      contactEmail: data.contactEmail || defaultContactEmail,
+    };
+    if (disabledParam && route.query.disabled === disabledParam) {
+      const { disabled: _consumed, ...rest } = route.query;
+      void router.replace({ query: rest, hash: route.hash });
+    }
   } catch {
     if (!silent || !bootstrap.value) {
       bootstrap.value = {
@@ -262,12 +279,20 @@ async function loadBootstrap({ silent = false } = {}) {
         emailQuotaPaused: false,
         providers: [],
         pendingOAuth: null,
+        disabledNotice: null,
+        contactEmail: defaultContactEmail,
         session: null,
         accounts: [],
       };
     }
   } finally {
     if (!silent) loading.value = false;
+  }
+}
+
+function clearDisabledNotice() {
+  if (bootstrap.value?.disabledNotice) {
+    bootstrap.value = { ...bootstrap.value, disabledNotice: null };
   }
 }
 

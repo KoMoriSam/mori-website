@@ -56,7 +56,7 @@
             GitHub Issue
             <i class="ri-external-link-line" :aria-label="translate('sinhala.notes.openInNewTab')"></i>
           </a>
-          <a :href="emailFeedbackUrl" class="btn">
+          <a v-if="emailFeedbackUrl" :href="emailFeedbackUrl" class="btn">
             <i class="ri-mail-line" aria-hidden="true"></i>
             {{ translate('sinhala.notes.sendEmail') }}
           </a>
@@ -74,15 +74,20 @@
 import { useLocale } from '@/i18n';
 const { t: translate } = useLocale();
 import { computed } from "vue";
+import { useSiteConfigStore } from "@/core/stores/site-config";
+import { buildMailtoHref } from "@/core/utils/contact-mail";
 
+const siteConfig = useSiteConfigStore();
 const githubIssueUrl = computed(() => `https://github.com/KoMoriSam/mori-website/issues/new?${new URLSearchParams(
   {
     get title() { return translate('sinhala.notes.issueTitle'); },
     body: translate('sinhala.notes.feedbackTemplate'),
   },
 )}`);
-const emailFeedbackUrl = computed(() => `mailto:issue@komori.cc?${new URLSearchParams({
-  get subject() { return translate('sinhala.notes.emailSubject'); },
-  body: translate('sinhala.notes.feedbackTemplate'),
-})}`);
+const emailFeedbackUrl = computed(() =>
+  buildMailtoHref(siteConfig.emailAddress("issue"), {
+    subject: translate("sinhala.notes.emailSubject"),
+    body: translate("sinhala.notes.feedbackTemplate"),
+  }),
+);
 </script>

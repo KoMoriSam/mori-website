@@ -27,7 +27,7 @@
               maxlength="40"
               class="input w-full"
               :placeholder="user.username || user.name || user.login"
-              :disabled="savingProfile"
+              :disabled="formDisabled"
             />
           </fieldset>
 
@@ -53,7 +53,7 @@
                 :placeholder="user.login"
                 autocomplete="off"
                 spellcheck="false"
-                :disabled="savingProfile || usernameLocked"
+                :disabled="formDisabled || usernameLocked"
                 @input="syncUsernameValidity"
               />
             </label>
@@ -121,7 +121,7 @@
                 v-model="draft.emailPublic"
                 type="checkbox"
                 class="toggle toggle-sm"
-                :disabled="savingProfile"
+                :disabled="formDisabled"
               />
             </label>
           </fieldset>
@@ -136,7 +136,7 @@
               maxlength="80"
               :placeholder="t('account.profile.locationPlaceholder')"
               class="input w-full"
-              :disabled="savingProfile"
+              :disabled="formDisabled"
             />
           </fieldset>
         </div>
@@ -154,7 +154,7 @@
               maxlength="200"
               :pattern="HTTPS_HOST_PATTERN"
               placeholder="example.com"
-              :disabled="savingProfile"
+              :disabled="formDisabled"
               @input="draft.website = applyHttpsPrefix($event.target.value)"
             />
           </label>
@@ -173,7 +173,7 @@
             maxlength="300"
             :placeholder="t('account.profile.bioPlaceholder')"
             class="textarea w-full"
-            :disabled="savingProfile"
+            :disabled="formDisabled"
           ></textarea>
         </fieldset>
 
@@ -197,7 +197,7 @@
                     maxlength="200"
                     :pattern="HTTPS_HOST_PATTERN"
                     placeholder="github.com/..."
-                    :disabled="savingProfile"
+                    :disabled="formDisabled"
                     @input="
                       draft.links[index] = applyHttpsPrefix($event.target.value)
                     "
@@ -216,7 +216,7 @@
               <button
                 type="button"
                 class="btn btn-ghost btn-square btn-sm mt-1 shrink-0"
-                :disabled="savingProfile"
+                :disabled="formDisabled"
                 :aria-label="t('account.profile.removeSocialLink')"
                 @click="removeLink(index)"
               >
@@ -227,7 +227,7 @@
               v-if="draft.links.length < MAX_SOCIAL_LINKS"
               type="button"
               class="btn btn-ghost btn-sm"
-              :disabled="savingProfile"
+              :disabled="formDisabled"
               @click="addLink"
             >
               <i class="ri-add-line text-base" aria-hidden="true"></i>
@@ -240,7 +240,7 @@
           <button
             type="submit"
             class="btn btn-primary"
-            :disabled="savingProfile || !dirty"
+            :disabled="formDisabled || !dirty"
           >
             <span
               v-if="savingProfile"
@@ -252,7 +252,7 @@
           <button
             type="button"
             class="btn btn-ghost"
-            :disabled="savingProfile || !dirty"
+            :disabled="formDisabled || !dirty"
             @click="resetDraft"
           >
             {{ t("account.reset") }}
@@ -300,10 +300,12 @@ const props = defineProps({
   identities: { type: Array, default: () => [] },
   limits: { type: Object, default: null },
   savingProfile: Boolean,
+  restricted: Boolean,
 });
 const emit = defineEmits(["save-profile"]);
 
 const { t, locale } = useLocale();
+const formDisabled = computed(() => props.savingProfile || props.restricted);
 
 const usernameInput = ref(null);
 
@@ -450,7 +452,7 @@ function resetDraft() {
 }
 
 function submit() {
-  if (!dirty.value) return;
+  if (props.restricted || !dirty.value) return;
   const payload = {};
   for (const key of PROFILE_FIELDS) {
     if (key === "username" && usernameLocked.value) continue;

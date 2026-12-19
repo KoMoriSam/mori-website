@@ -8,6 +8,8 @@ import { normalizePasskeyName } from "../../shared/auth-providers.js";
 import { formatUid, resolveDisplayName } from "../../shared/users.js";
 import { AUTH, SITE } from "../lib/auth-http.js";
 import { consumeOpaqueChallenge, createOpaqueChallenge } from "./challenges.js";
+import { isDisableExpired, isTemporarilyDisabled } from "../../shared/users.js";
+import { releaseExpiredUserDisable, serializeDisabledAccount } from "./session.js";
 
 const RP_NAME = "KoMori";
 const MAX_PASSKEYS_PER_USER = 10;
@@ -195,7 +197,7 @@ export async function beginPasskeyAuthentication(env, { identifier = "", pending
     const rows = await env.AUTH_DB.prepare(`
       SELECT p.id, p.transports
       FROM passkeys p JOIN users u ON u.id = p.user_id
-      WHERE u.status = 'active' AND (lower(u.email) = lower(?) OR lower(u.username) = lower(?))
+      WHERE lower(u.email) = lower(?) OR lower(u.username) = lower(?)
     `).bind(cleaned, cleaned).all();
     if (rows.results.length) {
       allowCredentials = rows.results.map((row) => ({
@@ -219,7 +221,10 @@ export async function beginPasskeyAuthentication(env, { identifier = "", pending
   return { ok: true, challengeId: stored.id, options };
 }
 
-export async function finishPasskeyAuthentication(env, { challengeId, response, pendingId = null }) {
+export async function finishPasskeyAuthentication(
+  env,
+  { challengeId, response, pendingId = null, allowTempDisabled = !pendingId },
+) {
   if (!response || typeof response !== "object" || typeof response.id !== "string") {
     return { ok: false, status: 400, error: "INVALID_PASSKEY_RESPONSE" };
   }
@@ -233,11 +238,15 @@ export async function finishPasskeyAuthentication(env, { challengeId, response, 
   }
 
   const row = await env.AUTH_DB.prepare(`
-    SELECT p.id, p.user_id AS userId, p.public_key AS publicKey, p.counter, p.transports, u.status
+    SELECT p.id, p.user_id AS userId, p.public_key AS publicKey, p.counter, p.transports,
+      u.status, u.disabled_at AS disabledAt, u.disabled_until AS disabledUntil,
+      u.disabled_reason AS disabledReason,
+      u.uid, u.name, u.nickname, u.username, u.email, u.avatar_url AS avatarUrl, i.login
     FROM passkeys p JOIN users u ON u.id = p.user_id
+    LEFT JOIN identities i ON i.user_id = u.id AND i.provider = 'github'
     WHERE p.id = ?
   `).bind(response.id).first();
-  if (!row || row.status !== "active") {
+  if (!row) {
     return { ok: false, status: 401, error: "PASSKEY_NOT_FOUND" };
   }
 
@@ -263,8 +272,20 @@ export async function finishPasskeyAuthentication(env, { challengeId, response, 
   if (!verification.verified) {
     return { ok: false, status: 401, error: "PASSKEY_VERIFICATION_FAILED" };
   }
-
   const now = Date.now();
+  if (isDisableExpired(row, now)) {
+    await releaseExpiredUserDisable(env.AUTH_DB, row.userId, now);
+  } else if (row.status !== "active" && !(allowTempDisabled && isTemporarilyDisabled(row, now))) {
+    return {
+      ok: false,
+      status: 403,
+      error: "ACCOUNT_DISABLED",
+      disabledAt: row.disabledAt ?? null,
+      disabledUntil: row.disabledUntil ?? null,
+      disabledReason: row.disabledReason || "",
+      account: serializeDisabledAccount(env, row),
+    };
+  }
   const { newCounter, credentialDeviceType, credentialBackedUp } = verification.authenticationInfo;
   await env.AUTH_DB.prepare(`
     UPDATE passkeys

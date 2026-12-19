@@ -194,7 +194,15 @@
     "wechatHint": "සම්බන්ධතා ඉඟිය",
     "wechatHintPlaceholder": "පෙරනිමි ඉඟිය භාවිත කිරීමට හිස්ව තබන්න",
     "socialGroups": {
-      "profiles": "සමාජ පැතිකඩ සහ ඊමේල්"
+      "profiles": "සමාජ පැතිකඩ",
+      "emails": "සම්බන්ධතා සහ ප්‍රතිචාර ඊමේල්"
+    },
+    "emailChannels": {
+      "contact": "හිමිකරු අමතන්න",
+      "feedback": "ප්‍රතිචාර සහ අභියාචනා",
+      "issue": "දෝෂ වාර්තා",
+      "security": "ආරක්ෂාව සහ පෞද්ගලිකත්වය",
+      "copyright": "ප්‍රකාශන හිමිකම් සහ බලපත්‍ර"
     },
     "projects": "ව්‍යාපෘති",
     "newProject": "ව්‍යාපෘතිය එකතු කරන්න",
@@ -521,6 +529,35 @@
     "announcementIdUnavailableHint": "මෙම ID පද්ධතිය විසින් භාවිත කරයි, වෙනත් එකක් උත්සාහ කරන්න",
     "projectIdDuplicateHint": "මෙම ID වෙනත් ව්‍යාපෘතියක දැනටමත් භාවිත වේ",
     "serverProtocolHint": "ප්‍රොටෝකෝල උපසර්ගය නොමැතිව සේවාදායක නාමය හෝ IP ඇතුළත් කරන්න",
-    "emailVerificationRequired": "පරිපාලන අංශයට පිවිසීමට පෙර පිවිසුම් ඊමේල් ලිපිනයක් එක් කර තහවුරු කරන්න."
+    "emailVerificationRequired": "පරිපාලන අංශයට පිවිසීමට පෙර පිවිසුම් ඊමේල් ලිපිනයක් එක් කර තහවුරු කරන්න.",
+    "disabledReasonLabel": "හේතුව (විකල්ප)",
+    "disabledReasonPlaceholder": "උදා. ප්‍රජා නීති උල්ලංඝනය",
+    "disabledAtLabel": "අක්‍රිය කළ වේලාව",
+    "disabledUntilLabel": "නැවත සක්‍රිය වීම",
+    "tempDisabled": "තාවකාලිකව අක්‍රියයි",
+    "permDisabled": "ස්ථිරව අක්‍රියයි",
+    "disableSettings": "අක්‍රිය සැකසුම්",
+    "invalidDisabledUntil": "මිනිත්තු 1 සිට වසර 5 දක්වා කාලයක් තෝරන්න.",
+    "accountDisabled": "ගිණුම අක්‍රිය කර ඇති බැවින් මෙම ක්‍රියාව කළ නොහැක.",
+    "disablePresets": {
+      "1h": "පැය 1",
+      "1d": "දින 1",
+      "3d": "දින 3",
+      "7d": "දින 7",
+      "30d": "දින 30",
+      "custom": "අභිරුචි"
+    },
+    "disableModal": {
+      "modeLabel": "ආකාරය",
+      "modeActive": "තහනම් නොකළ",
+      "modeTimed": "කාල සීමිත",
+      "modePermanent": "ස්ථිර",
+      "durationLabel": "කාලසීමාව",
+      "customUntilLabel": "නැවත සක්‍රිය වන වේලාව",
+      "timedPreview": "{date} දින නැවත සක්‍රිය වේ",
+      "permanentWarning": "සියලු උපාංගවලින් වහාම පිටවී ස්වයංක්‍රියව නැවත සක්‍රිය නොවේ.",
+      "errorTooSoon": "අවම වශයෙන් මිනිත්තු 1 ක් ඉදිරියෙන් තිබිය යුතුය.",
+      "errorTooFar": "වසර 5 නොඉක්මවිය යුතුය."
+    }
   }
 }

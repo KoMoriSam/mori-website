@@ -67,7 +67,9 @@
           type="checkbox"
           class="checkbox checkbox-sm"
           :checked="!usingAccount"
-          :disabled="disabled || (state.authenticated && !profile)"
+          :disabled="
+            disabled || Boolean(restriction) || (state.authenticated && !profile)
+          "
           @change="toggleAnonymous"
         />
         {{ t("games.anonymousMode") }}
@@ -86,6 +88,25 @@
         </button>
       </template>
     </div>
+    <div
+      v-if="restriction"
+      role="status"
+      class="alert alert-warning alert-soft text-xs"
+    >
+      <i class="ri-time-line shrink-0 text-base" aria-hidden="true"></i>
+      <span class="min-w-0 flex-1">
+        {{
+          remainingLabel
+            ? t("games.tempDisabledHintWithRemaining", {
+                duration: remainingLabel,
+              })
+            : t("games.tempDisabledHint")
+        }}
+      </span>
+      <RouterLink to="/account" class="btn btn-ghost btn-xs shrink-0">
+        {{ t("games.viewAccountRestriction") }}
+      </RouterLink>
+    </div>
     <slot></slot>
   </div>
 </template>
@@ -94,6 +115,7 @@
 import { computed, useId } from "vue";
 import Avatar from "@/features/auth/components/Avatar.vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
+import { useRemainingTime } from "@/core/composables/useRemainingTime";
 import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
 import { useLocale } from "@/i18n";
 import { PROFILE_SOURCE_STORAGE_KEY } from "@/features/games/room/utils/validation";
@@ -113,7 +135,15 @@ const { profile, state, retry, login } = useMoriAuth();
 const { t, locale } = useLocale();
 const inputId = `player-identity-${useId()}`;
 
-const usingAccount = computed(() => !props.anonymous && !!profile.value);
+const restriction = computed(() =>
+  state.authenticated ? state.restriction : null,
+);
+const { label: remainingLabel } = useRemainingTime(
+  computed(() => restriction.value?.disabledUntil ?? null),
+);
+const usingAccount = computed(
+  () => !props.anonymous && !!profile.value && !restriction.value,
+);
 const displayName = computed(() => {
   if (usingAccount.value) {
     return (
@@ -132,6 +162,10 @@ const hintText = computed(() => {
 });
 
 function toggleAnonymous(event) {
+  if (restriction.value) {
+    event.target.checked = true;
+    return;
+  }
   const checked = event.target.checked;
   if (!checked && !state.authenticated) {
     // 授权返回后保留“使用账号资料”的选择，包括从大厅编辑弹窗发起的登录。

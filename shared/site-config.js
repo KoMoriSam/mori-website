@@ -8,7 +8,8 @@ import {
 
 export const SITE_CONFIG_SCHEMA_VERSION = 1;
 export const siteConfigKey = "site-config:v1";
-export const socialKeys = ["github", "bilibili", "weibo", "qq", "email"];
+export const socialKeys = ["github", "bilibili", "weibo", "qq"];
+export const emailChannelKeys = ["contact", "feedback", "issue", "security", "copyright"];
 export const moduleKeys = ["image-converter", "server-status", "sinhala-font-converter", "avalon", "fogport"];
 export const bannerTones = ["info", "warning", "error"];
 export const slideOrders = ["shuffle", "sequential"];
@@ -105,11 +106,17 @@ function normalizeLocalizedField(value) {
 }
 
 function migrateSiteConfigOverrides(overrides) {
-  if (!object(overrides) || !object(overrides.homeSlides) || !Array.isArray(overrides.homeSlides.items)) {
-    return overrides;
+  if (!object(overrides)) return overrides;
+  let nextOverrides = overrides;
+  if (object(overrides.socials) && Object.hasOwn(overrides.socials, "email")) {
+    const { email: _legacyEmail, ...restSocials } = overrides.socials;
+    nextOverrides = { ...nextOverrides, socials: restSocials };
+  }
+  if (!object(nextOverrides.homeSlides) || !Array.isArray(nextOverrides.homeSlides.items)) {
+    return nextOverrides;
   }
   let changed = false;
-  const items = overrides.homeSlides.items.map((item) => {
+  const items = nextOverrides.homeSlides.items.map((item) => {
     if (!object(item)) return item;
     let next = item;
     let itemChanged = false;
@@ -143,7 +150,7 @@ function migrateSiteConfigOverrides(overrides) {
     if (itemChanged) changed = true;
     return next;
   });
-  return changed ? { ...overrides, homeSlides: { ...overrides.homeSlides, items } } : overrides;
+  return changed ? { ...nextOverrides, homeSlides: { ...nextOverrides.homeSlides, items } } : nextOverrides;
 }
 
 export function validateSiteConfig(overrides) {
@@ -159,7 +166,9 @@ export function validateSiteConfig(overrides) {
     modules: (value) => shape(value, Object.fromEntries(moduleKeys.map((key) => [key,
       (entry) => shape(entry, { enabled: boolean, notice: string(200) })]))),
     socials: (value) => shape(value, Object.fromEntries(socialKeys.map((key) => [key,
-      (entry) => shape(entry, { enabled: boolean, href: key === "email" ? email : url })]))),
+      (entry) => shape(entry, { enabled: boolean, href: url })]))),
+    emails: (value) => shape(value, Object.fromEntries(emailChannelKeys.map((key) => [key,
+      (entry) => shape(entry, { enabled: boolean, address: email })]))),
     projects,
     homeSlides,
   })) throw new TypeError("INVALID_SITE_CONFIG");
@@ -182,6 +191,9 @@ export function mergeSiteConfig(defaults, remote) {
     }])),
     socials: Object.fromEntries(socialKeys.map((key) => [key, {
       ...defaults.socials[key], ...source.socials?.[key],
+    }])),
+    emails: Object.fromEntries(emailChannelKeys.map((key) => [key, {
+      ...defaults.emails[key], ...source.emails?.[key],
     }])),
     projects: source.projects ?? defaults.projects,
     homeSlides: {

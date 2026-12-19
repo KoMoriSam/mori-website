@@ -1,5 +1,73 @@
 <template>
   <div class="space-y-6">
+    <div
+      v-if="user.status === 'disabled'"
+      role="status"
+      class="alert alert-soft"
+      :class="isTempDisabled ? 'alert-warning' : 'alert-error'"
+    >
+      <i
+        :class="isTempDisabled ? 'ri-time-line' : 'ri-user-forbid-line'"
+        class="shrink-0 self-start text-lg"
+        aria-hidden="true"
+      ></i>
+      <div class="min-w-0 flex-1 space-y-1.5">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span class="font-semibold">{{
+            t(isTempDisabled ? "admin.tempDisabled" : "admin.permDisabled")
+          }}</span>
+          <span
+            v-if="isTempDisabled && remainingLabel"
+            class="badge badge-soft badge-warning badge-xs font-mono"
+          >
+            {{
+              t("auth.disabledNotice.remainingBadge", {
+                duration: remainingLabel,
+              })
+            }}
+          </span>
+        </div>
+        <p
+          v-if="isTempDisabled"
+          class="flex flex-wrap items-baseline gap-x-2 text-xs opacity-80 font-mono"
+        >
+          <span>{{ t("admin.disabledUntilLabel") }}</span>
+          <time :datetime="new Date(user.disabledUntil).toISOString()">{{
+            date(user.disabledUntil, {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })
+          }}</time>
+        </p>
+        <p
+          v-if="user.disabledAt"
+          class="flex flex-wrap items-baseline gap-x-2 text-xs opacity-80 font-mono"
+        >
+          <span>{{ t("admin.disabledAtLabel") }}</span>
+          <time :datetime="new Date(user.disabledAt).toISOString()">{{
+            date(user.disabledAt, { dateStyle: "medium", timeStyle: "short" })
+          }}</time>
+        </p>
+        <p
+          v-if="user.disabledReason"
+          class="whitespace-pre-line wrap-anywhere text-xs opacity-90 font-mono"
+        >
+          {{ user.disabledReason }}
+        </p>
+        <div v-if="user.manageable" class="pt-1">
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs"
+            :disabled="busy"
+            @click="emit('manage-disable')"
+          >
+            <i class="ri-settings-3-line text-sm" aria-hidden="true"></i>
+            {{ t("admin.disableSettings") }}
+          </button>
+        </div>
+      </div>
+    </div>
+
     <template v-if="canEditUid && canModifyUid">
       <section class="space-y-3" :aria-label="t('admin.uid')">
         <hgroup class="flex items-center justify-between gap-2">
@@ -329,6 +397,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from "vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
+import { useRemainingTime } from "@/core/composables/useRemainingTime";
 import { LOCALES, useLocale } from "@/i18n";
 import {
   HTTPS_HOST_PATTERN,
@@ -361,9 +430,19 @@ const emit = defineEmits([
   "save-profile",
   "load-pool",
   "dirty-change",
+  "manage-disable",
 ]);
 
-const { t, locale } = useLocale();
+const { t, locale, date } = useLocale();
+const isTempDisabled = computed(
+  () =>
+    props.user.status === "disabled" &&
+    typeof props.user.disabledUntil === "number" &&
+    props.user.disabledUntil > 0,
+);
+const { label: remainingLabel } = useRemainingTime(
+  computed(() => (isTempDisabled.value ? props.user.disabledUntil : null)),
+);
 const uidInput = ref("");
 const uidInputEl = ref(null);
 const usernameInput = ref(null);

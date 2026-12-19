@@ -454,6 +454,9 @@ export async function handleComments(request, env, token, target, {
       throw error(429, "COMMENT_RATE_LIMITED");
     const signedIn = token && await auth.user(token);
     if (write && !signedIn) throw error(401, "LOGIN_REQUIRED");
+    if (write && signedIn.restriction) {
+      throw Object.assign(error(403, "ACCOUNT_DISABLED"), { restriction: signedIn.restriction });
+    }
     if (write && !signedIn.emailVerified) throw error(403, "EMAIL_VERIFICATION_REQUIRED");
     const input = write
       ? await readJsonObject(request, {
@@ -464,9 +467,10 @@ export async function handleComments(request, env, token, target, {
       : Object.fromEntries(new URL(request.url).searchParams);
     if (write && !signedIn.login) throw error(409, "GITHUB_NOT_LINKED");
     const github = await createClient(env, target.repo.name);
-    const user = signedIn?.login
-      ? { token, isAdmin: signedIn.isAdmin === true, async graphql(query, variables) {
-          if (userGraphql) return userGraphql(signedIn, query, variables);
+    const activeViewer = signedIn && !signedIn.restriction ? signedIn : null;
+    const user = activeViewer?.login
+      ? { token, isAdmin: activeViewer.isAdmin === true, async graphql(query, variables) {
+          if (userGraphql) return userGraphql(activeViewer, query, variables);
           const result = await auth.graphql(token, query, variables);
           if (!result.data) throw error(result.status, result.error || "GITHUB_REQUEST_FAILED", result.retryAt);
           return result.data;
@@ -498,7 +502,11 @@ export async function handleComments(request, env, token, target, {
   } catch (failure) {
     const status = failure.status || 503;
     return {
-      status, body: { error: failure.code || "COMMENTS_UNAVAILABLE" },
+      status,
+      body: {
+        error: failure.code || "COMMENTS_UNAVAILABLE",
+        ...(failure.restriction && failure.restriction),
+      },
       headers: status === 429 || failure.retryAt ? githubErrorHeaders(failure) : {},
     };
   }

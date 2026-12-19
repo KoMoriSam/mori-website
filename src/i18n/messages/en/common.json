@@ -174,7 +174,10 @@
       "other": "Subscriptions & feedback",
       "issues": "GitHub Issues",
       "discussions": "GitHub Discussions",
-      "email": "Email feedback",
+      "issueEmail": "Report a bug by email",
+      "feedbackEmail": "Send feedback",
+      "contactEmail": "Contact owner",
+      "security": "Security & privacy",
       "social": "Social accounts",
       "oldSiteHint": "Looking for the old website?",
       "oldSiteLink": "Visit it here",
@@ -499,7 +502,92 @@
       "reserved": "The author retains the rights to the original article content.",
       "publicDomain": "Original content is offered under the CC0 1.0 public domain dedication, subject to its terms.",
       "custom": "The terms for using this article follow the author’s declaration for this license.",
-      "thirdParty": "Third-party materials retain their own terms."
+      "thirdParty": "Third-party materials retain their own terms.",
+      "contactCopyright": "Copyright & licensing"
+    },
+    "contactMail": {
+      "fields": {
+        "displayName": "Account name: {value}",
+        "uid": "UID: {value}",
+        "handle": "Username: {value}",
+        "email": "Email: {value}",
+        "disabledType": "Disable type: {value}",
+        "disabledAt": "Disabled at: {value}",
+        "disabledUntil": "Lifts at: {value}",
+        "disabledReason": "Reason: {value}",
+        "module": "Module: {value}",
+        "pageUrl": "Page URL: {value}",
+        "locale": "Interface language: {value}",
+        "userAgent": "Browser: {value}",
+        "contentType": "Content type: {value}",
+        "contentTitle": "Title: {value}",
+        "license": "License: {value}"
+      },
+      "disabledTypes": {
+        "temporary": "Temporary disable",
+        "permanent": "Permanent disable"
+      },
+      "contentTypes": {
+        "blog": "Blog post",
+        "novel": "Original novel"
+      },
+      "accountDisabled": {
+        "subject": "Disabled account appeal",
+        "subjectWithAccount": "Disabled account appeal ({account})",
+        "intro": "Hello, my account has been disabled and I would like to request a review:",
+        "details": "Additional details:"
+      },
+      "novelAccess": {
+        "subject": "Novel reading access request",
+        "subjectWithAccount": "Novel reading access request ({account})",
+        "intro": "Hello, I would like to request novel reading access for my account:",
+        "details": "Note:"
+      },
+      "moduleMaintenance": {
+        "subject": "Module maintenance inquiry: {module}",
+        "intro": "Hello, I have a question about the following module under maintenance:",
+        "details": "Details:"
+      },
+      "contact": {
+        "subject": "Contact site owner",
+        "intro": "Hello, I would like to get in touch regarding:",
+        "details": "Message:"
+      },
+      "feedback": {
+        "subject": "Site feedback",
+        "intro": "Hello, I would like to share the following feedback or suggestion:",
+        "details": "Feedback:"
+      },
+      "issue": {
+        "subject": "Site bug report",
+        "intro": "Hello, I encountered the following issue on the website:",
+        "details": "Issue description:\n\nSteps to reproduce:\n\nExpected behavior:"
+      },
+      "security": {
+        "subject": "Security & privacy report",
+        "intro": "Hello, I would like to report a security or privacy issue:",
+        "details": "Summary:\n\nImpact or reproduction details:"
+      },
+      "privacy": {
+        "subject": "Privacy & data inquiry",
+        "subjectWithAccount": "Privacy & data inquiry ({account})",
+        "intro": "Hello, I have a question regarding my account privacy or personal data:",
+        "details": "Details:"
+      },
+      "copyright": {
+        "subject": "Copyright & licensing inquiry",
+        "subjectWithTitle": "Copyright & licensing: {title}",
+        "intro": "Hello, I am reaching out regarding copyright, reuse permission, or attribution for the following content:",
+        "details": "Details:"
+      }
+    },
+    "duration": {
+      "lessThanMinute": "less than 1 min",
+      "minutes": "{minutes} min",
+      "hours": "{hours} hr",
+      "hoursMinutes": "{hours} hr {minutes} min",
+      "days": "{days} d",
+      "daysHours": "{days} d {hours} hr"
     }
   },
   "markdown": {
@@ -791,6 +879,7 @@
       "link-session": "Your session expired. Sign in again to link an account.",
       "link-unavailable": "Connecting this provider is currently unavailable.",
       "link-rate-limited": "Too many attempts to link an account. Please try again shortly.",
+      "account-disabled": "This account has been disabled. Contact the site owner or an administrator for help.",
       "provider-taken": "This third-party account is already connected to another account.",
       "email-exists": "An account with this email already exists. Sign in first, then connect this provider in Security.",
       "session-invalid": "The sign-in credential could not be decoded. Please sign in again.",
@@ -804,6 +893,7 @@
       "storage": "Sign-in storage could not be read or cleared. Allow browser storage and retry."
     },
     "administrator": "Administrator",
+    "currentBadge": "Current",
     "roles": {
       "owner": "Site owner",
       "admin": "Administrator",
@@ -814,6 +904,7 @@
       "title": "Local test accounts",
       "current": "Active",
       "disabled": "Disabled",
+      "tempDisabled": "Temp disabled",
       "switchTab": "Switch",
       "createTab": "New account",
       "presetsGroup": "Preset accounts",
@@ -849,6 +940,29 @@
     "manageAnnouncements": "Manage announcements",
     "editAnnouncement": "Edit announcement",
     "expireAnnouncement": "End announcement",
-    "verifyEmailAction": "Verify email"
+    "verifyEmailAction": "Verify email",
+    "disabledNotice": {
+      "title": "Account disabled",
+      "loginSummary": "This account cannot sign in right now.",
+      "temporaryLoginSummary": "This action is unavailable until the restriction ends.",
+      "sessionSummary": "Your current session has ended.",
+      "temporarySessionSummary": "Some features are unavailable and will restore automatically once expired.",
+      "disabledAt": "Disabled at",
+      "disabledUntil": "Lifts at",
+      "remainingBadge": "{duration} left",
+      "compactRemaining": "Account disabled ({duration} left)",
+      "unbannedToast": "Your account access has been restored.",
+      "reason": "Reason",
+      "appeal": "Contact the site owner or an administrator if you have questions.",
+      "contactAction": "Send appeal email",
+      "useAnotherAccount": "Sign in with another account",
+      "acknowledge": "Got it",
+      "scopes": {
+        "comments": "Account disabled — posting and reactions are unavailable.",
+        "novel": "Novel reading and search are unavailable until the restriction ends.",
+        "admin": "Account disabled — site administration is unavailable.",
+        "account": "Account disabled — profile and security edits are unavailable."
+      }
+    }
   }
 }

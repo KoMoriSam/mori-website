@@ -109,7 +109,7 @@
             <h2 class="font-serif text-xl font-bold">{{ t("admin.socials") }}</h2>
           </header>
           <div class="min-w-0">
-            <SocialsEditor v-model="draft.socials" v-model:wechat="draft.site.wechat" />
+            <SocialsEditor v-model="draft.socials" v-model:emails="draft.emails" v-model:wechat="draft.site.wechat" />
           </div>
         </section>
         <section
@@ -215,12 +215,13 @@ function cleanLocalizedMap(map) {
 }
 
 const getOverrides = () => {
-  const { site, tools, modules, socials, projects, homeSlides } = draft.value;
+  const { site, tools, modules, socials, emails, projects, homeSlides } = draft.value;
   return {
     site,
     tools,
     modules,
     socials,
+    emails,
     projects: projects.map(({ key, ...item }) => item),
     homeSlides: {
       intervalMs: homeSlides.intervalMs,
@@ -238,7 +239,7 @@ const tabSlices = (overrides) => ({
   site: { homeStatusNote: overrides.site.homeStatusNote, topBanner: overrides.site.topBanner, footerCopyright: overrides.site.footerCopyright },
   slides: overrides.homeSlides,
   modules: { modules: overrides.modules, tools: overrides.tools },
-  socials: { socials: overrides.socials, wechat: overrides.site.wechat },
+  socials: { socials: overrides.socials, emails: overrides.emails, wechat: overrides.site.wechat },
   projects: overrides.projects,
 });
 const changedTabs = computed(() => {

@@ -13,7 +13,7 @@
         type="button"
         class="btn btn-sm"
         :class="passkeys.length ? 'btn-outline border-base-300' : 'btn-primary'"
-        :disabled="busy"
+        :disabled="busy || disabled"
         @click="onRegister"
       >
         <span
@@ -77,7 +77,7 @@
           <button
             type="button"
             class="btn btn-ghost btn-sm"
-            :disabled="busy"
+            :disabled="busy || disabled"
             @click="openRename(item)"
           >
             {{ t("account.security.renamePasskey") }}
@@ -85,7 +85,7 @@
           <button
             type="button"
             class="btn btn-ghost btn-sm text-error"
-            :disabled="busy || authMethodCount <= 1"
+            :disabled="busy || disabled || authMethodCount <= 1"
             :title="
               authMethodCount <= 1
                 ? t('account.security.lastAuthMethodHint')
@@ -171,6 +171,7 @@ const props = defineProps({
   passkeys: { type: Array, default: () => [] },
   authMethodCount: { type: Number, default: 1 },
   busy: Boolean,
+  disabled: Boolean,
   onRegister: { type: Function, required: true },
   onRename: { type: Function, required: true },
   onDelete: { type: Function, required: true },

@@ -194,7 +194,15 @@
     "wechatHint": "Texte de contact",
     "wechatHintPlaceholder": "Laisser vide pour utiliser le texte par défaut",
     "socialGroups": {
-      "profiles": "Profils sociaux et e-mail"
+      "profiles": "Profils sociaux",
+      "emails": "E-mails de contact et de retour"
+    },
+    "emailChannels": {
+      "contact": "Contacter le propriétaire",
+      "feedback": "Retours et recours",
+      "issue": "Signalements de bugs",
+      "security": "Sécurité et confidentialité",
+      "copyright": "Droits d’auteur et licences"
     },
     "projects": "Projets",
     "newProject": "Ajouter un projet",
@@ -521,6 +529,35 @@
     "announcementIdUnavailableHint": "Cet identifiant est utilisé par le système, choisissez-en un autre",
     "projectIdDuplicateHint": "Cet identifiant est déjà utilisé par un autre projet",
     "serverProtocolHint": "Indiquez directement l’hôte ou l’IP sans préfixe de protocole",
-    "emailVerificationRequired": "Ajoutez et vérifiez votre adresse e-mail de connexion pour accéder à l’administration."
+    "emailVerificationRequired": "Ajoutez et vérifiez votre adresse e-mail de connexion pour accéder à l’administration.",
+    "disabledReasonLabel": "Motif (facultatif)",
+    "disabledReasonPlaceholder": "Ex. Non-respect des règles de la communauté",
+    "disabledAtLabel": "Désactivé le",
+    "disabledUntilLabel": "Fin",
+    "tempDisabled": "Temporaire",
+    "permDisabled": "Permanent",
+    "disableSettings": "Paramètres de désactivation",
+    "invalidDisabledUntil": "Choisissez une date de fin entre 1 minute et 5 ans.",
+    "accountDisabled": "Compte désactivé — action indisponible.",
+    "disablePresets": {
+      "1h": "1 heure",
+      "1d": "1 jour",
+      "3d": "3 jours",
+      "7d": "7 jours",
+      "30d": "30 jours",
+      "custom": "Personnalisé"
+    },
+    "disableModal": {
+      "modeLabel": "Type",
+      "modeActive": "Débannir",
+      "modeTimed": "Temporaire",
+      "modePermanent": "Permanente",
+      "durationLabel": "Durée",
+      "customUntilLabel": "Date de fin",
+      "timedPreview": "Fin le {date}",
+      "permanentWarning": "Déconnecte immédiatement tous les appareils sans expiration automatique.",
+      "errorTooSoon": "Doit être dans au moins 1 minute.",
+      "errorTooFar": "Ne peut pas dépasser 5 ans."
+    }
   }
 }

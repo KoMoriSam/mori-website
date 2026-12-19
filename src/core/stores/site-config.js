@@ -17,6 +17,10 @@ export const useSiteConfigStore = defineStore("site-config", () => {
     return state.enabled ? "" : state.notice.trim();
   };
   const hasModuleNotice = (id) => !isModuleEnabled(id);
+  const emailAddress = (channel) => {
+    const entry = config.value.emails[channel];
+    return entry?.enabled && entry.address ? entry.address : "";
+  };
 
   function notifyModuleMaintenance(moduleId, targetPath = "") {
     maintenanceAlert.value = { moduleId, targetPath };
@@ -60,6 +64,7 @@ export const useSiteConfigStore = defineStore("site-config", () => {
     isModuleEnabled,
     moduleNotice,
     hasModuleNotice,
+    emailAddress,
     maintenanceAlert: readonly(maintenanceAlert),
     notifyModuleMaintenance,
     consumeModuleMaintenance,

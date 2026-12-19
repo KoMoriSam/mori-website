@@ -41,8 +41,9 @@
         >
         <span class="indicator shrink-0">
           <span
-            v-if="unreadCount"
-            class="indicator-item badge badge-error badge-xs"
+            v-if="unreadCount || state.restriction"
+            class="indicator-item badge badge-xs"
+            :class="unreadCount ? 'badge-error' : 'badge-warning'"
             aria-hidden="true"
           ></span>
 
@@ -198,6 +199,27 @@
                 </button>
               </div>
             </div>
+            <RouterLink
+              v-if="panelState.restriction"
+              to="/account"
+              class="alert alert-warning alert-soft text-xs transition-opacity hover:opacity-90"
+              @click="close"
+            >
+              <i class="ri-time-line shrink-0 text-base" aria-hidden="true"></i>
+              <span class="min-w-0 flex-1 tabular-nums">
+                {{
+                  restrictionRemaining
+                    ? t("auth.disabledNotice.compactRemaining", {
+                        duration: restrictionRemaining,
+                      })
+                    : t("auth.disabledNotice.title")
+                }}
+              </span>
+              <i
+                class="ri-arrow-right-s-line shrink-0 text-sm opacity-60"
+                aria-hidden="true"
+              ></i>
+            </RouterLink>
             <p
               v-if="panelState.checking"
               class="flex min-w-0 items-start gap-2 text-xs leading-relaxed text-base-content/60"
@@ -429,6 +451,7 @@ import NoticeCenter from "@/features/announcements/components/NoticeCenter.vue";
 import { useAnnouncementStore } from "@/features/announcements/store";
 import { useThemeStore } from "@/core/stores/theme";
 import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
+import { useRemainingTime } from "@/core/composables/useRemainingTime";
 import { useAccordionTransition } from "@/core/composables/layout/useAccordionTransition";
 import { layoutMotionActive } from "@/core/composables/layout/useLayoutMotion";
 import { useLocale, LOCALES } from "@/i18n";
@@ -455,6 +478,9 @@ const open = ref(false);
 const noticesOpen = ref(true);
 const devAccountsOpen = ref(false);
 const panelState = shallowRef({ ...state });
+const { label: restrictionRemaining } = useRemainingTime(
+  () => panelState.value.restriction?.disabledUntil,
+);
 const accountAction = computed(() => {
   const { authenticated, hasSession, checking, error } = panelState.value;
   if (checking) return null;

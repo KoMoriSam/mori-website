@@ -44,6 +44,7 @@ export function encodeNovelPath(path) {
 
 export async function checkNovelResponse(response) {
   if (response.status === 401) useMoriAuth().invalidate();
+  else if (response.status === 403) void useMoriAuth().retry();
   if (!response.ok) throw new Error(`NOVEL_HTTP_${response.status}`);
   return response;
 }

@@ -3,7 +3,7 @@
     <EmailVerificationForm
       ref="emailFormRef"
       :security="security"
-      :busy="busySecurity"
+      :busy="busySecurity || restricted"
       :on-send-verify="onSendEmailVerify"
       :on-confirm-verify="onConfirmEmailVerify"
       :on-change-email="onChangeEmail"
@@ -16,7 +16,7 @@
       ref="passwordFormRef"
       :user="user"
       :security="security"
-      :busy="busySecurity"
+      :busy="busySecurity || restricted"
       :on-save-password="onSavePassword"
       @verify-email="openEmailVerification(true)"
     />
@@ -27,6 +27,7 @@
       :passkeys="passkeys"
       :auth-method-count="security.authMethodCount"
       :busy="busySecurity"
+      :disabled="restricted"
       :on-register="onRegisterPasskey"
       :on-rename="onRenamePasskey"
       :on-delete="onDeletePasskey"
@@ -38,7 +39,7 @@
       :email-verified="hasVerifiedEmail"
       :identities="identities"
       :auth-method-count="security.authMethodCount"
-      :busy="busySecurity"
+      :busy="busySecurity || restricted"
       :on-unlink="onUnlinkIdentity"
     />
 
@@ -163,7 +164,7 @@
             <button
               type="button"
               class="btn btn-error btn-sm shrink-0"
-              :disabled="deleting"
+              :disabled="deleting || restricted"
               @click="openDeleteModal"
             >
               <i class="ri-user-unfollow-line text-base" aria-hidden="true"></i>
@@ -289,6 +290,7 @@ const props = defineProps({
   busy: Boolean,
   busySecurity: Boolean,
   deleting: Boolean,
+  restricted: Boolean,
   onSavePassword: { type: Function, required: true },
   onChangeEmail: { type: Function, required: true },
   onCancelEmailChange: { type: Function, required: true },
@@ -319,6 +321,7 @@ const hasVerifiedEmail = computed(() =>
 );
 
 function openEmailVerification(forPassword = false) {
+  if (props.restricted) return;
   if (!forPassword && props.security.pendingEmail) {
     void emailFormRef.value?.openPendingCode();
   } else {
@@ -331,12 +334,13 @@ watch([() => route.query.verifyEmail, emailFormRef], async ([requested, form]) =
   const query = { ...route.query };
   delete query.verifyEmail;
   await router.replace({ query, hash: route.hash });
-  if ((!hasVerifiedEmail.value || props.security.pendingEmail) && emailFormRef.value === form) {
+  if (!props.restricted && (!hasVerifiedEmail.value || props.security.pendingEmail) && emailFormRef.value === form) {
     openEmailVerification();
   }
 }, { flush: "post" });
 
 function openPasswordForm() {
+  if (props.restricted) return;
   passwordFormRef.value?.openModal();
 }
 
@@ -406,6 +410,7 @@ function confirmRevokeOthers() {
 }
 
 function openDeleteModal() {
+  if (props.restricted) return;
   confirmInput.value = "";
   confirmInputEl.value?.setCustomValidity("");
   deleteModalOpen.value = true;
@@ -418,7 +423,7 @@ function closeDeleteModal() {
 }
 
 function submitDelete() {
-  if (!confirmMatches.value || props.deleting) return;
+  if (props.restricted || !confirmMatches.value || props.deleting) return;
   emit("delete-account", confirmInput.value);
 }
 </script>

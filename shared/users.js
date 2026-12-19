@@ -13,6 +13,16 @@ export const USERNAME_COOLDOWN_DAYS = 30;
 export const USERNAME_COOLDOWN_MS = USERNAME_COOLDOWN_DAYS * 86_400_000;
 export const PROFILE_META_MAX_BYTES = 4096;
 export const MAX_SOCIAL_LINKS = 4;
+export const DISABLED_REASON_MAX_LENGTH = 200;
+export const DISABLED_DURATION_MIN_MS = 60_000;
+export const DISABLED_DURATION_MAX_MS = 5 * 365 * 86_400_000;
+export const DISABLED_DURATION_PRESETS = Object.freeze([
+  { id: "1h", ms: 3_600_000 },
+  { id: "1d", ms: 86_400_000 },
+  { id: "3d", ms: 3 * 86_400_000 },
+  { id: "7d", ms: 7 * 86_400_000 },
+  { id: "30d", ms: 30 * 86_400_000 },
+]);
 const CLOUD_THEME_VALUES = Object.freeze([
   "system",
   "lemonade",
@@ -160,6 +170,55 @@ export function normalizeUsername(raw, { isOwner = false } = {}) {
   if (!isOwner && PROTECTED_USERNAMES.has(lower))
     return { ok: false, error: "INVALID_USERNAME", reason: "unavailable" };
   return { ok: true, value };
+}
+
+export function normalizeDisabledReason(raw) {
+  if (raw === undefined || raw === null || raw === "") {
+    return { ok: true, value: "" };
+  }
+  if (typeof raw !== "string") {
+    return { ok: false, error: "INVALID_USER_UPDATE" };
+  }
+  const value = raw.replace(/\r\n?/g, "\n").trim();
+  if (!value) return { ok: true, value: "" };
+  if (value.length > DISABLED_REASON_MAX_LENGTH || MULTILINE_CONTROL_PATTERN.test(value)) {
+    return { ok: false, error: "INVALID_USER_UPDATE" };
+  }
+  return { ok: true, value };
+}
+
+export function normalizeDisabledUntil(raw, now = Date.now()) {
+  if (raw === undefined || raw === null || raw === "") {
+    return { ok: true, value: null };
+  }
+  if (typeof raw !== "number" || !Number.isSafeInteger(raw)) {
+    return { ok: false, error: "INVALID_DISABLED_UNTIL", reason: "format" };
+  }
+  if (raw < now + DISABLED_DURATION_MIN_MS) {
+    return { ok: false, error: "INVALID_DISABLED_UNTIL", reason: "too_soon" };
+  }
+  if (raw > now + DISABLED_DURATION_MAX_MS) {
+    return { ok: false, error: "INVALID_DISABLED_UNTIL", reason: "too_far" };
+  }
+  return { ok: true, value: raw };
+}
+
+export function isDisableExpired(user, now = Date.now()) {
+  return (
+    user?.status === "disabled" &&
+    typeof user.disabledUntil === "number" &&
+    Number.isFinite(user.disabledUntil) &&
+    user.disabledUntil <= now
+  );
+}
+
+export function isTemporarilyDisabled(user, now = Date.now()) {
+  return (
+    user?.status === "disabled" &&
+    typeof user.disabledUntil === "number" &&
+    Number.isFinite(user.disabledUntil) &&
+    user.disabledUntil > now
+  );
 }
 
 function normalizeSingleLine(raw, maxLength, { nullable = false } = {}) {

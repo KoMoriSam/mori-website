@@ -1,15 +1,45 @@
 <template>
   <section class="space-y-4" :aria-label="t('authCenter.pending.ownership')">
-    <IdentityList :items="[providerIdentity]">
+    <AccountList :accounts="[providerIdentity]">
       <template #actions>
         <span class="flex shrink-0 items-center gap-1 text-xs opacity-65">
           <i :class="provider.icon" class="text-base" aria-hidden="true"></i>
           {{ t(`authCenter.providers.${provider.id}`) }}
         </span>
       </template>
-    </IdentityList>
+    </AccountList>
 
-    <template v-if="showAccountChoices">
+    <AccountDisabledNotice
+      v-if="disabledNotice"
+      context="login"
+      :account="disabledNotice.account"
+      :disabled-at="disabledNotice.disabledAt"
+      :disabled-until="disabledNotice.disabledUntil"
+      :reason="disabledNotice.disabledReason"
+      :show-appeal-hint="!disabledContactHref"
+    >
+      <template #actions>
+        <button
+          type="button"
+          class="btn btn-primary w-full"
+          @click="disabledNotice = null"
+        >
+          <i class="ri-user-shared-line text-base" aria-hidden="true"></i>
+          <span>{{ t("auth.disabledNotice.useAnotherAccount") }}</span>
+        </button>
+        <a
+          v-if="contactHref"
+          :href="contactHref"
+          class="btn btn-outline border-base-300 w-full"
+        >
+          <i class="ri-mail-line text-base" aria-hidden="true"></i>
+          <span>{{ t("auth.disabledNotice.contactAction") }}</span>
+        </a>
+      </template>
+    </AccountDisabledNotice>
+
+    <template v-else>
+      <template v-if="showAccountChoices">
       <div v-if="matchingCard" class="space-y-3">
         <div class="space-y-1">
           <h2 class="text-sm font-semibold">
@@ -25,8 +55,8 @@
             }}
           </p>
         </div>
-        <IdentityList
-          :items="[matchingCard]"
+        <AccountList
+          :accounts="[matchingCard]"
           selectable
           :disabled="busy"
           @select="selectMatchingAccount"
@@ -62,9 +92,9 @@
             {{ t("authCenter.login.useAnotherAccount") }}
           </button>
         </div>
-        <IdentityList
+        <AccountList
           v-if="otherAccounts.length"
-          :items="otherAccounts"
+          :accounts="otherAccounts"
           selectable
           :disabled="busy"
           @select="bind('bind-session', { userId: $event.id })"
@@ -161,16 +191,17 @@
       </form>
     </div>
 
-    <div class="divider"></div>
+      <div class="divider"></div>
 
-    <button
-      type="button"
-      class="btn btn-ghost w-full"
-      :disabled="busy"
-      @click="emit('next')"
-    >
-      {{ t("authCenter.pending.createNew") }}
-    </button>
+      <button
+        type="button"
+        class="btn btn-ghost w-full"
+        :disabled="busy"
+        @click="emit('next')"
+      >
+        {{ t("authCenter.pending.createNew") }}
+      </button>
+    </template>
   </section>
 </template>
 
@@ -184,18 +215,21 @@ import {
   findAuthProvider,
   PASSWORD_MAX_LENGTH,
 } from "../../../shared/auth-providers.js";
+import AccountDisabledNotice from "@/features/auth/components/AccountDisabledNotice.vue";
+import AccountList from "@/features/auth/components/AccountList.vue";
+import { buildAccountDisabledMailHref } from "@/core/utils/contact-mail";
 import { useLocale } from "@/i18n";
 import { authRequest } from "../api.js";
 import { useAuthAction } from "../composables/useAuthAction.js";
-import IdentityList from "./IdentityList.vue";
 
 const props = defineProps({
   identity: { type: Object, required: true },
   pendingId: { type: String, required: true },
   accounts: { type: Array, required: true },
+  contactEmail: { type: String, default: "" },
 });
 const emit = defineEmits(["next"]);
-const { t } = useLocale();
+const { t, date } = useLocale();
 const { busy, run } = useAuthAction();
 const provider = computed(() => findAuthProvider(props.identity.provider));
 const providerIdentity = computed(() => ({
@@ -239,6 +273,30 @@ const identifier = ref("");
 const password = ref("");
 const showPassword = ref(false);
 const passkeySupported = browserSupportsWebAuthn();
+const disabledNotice = ref(null);
+const contactHref = computed(() =>
+  buildAccountDisabledMailHref({
+    recipient: props.contactEmail,
+    account: disabledNotice.value?.account,
+    disabledAt: disabledNotice.value?.disabledAt,
+    disabledUntil: disabledNotice.value?.disabledUntil,
+    reason: disabledNotice.value?.disabledReason,
+    t,
+    date,
+  }),
+);
+
+function handleDisabledError(error) {
+  if (error?.code !== "ACCOUNT_DISABLED") return false;
+  disabledNotice.value = {
+    disabledAt: error.payload?.disabledAt ?? null,
+    disabledUntil: error.payload?.disabledUntil ?? null,
+    disabledReason: error.payload?.disabledReason || "",
+    account: error.payload?.account ?? null,
+  };
+  password.value = "";
+  return true;
+}
 
 async function openPassword(email = "") {
   identifier.value = email;
@@ -268,7 +326,7 @@ function bind(action, payload) {
   return run(async () => {
     const result = await request(action, payload);
     window.location.replace(result.redirectTo);
-  });
+  }, handleDisabledError);
 }
 
 function bindPasskey() {
@@ -280,6 +338,6 @@ function bindPasskey() {
       response,
     });
     window.location.replace(result.redirectTo);
-  });
+  }, handleDisabledError);
 }
 </script>

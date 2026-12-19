@@ -16,8 +16,9 @@ function dailyQuotaKey(userHash, now) {
 }
 
 export async function handleAvatarUpload(request, env, token) {
-  const session = await env.MORI_AUTH.verify(token);
+  const session = await env.MORI_AUTH.verify(token, { allowTempDisabled: true });
   if (!session) return json({ error: "LOGIN_REQUIRED" }, 401);
+  if (session.restriction) return json({ error: "ACCOUNT_DISABLED", ...session.restriction }, 403);
   if (!env.MEDIA_BUCKET) return json({ error: "MEDIA_UNAVAILABLE" }, 503);
 
   const userHash = await avatarUserHash(session.profile.id);
@@ -89,11 +90,17 @@ export async function purgeUserAvatars(env, userId, previousAvatarUrl = "") {
 }
 
 export async function handleAvatarDelete(env, token) {
-  const session = await env.MORI_AUTH.verify(token);
+  const session = await env.MORI_AUTH.verify(token, { allowTempDisabled: true });
   if (!session) return json({ error: "LOGIN_REQUIRED" }, 401);
+  if (session.restriction) return json({ error: "ACCOUNT_DISABLED", ...session.restriction }, 403);
 
   const reset = await env.MORI_AUTH.resetAvatar(token);
-  if (!reset?.ok) return json({ error: "LOGIN_REQUIRED" }, 401);
+  if (!reset?.ok) {
+    return json(
+      { error: reset?.error || "LOGIN_REQUIRED", ...(reset?.disabledUntil != null && { disabledAt: reset.disabledAt ?? null, disabledUntil: reset.disabledUntil, disabledReason: reset.disabledReason || "" }) },
+      reset?.status || 401,
+    );
+  }
 
   await purgeUserAvatars(env, session.profile.id, reset.previousAvatarUrl);
 

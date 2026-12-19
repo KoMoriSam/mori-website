@@ -9,11 +9,21 @@ import { hashToken } from './room.js';
 async function verifySiteSession(request, env) {
   const token = readCookie(request, COOKIE.site);
   if (!token || !env.MORI_AUTH?.verify) return null;
-  return await env.MORI_AUTH.verify(token);
+  return await env.MORI_AUTH.verify(token, { allowTempDisabled: true });
+}
+
+function ensureAccountAllowed(session, profileInput) {
+  if (session?.restriction && profileInput?.profileSource === "account") {
+    throw Object.assign(new Error("ACCOUNT_DISABLED"), {
+      status: 403,
+      code: "ACCOUNT_DISABLED",
+      restriction: session.restriction,
+    });
+  }
 }
 
 function toVerifiedAccount(session) {
-  if (!session?.profile?.id) return null;
+  if (!session?.profile?.id || session.restriction) return null;
   return {
     userId: session.profile.id,
     uid: session.profile.uid ?? null,
@@ -75,7 +85,9 @@ export async function handleGames(request, env) {
       getGame(body?.gameType);
       const sessionPromise = verifySiteSession(request, env);
       await ensureModuleAllowed(env, body.gameType, sessionPromise);
-      const account = toVerifiedAccount(await sessionPromise);
+      const session = await sessionPromise;
+      ensureAccountAllowed(session, body?.profile);
+      const account = toVerifiedAccount(session);
       for (let attempt = 0; attempt < 3; attempt++) {
         const code = Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
         try { return json(await env.GAME_ROOMS.getByName(`room:${code}`).create(code, body.gameType, body?.profile, account), 201); }
@@ -89,22 +101,29 @@ export async function handleGames(request, env) {
       const body = await readBody(request);
       const sessionPromise = verifySiteSession(request, env);
       if (body?.gameType) await ensureModuleAllowed(env, body.gameType, sessionPromise);
-      const account = toVerifiedAccount(await sessionPromise);
+      const session = await sessionPromise;
+      ensureAccountAllowed(session, body?.profile);
+      const account = toVerifiedAccount(session);
       return json(await room.join(body?.gameType, body?.profile, account), 201);
     }
     const token = request.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
     ensure(token, 'UNAUTHORIZED', 401);
     if (operation === 'profile') {
       const body = await readBody(request);
-      const account = toVerifiedAccount(await verifySiteSession(request, env));
+      const session = await verifySiteSession(request, env);
+      ensureAccountAllowed(session, body?.profile);
+      const account = toVerifiedAccount(session);
       return json(await room.updateProfile(token, body?.profile, account));
     }
     return json(await room.ticket(token));
   } catch (error) {
     // RPC preserves message, but does not preserve a custom Error prototype/status.
     const code = error?.code || error?.message;
-    const known = ['INVALID', 'PROFILE', 'PHASE', 'STALE', 'LOGIN_REQUIRED', 'ACCOUNT_ALREADY_IN_ROOM', 'NICKNAME', 'NICKNAME_TAKEN', 'NOT_FOUND', 'EXPIRED', 'UNAUTHORIZED', 'ORIGIN', 'UNAVAILABLE', 'MODULE_DISABLED', 'RATE_LIMIT', 'ROOM_LOCKED', 'ROOM_FULL', 'CONFLICT', 'GAME_TYPE', 'GAME_MISMATCH'];
-    const status = error?.status || ({ NOT_FOUND: 404, EXPIRED: 410, UNAUTHORIZED: 401, LOGIN_REQUIRED: 401, ORIGIN: 403, UNAVAILABLE: 503, MODULE_DISABLED: 503, RATE_LIMIT: 429, ROOM_LOCKED: 409, ROOM_FULL: 409, CONFLICT: 409, GAME_MISMATCH: 409, ACCOUNT_ALREADY_IN_ROOM: 409, STALE: 409 }[code] ?? 400);
-    return json({ error: known.includes(code) ? code : 'SERVER' }, known.includes(code) ? status : 500);
+    const known = ['INVALID', 'PROFILE', 'PHASE', 'STALE', 'LOGIN_REQUIRED', 'ACCOUNT_DISABLED', 'ACCOUNT_ALREADY_IN_ROOM', 'NICKNAME', 'NICKNAME_TAKEN', 'NOT_FOUND', 'EXPIRED', 'UNAUTHORIZED', 'ORIGIN', 'UNAVAILABLE', 'MODULE_DISABLED', 'RATE_LIMIT', 'ROOM_LOCKED', 'ROOM_FULL', 'CONFLICT', 'GAME_TYPE', 'GAME_MISMATCH'];
+    const status = error?.status || ({ NOT_FOUND: 404, EXPIRED: 410, UNAUTHORIZED: 401, LOGIN_REQUIRED: 401, ACCOUNT_DISABLED: 403, ORIGIN: 403, UNAVAILABLE: 503, MODULE_DISABLED: 503, RATE_LIMIT: 429, ROOM_LOCKED: 409, ROOM_FULL: 409, CONFLICT: 409, GAME_MISMATCH: 409, ACCOUNT_ALREADY_IN_ROOM: 409, STALE: 409 }[code] ?? 400);
+    return json(
+      { error: known.includes(code) ? code : 'SERVER', ...(error?.restriction && error.restriction) },
+      known.includes(code) ? status : 500,
+    );
   }
 }

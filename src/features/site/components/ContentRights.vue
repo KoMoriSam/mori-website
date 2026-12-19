@@ -71,6 +71,15 @@
       </p>
       <p class="mt-1 text-xs leading-relaxed text-pretty text-base-content/65">
         {{ translate("common.contentRights.thirdParty") }}
+        <a
+          v-if="copyrightHref"
+          :href="copyrightHref"
+          class="link link-hover ms-1"
+        >
+          <i class="ri-mail-line" aria-hidden="true"></i>&thinsp;{{
+            translate("common.contentRights.contactCopyright")
+          }}
+        </a>
       </p>
     </div>
   </aside>
@@ -79,6 +88,8 @@
 <script setup>
 import { computed } from "vue";
 import { useLocale } from "@/i18n";
+import { useSiteConfigStore } from "@/core/stores/site-config";
+import { buildCopyrightMailHref } from "@/core/utils/contact-mail";
 import {
   ALL_RIGHTS_RESERVED,
   DEFAULT_BLOG_LICENSE,
@@ -98,11 +109,22 @@ const props = defineProps({
   publishedAt: { type: String, default: "" },
 });
 const { t: translate, date: formatLocalizedDate } = useLocale();
+const siteConfig = useSiteConfigStore();
 const licenseInfo = computed(() =>
   resolveContentLicense(
     props.license,
     props.kind === "novel" ? ALL_RIGHTS_RESERVED : DEFAULT_BLOG_LICENSE,
   ),
+);
+const copyrightHref = computed(() =>
+  buildCopyrightMailHref({
+    recipient: siteConfig.emailAddress("copyright"),
+    kind: props.kind,
+    title: props.title,
+    url: props.url,
+    licenseLabel: licenseInfo.value.label,
+    t: translate,
+  }),
 );
 const descriptionKey = computed(() => {
   if (licenseInfo.value.type === "reserved")

@@ -97,6 +97,9 @@
       "backupExported": "Reading backup exported",
       "backupImported": "Reading progress and settings restored",
       "backupInvalid": "Invalid backup file format",
+      "contactTitle": "Privacy & security contact",
+      "contactDesc": "Email us about personal data questions, security issues, or privacy requests",
+      "contactButton": "Send email",
       "localDataTitle": "Local browser data",
       "readingProgress": "Novel reading progress",
       "readingProgressCount": "{count} chapter(s) read",
@@ -276,7 +279,8 @@
       "passkeyLimitReached": "Maximum number of passkeys reached.",
       "invalidPasskeyName": "Please enter a valid passkey name.",
       "rateLimited": "Too many attempts. Please wait a moment.",
-      "unlinkRequiresVerifiedEmail": "Add and verify a sign-in email before disconnecting your last third-party account."
+      "unlinkRequiresVerifiedEmail": "Add and verify a sign-in email before disconnecting your last third-party account.",
+      "accountDisabled": "Account disabled — action unavailable."
     }
   }
 }

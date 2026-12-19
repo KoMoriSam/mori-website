@@ -97,6 +97,9 @@
       "backupExported": "Sauvegarde de lecture exportée",
       "backupImported": "Progression et réglages restaurés",
       "backupInvalid": "Format de sauvegarde invalide",
+      "contactTitle": "Contact confidentialité et sécurité",
+      "contactDesc": "Écrivez-nous pour toute question sur vos données, la sécurité ou la confidentialité",
+      "contactButton": "Envoyer un e-mail",
       "localDataTitle": "Données locales du navigateur",
       "readingProgress": "Progression de lecture",
       "readingProgressCount": "{count} chapitre(s) lu(s)",
@@ -276,7 +279,8 @@
       "passkeyLimitReached": "Nombre maximal de clés d’accès atteint.",
       "invalidPasskeyName": "Saisissez un nom valide pour la clé d’accès.",
       "rateLimited": "Trop de tentatives. Patientez un instant.",
-      "unlinkRequiresVerifiedEmail": "Ajoutez et vérifiez votre adresse e-mail avant de dissocier votre dernier compte tiers."
+      "unlinkRequiresVerifiedEmail": "Ajoutez et vérifiez votre adresse e-mail avant de dissocier votre dernier compte tiers.",
+      "accountDisabled": "Compte désactivé — action indisponible."
     }
   }
 }

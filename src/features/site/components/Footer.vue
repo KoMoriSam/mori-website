@@ -82,6 +82,9 @@
         >
           {{ translate("common.cookies.footerLink") }}
         </button>
+        <a v-if="securityHref" class="link link-hover" :href="securityHref">
+          {{ translate("common.footer.security") }}
+        </a>
         <small class="mt-1 text-xs text-base-content/50">
           {{ translate("common.footer.oldSiteHint") }}
           <a
@@ -127,9 +130,17 @@
           {{ translate("common.footer.discussions") }}
           <i class="ri-external-link-line" aria-hidden="true"></i>
         </a>
-        <a v-if="email.enabled && email.href" class="link link-hover" :href="`mailto:${email.href}`">
+        <a v-if="issueHref" class="link link-hover" :href="issueHref">
+          <i class="ri-mail-send-line" aria-hidden="true"></i>
+          {{ translate("common.footer.issueEmail") }}
+        </a>
+        <a v-if="feedbackHref" class="link link-hover" :href="feedbackHref">
+          <i class="ri-feedback-line" aria-hidden="true"></i>
+          {{ translate("common.footer.feedbackEmail") }}
+        </a>
+        <a v-if="contactHref" class="link link-hover" :href="contactHref">
           <i class="ri-mail-line" aria-hidden="true"></i>
-          {{ translate("common.footer.email") }}
+          {{ translate("common.footer.contactEmail") }}
         </a>
       </nav>
     </div>
@@ -168,17 +179,69 @@ import { useLocale } from "@/i18n";
 import { formatDate, FULL_DATE_OPTIONS } from "@/i18n/format-date.js";
 const { t: translate, locale: uiLocale, number: formatNumber } = useLocale();
 
-import { computed } from "vue";
+import { computed, onMounted, ref } from "vue";
+import { useRoute } from "vue-router";
 import { storeToRefs } from "pinia";
 
 import { useSiteConfigStore } from "@/core/stores/site-config";
 import { useAnalyticsStore } from "@/core/stores/analytics";
 import { useCookieConsentStore } from "@/core/stores/cookie-consent";
+import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
+import {
+  buildBugReportMailHref,
+  buildSecurityPrivacyMailHref,
+  buildSiteContactMailHref,
+  buildSiteFeedbackMailHref,
+} from "@/core/utils/contact-mail";
 
+const route = useRoute();
+const auth = useMoriAuth();
 const analyticsStore = useAnalyticsStore();
 const cookieConsent = useCookieConsentStore();
 const siteConfig = useSiteConfigStore();
-const email = computed(() => siteConfig.config.socials.email);
+const clientOrigin = ref("https://komori.cc");
+const clientUserAgent = ref("");
+onMounted(() => {
+  clientOrigin.value = window.location.origin;
+  clientUserAgent.value = navigator.userAgent;
+});
+const currentPageUrl = computed(() => `${clientOrigin.value}${route.fullPath}`);
+const issueHref = computed(() =>
+  buildBugReportMailHref({
+    recipient: siteConfig.emailAddress("issue"),
+    pageUrl: currentPageUrl.value,
+    locale: uiLocale.value,
+    userAgent: clientUserAgent.value,
+    account: auth.state.profile,
+    t: translate,
+  }),
+);
+const feedbackHref = computed(() =>
+  buildSiteFeedbackMailHref({
+    recipient: siteConfig.emailAddress("feedback"),
+    pageUrl: currentPageUrl.value,
+    locale: uiLocale.value,
+    account: auth.state.profile,
+    t: translate,
+  }),
+);
+const contactHref = computed(() =>
+  buildSiteContactMailHref({
+    recipient: siteConfig.emailAddress("contact"),
+    pageUrl: currentPageUrl.value,
+    account: auth.state.profile,
+    t: translate,
+  }),
+);
+const securityHref = computed(() =>
+  buildSecurityPrivacyMailHref({
+    recipient: siteConfig.emailAddress("security"),
+    pageUrl: currentPageUrl.value,
+    account: auth.state.profile,
+    scope: "security",
+    t: translate,
+  }),
+);
 const footerSocials = computed(() => [
   { id: "github", label: "GitHub" }, { id: "bilibili", label: "Bilibili" }, { id: "weibo", label: "Weibo" },
 ].map((item) => ({ ...item, ...siteConfig.config.socials[item.id] })).filter(({ enabled, href }) => enabled && href));

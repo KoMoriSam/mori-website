@@ -1,16 +1,46 @@
 <template>
   <div class="space-y-4">
-    <div
-      v-if="errorMessage"
-      role="alert"
-      class="alert alert-error alert-soft text-sm"
+    <AccountDisabledNotice
+      v-if="disabledNotice"
+      context="login"
+      :account="disabledNotice.account"
+      :disabled-at="disabledNotice.disabledAt"
+      :disabled-until="disabledNotice.disabledUntil"
+      :reason="disabledNotice.disabledReason"
+      :show-appeal-hint="!disabledContactHref"
     >
-      <i class="ri-error-warning-line shrink-0 text-lg" aria-hidden="true"></i>
-      <span>{{ errorMessage }}</span>
-    </div>
+      <template #actions>
+        <button
+          type="button"
+          class="btn btn-primary w-full"
+          @click="dismissDisabledNotice"
+        >
+          <i class="ri-user-shared-line text-base" aria-hidden="true"></i>
+          <span>{{ t("auth.disabledNotice.useAnotherAccount") }}</span>
+        </button>
+        <a
+          v-if="contactHref"
+          :href="contactHref"
+          class="btn btn-outline border-base-300 w-full"
+        >
+          <i class="ri-mail-line text-base" aria-hidden="true"></i>
+          <span>{{ t("auth.disabledNotice.contactAction") }}</span>
+        </a>
+      </template>
+    </AccountDisabledNotice>
 
-    <div
-      v-if="autoContinuing"
+    <template v-else>
+      <div
+        v-if="errorMessage"
+        role="alert"
+        class="alert alert-error alert-soft text-sm"
+      >
+        <i class="ri-error-warning-line shrink-0 text-lg" aria-hidden="true"></i>
+        <span>{{ errorMessage }}</span>
+      </div>
+
+      <div
+        v-if="autoContinuing"
       class="flex items-center gap-2 py-8 text-sm opacity-75"
       role="status"
     >
@@ -26,8 +56,8 @@
         {{ t("authCenter.login.chooseSubtitle") }}
       </p>
 
-      <IdentityList
-        :items="accounts"
+      <AccountList
+        :accounts="accounts"
         selectable
         :disabled="busy"
         :loading-id="switchingUserId"
@@ -56,7 +86,7 @@
             </button>
           </Tooltip>
         </template>
-      </IdentityList>
+      </AccountList>
 
       <button
         type="button"
@@ -215,6 +245,7 @@
         </RouterLink>
       </p>
     </template>
+    </template>
   </div>
 </template>
 
@@ -225,12 +256,14 @@ import {
   startAuthentication,
   WebAuthnAbortService,
 } from "@simplewebauthn/browser";
-import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from "vue";
 import { useRouter } from "vue-router";
 import { PASSWORD_MAX_LENGTH } from "../../../shared/password.js";
+import AccountDisabledNotice from "@/features/auth/components/AccountDisabledNotice.vue";
+import AccountList from "@/features/auth/components/AccountList.vue";
+import { buildAccountDisabledMailHref } from "@/core/utils/contact-mail";
 import { useLocale } from "@/i18n";
 import { authRequest, mapAuthErrorKey } from "../api.js";
-import IdentityList from "../components/IdentityList.vue";
 import ThirdPartyProviders from "../components/ThirdPartyProviders.vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
 
@@ -238,10 +271,14 @@ const props = defineProps({
   bootstrap: { type: Object, default: null },
   flow: { type: Object, required: true },
 });
-const emit = defineEmits(["refresh-bootstrap", "title-change"]);
+const emit = defineEmits([
+  "refresh-bootstrap",
+  "clear-disabled-notice",
+  "title-change",
+]);
 
 const router = useRouter();
-const { t } = useLocale();
+const { t, date } = useLocale();
 
 const identifier = ref("");
 const password = ref("");
@@ -257,6 +294,26 @@ const choosingAnother = ref(false);
 const showingAllProviders = ref(false);
 const errorCode = ref(props.flow.error || "");
 const errorReason = ref("");
+const disabledNotice = ref(props.bootstrap?.disabledNotice || null);
+const contactEmail = computed(() => props.bootstrap?.contactEmail || "");
+const contactHref = computed(() =>
+  buildAccountDisabledMailHref({
+    recipient: contactEmail.value,
+    account: disabledNotice.value?.account,
+    disabledAt: disabledNotice.value?.disabledAt,
+    disabledUntil: disabledNotice.value?.disabledUntil,
+    reason: disabledNotice.value?.disabledReason,
+    t,
+    date,
+  }),
+);
+
+watch(
+  () => props.bootstrap?.disabledNotice,
+  (notice) => {
+    if (notice) disabledNotice.value = notice;
+  },
+);
 
 const passkeySupported = browserSupportsWebAuthn();
 const existingSession = computed(() => props.bootstrap?.session || null);
@@ -300,13 +357,38 @@ const providerFlow = computed(() =>
 );
 
 watchEffect(() => {
-  emit(
-    "title-change",
-    showAccountChooser.value && !autoContinuing.value
-      ? "authCenter.login.chooseTitle"
-      : "",
-  );
+  if (disabledNotice.value) {
+    emit("title-change", "auth.disabledNotice.title");
+  } else if (showAccountChooser.value && !autoContinuing.value) {
+    emit("title-change", "authCenter.login.chooseTitle");
+  } else {
+    emit("title-change", "");
+  }
 });
+
+function setDisabledNoticeFromError(error) {
+  if (error?.code !== "ACCOUNT_DISABLED") return false;
+  disabledNotice.value = {
+    disabledAt: error.payload?.disabledAt ?? null,
+    disabledUntil: error.payload?.disabledUntil ?? null,
+    disabledReason: error.payload?.disabledReason || "",
+    account: error.payload?.account ?? null,
+  };
+  password.value = "";
+  errorCode.value = "";
+  errorReason.value = "";
+  return true;
+}
+
+function dismissDisabledNotice() {
+  disabledNotice.value = null;
+  errorCode.value = "";
+  errorReason.value = "";
+  emit("clear-disabled-notice");
+  if (!showAccountChooser.value) {
+    void armConditionalUi();
+  }
+}
 
 function enterSignInForm() {
   if (busy.value) return;
@@ -360,10 +442,12 @@ async function selectAccount(account) {
     navigating.value = true;
     window.location.replace(result.redirectTo);
   } catch (error) {
-    errorCode.value = error.code || "REQUEST_FAILED";
-    errorReason.value = error.reason || "";
     autoContinuing.value = false;
-    if (error.code === "LOGIN_REQUIRED") {
+    if (!setDisabledNoticeFromError(error)) {
+      errorCode.value = error.code || "REQUEST_FAILED";
+      errorReason.value = error.reason || "";
+    }
+    if (error.code === "LOGIN_REQUIRED" || error.code === "ACCOUNT_DISABLED") {
       emit("refresh-bootstrap");
     }
   } finally {
@@ -429,8 +513,10 @@ async function submitPassword() {
     navigating.value = true;
     window.location.replace(result.redirectTo);
   } catch (error) {
-    errorCode.value = error.code || "INVALID_CREDENTIALS";
-    errorReason.value = error.reason || "";
+    if (!setDisabledNoticeFromError(error)) {
+      errorCode.value = error.code || "INVALID_CREDENTIALS";
+      errorReason.value = error.reason || "";
+    }
   } finally {
     if (!navigating.value) submitting.value = false;
   }
@@ -469,7 +555,7 @@ async function signInWithPasskey() {
   } catch (error) {
     if (error?.name === "NotAllowedError" || error?.name === "AbortError") {
       errorCode.value = "PASSKEY_CANCELLED";
-    } else {
+    } else if (!setDisabledNoticeFromError(error)) {
       errorCode.value = error.code || "PASSKEY_VERIFICATION_FAILED";
       errorReason.value = error.reason || "";
     }
@@ -506,14 +592,15 @@ async function armConditionalUi() {
     });
     navigating.value = true;
     window.location.replace(result.redirectTo);
-  } catch {
-    // Conditional UI is passive and cancelled silently when user submits password or navigates away.
+  } catch (error) {
+    setDisabledNoticeFromError(error);
   } finally {
     if (!navigating.value) passkeyBusy.value = false;
   }
 }
 
 onMounted(() => {
+  if (disabledNotice.value) return;
   if (
     existingSession.value &&
     accounts.value.length === 1 &&

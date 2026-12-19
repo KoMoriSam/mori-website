@@ -250,7 +250,13 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
   }
 
   async function persistToCloud(snapshot) {
-    if (!auth.state.authenticated || !auth.state.profile?.id) return false;
+    if (
+      !auth.state.authenticated ||
+      !auth.state.profile?.id ||
+      auth.state.restriction
+    ) {
+      return false;
+    }
     saving.value = true;
     try {
       const data = await fetchJson("/api/account/profile", {
@@ -268,7 +274,14 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
         );
       }
       return true;
-    } catch {
+    } catch (failure) {
+      if (
+        failure?.status === 401 ||
+        (failure?.status === 403 &&
+          failure?.payload?.error === "ACCOUNT_DISABLED")
+      ) {
+        void auth.retry();
+      }
       return false;
     } finally {
       saving.value = false;
@@ -338,7 +351,7 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
   }
 
   async function reconcile(profile) {
-    if (!started.value || !profile?.id) return;
+    if (!started.value || !profile?.id || auth.state.restriction) return;
     if (saving.value || syncTimer || applyingRemote) return;
     const cloudPrefs = profile.preferences ?? null;
     const cloudLocale = profile.locale || null;
@@ -363,6 +376,7 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
       !started.value ||
       applyingRemote ||
       !auth.state.authenticated ||
+      auth.state.restriction ||
       reconciledUserId !== auth.state.profile?.id
     ) {
       return;
@@ -398,8 +412,13 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
   }
 
   watch(
-    () => [started.value, auth.state.authenticated, auth.state.profile],
-    ([isStarted, authenticated, profile]) => {
+    () => [
+      started.value,
+      auth.state.authenticated,
+      auth.state.profile,
+      Boolean(auth.state.restriction),
+    ],
+    ([isStarted, authenticated, profile, restricted]) => {
       if (!isStarted) return;
       if (!authenticated || !profile) {
         window.clearTimeout(syncTimer);
@@ -407,6 +426,12 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
         clearConflictToast();
         reconciledUserId = "";
         reconciledSignature = "";
+        return;
+      }
+      if (restricted) {
+        window.clearTimeout(syncTimer);
+        syncTimer = 0;
+        clearConflictToast();
         return;
       }
       void reconcile(profile);

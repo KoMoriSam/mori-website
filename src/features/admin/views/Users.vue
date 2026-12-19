@@ -349,20 +349,25 @@
               </span>
             </td>
             <td class="max-md:p-0">
-              <span
-                class="badge badge-soft badge-sm"
-                :class="
-                  user.status === 'active' ? 'badge-success' : 'badge-error'
-                "
-              >
-                {{
-                  t(
-                    user.status === "active"
-                      ? "admin.enabled"
-                      : "admin.disabled",
-                  )
-                }}
-              </span>
+              <div class="flex flex-col items-start gap-0.5">
+                <span
+                  class="badge badge-soft badge-sm whitespace-nowrap"
+                  :class="userStatusClass(user)"
+                >
+                  {{ userStatusLabel(user) }}
+                </span>
+                <span
+                  v-if="userRemainingLabel(user)"
+                  class="text-xs text-base-content/60 tabular-nums whitespace-nowrap"
+                  :title="userStatusTitle(user)"
+                >
+                  {{
+                    t("auth.disabledNotice.remainingBadge", {
+                      duration: userRemainingLabel(user),
+                    })
+                  }}
+                </span>
+              </div>
             </td>
             <td
               class="whitespace-nowrap text-end md:w-px max-md:ms-auto max-md:p-0"
@@ -390,33 +395,30 @@
                     t(
                       user.status === 'active'
                         ? 'admin.disable'
-                        : 'admin.enable',
+                        : 'admin.disableSettings',
                     )
                   "
                   :aria-label="
                     t(
                       user.status === 'active'
                         ? 'admin.disable'
-                        : 'admin.enable',
+                        : 'admin.disableSettings',
                     )
                   "
                   :disabled="!user.manageable || busy"
                   trigger-class="btn btn-square btn-ghost btn-sm"
                   placement="top"
-                  @click="
-                    confirm(
-                      user,
-                      user.status === 'active' ? 'disable' : 'enable',
-                    )
-                  "
+                  @click="openDisableModal(user, user.status === 'disabled')"
                 >
                   <i
+                    class="ri-user-forbid-line text-base"
                     :class="
-                      user.status === 'active'
-                        ? 'ri-user-forbid-line'
-                        : 'ri-user-follow-line'
+                      user.status === 'disabled'
+                        ? isTempDisabled(user)
+                          ? 'text-warning'
+                          : 'text-error'
+                        : ''
                     "
-                    class="text-base"
                     aria-hidden="true"
                   ></i>
                 </Tooltip>
@@ -501,7 +503,7 @@
           type="button"
           class="btn btn-outline btn-sm border-base-300"
           :disabled="busy"
-          @click="confirmBatch('disable')"
+          @click="openBatchDisableModal"
         >
           <i class="ri-user-forbid-line text-sm" aria-hidden="true"></i
           >{{ t("admin.disable") }}
@@ -530,22 +532,50 @@
     @close="inspectingId = null"
     @step="stepInspecting"
     @changed="onDetailChanged"
+    @manage-disable="(u) => openDisableModal(u, true)"
+  />
+  <DisableUserModal
+    :visible="Boolean(disableDialog)"
+    :targets="disableDialogTargets"
+    :editing="Boolean(disableDialog?.editing)"
+    :initial-until="disableDialog?.user?.disabledUntil ?? null"
+    :initial-reason="disableDialog?.user?.disabledReason ?? ''"
+    :busy="busy"
+    @close="disableDialog = null"
+    @submit="submitDisable"
   />
   <Modal
     :visible="Boolean(pending)"
-    :title="t('admin.' + (pending?.action ?? 'disable'))"
-    :description="pendingDescription"
+    :title="t('admin.' + (pending?.action ?? 'revoke'))"
     button-mode="confirm"
     :button-text="t('admin.confirm')"
     :cancel-text="t('admin.cancel')"
     :on-submit="execute"
     @close="pending = null"
-  />
+  >
+    <template #description>
+      <div v-if="displayedPendingTargets.length" class="space-y-1.5">
+        <p
+          v-if="displayedPendingTargets.length > 1"
+          class="text-xs font-medium text-base-content/65"
+        >
+          {{ t("admin.selectedCount", { count: displayedPendingTargets.length }) }}
+        </p>
+        <AccountList
+          :accounts="displayedPendingTargets"
+          icon="ri-logout-box-r-line"
+          scrollable
+        />
+      </div>
+    </template>
+  </Modal>
 </template>
 
 <script setup>
-import { computed, onMounted, ref, shallowRef } from "vue";
+import { computed, onMounted, ref, shallowRef, watch } from "vue";
+import { useNow } from "@vueuse/core";
 import { useLocale } from "@/i18n";
+import AccountList from "@/features/auth/components/AccountList.vue";
 import Avatar from "@/features/auth/components/Avatar.vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
 import ActionMenu from "@/ui/display/ActionMenu.vue";
@@ -554,15 +584,17 @@ import { useAdminRequest } from "@/features/admin/composables/useAdminRequest";
 import { useBatchSelection } from "@/features/admin/composables/useBatchSelection";
 import { useTableSort } from "@/features/admin/composables/useTableSort";
 import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
+import { formatRemainingDuration } from "@/core/utils/format-duration";
 import { adminUserFilters } from "../../../../shared/admin.js";
 import { DEFAULT_USER_ROLES } from "../../../../shared/roles.js";
 import { formatUid, uidTier } from "../../../../shared/users.js";
 import BatchBar from "@/features/admin/components/BatchBar.vue";
+import DisableUserModal from "@/features/admin/components/DisableUserModal.vue";
 import SortHeader from "@/features/admin/components/SortHeader.vue";
 import StateNotice from "@/features/admin/components/StateNotice.vue";
 import DetailDrawer from "@/features/admin/components/DetailDrawer.vue";
 
-const { t, number, locale } = useLocale();
+const { t, number, date, locale } = useLocale();
 const auth = useMoriAuth();
 const { busy, error, result, run } = useAdminRequest();
 const metrics = [
@@ -593,8 +625,10 @@ const roleButtonStyle = {
 const query = ref("");
 const filter = ref("all");
 const pending = shallowRef(null);
+const disableDialog = shallowRef(null);
 const inspectingId = ref(null);
 const inspectTab = ref("profile");
+const now = useNow({ interval: 30_000 });
 const users = computed(() => result.value?.users ?? []);
 const inspectableUsers = computed(() =>
   users.value.filter((user) => user.manageable || user.current),
@@ -672,14 +706,44 @@ const roleGroupsFor = (user) => [
     })),
   },
 ];
-const pendingDescription = computed(() => {
-  if (!pending.value) return "";
-  if (pending.value.batchIds)
-    return t("admin.confirmBatchCount", {
-      count: pending.value.batchIds.length,
-    });
-  return pending.value.user?.displayName ?? pending.value.user?.name ?? "";
+function isTempDisabled(user) {
+  return (
+    user.status === "disabled" &&
+    typeof user.disabledUntil === "number" &&
+    user.disabledUntil > now.value.getTime()
+  );
+}
+function userStatusClass(user) {
+  if (user.status === "active") return "badge-success";
+  return isTempDisabled(user) ? "badge-warning" : "badge-error";
+}
+function userStatusLabel(user) {
+  if (user.status === "active") return t("admin.enabled");
+  return t(isTempDisabled(user) ? "admin.tempDisabled" : "admin.permDisabled");
+}
+function userRemainingLabel(user) {
+  if (!isTempDisabled(user)) return "";
+  return formatRemainingDuration(user.disabledUntil - now.value.getTime(), t);
+}
+function userStatusTitle(user) {
+  if (!isTempDisabled(user)) return undefined;
+  return `${t("admin.disabledUntilLabel")} ${date(user.disabledUntil, { dateStyle: "medium", timeStyle: "short" })}`;
+}
+const disableDialogTargets = computed(() => {
+  if (!disableDialog.value) return [];
+  if (disableDialog.value.batchUsers) return disableDialog.value.batchUsers;
+  return disableDialog.value.user ? [disableDialog.value.user] : [];
 });
+const displayedPendingTargets = ref([]);
+watch(
+  pending,
+  (value) => {
+    if (!value) return;
+    displayedPendingTargets.value =
+      value.batchUsers ?? (value.user ? [value.user] : []);
+  },
+  { immediate: true, flush: "sync" },
+);
 
 let appliedQuery = "";
 let appliedFilter = "all";
@@ -728,13 +792,14 @@ async function setPolicy(defaultRole) {
   if (ok) await load(result.value.page);
 }
 async function runBatch(action, extra = {}, ids = selection.selectedIds.value) {
-  if (!ids.length) return;
+  if (!ids.length) return false;
   const ok = await run("users/batch", {
     method: "POST",
     data: { action, ids, ...extra },
     replace: false,
   });
   if (ok) await load(result.value.page);
+  return Boolean(ok);
 }
 async function mutate(user, data, revoke = false) {
   const value = await run(
@@ -746,24 +811,60 @@ async function mutate(user, data, revoke = false) {
     if (updated && !updated.users.length && updated.page > 1)
       await load(updated.page - 1);
   }
+  return Boolean(value);
 }
 const setRole = (user, role) => {
   if (role !== user.role) void mutate(user, { role });
+};
+const selectedUsers = () => {
+  const selected = new Set(selection.selectedIds.value);
+  return users.value.filter((user) => selected.has(user.id));
 };
 const confirm = (user, action) => {
   pending.value = { user, action };
 };
 const confirmBatch = (action) => {
-  pending.value = { action, batchIds: [...selection.selectedIds.value] };
+  const batchUsers = selectedUsers();
+  pending.value = {
+    action,
+    batchIds: batchUsers.map((user) => user.id),
+    batchUsers,
+  };
 };
+const openDisableModal = (user, editing = false) => {
+  disableDialog.value = { user, editing };
+};
+const openBatchDisableModal = () => {
+  const batchUsers = selectedUsers();
+  disableDialog.value = {
+    batchIds: batchUsers.map((user) => user.id),
+    batchUsers,
+  };
+};
+async function submitDisable({ status, disabledUntil, disabledReason }) {
+  const dialog = disableDialog.value;
+  if (!dialog) return;
+  const ok = dialog.batchIds
+    ? await runBatch(
+        "disable",
+        { disabledUntil, disabledReason },
+        dialog.batchIds,
+      )
+    : status === "active"
+      ? await mutate(dialog.user, { status: "active" })
+      : await mutate(dialog.user, {
+          status: "disabled",
+          disabledUntil,
+          disabledReason,
+        });
+  if (ok) disableDialog.value = null;
+}
 function execute() {
   const { user, action, batchIds } = pending.value;
   if (batchIds) {
     void runBatch(action, {}, batchIds);
     return;
   }
-  if (action === "revoke") void mutate(user, {}, true);
-  else
-    void mutate(user, { status: action === "disable" ? "disabled" : "active" });
+  void mutate(user, {}, true);
 }
 </script>

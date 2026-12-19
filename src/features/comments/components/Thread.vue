@@ -19,7 +19,9 @@
         <ReactionButtons
           placement="bottom"
           :groups="threadReactions"
-          :disabled="busy || (permissions && !discussion?.viewerCanReact)"
+          :disabled="
+            busy || isRestricted || (permissions && !discussion?.viewerCanReact)
+          "
           @react="react(null, $event)"
         />
         <button
@@ -162,7 +164,7 @@
                 v-for="comment in comments"
                 :key="comment.id"
                 :comment="comment"
-                :can-reply="!discussion.locked"
+                :can-reply="!discussion.locked && !isRestricted"
                 :editing="editor.id === comment.id && editor.action === 'edit'"
                 :replies-open="repliesOpen(comment)"
                 @toggle-replies="toggleReplies(comment)"
@@ -174,6 +176,7 @@
               >
                 <template
                   v-if="
+                    !isRestricted &&
                     editor.id === comment.id &&
                     (editor.action !== 'reply' || moriSession.authenticated)
                   "
@@ -206,7 +209,11 @@
                       :key="reply.id"
                       :comment="reply"
                       reply
-                      :can-quote="!discussion.locked && !comment.isMinimized"
+                      :can-quote="
+                        !discussion.locked &&
+                        !comment.isMinimized &&
+                        !isRestricted
+                      "
                       :include-permissions="
                         comment.replies.includePermissions !== false
                       "
@@ -215,7 +222,10 @@
                       @delete="remove(reply)"
                       @react="react(reply.id, $event)"
                     >
-                      <template v-if="editor.id === reply.id" #editor>
+                      <template
+                        v-if="!isRestricted && editor.id === reply.id"
+                        #editor
+                      >
                         <CommentEditor
                           v-model="editor.body"
                           :github-attachment-url="reply.url"
@@ -286,8 +296,25 @@
       :to="topEditorTarget"
       :disabled="editorPosition !== 'top' || !topEditorTarget"
     >
+      <AccountDisabledNotice
+        v-if="loaded && !discussion?.locked && isRestricted"
+        class="shrink-0"
+        compact
+        context="session"
+        scope="comments"
+        :disabled-at="moriSession.restriction.disabledAt"
+        :disabled-until="moriSession.restriction.disabledUntil"
+        :reason="moriSession.restriction.disabledReason"
+      >
+        <template v-if="appealHref" #actions>
+          <a :href="appealHref" class="btn btn-sm">
+            <i class="ri-mail-line text-base" aria-hidden="true"></i>
+            {{ t("auth.disabledNotice.contactAction") }}
+          </a>
+        </template>
+      </AccountDisabledNotice>
       <CommentEditor
-        v-if="
+        v-else-if="
           showPlaceholder ||
           (loaded && !discussion?.locked && editor.action === 'post')
         "
@@ -336,7 +363,10 @@ import {
 import ScrollableContainer from "@/ui/display/ScrollableContainer.vue";
 import Modal from "@/ui/overlay/Modal.vue";
 import CommentsPlaceholder from "./CommentsPlaceholder.vue";
+import AccountDisabledNotice from "@/features/auth/components/AccountDisabledNotice.vue";
 import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
+import { useSiteConfigStore } from "@/core/stores/site-config";
+import { buildAccountDisabledMailHref } from "@/core/utils/contact-mail";
 import { useLocale } from "@/i18n";
 import { useToast } from "@/core/composables/useToast";
 import { useCommentCountsStore } from "@/features/comments/counts-store";
@@ -371,11 +401,27 @@ const authorLogin = computed(() =>
     ? discussionAuthorLogins.article
     : discussionAuthorLogins.novel,
 );
-const { t, number } = useLocale();
+const { t, number, date: formatDate } = useLocale();
 const toast = useToast();
+const siteConfig = useSiteConfigStore();
 const preview = import.meta.env.DEV ? props.preview : null;
 const auth = preview?.auth ?? useMoriAuth();
 const moriSession = auth.state;
+const isRestricted = computed(() =>
+  Boolean(moriSession.authenticated && moriSession.restriction),
+);
+const appealHref = computed(() => {
+  if (!isRestricted.value) return "";
+  return buildAccountDisabledMailHref({
+    recipient: siteConfig.emailAddress("feedback"),
+    account: moriSession.profile,
+    disabledAt: moriSession.restriction.disabledAt,
+    disabledUntil: moriSession.restriction.disabledUntil,
+    reason: moriSession.restriction.disabledReason,
+    t,
+    date: formatDate,
+  });
+});
 const counts = useCommentCountsStore();
 const pending = ref(true);
 const loaded = ref(false);
@@ -393,14 +439,23 @@ const moderation = ref(null);
 const router = useRouter();
 const promptMode = ref(null);
 const promptCopy = computed(() => {
-  if (promptMode.value === "email") return {
-    title: "comments.emailVerificationTitle",
-    description: "comments.emailVerificationDescription",
-    action: "auth.verifyEmailAction",
-  };
+  if (promptMode.value === "email")
+    return {
+      title: "comments.emailVerificationTitle",
+      description: "comments.emailVerificationDescription",
+      action: "auth.verifyEmailAction",
+    };
   return promptMode.value === "reauthorize"
-    ? { title: "comments.githubReauthorizeTitle", description: "comments.githubReauthorizeDesc", action: "comments.githubReauthorizeAction" }
-    : { title: "comments.githubBindTitle", description: "comments.githubBindDesc", action: "comments.githubBindAction" };
+    ? {
+        title: "comments.githubReauthorizeTitle",
+        description: "comments.githubReauthorizeDesc",
+        action: "comments.githubReauthorizeAction",
+      }
+    : {
+        title: "comments.githubBindTitle",
+        description: "comments.githubBindDesc",
+        action: "comments.githubBindAction",
+      };
 });
 
 function promptGate(mode) {
@@ -413,6 +468,7 @@ function requireCommentAccess() {
     auth.login({ hash: returnHash.value });
     return false;
   }
+  if (moriSession.restriction) return false;
   if (moriSession.profile && !moriSession.profile.emailVerified) {
     promptGate("email");
     return false;
@@ -591,6 +647,8 @@ async function request(parameters, options) {
   const result = await response.json();
   if (!response.ok) {
     if (response.status === 401) auth.invalidate();
+    else if (response.status === 403 && result.error === "ACCOUNT_DISABLED")
+      void auth.retry();
     if (result.error === "EMAIL_VERIFICATION_REQUIRED") promptGate("email");
     throw Object.assign(new Error(result.error), { status: response.status });
   }
@@ -963,7 +1021,10 @@ async function mutate(action, options) {
         promptGate("link");
       } else if (failure.message === "GITHUB_REAUTHORIZE") {
         promptGate("reauthorize");
-      } else if (failure.message !== "EMAIL_VERIFICATION_REQUIRED") {
+      } else if (
+        failure.message !== "EMAIL_VERIFICATION_REQUIRED" &&
+        failure.message !== "ACCOUNT_DISABLED"
+      ) {
         const retryDelete =
           action === "delete" &&
           (!failure.status || failure.status >= 500 || failure.status === 429);
@@ -1016,6 +1077,12 @@ watch(
   () => moriSession.revision,
   () => postedReplies.clear(),
 );
+watch(isRestricted, (restricted) => {
+  if (restricted) {
+    resetEditor();
+    promptMode.value = null;
+  }
+});
 watch(
   () => [moriSession.checking, moriSession.revision, preview?.revision],
   ([checking]) => {

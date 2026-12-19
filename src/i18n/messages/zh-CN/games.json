@@ -49,7 +49,8 @@
       "GAME_MISMATCH": "房间属于另一款游戏，请使用正确的游戏邀请链接。",
       "PROFILE": "玩家资料无效。",
       "LOGIN_REQUIRED": "使用账号资料加入需要先登录。",
-      "ACCOUNT_ALREADY_IN_ROOM": "当前账号已在房间中，不能重复占座。"
+      "ACCOUNT_ALREADY_IN_ROOM": "当前账号已在房间中，不能重复占座。",
+      "ACCOUNT_DISABLED": "账号已被禁用，暂不可使用账号身份参与。"
     },
     "playerIdentity": "玩家身份",
     "anonymousMode": "匿名参与",
@@ -57,6 +58,9 @@
     "anonymousHint": "系统分配随机代号与图标",
     "anonymousLoginHint": "系统分配随机代号与图标，取消勾选可登录使用账号资料",
     "accountHint": "使用本站账号昵称与头像",
+    "tempDisabledHint": "账号已被禁用，暂不可使用账号身份。",
+    "tempDisabledHintWithRemaining": "账号已被禁用（剩余 {duration}），暂不可使用账号身份。",
+    "viewAccountRestriction": "查看详情",
     "roomCodeHint": "向房主获取，或通过邀请链接自动填写",
     "kick": "移出房间",
     "kickPlayer": "移出 {name}",

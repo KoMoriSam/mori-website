@@ -174,7 +174,10 @@
       "other": "订阅与反馈",
       "issues": "GitHub 问题反馈",
       "discussions": "GitHub 讨论",
-      "email": "邮件反馈",
+      "issueEmail": "邮件报告问题",
+      "feedbackEmail": "意见反馈",
+      "contactEmail": "联系站长",
+      "security": "安全与隐私报告",
       "social": "社交帐号",
       "oldSiteHint": "在找旧版网页？",
       "oldSiteLink": "这里跳转",
@@ -499,7 +502,92 @@
       "reserved": "文章原创内容的权利由作者保留。",
       "publicDomain": "原创内容采用 CC0 1.0 公共领域贡献声明，具体条件以声明正文为准。",
       "custom": "文章的具体使用条件以作者对该协议的声明为准。",
-      "thirdParty": "第三方素材遵循各自的权利声明。"
+      "thirdParty": "第三方素材遵循各自的权利声明。",
+      "contactCopyright": "版权与授权联系"
+    },
+    "contactMail": {
+      "fields": {
+        "displayName": "账号名称：{value}",
+        "uid": "账号 UID：{value}",
+        "handle": "用户名：{value}",
+        "email": "绑定邮箱：{value}",
+        "disabledType": "禁用类型：{value}",
+        "disabledAt": "处理时间：{value}",
+        "disabledUntil": "解禁时间：{value}",
+        "disabledReason": "禁用理由：{value}",
+        "module": "涉及模块：{value}",
+        "pageUrl": "来源页面：{value}",
+        "locale": "界面语言：{value}",
+        "userAgent": "浏览器环境：{value}",
+        "contentType": "内容类型：{value}",
+        "contentTitle": "内容标题：{value}",
+        "license": "当前协议：{value}"
+      },
+      "disabledTypes": {
+        "temporary": "临时禁用",
+        "permanent": "永久禁用"
+      },
+      "contentTypes": {
+        "blog": "博客文章",
+        "novel": "原创小说"
+      },
+      "accountDisabled": {
+        "subject": "账号禁用申诉",
+        "subjectWithAccount": "账号禁用申诉（{account}）",
+        "intro": "您好，我的账号已被禁用，希望能协助核查：",
+        "details": "补充说明："
+      },
+      "novelAccess": {
+        "subject": "小说阅读权限申请",
+        "subjectWithAccount": "小说阅读权限申请（{account}）",
+        "intro": "您好，希望为当前账号申请开通小说阅读权限：",
+        "details": "申请说明："
+      },
+      "moduleMaintenance": {
+        "subject": "模块维护咨询：{module}",
+        "intro": "您好，我想咨询以下正在维护中的功能模块：",
+        "details": "咨询内容："
+      },
+      "contact": {
+        "subject": "联系站长",
+        "intro": "您好，希望就以下事项与您联系：",
+        "details": "联系事由："
+      },
+      "feedback": {
+        "subject": "站点意见反馈",
+        "intro": "您好，我想就网站使用体验提出以下建议或反馈：",
+        "details": "反馈内容："
+      },
+      "issue": {
+        "subject": "站点问题与 Bug 反馈",
+        "intro": "您好，我在使用网站时遇到了以下问题：",
+        "details": "问题描述：\n\n复现步骤：\n\n预期结果："
+      },
+      "security": {
+        "subject": "安全与隐私报告",
+        "intro": "您好，我想反馈以下与站点安全或隐私相关的问题：",
+        "details": "问题概要：\n\n影响范围或复现说明："
+      },
+      "privacy": {
+        "subject": "隐私与数据咨询",
+        "subjectWithAccount": "隐私与数据咨询（{account}）",
+        "intro": "您好，我想咨询与个人账号隐私或数据相关的事项：",
+        "details": "具体说明："
+      },
+      "copyright": {
+        "subject": "版权与授权联系",
+        "subjectWithTitle": "版权与授权联系：{title}",
+        "intro": "您好，我想就以下内容的版权、转载授权或权利声明事宜与您联系：",
+        "details": "授权或处理说明："
+      }
+    },
+    "duration": {
+      "lessThanMinute": "不足 1 分钟",
+      "minutes": "{minutes} 分钟",
+      "hours": "{hours} 小时",
+      "hoursMinutes": "{hours} 小时 {minutes} 分钟",
+      "days": "{days} 天",
+      "daysHours": "{days} 天 {hours} 小时"
     }
   },
   "markdown": {
@@ -791,6 +879,7 @@
       "link-session": "登录已失效，请重新登录后再绑定账号。",
       "link-unavailable": "当前暂不支持绑定该第三方平台。",
       "link-rate-limited": "绑定请求过于频繁，请稍后重试。",
+      "account-disabled": "该账号已被禁用，请联系站长或管理员处理。",
       "provider-taken": "该第三方账号已绑定其他本站账号，请更换后重试。",
       "email-exists": "该第三方账号的邮箱已注册本站账号，请先使用原方式登录后再绑定。",
       "session-invalid": "登录凭证无法解析，请重新登录。",
@@ -804,6 +893,7 @@
       "storage": "无法读取或清理登录缓存，请允许浏览器存储后重试。"
     },
     "administrator": "管理员",
+    "currentBadge": "当前",
     "roles": {
       "owner": "站长",
       "admin": "管理员",
@@ -814,6 +904,7 @@
       "title": "本地测试账号",
       "current": "当前",
       "disabled": "已禁用",
+      "tempDisabled": "临时禁用",
       "switchTab": "切换账号",
       "createTab": "新建账号",
       "presetsGroup": "预设账号",
@@ -849,6 +940,29 @@
     "manageAnnouncements": "管理公告",
     "editAnnouncement": "编辑公告",
     "expireAnnouncement": "下线公告",
-    "verifyEmailAction": "前往验证邮箱"
+    "verifyEmailAction": "前往验证邮箱",
+    "disabledNotice": {
+      "title": "账号已被禁用",
+      "loginSummary": "该账号无法登录。",
+      "temporaryLoginSummary": "暂不可执行此操作，到期后自动恢复。",
+      "sessionSummary": "当前登录会话已失效。",
+      "temporarySessionSummary": "部分功能暂不可用，到期后自动恢复。",
+      "disabledAt": "处理时间：",
+      "disabledUntil": "解禁时间：",
+      "remainingBadge": "{duration}后解禁",
+      "compactRemaining": "账号已被禁用（{duration}后解禁）",
+      "unbannedToast": "账号已恢复正常使用。",
+      "reason": "禁用理由：",
+      "appeal": "如有疑问，请联系站长或管理员。",
+      "contactAction": "发送申诉邮件",
+      "useAnotherAccount": "使用其他账号登录",
+      "acknowledge": "我知道了",
+      "scopes": {
+        "comments": "账号已被禁用，暂不可发表评论或互动。",
+        "novel": "暂不可阅读或搜索小说，到期后自动恢复。",
+        "admin": "账号已被禁用，暂不可访问管理后台。",
+        "account": "账号已被禁用，资料与安全设置暂不可修改。"
+      }
+    }
   }
 }

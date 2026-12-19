@@ -41,6 +41,7 @@
       :identity="pending"
       :pending-id="flow.pending"
       :accounts="bootstrap.accounts"
+      :contact-email="bootstrap.contactEmail"
       @next="step = 2"
     />
 

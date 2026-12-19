@@ -98,6 +98,7 @@
         @save-profile="saveProfile"
         @load-pool="loadPool"
         @dirty-change="profileDirty = $event"
+        @manage-disable="emit('manage-disable', activeUser)"
       />
       <div v-else class="space-y-4">
         <StateNotice :error="detailReq.error.value" :loading="detailReq.busy.value && !detail" />
@@ -158,7 +159,7 @@ const props = defineProps({
   hasPrev: Boolean,
   hasNext: Boolean,
 });
-const emit = defineEmits(["close", "changed", "step"]);
+const emit = defineEmits(["close", "changed", "step", "manage-disable"]);
 
 const { t } = useLocale();
 const profileFormId = useId();
@@ -194,9 +195,23 @@ const loadDetail = () =>
 
 const loadPool = () => props.canEditUid && poolReq.run("users/uid-pool");
 
-watch(() => props.user, (user) => {
-  if (user) renderedUser.value = user;
-});
+watch(
+  () => props.user,
+  (user, prev) => {
+    if (!user) return;
+    renderedUser.value = user;
+    if (
+      prev &&
+      prev.id === user.id &&
+      (prev.status !== user.status ||
+        prev.disabledUntil !== user.disabledUntil ||
+        prev.disabledReason !== user.disabledReason ||
+        prev.disabledAt !== user.disabledAt)
+    ) {
+      void loadDetail();
+    }
+  },
+);
 
 watch(
   () => [props.user?.id, props.initialTab],

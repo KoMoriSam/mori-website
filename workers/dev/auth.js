@@ -2,12 +2,14 @@ import auth from "../auth/index.js";
 import { consumeOpaqueChallenge } from "../auth/challenges.js";
 import { hash, randomToken } from "../lib/crypto.js";
 import { authUiUrl, COOKIE, json, opaque, readCookie, redirect, returnPath, sessionCookie, siteReturnUrl } from "../lib/auth-http.js";
+import { createDisabledNotice, loadDisabledUserMeta } from "../auth/first-party-session.js";
 import { createPendingOAuth } from "../auth/oauth-onboarding.js";
 import { hashPassword } from "../auth/password.js";
 import {
   findSession,
   getMissingRequiredFields,
   issueGrant,
+  releaseAllExpiredDisables,
   resolveCenterVault,
   resolveUserRole,
   upsertCenterVault,
@@ -50,8 +52,10 @@ function serializeAccount(env, fixture, row, preset) {
     nickname: row.nickname || null,
     email: row.email || null,
     name: resolveDisplayName(row),
+    avatarUrl: row.avatarUrl || "",
     role: resolveUserRole(env, row.providerUserId || null, row.storedRole, row.canReadNovel, row.isOwnerFlag, row.id),
     status: row.status === "disabled" ? "disabled" : "active",
+    disabledUntil: row.status === "disabled" ? (row.disabledUntil ?? null) : null,
     preset,
     createdAt: row.createdAt ?? 0,
   };
@@ -60,10 +64,12 @@ function serializeAccount(env, fixture, row, preset) {
 async function listAccounts(env) {
   const db = env.AUTH_DB;
   await ensurePrimaryOwnerClaimed(env);
+  await releaseAllExpiredDisables(db);
   const [defaultRole, rowsResult] = await Promise.all([
     readDefaultRole(db),
     db.prepare(`
-      SELECT u.id, u.uid, u.name, u.nickname, u.username, u.email, u.status, u.role AS storedRole,
+      SELECT u.id, u.uid, u.name, u.nickname, u.username, u.email, u.avatar_url AS avatarUrl, u.status,
+        u.disabled_until AS disabledUntil, u.role AS storedRole,
         u.can_read_novel AS canReadNovel, u.is_owner AS isOwnerFlag, u.created_at AS createdAt,
         i.login, i.provider_user_id AS providerUserId
       FROM users u
@@ -88,8 +94,10 @@ async function listAccounts(env) {
       nickname: null,
       email: preset.github ? null : "site@localhost.test",
       name: preset.name,
+      avatarUrl: "",
       role: preset.role,
       status: "active",
+      disabledUntil: null,
       preset: true,
       createdAt: 0,
     };
@@ -150,6 +158,7 @@ async function createAccount(request, env) {
           username: null,
           nickname: null,
           name,
+          avatarUrl: "",
           role: storedRole,
           status: "active",
           preset: false,
@@ -316,11 +325,24 @@ async function handleLocalProviderLogin(request, env, url, provider) {
   }
   const userId = existing.userId;
 
+  const disabled = await loadDisabledUserMeta(env, userId);
+  if (disabled && disabled.disabledUntil == null) {
+    const noticeId = await createDisabledNotice(env, { userId, ...disabled });
+    return redirect(
+      authUiUrl(env, "/login", {
+        challenge,
+        return: target,
+        disabled: noticeId,
+      }),
+    );
+  }
+
   await db.batch([
     db.prepare("UPDATE users SET last_login_at = ? WHERE id = ?").bind(now, userId),
     db.prepare(`
       INSERT INTO sessions (hash, user_id, family, audience, device, created_at, expires_at)
-      SELECT ?, id, ?, 'auth', 'local', ?, ? FROM users WHERE id = ? AND status = 'active'
+      SELECT ?, id, ?, 'auth', 'local', ?, ? FROM users
+      WHERE id = ? AND (status = 'active' OR disabled_until IS NOT NULL)
     `).bind(await hash(token), family, now, now + 3600_000, userId),
   ]);
   const { cookie } = await upsertCenterVault(env, request, token, userId, { maxAge: 3600 });
@@ -417,11 +439,26 @@ async function handleLocalFixtureLogin(request, env, url, { allowOnboarding = fa
     if (!created) await ensureOwnerUid(env, id, fixtureId);
   }
 
+  if (!invalid) {
+    const disabled = await loadDisabledUserMeta(env, id);
+    if (disabled && disabled.disabledUntil == null) {
+      const noticeId = await createDisabledNotice(env, { userId: id, ...disabled });
+      return redirect(
+        authUiUrl(env, "/login", {
+          challenge,
+          return: target,
+          disabled: noticeId,
+        }),
+      );
+    }
+  }
+
   await db.batch([
     db.prepare("UPDATE users SET last_login_at = ? WHERE id = ?").bind(now, id),
     db.prepare(`
       INSERT INTO sessions (hash, user_id, family, audience, device, created_at, expires_at, revoked_at)
-      SELECT ?, id, ?, ?, 'local', ?, ?, ? FROM users WHERE id = ? AND status = 'active'
+      SELECT ?, id, ?, ?, 'local', ?, ?, ? FROM users
+      WHERE id = ? AND (status = 'active' OR disabled_until IS NOT NULL)
     `).bind(
       await hash(token),
       family,

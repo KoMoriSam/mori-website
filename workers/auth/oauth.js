@@ -5,6 +5,7 @@ import { consumeOpaqueChallenge, createOpaqueChallenge } from "./challenges.js";
 import { hash, randomToken } from "../lib/crypto.js";
 import { credentials } from "./github.js";
 import { authOrigin, authUiPrefix, authUiUrl, COOKIE, json, opaque, readCookie, redirect, returnPath, sessionCookie, siteOrigin, siteReturnUrl } from "../lib/auth-http.js";
+import { createDisabledNotice, loadDisabledUserMeta } from "./first-party-session.js";
 import { createPendingOAuth } from "./oauth-onboarding.js";
 import { getOAuthAdapter, isProviderConfigured } from "./providers.js";
 import {
@@ -89,8 +90,11 @@ export async function createOAuthLinkIntent(env, token, provider, challenge, tar
   if (!isProviderConfigured(env, provider)) {
     return { ok: false, status: 503, error: "PROVIDER_NOT_CONFIGURED" };
   }
-  const session = await findSession(env, token);
+  const session = await findSession(env, token, "website", { allowTempDisabled: true });
   if (!session) return { ok: false, status: 401, error: "LOGIN_REQUIRED" };
+  if (session.restriction) {
+    return { ok: false, status: 403, error: "ACCOUNT_DISABLED", ...session.restriction };
+  }
   const intent = await createOpaqueChallenge(env, {
     kind: "oauth_link",
     userId: session.id,
@@ -367,6 +371,23 @@ export async function completeOAuthCallback(request, env, url, provider = "githu
       login: initialLogin,
       now,
     });
+    if (existingIdentity) {
+      const disabled = await loadDisabledUserMeta(env, id);
+      if (disabled && disabled.disabledUntil == null) {
+        if (env.ASSETS) {
+          const noticeId = await createDisabledNotice(env, { userId: id, ...disabled });
+          return redirect(
+            authUiUrl(env, "/login", {
+              ...(opaque(transaction.website_challenge) && { challenge: transaction.website_challenge }),
+              return: transaction.return_to,
+              disabled: noticeId,
+            }),
+            [clearOAuthCookie(provider)],
+          );
+        }
+        return fail("disabled");
+      }
+    }
     if (provider === "github" && !created) await ensureOwnerUid(env, id, identityId);
     if (provider === "github" && env.MORI_ENV === "test") {
       const allowed = (env.MORI_TEST_READER_IDS || "").split(",").includes(identityId);
@@ -402,7 +423,8 @@ export async function completeOAuthCallback(request, env, url, provider = "githu
     statements.push(
       db.prepare(`
         INSERT INTO sessions (hash, user_id, family, audience, device, created_at, expires_at)
-        SELECT ?, id, ?, 'auth', ?, ?, ? FROM users WHERE id = ? AND status = 'active'
+        SELECT ?, id, ?, 'auth', ?, ?, ? FROM users
+        WHERE id = ? AND (status = 'active' OR disabled_until IS NOT NULL)
           AND EXISTS (SELECT 1 FROM identities WHERE user_id = users.id AND provider = ? AND provider_user_id = ?)
         RETURNING hash
       `).bind(
@@ -420,7 +442,8 @@ export async function completeOAuthCallback(request, env, url, provider = "githu
       statements.push(
         db.prepare(`
           INSERT INTO oauth_credentials (user_id, provider, encrypted, access_expires, refresh_expires, generation)
-          SELECT id, ?, ?, ?, ?, ? FROM users WHERE id = ? AND status = 'active'
+          SELECT id, ?, ?, ?, ?, ? FROM users
+          WHERE id = ? AND (status = 'active' OR disabled_until IS NOT NULL)
             AND EXISTS (SELECT 1 FROM identities WHERE user_id = users.id AND provider = ? AND provider_user_id = ?)
           ON CONFLICT (user_id, provider) DO UPDATE SET encrypted = excluded.encrypted,
             access_expires = excluded.access_expires, refresh_expires = excluded.refresh_expires,
@@ -432,14 +455,31 @@ export async function completeOAuthCallback(request, env, url, provider = "githu
     const onboardingIdx = statements.length;
     statements.push(
       db.prepare(`
-        SELECT username FROM users WHERE id = ?
+        SELECT username, status, disabled_until AS disabledUntil FROM users WHERE id = ?
       `).bind(id),
     );
 
     const results = await db.batch(statements);
     const session = results[sessionIdx];
     const onboarding = results[onboardingIdx];
-    if (!session.results.length) return fail(stage);
+    if (!session.results.length) {
+      const disabled = await loadDisabledUserMeta(env, id);
+      if (disabled) {
+        if (env.ASSETS) {
+          const noticeId = await createDisabledNotice(env, { userId: id, ...disabled });
+          return redirect(
+            authUiUrl(env, "/login", {
+              ...(opaque(transaction.website_challenge) && { challenge: transaction.website_challenge }),
+              return: transaction.return_to,
+              disabled: noticeId,
+            }),
+            [clearOAuthCookie(provider)],
+          );
+        }
+        return fail("disabled");
+      }
+      return fail(stage);
+    }
     const { cookie: center } = await upsertCenterVault(env, request, token, id);
 
     const stateRow = onboarding.results[0];

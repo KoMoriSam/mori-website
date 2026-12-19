@@ -19,9 +19,11 @@ import {
   startOAuthLogin,
 } from "./oauth.js";
 import {
+  findDisabledSession,
   findSession,
   profile,
   redeemGrant,
+  releaseAllExpiredDisables,
   resolveCenterVault,
   revokeFamily,
   SESSION_SECONDS,
@@ -36,6 +38,7 @@ const testPaths = new Map([
 ]);
 
 async function cleanupExpiredAuth(db, now = Date.now()) {
+  const releasedUsers = await releaseAllExpiredDisables(db, now);
   const results = await db.batch([
     db.prepare("DELETE FROM sessions WHERE expires_at <= ? RETURNING hash").bind(now),
     db.prepare("DELETE FROM oauth_transactions WHERE expires_at <= ? RETURNING state_hash").bind(now),
@@ -52,6 +55,7 @@ async function cleanupExpiredAuth(db, now = Date.now()) {
     challenges: results[3].results.length,
     requests: results[4].results.length,
     locks: results[5].results.length,
+    releasedUsers,
   };
 }
 
@@ -70,8 +74,10 @@ async function serveAuthAsset(request, env, url) {
 }
 
 export class SiteAuth extends WorkerEntrypoint {
-  async verify(token) {
-    const session = await findSession(this.env, token);
+  async verify(token, options = {}) {
+    const session = await findSession(this.env, token, "website", {
+      allowTempDisabled: Boolean(options?.allowTempDisabled),
+    });
     if (!session) return null;
     const emailStatus = await getEmailDeliveryStatus(this.env);
     return {
@@ -81,7 +87,15 @@ export class SiteAuth extends WorkerEntrypoint {
       canReadNovel: Boolean(session.canReadNovel),
       isAdmin: session.isAdmin,
       isOwner: session.isOwner,
+      restriction: session.restriction,
     };
+  }
+
+  async inspectSession(token) {
+    const session = await this.verify(token, { allowTempDisabled: true });
+    if (session) return { session, disabled: null };
+    const disabled = await findDisabledSession(this.env, token, "website");
+    return { session: null, disabled };
   }
 
   redeem(grant, browser, device, previous) {
@@ -161,8 +175,13 @@ export class AdminAuth extends WorkerEntrypoint {
 
 export class CommentAuth extends WorkerEntrypoint {
   async user(token) {
-    const session = await findSession(this.env, token);
-    return session && { ...profile(session), role: session.role, isAdmin: session.isAdmin };
+    const session = await findSession(this.env, token, "website", { allowTempDisabled: true });
+    return session && {
+      ...profile(session),
+      role: session.role,
+      isAdmin: session.isAdmin,
+      restriction: session.restriction,
+    };
   }
 
   async graphql(token, query, variables) {

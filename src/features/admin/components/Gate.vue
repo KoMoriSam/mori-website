@@ -47,7 +47,10 @@
           <div
             v-if="
               state.checking ||
-              (!local && !state.authenticated && state.status !== 'error')
+              (!local &&
+                !state.authenticated &&
+                state.status !== 'error' &&
+                state.status !== 'disabled')
             "
             role="status"
             class="flex items-center gap-2 py-6 text-sm opacity-75"
@@ -70,6 +73,49 @@
             <button type="button" class="btn w-full" @click="retry">
               {{ t("auth.retry") }}
             </button>
+          </div>
+
+          <div v-else-if="state.authenticated && state.restriction">
+            <AccountDisabledNotice
+              context="session"
+              scope="admin"
+              :account="state.profile"
+              :disabled-at="state.restriction.disabledAt"
+              :disabled-until="state.restriction.disabledUntil"
+              :reason="state.restriction.disabledReason"
+              :show-appeal-hint="!appealHref"
+            >
+              <template #actions>
+                <a
+                  v-if="appealHref"
+                  :href="appealHref"
+                  class="btn btn-primary w-full"
+                >
+                  <i class="ri-mail-line text-base" aria-hidden="true"></i>
+                  <span>{{ t("auth.disabledNotice.contactAction") }}</span>
+                </a>
+                <button
+                  v-if="!local"
+                  type="button"
+                  class="btn btn-outline border-base-300 w-full"
+                  @click="login({ switchAccount: true })"
+                >
+                  <i class="ri-user-shared-line text-base" aria-hidden="true"></i>
+                  <span>{{ t("auth.switchAccount") }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-ghost w-full"
+                  @click="logout"
+                >
+                  <i
+                    class="ri-logout-box-r-line text-base"
+                    aria-hidden="true"
+                  ></i>
+                  <span>{{ t("auth.logout") }}</span>
+                </button>
+              </template>
+            </AccountDisabledNotice>
           </div>
 
           <div v-else-if="needsVerifiedEmail" class="space-y-3">
@@ -148,15 +194,32 @@
 <script setup>
 import { computed, defineAsyncComponent, watch } from "vue";
 import { meetsAdminEmailRequirement } from "../../../../shared/email-access.js";
+import AccountDisabledNotice from "@/features/auth/components/AccountDisabledNotice.vue";
 import AmbientBackdrop from "@/ui/display/AmbientBackdrop.vue";
 import PreferenceMenus from "@/ui/controls/PreferenceMenus.vue";
 import LoginButton from "@/features/auth/components/LoginButton.vue";
+import { useSiteConfigStore } from "@/core/stores/site-config";
+import { buildAccountDisabledMailHref } from "@/core/utils/contact-mail";
 import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
 import { useLocale } from "@/i18n";
 
 const { state, login, logout, retry } = useMoriAuth();
-const { t } = useLocale();
+const siteConfig = useSiteConfigStore();
+const { t, date } = useLocale();
 const local = import.meta.env.DEV;
+const appealHref = computed(() =>
+  state.restriction
+    ? buildAccountDisabledMailHref({
+        recipient: siteConfig.emailAddress("feedback"),
+        account: state.profile,
+        disabledAt: state.restriction.disabledAt,
+        disabledUntil: state.restriction.disabledUntil,
+        reason: state.restriction.disabledReason,
+        t,
+        date,
+      })
+    : "",
+);
 const needsVerifiedEmail = computed(
   () => state.isAdmin && !meetsAdminEmailRequirement(state.profile),
 );
@@ -175,6 +238,7 @@ watch(
       !checking &&
       !authenticated &&
       status !== "error" &&
+      status !== "disabled" &&
       !loggingOut
     ) {
       login({ replace: true });

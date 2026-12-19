@@ -26,6 +26,7 @@ const SELF_USER_SELECT = `
   u.onboarding_dismissed_at AS onboardingDismissedAt,
   u.bio, u.website, u.location, u.locale, u.profile_meta AS profileMeta,
   u.avatar_url AS avatarUrl, u.avatar_source AS avatarSource, u.oauth_avatar_url AS oauthAvatarUrl,
+  u.status, u.disabled_at AS disabledAt, u.disabled_until AS disabledUntil, u.disabled_reason AS disabledReason,
   u.role AS storedRole, u.can_read_novel AS canReadNovel,
   u.created_at AS createdAt, u.updated_at AS updatedAt, u.last_login_at AS lastLoginAt,
   i.login, i.provider_user_id AS providerUserId
@@ -76,6 +77,10 @@ function serializeSelfUser(env, row, now) {
     avatarUrl: row.avatarUrl || "",
     avatarSource: row.avatarSource || "oauth",
     hasOauthAvatar: Boolean(row.oauthAvatarUrl),
+    status: row.status || "active",
+    disabledAt: row.disabledAt ?? null,
+    disabledUntil: row.disabledUntil ?? null,
+    disabledReason: row.disabledReason || "",
     role,
     canReadNovel: hasCapability(role, "novel.read") ? 1 : 0,
     permissions: {
@@ -89,7 +94,7 @@ function serializeSelfUser(env, row, now) {
 }
 
 export async function handleAccount(env, request, token, input) {
-  const session = await findSession(env, token);
+  const session = await findSession(env, token, "website", { allowTempDisabled: true });
   if (!session) return json({ error: "LOGIN_REQUIRED" }, 401);
   const url = new URL(request.url);
   const db = env.AUTH_DB;
@@ -143,6 +148,7 @@ export async function handleAccount(env, request, token, input) {
     const missingRequiredFields = getMissingRequiredFields(userRow);
     return json({
       user: serializeSelfUser(env, userRow, now),
+      restriction: session.restriction,
       security: {
         hasPassword: Boolean(userRow.hasPassword),
         passwordUpdatedAt: userRow.passwordUpdatedAt ?? null,
@@ -241,6 +247,54 @@ export async function handleAccount(env, request, token, input) {
     );
   }
 
+  if (url.pathname === "/api/account/sessions/revoke-others") {
+    if (request.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
+    const [revoked] = await db.batch([
+      db
+        .prepare(`
+          UPDATE sessions SET revoked_at = ?
+          WHERE user_id = ? AND family != ? AND revoked_at IS NULL
+          RETURNING family
+        `)
+        .bind(now, session.id, session.family),
+      db
+        .prepare(`
+          DELETE FROM login_grants
+          WHERE family IN (SELECT family FROM sessions WHERE user_id = ? AND family != ?)
+        `)
+        .bind(session.id, session.family),
+    ]);
+    const revokedCount = new Set(revoked.results.map((row) => row.family)).size;
+    return json({ ok: true, revokedCount });
+  }
+
+  const sessionMatch = /^\/api\/account\/sessions\/([\w-]+)$/.exec(url.pathname);
+  if (sessionMatch) {
+    if (request.method !== "DELETE") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
+    const [, family] = sessionMatch;
+    if (family === session.family) return json({ error: adminErrors.selfAction }, 403);
+    const [revoked] = await db.batch([
+      db
+        .prepare(`
+          UPDATE sessions SET revoked_at = ?
+          WHERE user_id = ? AND family = ? AND revoked_at IS NULL
+          RETURNING family
+        `)
+        .bind(now, session.id, family),
+      db
+        .prepare(`
+          DELETE FROM login_grants
+          WHERE family = ? AND EXISTS (SELECT 1 FROM sessions WHERE user_id = ? AND family = ?)
+        `)
+        .bind(family, session.id, family),
+    ]);
+    return revoked.results.length ? json({ ok: true }) : json({ error: "NOT_FOUND" }, 404);
+  }
+
+  if (session.restriction) {
+    return json({ error: "ACCOUNT_DISABLED", ...session.restriction }, 403);
+  }
+
   if (url.pathname === "/api/account/profile") {
     if (request.method !== "PATCH") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
     const validated = validateProfilePatch(input, {
@@ -292,56 +346,13 @@ export async function handleAccount(env, request, token, input) {
   const securityResponse = await handleAccountSecurity(env, request, session, url, input);
   if (securityResponse) return securityResponse;
 
-  if (url.pathname === "/api/account/sessions/revoke-others") {
-    if (request.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
-    const [revoked] = await db.batch([
-      db
-        .prepare(`
-          UPDATE sessions SET revoked_at = ?
-          WHERE user_id = ? AND family != ? AND revoked_at IS NULL
-          RETURNING family
-        `)
-        .bind(now, session.id, session.family),
-      db
-        .prepare(`
-          DELETE FROM login_grants
-          WHERE family IN (SELECT family FROM sessions WHERE user_id = ? AND family != ?)
-        `)
-        .bind(session.id, session.family),
-    ]);
-    const revokedCount = new Set(revoked.results.map((row) => row.family)).size;
-    return json({ ok: true, revokedCount });
-  }
-
-  const sessionMatch = /^\/api\/account\/sessions\/([\w-]+)$/.exec(url.pathname);
-  if (sessionMatch) {
-    if (request.method !== "DELETE") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
-    const [, family] = sessionMatch;
-    if (family === session.family) return json({ error: adminErrors.selfAction }, 403);
-    const [revoked] = await db.batch([
-      db
-        .prepare(`
-          UPDATE sessions SET revoked_at = ?
-          WHERE user_id = ? AND family = ? AND revoked_at IS NULL
-          RETURNING family
-        `)
-        .bind(now, session.id, family),
-      db
-        .prepare(`
-          DELETE FROM login_grants
-          WHERE family = ? AND EXISTS (SELECT 1 FROM sessions WHERE user_id = ? AND family = ?)
-        `)
-        .bind(family, session.id, family),
-    ]);
-    return revoked.results.length ? json({ ok: true }) : json({ error: "NOT_FOUND" }, 404);
-  }
-
   return json({ error: "NOT_FOUND" }, 404);
 }
 
 export async function setUserAvatar(env, token, url) {
-  const session = await findSession(env, token);
+  const session = await findSession(env, token, "website", { allowTempDisabled: true });
   if (!session) return null;
+  if (session.restriction) return { ok: false, status: 403, error: "ACCOUNT_DISABLED", ...session.restriction };
   if (!avatarKeyFromUrl(url)) return { ok: false, error: "INVALID_AVATAR_URL" };
   const now = Date.now();
   await env.AUTH_DB
@@ -358,8 +369,9 @@ export async function setUserAvatar(env, token, url) {
 }
 
 export async function resetUserAvatar(env, token) {
-  const session = await findSession(env, token);
+  const session = await findSession(env, token, "website", { allowTempDisabled: true });
   if (!session) return null;
+  if (session.restriction) return { ok: false, status: 403, error: "ACCOUNT_DISABLED", ...session.restriction };
   const now = Date.now();
   await env.AUTH_DB
     .prepare("UPDATE users SET avatar_url = '', oauth_avatar_url = '', avatar_source = 'oauth', updated_at = ? WHERE id = ?")
@@ -375,8 +387,11 @@ export async function resetUserAvatar(env, token) {
 }
 
 export async function deleteAccount(env, token, input) {
-  const session = await findSession(env, token);
+  const session = await findSession(env, token, "website", { allowTempDisabled: true });
   if (!session) return { ok: false, status: 401, error: "LOGIN_REQUIRED" };
+  if (session.restriction) {
+    return { ok: false, status: 403, error: "ACCOUNT_DISABLED", ...session.restriction };
+  }
   if (session.isOwner) return { ok: false, status: 403, error: "OWNER_CANNOT_DELETE" };
 
   const expected = (

@@ -1,4 +1,5 @@
 import { createApp, inject, ref, h } from "vue";
+import { getActivePinia } from "pinia";
 import { routerKey } from "vue-router";
 import Modal from "@/ui/overlay/Modal.vue";
 import { useLocale } from "@/i18n";
@@ -22,6 +23,7 @@ const modal = {
       onSubmit = () => {},
       onCancel = () => {},
       onBack = () => {},
+      onClose = () => {},
     } = options;
 
     const resolvedButtonMode =
@@ -47,6 +49,7 @@ const modal = {
         const cleanup = () => {
           if (!visible.value) return;
           visible.value = false;
+          onClose();
           setTimeout(() => {
             modalApp.unmount();
             if (document.body.contains(container)) {
@@ -108,6 +111,8 @@ const modal = {
     });
 
     localeService.provide(modalApp);
+    const pinia = getActivePinia();
+    if (pinia) modalApp.use(pinia);
     if (router) modalApp.use(router);
     modalApp.mount(container);
 

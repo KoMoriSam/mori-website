@@ -99,8 +99,9 @@ export async function serveAdmin(request, env, token, siteOrigin, preview, ctx) 
   const read = method === "GET" || method === "HEAD";
   if (!read && request.headers.get("Origin") !== siteOrigin)
     return json({ error: "INVALID_ORIGIN" }, 403);
-  const session = await env.MORI_AUTH.verify(token);
+  const session = await env.MORI_AUTH.verify(token, { allowTempDisabled: true });
   if (!session) return json({ error: "LOGIN_REQUIRED" }, 401);
+  if (session.restriction) return json({ error: "ACCOUNT_DISABLED", ...session.restriction }, 403);
   const url = new URL(request.url);
   const subpath = url.pathname.slice(adminPath.length);
   if (!session.isAdmin) return json({ error: adminErrors.forbidden }, 403);

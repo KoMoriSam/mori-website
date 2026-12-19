@@ -113,6 +113,8 @@ async function fixture() {
     ["auth/0004_user_profiles_and_uid.sql", authDb],
     ["auth/0005_account_self_service.sql", authDb],
     ["auth/0006_first_party_auth.sql", authDb],
+    ["auth/0007_user_disabled_metadata.sql", authDb],
+    ["auth/0008_user_disabled_until.sql", authDb],
     ["analytics/0001_create_analytics.sql", stats],
   ]) {
     db.sqlite.exec(await readFile(new URL("../../migrations/" + file, import.meta.url), "utf8"));
@@ -341,11 +343,19 @@ test("用户列表与强制注销，保护当前管理员", async () => {
   assert.equal((await request(path + "/reader/revoke-sessions", { method: "POST", data: {} })).status, 200);
   assert.equal((await request("/api/auth/session", { user: "reader" })).status, 401);
   assert.equal(env.AUTH_DB.sqlite.prepare("SELECT count(*) AS n FROM login_grants WHERE family = 'reader'").get().n, 0);
-  assert.equal((await request(path + "/reader", { method: "PATCH", data: { status: "disabled" } })).status, 200);
+  assert.equal((await request(path + "/reader", { method: "PATCH", data: { status: "disabled", disabledReason: "x".repeat(201) } })).status, 400);
+  assert.equal((await request(path + "/reader", { method: "PATCH", data: { status: "disabled", disabledReason: "违反社区规范" } })).status, 200);
   const disabled = await request(path + "?filter=disabled").then((response) => response.json());
   assert.equal(disabled.total, 1);
   assert.equal(disabled.stats.disabled, 1);
   assert.equal(disabled.stats.members, 1);
+  assert.equal(typeof disabled.users[0].disabledAt, "number");
+  assert.equal(disabled.users[0].disabledReason, "违反社区规范");
+  assert.equal((await request(path + "/reader", { method: "PATCH", data: { status: "active" } })).status, 200);
+  const reenabled = await request(path + "?q=reader").then((response) => response.json());
+  assert.equal(reenabled.users[0].disabledAt, null);
+  assert.equal(reenabled.users[0].disabledReason, "");
+  assert.equal((await request(path + "/reader", { method: "PATCH", data: { status: "disabled" } })).status, 200);
 });
 
 test("四级用户角色与管理员/站长权限边界", async () => {
@@ -428,6 +438,18 @@ test("站点配置公开读取、数据校验、版本冲突及快照恢复", as
   const path = "/api/admin/site-config";
   assert.deepEqual((await request("/api/site-config").then((response) => response.json())).overrides, {});
   assert.throws(() => validateSiteConfig({ socials: { github: { href: "javascript:alert(1)" } } }));
+  assert.throws(() => validateSiteConfig({ emails: { issue: { enabled: true, address: "not-an-email" } } }));
+  assert.throws(() => validateSiteConfig({ emails: { unknown: { enabled: true, address: "a@b.cc" } } }));
+  assert.deepEqual(
+    validateSiteConfig({
+      socials: { github: { enabled: true, href: "https://github.com/KoMoriSam" }, email: { enabled: true, href: "issue@komori.cc" } },
+      emails: { contact: { enabled: true, address: "contact@komori.cc" }, feedback: { enabled: true, address: "feedback@komori.cc" } },
+    }),
+    {
+      socials: { github: { enabled: true, href: "https://github.com/KoMoriSam" } },
+      emails: { contact: { enabled: true, address: "contact@komori.cc" }, feedback: { enabled: true, address: "feedback@komori.cc" } },
+    },
+  );
   const overrides = { tools: { defaultMinecraftServer: "mc.example.net:25565" } };
   const response = await request(path, { method: "PUT", data: { expectedUpdatedAt: null, overrides } });
   assert.equal(response.status, 200);
@@ -1734,4 +1756,156 @@ test("账户中心扩充能力：社交链接与云端偏好合并、GitHub 资�
   assert.deepEqual(exp.account.profileMeta.links, [{ url: "https://bilibili.com/reader" }]);
   assert.equal(exp.account.profileMeta.preferences.theme, "system");
   assert.ok(tokens.reader);
+});
+
+test("管理后台支持临时禁用时限、保留会话、调整续期、升级永久禁用与到期自动解禁", async () => {
+  const { request, env } = await fixture();
+  const now = Date.now();
+
+  // 1. 非法 disabledUntil 在单用户与批量接口均返回 400 INVALID_DISABLED_UNTIL
+  const badPast = await request("/api/admin/users/reader", {
+    method: "PATCH",
+    data: { status: "disabled", disabledUntil: now - 5_000 },
+  });
+  assert.equal(badPast.status, 400);
+  assert.equal((await badPast.json()).error, "INVALID_DISABLED_UNTIL");
+
+  const badTooFar = await request("/api/admin/users/batch", {
+    method: "POST",
+    data: {
+      action: "disable",
+      ids: ["reader"],
+      disabledUntil: now + 6 * 365 * 86_400_000,
+    },
+  });
+  assert.equal(badTooFar.status, 400);
+  assert.equal((await badTooFar.json()).error, "INVALID_DISABLED_UNTIL");
+
+  // 2. 临时禁用 reader（1 小时）：不吊销会话，/api/auth/session 保持 200 并降级能力
+  const firstUntil = now + 3_600_000;
+  const tempRes = await request("/api/admin/users/reader", {
+    method: "PATCH",
+    data: {
+      status: "disabled",
+      disabledUntil: firstUntil,
+      disabledReason: "冷却 1 小时",
+    },
+  });
+  assert.equal(tempRes.status, 200);
+  const readerAfterTemp = (await request("/api/admin/users").then((r) => r.json())).users.find(
+    (u) => u.id === "reader",
+  );
+  assert.equal(readerAfterTemp.status, "disabled");
+  assert.ok(readerAfterTemp.disabledAt);
+  assert.equal(readerAfterTemp.disabledUntil, firstUntil);
+  assert.equal(readerAfterTemp.disabledReason, "冷却 1 小时");
+  assert.ok(readerAfterTemp.activeSessions >= 1);
+
+  const readerSession = await request("/api/auth/session", { user: "reader" });
+  assert.equal(readerSession.status, 200);
+  const readerSessBody = await readerSession.json();
+  assert.equal(readerSessBody.canReadNovel, false);
+  assert.equal(readerSessBody.restriction.disabledUntil, firstUntil);
+  assert.equal(readerSessBody.restriction.disabledReason, "冷却 1 小时");
+
+  // 3. 调整已有临时禁用的时限与理由：保留原始 disabledAt，不踢会话
+  const extendedUntil = now + 7 * 86_400_000;
+  const adjustRes = await request("/api/admin/users/reader", {
+    method: "PATCH",
+    data: {
+      status: "disabled",
+      disabledUntil: extendedUntil,
+      disabledReason: "延长至 7 天",
+    },
+  });
+  assert.equal(adjustRes.status, 200);
+  const readerAfterAdjust = (await request("/api/admin/users").then((r) => r.json())).users.find(
+    (u) => u.id === "reader",
+  );
+  assert.equal(readerAfterAdjust.disabledAt, readerAfterTemp.disabledAt);
+  assert.equal(readerAfterAdjust.disabledUntil, extendedUntil);
+  assert.equal(readerAfterAdjust.disabledReason, "延长至 7 天");
+  assert.equal((await request("/api/auth/session", { user: "reader" })).status, 200);
+
+  // 4. 将临时禁用升级为永久禁用（disabledUntil: null）：立即吊销全部会话，/api/auth/session 返回 401
+  const permRes = await request("/api/admin/users/reader", {
+    method: "PATCH",
+    data: {
+      status: "disabled",
+      disabledUntil: null,
+      disabledReason: "升级为永久禁用",
+    },
+  });
+  assert.equal(permRes.status, 200);
+  const readerAfterPerm = (await request("/api/admin/users").then((r) => r.json())).users.find(
+    (u) => u.id === "reader",
+  );
+  assert.equal(readerAfterPerm.disabledUntil, null);
+  assert.equal(readerAfterPerm.activeSessions, 0);
+  const permSess = await request("/api/auth/session", { user: "reader" });
+  assert.equal(permSess.status, 401);
+  assert.equal((await permSess.json()).disabledUntil, null);
+
+  // 5. 启用账号清空所有禁用元数据
+  assert.equal(
+    (await request("/api/admin/users/reader", { method: "PATCH", data: { status: "active" } })).status,
+    200,
+  );
+  const readerEnabled = (await request("/api/admin/users").then((r) => r.json())).users.find(
+    (u) => u.id === "reader",
+  );
+  assert.equal(readerEnabled.status, "active");
+  assert.equal(readerEnabled.disabledAt, null);
+  assert.equal(readerEnabled.disabledUntil, null);
+  assert.equal(readerEnabled.disabledReason, "");
+
+  // 6. 批量临时禁用保留会话，且到期后 GET /api/admin/users 自动懒释放
+  const batchToken = randomToken();
+  env.AUTH_DB.sqlite
+    .prepare("INSERT INTO sessions VALUES (?, 'reader', 'reader-batch', 'website', 'Chrome', ?, ?, NULL)")
+    .run(await hash(batchToken), now, now + 120_000);
+  const batchUntil = now + 2 * 3_600_000;
+  const batchTemp = await request("/api/admin/users/batch", {
+    method: "POST",
+    data: {
+      action: "disable",
+      ids: ["reader"],
+      disabledUntil: batchUntil,
+      disabledReason: "批量临时限制",
+    },
+  });
+  assert.equal(batchTemp.status, 200);
+  const afterBatch = (await request("/api/admin/users").then((r) => r.json())).users.find(
+    (u) => u.id === "reader",
+  );
+  assert.equal(afterBatch.disabledUntil, batchUntil);
+  assert.ok(afterBatch.activeSessions >= 1);
+
+  // 模拟到期
+  env.AUTH_DB.sqlite
+    .prepare("UPDATE users SET disabled_until = ? WHERE id = 'reader'")
+    .run(now - 1000);
+  const afterExpiry = (await request("/api/admin/users").then((r) => r.json())).users.find(
+    (u) => u.id === "reader",
+  );
+  assert.equal(afterExpiry.status, "active");
+  assert.equal(afterExpiry.disabledAt, null);
+  assert.equal(afterExpiry.disabledUntil, null);
+  assert.equal(afterExpiry.disabledReason, "");
+
+  // 7. 管理员被临时禁用时访问 /api/admin/* 返回 403 ACCOUNT_DISABLED（含 disabledUntil），不返回 401
+  const adminUntil = now + 3_600_000;
+  env.AUTH_DB.sqlite
+    .prepare("UPDATE users SET role = 'admin', status = 'disabled', disabled_at = ?, disabled_until = ?, disabled_reason = '审计暂停' WHERE id = 'reader'")
+    .run(now - 5_000, adminUntil);
+  const adminBlocked = await website.fetch(
+    new Request(origin + "/api/admin/users", {
+      headers: { Cookie: `${COOKIE.site}=${batchToken}` },
+    }),
+    env,
+  );
+  assert.equal(adminBlocked.status, 403);
+  const adminBlockedBody = await adminBlocked.json();
+  assert.equal(adminBlockedBody.error, "ACCOUNT_DISABLED");
+  assert.equal(adminBlockedBody.disabledUntil, adminUntil);
 });

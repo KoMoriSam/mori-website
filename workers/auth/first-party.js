@@ -1,9 +1,12 @@
 import {
   authenticatePassword,
+  consumeDisabledNotice,
+  disabledAccountPayload,
   enforcePasswordRateLimit,
   finishOrComplete,
   jsonWithCookies,
   loadCompletionState,
+  loadDisabledUserMeta,
   suggestUsernameFromLogin,
 } from "./first-party-session.js";
 import { handlePendingOAuth, readPendingOAuth } from "./oauth-onboarding.js";
@@ -12,7 +15,13 @@ import {
   isValidOtpCode,
   validatePassword,
 } from "../../shared/auth-providers.js";
-import { normalizeEmail, normalizeNickname, normalizeUsername, resolveDisplayName } from "../../shared/users.js";
+import {
+  isDisableExpired,
+  normalizeEmail,
+  normalizeNickname,
+  normalizeUsername,
+  resolveDisplayName,
+} from "../../shared/users.js";
 import {
   avatarUserHash,
   cleanupStaleAvatarObjects,
@@ -49,6 +58,7 @@ import { hashPassword } from "./password.js";
 import {
   createCenterSession,
   getMissingRequiredFields,
+  releaseExpiredUserDisable,
   resolveCenterVault,
   revokeAllUserSessions,
   revokeFamily,
@@ -96,6 +106,7 @@ function serializeBootstrapAccount(env, session, { current = false } = {}) {
       : "");
   return {
     id: session.id,
+    uid: session.uid ?? null,
     role: session.role,
     displayName: resolveDisplayName(session),
     nickname: suggestedNickname,
@@ -108,19 +119,23 @@ function serializeBootstrapAccount(env, session, { current = false } = {}) {
     hasPassword: session.hasPassword,
     passkeyCount: session.passkeyCount,
     current,
+    disabledUntil: session.restriction?.disabledUntil ?? null,
     missingRequiredFields,
-    needsOnboarding: missingRequiredFields.length > 0,
-    canCompleteOnboarding: true,
+    needsOnboarding: session.restriction ? false : missingRequiredFields.length > 0,
+    canCompleteOnboarding: !session.restriction,
   };
 }
 
 async function handleBootstrap(request, env, url) {
   const challenge = url.searchParams.get("challenge") || "";
-  const [vault, emailStatus, pending] = await Promise.all([
+  const disabledId = url.searchParams.get("disabled") || "";
+  const [vault, emailStatus, pending, explicitDisabled] = await Promise.all([
     resolveCenterVault(env, request),
     getEmailDeliveryStatus(env),
     readPendingOAuth(request, env, url.searchParams.get("pending")),
+    consumeDisabledNotice(env, disabledId),
   ]);
+  const disabledNotice = explicitDisabled || vault.disabledNotice || null;
   const accounts = vault.entries.map((entry) =>
     serializeBootstrapAccount(env, entry.session, {
       current: entry.token === vault.activeToken,
@@ -151,6 +166,12 @@ async function handleBootstrap(request, env, url) {
       configured: isProviderConfigured(env, id),
     })),
     pendingOAuth: pending?.summary ?? null,
+    disabledNotice,
+    contactEmail: typeof env.MORI_FEEDBACK_EMAIL === "string" && env.MORI_FEEDBACK_EMAIL.trim()
+      ? env.MORI_FEEDBACK_EMAIL.trim()
+      : typeof env.MORI_CONTACT_EMAIL === "string"
+        ? env.MORI_CONTACT_EMAIL.trim()
+        : "",
     session: onboardingUser,
     accounts,
   };
@@ -218,11 +239,22 @@ async function handleSessionLogoutAll(request, env) {
 async function handlePasswordLogin(request, env, input) {
   const limited = await enforcePasswordRateLimit(request, env, "login");
   if (limited) return limited;
-  const { userId, error, status } = await authenticatePassword(env, input);
-  if (error) return json({ error }, status);
+  const authResult = await authenticatePassword(env, input);
+  if (authResult.error) {
+    return json(
+      authResult.error === "ACCOUNT_DISABLED"
+        ? disabledAccountPayload(authResult)
+        : { error: authResult.error },
+      authResult.status,
+    );
+  }
+  const { userId } = authResult;
 
   const created = await createCenterSession(env, userId, request.headers.get("User-Agent") || "");
-  if (!created) return json({ error: "ACCOUNT_DISABLED" }, 403);
+  if (!created) {
+    const disabled = await loadDisabledUserMeta(env, userId);
+    return json(disabledAccountPayload(disabled), 403);
+  }
   const { cookie } = await upsertCenterVault(env, request, created.token, userId);
 
   const state = await loadCompletionState(env, userId);
@@ -485,6 +517,7 @@ async function handleSendVerifyEmail(request, env, input) {
   if (limited) return limited;
   const { active: central } = await resolveCenterVault(env, request);
   if (!central) return json({ error: "LOGIN_REQUIRED" }, 401);
+  if (central.restriction) return json({ error: "ACCOUNT_DISABLED", ...central.restriction }, 403);
   if (!central.email) return json({ error: "EMAIL_REQUIRED" }, 400);
   if (central.emailVerifiedAt) return json({ ok: true, alreadyVerified: true });
   const now = Date.now();
@@ -538,6 +571,7 @@ async function handleConfirmVerifyEmail(request, env, input) {
   if (limited) return limited;
   const { active: central } = await resolveCenterVault(env, request);
   if (!central) return json({ error: "LOGIN_REQUIRED" }, 401);
+  if (central.restriction) return json({ error: "ACCOUNT_DISABLED", ...central.restriction }, 403);
   if (!central.email) return json({ error: "EMAIL_REQUIRED" }, 400);
   if (!isValidOtpCode(input.code)) return json({ error: "OTP_INVALID" }, 400);
 
@@ -576,9 +610,14 @@ async function handleForgotPassword(request, env, input) {
   const emailCheck = normalizeEmail(input.email);
   if (!emailCheck.ok || !emailCheck.value) return json({ error: "INVALID_EMAIL" }, 400);
 
-  const user = await env.AUTH_DB.prepare(
-    "SELECT id, locale FROM users WHERE lower(email) = lower(?) AND status = 'active' AND email_verified_at IS NOT NULL",
+  const candidate = await env.AUTH_DB.prepare(
+    "SELECT id, locale, status, disabled_until AS disabledUntil FROM users WHERE lower(email) = lower(?) AND email_verified_at IS NOT NULL",
   ).bind(emailCheck.value).first();
+  if (candidate && isDisableExpired(candidate, now)) {
+    await releaseExpiredUserDisable(env.AUTH_DB, candidate.id, now);
+    candidate.status = "active";
+  }
+  const user = candidate?.status === "active" ? candidate : null;
 
   if (user) {
     const otp = await issueOtpChallenge(env, {
@@ -657,6 +696,10 @@ async function handleResetPassword(request, env, input) {
   }
 
   const now = Date.now();
+  const disabledBeforeReset = await loadDisabledUserMeta(env, outcome.userId);
+  if (disabledBeforeReset) {
+    return json(disabledAccountPayload(disabledBeforeReset), 403);
+  }
   const passwordHash = await hashPassword(input.password, env);
   const updated = await env.AUTH_DB.prepare(`
     UPDATE users
@@ -664,11 +707,18 @@ async function handleResetPassword(request, env, input) {
     WHERE id = ? AND status = 'active' AND lower(email) = ? AND email_verified_at IS NOT NULL
     RETURNING id
   `).bind(passwordHash, now, now, outcome.userId, emailCheck.value).first();
-  if (!updated) return json({ error: "OTP_INVALID" }, 400);
+  if (!updated) {
+    const disabled = await loadDisabledUserMeta(env, outcome.userId);
+    if (disabled) return json(disabledAccountPayload(disabled), 403);
+    return json({ error: "OTP_INVALID" }, 400);
+  }
   await revokeAllUserSessions(env.AUTH_DB, outcome.userId, { now });
 
   const created = await createCenterSession(env, outcome.userId, request.headers.get("User-Agent") || "", now);
-  if (!created) return json({ error: "ACCOUNT_DISABLED" }, 403);
+  if (!created) {
+    const disabled = await loadDisabledUserMeta(env, outcome.userId);
+    return json(disabledAccountPayload(disabled), 403);
+  }
   const { cookie } = await upsertCenterVault(env, request, created.token, outcome.userId);
   const state = await loadCompletionState(env, outcome.userId);
   const next = await finishOrComplete(env, state, created.family, input.challenge, input.returnTo);
@@ -689,10 +739,20 @@ async function handlePasskeyLoginVerify(request, env, input) {
     challengeId: input.challengeId,
     response: input.response,
   });
-  if (!verified.ok) return json({ error: verified.error }, verified.status);
+  if (!verified.ok) {
+    return json(
+      verified.error === "ACCOUNT_DISABLED"
+        ? disabledAccountPayload(verified)
+        : { error: verified.error },
+      verified.status,
+    );
+  }
 
   const created = await createCenterSession(env, verified.userId, request.headers.get("User-Agent") || "");
-  if (!created) return json({ error: "ACCOUNT_DISABLED" }, 403);
+  if (!created) {
+    const disabled = await loadDisabledUserMeta(env, verified.userId);
+    return json(disabledAccountPayload(disabled), 403);
+  }
   const { cookie } = await upsertCenterVault(env, request, created.token, verified.userId);
 
   const state = await loadCompletionState(env, verified.userId);
@@ -703,6 +763,7 @@ async function handlePasskeyLoginVerify(request, env, input) {
 async function handlePasskeyRegisterOptions(request, env) {
   const { active: central } = await resolveCenterVault(env, request);
   if (!central) return json({ error: "LOGIN_REQUIRED" }, 401);
+  if (central.restriction) return json({ error: "ACCOUNT_DISABLED", ...central.restriction }, 403);
   const result = await beginPasskeyRegistration(env, central);
   if (!result.ok) return json({ error: result.error }, result.status);
   return json({ ok: true, challengeId: result.challengeId, options: result.options });
@@ -711,6 +772,7 @@ async function handlePasskeyRegisterOptions(request, env) {
 async function handlePasskeyRegisterVerify(request, env, input) {
   const { active: central } = await resolveCenterVault(env, request);
   if (!central) return json({ error: "LOGIN_REQUIRED" }, 401);
+  if (central.restriction) return json({ error: "ACCOUNT_DISABLED", ...central.restriction }, 403);
   const result = await finishPasskeyRegistration(env, central, {
     challengeId: input.challengeId,
     response: input.response,
@@ -730,6 +792,7 @@ async function handleFirstPartyAvatar(request, env) {
   }
   const { active: central } = await resolveCenterVault(env, request);
   if (!central) return json({ error: "LOGIN_REQUIRED" }, 401);
+  if (central.restriction) return json({ error: "ACCOUNT_DISABLED", ...central.restriction }, 403);
 
   if (request.method === "DELETE") {
     const row = await env.AUTH_DB.prepare(

@@ -181,7 +181,12 @@ export default {
             const login = new URLSearchParams({ return: targetPath, auth_error: "link_session", switch: "1" });
             return redirect(`${siteOrigin}/auth/login?${login}`);
           }
-          const auth_error = intent?.error === "PROVIDER_NOT_CONFIGURED" ? "link_unavailable" : "start";
+          const auth_error =
+            intent?.error === "ACCOUNT_DISABLED"
+              ? "disabled"
+              : intent?.error === "PROVIDER_NOT_CONFIGURED"
+                ? "link_unavailable"
+                : "start";
           return redirect(siteReturnUrl(env, targetPath, { auth_error }).href);
         }
         const authPrefix = env.LOCAL_AUTH ? "/auth-center" : "";
@@ -204,6 +209,26 @@ export default {
         return redirect(new URL(result ? returnPath(result.returnTo) : "/?auth_error=grant", siteOrigin).href, cookies);
       }
       if (path === "/api/auth/session" && request.method === "GET") {
+        if (env.MORI_AUTH.inspectSession) {
+          const { session, disabled } = await env.MORI_AUTH.inspectSession(token);
+          if (session) return json(session);
+          if (disabled) {
+            const headers = new Headers(privateHeaders);
+            headers.append("Set-Cookie", sessionCookie(COOKIE.site));
+            return Response.json(
+              {
+                profile: null,
+                error: "ACCOUNT_DISABLED",
+                disabledAt: disabled.disabledAt ?? null,
+                disabledUntil: disabled.disabledUntil ?? null,
+                disabledReason: disabled.disabledReason || "",
+                account: disabled.account ?? null,
+              },
+              { status: 401, headers },
+            );
+          }
+          return json({ profile: null }, token ? 401 : 200);
+        }
         const session = await env.MORI_AUTH.verify(token);
         if (session) return json(session);
         return json({ profile: null }, token ? 401 : 200);
@@ -236,7 +261,17 @@ export default {
         }
         const deleted = await env.MORI_AUTH.deleteAccount(token, input);
         if (!deleted?.ok) {
-          return json({ error: deleted?.error || "LOGIN_REQUIRED" }, deleted?.status || 401);
+          return json(
+            {
+              error: deleted?.error || "LOGIN_REQUIRED",
+              ...(deleted?.error === "ACCOUNT_DISABLED" && {
+                disabledAt: deleted.disabledAt ?? null,
+                disabledUntil: deleted.disabledUntil ?? null,
+                disabledReason: deleted.disabledReason || "",
+              }),
+            },
+            deleted?.status || 401,
+          );
         }
         if (env.ADMIN_API?.purgeUserAvatars) {
           try {
@@ -294,8 +329,9 @@ export default {
         return await materializeRpcResponse(response, request.method === "HEAD");
       }
       if (path.startsWith("/api/novel/") && ["GET", "HEAD"].includes(request.method)) {
-        const session = await env.MORI_AUTH.verify(token);
+        const session = await env.MORI_AUTH.verify(token, { allowTempDisabled: true });
         if (!session) return json({ error: "LOGIN_REQUIRED" }, 401);
+        if (session.restriction) return json({ error: "ACCOUNT_DISABLED", ...session.restriction }, 403);
         if (!session.canReadNovel) return json({ error: "READING_FORBIDDEN" }, 403);
         return await serveNovel(request, env, path.slice("/api/novel/".length));
       }

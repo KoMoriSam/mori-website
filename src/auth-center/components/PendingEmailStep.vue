@@ -17,8 +17,8 @@
       }}
     </p>
     <template v-if="prefilledEmail && !editing && !sentEmail">
-      <IdentityList
-        :items="[
+      <AccountList
+        :accounts="[
           {
             id: prefilledEmail,
             displayName: prefilledEmail,
@@ -45,7 +45,7 @@
             {{ t("authCenter.pending.useAnotherEmail") }}
           </button>
         </template>
-      </IdentityList>
+      </AccountList>
       <button
         v-if="verifiedEmail"
         type="button"
@@ -161,11 +161,11 @@
 
 <script setup>
 import { computed, onBeforeUnmount, ref } from "vue";
+import AccountList from "@/features/auth/components/AccountList.vue";
 import OtpInput from "@/ui/controls/OtpInput.vue";
 import { useLocale } from "@/i18n";
 import { authRequest } from "../api.js";
 import { useAuthAction } from "../composables/useAuthAction.js";
-import IdentityList from "./IdentityList.vue";
 
 const props = defineProps({
   identity: { type: Object, required: true },

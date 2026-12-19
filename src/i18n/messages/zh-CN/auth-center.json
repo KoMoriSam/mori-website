@@ -28,7 +28,6 @@
       "title": "登录账号",
       "chooseTitle": "选择账号",
       "chooseSubtitle": "选择要继续使用的账号，或登录其他账号",
-      "currentBadge": "当前",
       "identifier": "邮箱或用户名",
       "identifierPlaceholder": "name{'@'}example.com 或 username",
       "password": "密码",

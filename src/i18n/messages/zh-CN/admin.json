@@ -194,7 +194,15 @@
     "wechatHint": "联系方式补充提示",
     "wechatHintPlaceholder": "留空则使用默认提示文案",
     "socialGroups": {
-      "profiles": "社交主页与邮箱"
+      "profiles": "社交主页",
+      "emails": "联系与反馈邮箱"
+    },
+    "emailChannels": {
+      "contact": "联系站长",
+      "feedback": "意见反馈与申诉",
+      "issue": "缺陷与故障反馈",
+      "security": "安全与隐私事务",
+      "copyright": "版权与转载联系"
     },
     "projects": "项目导航",
     "newProject": "添加项目",
@@ -521,6 +529,35 @@
     "announcementIdUnavailableHint": "该 ID 已被系统占用，请更换其他名称",
     "projectIdDuplicateHint": "该 ID 与其他项目重复，请更换",
     "serverProtocolHint": "无需填写协议前缀，请直接输入主机名或 IP",
-    "emailVerificationRequired": "进入管理后台前，请先绑定并验证登录邮箱。"
+    "emailVerificationRequired": "进入管理后台前，请先绑定并验证登录邮箱。",
+    "disabledReasonLabel": "禁用理由（可选）",
+    "disabledReasonPlaceholder": "例如：违反社区规范",
+    "disabledAtLabel": "处理时间",
+    "disabledUntilLabel": "解禁时间",
+    "tempDisabled": "临时禁用",
+    "permDisabled": "永久禁用",
+    "disableSettings": "禁用设置",
+    "invalidDisabledUntil": "请设置 1 分钟至 5 年内的解禁时间。",
+    "accountDisabled": "当前账号已被禁用，无法执行此操作。",
+    "disablePresets": {
+      "1h": "1 小时",
+      "1d": "1 天",
+      "3d": "3 天",
+      "7d": "7 天",
+      "30d": "30 天",
+      "custom": "自定义"
+    },
+    "disableModal": {
+      "modeLabel": "禁用方式",
+      "modeActive": "解禁",
+      "modeTimed": "限时",
+      "modePermanent": "永久",
+      "durationLabel": "禁用时长",
+      "customUntilLabel": "解禁时间",
+      "timedPreview": "将于 {date} 解禁",
+      "permanentWarning": "将立即下线所有设备，且不会自动解禁。",
+      "errorTooSoon": "解禁时间须至少晚于当前 1 分钟。",
+      "errorTooFar": "禁用时长最长不超过 5 年。"
+    }
   }
 }

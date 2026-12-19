@@ -1,6 +1,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { fetchJson, normalizeEndpoint } from "@/core/api/http";
+import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
 import { isValidRoomCode } from "@/features/games/room/utils/validation";
 
 const ENDPOINT = normalizeEndpoint(
@@ -306,6 +307,7 @@ export function useGameRoom(gameType) {
       });
       if (!stopped) await enter(value);
     } catch (cause) {
+      if (cause?.message === "ACCOUNT_DISABLED") void useMoriAuth().retry();
       error.value = cause.message;
     } finally {
       busy.value = false;
@@ -324,6 +326,7 @@ export function useGameRoom(gameType) {
       );
       return true;
     } catch (cause) {
+      if (cause?.message === "ACCOUNT_DISABLED") void useMoriAuth().retry();
       error.value = cause.message;
       return false;
     } finally {

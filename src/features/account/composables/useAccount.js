@@ -38,6 +38,7 @@ const ERROR_KEYS = {
   PASSKEY_LIMIT_REACHED: "passkeyLimitReached",
   INVALID_PASSKEY_NAME: "invalidPasskeyName",
   AUTH_RATE_LIMITED: "rateLimited",
+  ACCOUNT_DISABLED: "accountDisabled",
 };
 
 export function useAccount() {
@@ -68,7 +69,7 @@ export function useAccount() {
 
   function resolveError(failure) {
     const code = failure?.payload?.error;
-    if (failure?.status === 401) void auth.retry();
+    if (failure?.status === 401 || code === "ACCOUNT_DISABLED") void auth.retry();
     if (code === "USERNAME_COOLDOWN" && failure.payload?.nextAvailableAt) {
       return t("account.errors.usernameCooldown", {
         date: formatDateTime(failure.payload.nextAvailableAt),

@@ -31,8 +31,11 @@ export function useRoomProfile({
   const modal = useModal();
   const auth = useMoriAuth();
 
+  const canUseAccount = computed(() =>
+    Boolean(auth.profile.value && !auth.state.restriction),
+  );
   const anonymousPresetId = ref(pickRandomAnonymousPresetId());
-  const isAnonymous = ref(!auth.profile.value);
+  const isAnonymous = ref(!canUseAccount.value);
   let preferredAnonymous = false;
   let profileSyncPending = false;
   let profileSyncing = false;
@@ -40,7 +43,7 @@ export function useRoomProfile({
   let profileEditor = null;
 
   const selectedProfile = computed(() => {
-    if (!isAnonymous.value && auth.profile.value) {
+    if (!isAnonymous.value && canUseAccount.value) {
       return { profileSource: "account" };
     }
     return {
@@ -72,7 +75,7 @@ export function useRoomProfile({
 
   function chooseAnonymous(value) {
     preferredAnonymous = value;
-    isAnonymous.value = value || !auth.profile.value;
+    isAnonymous.value = value || !canUseAccount.value;
     try {
       localStorage.setItem(
         PROFILE_SOURCE_STORAGE_KEY,
@@ -121,7 +124,7 @@ export function useRoomProfile({
       selfPlayer.value?.profileSource,
     );
     const draftAnonymous = ref(
-      currentSource !== "account" || !auth.profile.value,
+      currentSource !== "account" || !canUseAccount.value,
     );
     const draftPresetId = ref(
       selfPlayer.value?.avatarPreset || anonymousPresetId.value,
@@ -130,8 +133,8 @@ export function useRoomProfile({
     const failure = ref("");
     const editor = {
       setup() {
-        watch(auth.profile, (profile) => {
-          if (!profile) draftAnonymous.value = true;
+        watch(canUseAccount, (allowed) => {
+          if (!allowed) draftAnonymous.value = true;
         });
         return () =>
           h("div", [
@@ -175,7 +178,7 @@ export function useRoomProfile({
           room.value.status !== "lobby"
         )
           return false;
-        const useAccount = !draftAnonymous.value && !!auth.profile.value;
+        const useAccount = !draftAnonymous.value && canUseAccount.value;
         const profile = useAccount
           ? { profileSource: "account" }
           : {
@@ -216,7 +219,7 @@ export function useRoomProfile({
         stored !== null
           ? normalizeGameProfileSource(stored, "account") === "anonymous"
           : false;
-      isAnonymous.value = !auth.profile.value || preferredAnonymous;
+      isAnonymous.value = !canUseAccount.value || preferredAnonymous;
     } catch {
       storageAvailable.value = false;
     }
@@ -234,15 +237,16 @@ export function useRoomProfile({
   );
 
   watch(
-    () => auth.profile.value,
-    (profile, previous) => {
-      isAnonymous.value = !profile || preferredAnonymous;
+    [() => auth.profile.value, canUseAccount],
+    ([profile, allowed], [previous, wasAllowed]) => {
+      isAnonymous.value = !allowed || preferredAnonymous;
       if (room.value?.status !== "lobby") return;
       const currentSource = normalizeGameProfileSource(
         selfPlayer.value?.profileSource,
       );
-      if (profile && !preferredAnonymous) {
+      if (allowed && profile && !preferredAnonymous) {
         const accountChanged =
+          !wasAllowed ||
           previous?.id !== profile.id ||
           previous?.name !== profile.name ||
           previous?.avatarUrl !== profile.avatarUrl;
@@ -250,7 +254,7 @@ export function useRoomProfile({
           profileSyncPending = true;
           void syncProfile();
         }
-      } else if (!profile && previous && currentSource === "account") {
+      } else if (!allowed && wasAllowed && currentSource === "account") {
         profileSyncPending = true;
         void syncProfile();
       }
@@ -263,6 +267,7 @@ export function useRoomProfile({
       () => room.value?.status,
       () => auth.state.authenticated,
       () => auth.state.checking,
+      canUseAccount,
     ],
     () => {
       if (
@@ -273,13 +278,16 @@ export function useRoomProfile({
         const currentSource = normalizeGameProfileSource(
           selfPlayer.value?.profileSource,
         );
-        if (currentSource === "account" && !auth.state.authenticated) {
+        if (
+          currentSource === "account" &&
+          (!auth.state.authenticated || !canUseAccount.value)
+        ) {
           isAnonymous.value = true;
           profileSyncPending = true;
         } else if (
           currentSource === "anonymous" &&
           !preferredAnonymous &&
-          auth.profile.value
+          canUseAccount.value
         ) {
           isAnonymous.value = false;
           profileSyncPending = true;
@@ -293,7 +301,7 @@ export function useRoomProfile({
   watch(
     () => room.value?.code,
     () => {
-      isAnonymous.value = !auth.profile.value || preferredAnonymous;
+      isAnonymous.value = !canUseAccount.value || preferredAnonymous;
     },
   );
 

@@ -194,7 +194,15 @@
     "wechatHint": "Contact hint",
     "wechatHintPlaceholder": "Leave blank to use the default hint",
     "socialGroups": {
-      "profiles": "Social profiles & email"
+      "profiles": "Social profiles",
+      "emails": "Contact & feedback emails"
+    },
+    "emailChannels": {
+      "contact": "Contact owner",
+      "feedback": "Feedback & appeals",
+      "issue": "Bug reports",
+      "security": "Security & privacy",
+      "copyright": "Copyright & licensing"
     },
     "projects": "Projects",
     "newProject": "Add project",
@@ -521,6 +529,35 @@
     "announcementIdUnavailableHint": "This ID is used by the system; try another",
     "projectIdDuplicateHint": "This ID is already used by another project",
     "serverProtocolHint": "Omit the protocol prefix; enter a hostname or IP directly",
-    "emailVerificationRequired": "Add and verify your sign-in email to access the admin area."
+    "emailVerificationRequired": "Add and verify your sign-in email to access the admin area.",
+    "disabledReasonLabel": "Reason (optional)",
+    "disabledReasonPlaceholder": "e.g. Violated community guidelines",
+    "disabledAtLabel": "Disabled at",
+    "disabledUntilLabel": "Lifts at",
+    "tempDisabled": "Temp disabled",
+    "permDisabled": "Permanently disabled",
+    "disableSettings": "Disable settings",
+    "invalidDisabledUntil": "Choose an end time between 1 minute and 5 years from now.",
+    "accountDisabled": "Account disabled — action unavailable.",
+    "disablePresets": {
+      "1h": "1 hour",
+      "1d": "1 day",
+      "3d": "3 days",
+      "7d": "7 days",
+      "30d": "30 days",
+      "custom": "Custom"
+    },
+    "disableModal": {
+      "modeLabel": "Disable type",
+      "modeActive": "Unban",
+      "modeTimed": "Timed",
+      "modePermanent": "Permanent",
+      "durationLabel": "Duration",
+      "customUntilLabel": "Lift at",
+      "timedPreview": "Lifts at {date}",
+      "permanentWarning": "Signs out all devices immediately and will not auto-expire.",
+      "errorTooSoon": "Must be at least 1 minute in the future.",
+      "errorTooFar": "Cannot exceed 5 years."
+    }
   }
 }

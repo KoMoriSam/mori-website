@@ -28,7 +28,6 @@
       "title": "Connexion",
       "chooseTitle": "Choisir un compte",
       "chooseSubtitle": "Sélectionnez un compte pour continuer ou connectez-en un autre",
-      "currentBadge": "Actuel",
       "identifier": "E-mail ou nom d’utilisateur",
       "identifierPlaceholder": "name{'@'}example.com ou username",
       "password": "Mot de passe",

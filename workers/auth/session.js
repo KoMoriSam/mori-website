@@ -1,8 +1,14 @@
 import { AUTH_PROVIDERS } from "../../shared/auth-providers.js";
 import { capabilitiesForRole, hasCapability, normalizeStoredRole } from "../../shared/roles.js";
-import { OWNER_UID, parseStoredProfileMeta, resolveDisplayName } from "../../shared/users.js";
+import {
+  OWNER_UID,
+  isDisableExpired,
+  isTemporarilyDisabled,
+  parseStoredProfileMeta,
+  resolveDisplayName,
+} from "../../shared/users.js";
 import { hash, randomToken } from "../lib/crypto.js";
-import { MAX_CENTER_ACCOUNTS, MAX_FLOW_TOKENS, centerCookie, opaque, readCenterTokens, returnPath } from "../lib/auth-http.js";
+import { MAX_CENTER_ACCOUNTS, MAX_FLOW_TOKENS, centerCookie, opaque, readCenterTokens, returnPath, siteOrigin } from "../lib/auth-http.js";
 import { isProviderConfigured } from "./providers.js";
 
 export const SESSION_SECONDS = 30 * 86400;
@@ -19,9 +25,39 @@ const SESSION_SELECT_COLUMNS = `
   (SELECT count(*) FROM passkeys p WHERE p.user_id = u.id) AS passkeyCount,
   u.avatar_url AS avatarUrl, u.avatar_source AS avatarSource, u.oauth_avatar_url AS oauthAvatarUrl,
   u.bio, u.website, u.location, u.locale, u.profile_meta AS profileMeta,
+  u.status, u.disabled_at AS disabledAt, u.disabled_until AS disabledUntil, u.disabled_reason AS disabledReason,
   u.created_at AS createdAt, u.role AS storedRole, u.can_read_novel AS canReadNovel,
   i.login, i.provider_user_id AS providerUserId
 `;
+
+export async function releaseExpiredUserDisable(db, userId, now = Date.now()) {
+  if (!userId) return false;
+  const released = await db.prepare(`
+    UPDATE users
+    SET status = 'active', disabled_at = NULL, disabled_until = NULL, disabled_reason = '', updated_at = ?
+    WHERE id = ? AND status = 'disabled' AND disabled_until IS NOT NULL AND disabled_until <= ?
+    RETURNING id
+  `).bind(now, userId, now).first();
+  return Boolean(released);
+}
+
+export async function releaseAllExpiredDisables(db, now = Date.now()) {
+  const result = await db.prepare(`
+    UPDATE users
+    SET status = 'active', disabled_at = NULL, disabled_until = NULL, disabled_reason = '', updated_at = ?
+    WHERE status = 'disabled' AND disabled_until IS NOT NULL AND disabled_until <= ?
+    RETURNING id
+  `).bind(now, now).all();
+  return result?.results?.length || 0;
+}
+
+function buildRestriction(row) {
+  return {
+    disabledAt: row.disabledAt ?? null,
+    disabledUntil: row.disabledUntil ?? null,
+    disabledReason: row.disabledReason || "",
+  };
+}
 
 export function ownerIdentityIds(env) {
   if (env.MORI_ENV === "local" && env.MORI_ADMIN_GITHUB_IDS === "local-admin") {
@@ -55,14 +91,22 @@ export function resolveUserRole(env, providerUserId, storedRole, canReadNovel = 
   return normalizeStoredRole(storedRole, canReadNovel ? "member" : "user");
 }
 
-async function hydrateSessionRow(env, row) {
+async function hydrateSessionRow(env, row, now = Date.now()) {
   const { sessionHash: _ignored, ...session } = row;
+  if (isDisableExpired(session, now)) {
+    await releaseExpiredUserDisable(env.AUTH_DB, session.id, now);
+    session.status = "active";
+    session.disabledAt = null;
+    session.disabledUntil = null;
+    session.disabledReason = "";
+  }
+  const temporarilyDisabled = isTemporarilyDisabled(session, now);
   const matchedOwnerIdentity = isAdminIdentity(env, session.providerUserId);
-  if (matchedOwnerIdentity && !session.isOwnerFlag) {
+  if (!temporarilyDisabled && matchedOwnerIdentity && !session.isOwnerFlag) {
     await env.AUTH_DB.prepare("UPDATE users SET is_owner = 1 WHERE id = ?").bind(session.id).run();
     session.isOwnerFlag = 1;
   }
-  if (session.uid == null && session.providerUserId && session.providerUserId === ownerIdentityIds(env)[0]) {
+  if (!temporarilyDisabled && session.uid == null && session.providerUserId && session.providerUserId === ownerIdentityIds(env)[0]) {
     const claimed = await env.AUTH_DB.prepare(`
       UPDATE users
       SET uid = ?, updated_at = CASE WHEN updated_at = 0 THEN created_at ELSE updated_at END
@@ -73,7 +117,7 @@ async function hydrateSessionRow(env, row) {
     if (claimed?.uid) session.uid = claimed.uid;
   }
 
-  const role = resolveUserRole(
+  const resolvedRole = resolveUserRole(
     env,
     session.providerUserId,
     session.storedRole,
@@ -81,7 +125,8 @@ async function hydrateSessionRow(env, row) {
     session.isOwnerFlag,
     session.id,
   );
-  const capabilities = capabilitiesForRole(role);
+  const role = temporarilyDisabled ? "user" : resolvedRole;
+  const capabilities = temporarilyDisabled ? [] : capabilitiesForRole(role);
   const primaryIdentityId = ownerIdentityIds(env)[0];
   return {
     ...session,
@@ -89,32 +134,78 @@ async function hydrateSessionRow(env, row) {
     passkeyCount: Number(session.passkeyCount || 0),
     role,
     capabilities,
-    canReadNovel: hasCapability(role, "novel.read") ? 1 : 0,
-    isAdmin: hasCapability(role, "admin.access"),
-    isOwner: role === "owner",
-    isPrimaryOwner: role === "owner" && (session.uid === OWNER_UID ||
+    canReadNovel: !temporarilyDisabled && hasCapability(role, "novel.read") ? 1 : 0,
+    isAdmin: !temporarilyDisabled && hasCapability(role, "admin.access"),
+    isOwner: !temporarilyDisabled && role === "owner",
+    isPrimaryOwner: !temporarilyDisabled && role === "owner" && (session.uid === OWNER_UID ||
       (primaryIdentityId ? session.providerUserId === primaryIdentityId : session.id === ownerUserIds(env)[0])),
+    restriction: temporarilyDisabled ? buildRestriction(session) : null,
   };
 }
 
-export async function findSession(env, token, audience = "website") {
+export async function findSession(env, token, audience = "website", { allowTempDisabled = false } = {}) {
   if (!opaque(token)) return null;
+  const now = Date.now();
   const session = await env.AUTH_DB.prepare(`
     SELECT ${SESSION_SELECT_COLUMNS}
     FROM sessions s JOIN users u ON u.id = s.user_id
     LEFT JOIN identities i ON i.user_id = u.id AND i.provider = 'github'
     WHERE s.hash = ? AND s.audience = ? AND s.revoked_at IS NULL
-      AND s.expires_at > ? AND u.status = 'active'
-  `).bind(await hash(token), audience, Date.now()).first();
+      AND s.expires_at > ? AND (u.status = 'active' OR u.disabled_until IS NOT NULL)
+  `).bind(await hash(token), audience, now).first();
   if (!session) return null;
-  return hydrateSessionRow(env, session);
+  const hydrated = await hydrateSessionRow(env, session, now);
+  if (!allowTempDisabled && hydrated.restriction) return null;
+  return hydrated;
+}
+
+export function serializeDisabledAccount(env, row, { absoluteAvatar = true } = {}) {
+  if (!row) return null;
+  const rawAvatar = row.avatarUrl || "";
+  const avatarUrl = rawAvatar && absoluteAvatar && rawAvatar.startsWith("/")
+    ? `${siteOrigin(env)}${rawAvatar}`
+    : rawAvatar;
+  return {
+    uid: row.uid ?? null,
+    displayName: resolveDisplayName(row),
+    username: row.username || null,
+    login: row.login || null,
+    email: row.email || null,
+    avatarUrl,
+  };
+}
+
+export async function findDisabledSession(env, token, audience = "website") {
+  if (!opaque(token)) return null;
+  const now = Date.now();
+  const row = await env.AUTH_DB.prepare(`
+    SELECT u.id, u.status, u.disabled_at AS disabledAt, u.disabled_until AS disabledUntil,
+      u.disabled_reason AS disabledReason,
+      u.uid, u.name, u.nickname, u.username, u.email, u.avatar_url AS avatarUrl,
+      i.login
+    FROM sessions s JOIN users u ON u.id = s.user_id
+    LEFT JOIN identities i ON i.user_id = u.id AND i.provider = 'github'
+    WHERE s.hash = ? AND s.audience = ? AND s.expires_at > ? AND u.status = 'disabled'
+  `).bind(await hash(token), audience, now).first();
+  if (!row) return null;
+  if (isDisableExpired(row, now)) {
+    await releaseExpiredUserDisable(env.AUTH_DB, row.id, now);
+    return null;
+  }
+  return {
+    disabledAt: row.disabledAt ?? null,
+    disabledUntil: row.disabledUntil ?? null,
+    disabledReason: row.disabledReason || "",
+    account: serializeDisabledAccount(env, row, { absoluteAvatar: audience === "auth" }),
+  };
 }
 
 export async function resolveCenterVault(env, request) {
   const parsed = readCenterTokens(request);
   if (!parsed.tokens.length) {
-    return { active: null, activeToken: null, entries: [], dirty: parsed.dirty };
+    return { active: null, activeToken: null, entries: [], dirty: parsed.dirty, disabledNotice: null };
   }
+  const now = Date.now();
   const hashes = await Promise.all(parsed.tokens.map(hash));
   const placeholders = hashes.map(() => "?").join(", ");
   const result = await env.AUTH_DB.prepare(`
@@ -122,8 +213,8 @@ export async function resolveCenterVault(env, request) {
     FROM sessions s JOIN users u ON u.id = s.user_id
     LEFT JOIN identities i ON i.user_id = u.id AND i.provider = 'github'
     WHERE s.hash IN (${placeholders}) AND s.audience = 'auth' AND s.revoked_at IS NULL
-      AND s.expires_at > ? AND u.status = 'active'
-  `).bind(...hashes, Date.now()).all();
+      AND s.expires_at > ? AND (u.status = 'active' OR u.disabled_until IS NOT NULL)
+  `).bind(...hashes, now).all();
 
   const byHash = new Map((result.results || []).map((row) => [row.sessionHash, row]));
   const seenUsers = new Set();
@@ -138,19 +229,24 @@ export async function resolveCenterVault(env, request) {
       continue;
     }
     seenUsers.add(row.id);
-    entries.push({ token, session: await hydrateSessionRow(env, row) });
+    entries.push({ token, session: await hydrateSessionRow(env, row, now) });
   }
 
   const activeEntry = parsed.activeToken
     ? entries.find((entry) => entry.token === parsed.activeToken) || null
     : null;
-  if (parsed.activeToken && !activeEntry) dirty = true;
+  let disabledNotice = null;
+  if (parsed.activeToken && !activeEntry) {
+    dirty = true;
+    disabledNotice = await findDisabledSession(env, parsed.activeToken, "auth");
+  }
 
   return {
     active: activeEntry?.session || null,
     activeToken: activeEntry?.token || null,
     entries,
     dirty,
+    disabledNotice,
   };
 }
 
@@ -190,7 +286,8 @@ export function profile(session, { emailAvailable = true, emailDeliveryMode } = 
   const meta = parseStoredProfileMeta(session.profileMeta);
   const hasPassword = Boolean(session.hasPassword);
   const passkeyCount = Number(session.passkeyCount || 0);
-  const missingRequiredFields = getMissingRequiredFields(session);
+  const restricted = Boolean(session.restriction);
+  const missingRequiredFields = restricted ? [] : getMissingRequiredFields(session);
   return {
     id: session.id,
     uid: session.uid ?? null,
@@ -205,7 +302,7 @@ export function profile(session, { emailAvailable = true, emailDeliveryMode } = 
     passkeyCount,
     missingRequiredFields,
     needsOnboarding: missingRequiredFields.length > 0,
-    canCompleteOnboarding: true,
+    canCompleteOnboarding: !restricted,
     emailDeliveryAvailable: Boolean(emailAvailable),
     emailDeliveryMode,
     isPrimaryOwner: session.isPrimaryOwner,
@@ -274,11 +371,13 @@ export async function listUserIdentities(env, userId, now = Date.now()) {
 }
 
 export async function createCenterSession(env, userId, device = "", now = Date.now()) {
+  await releaseExpiredUserDisable(env.AUTH_DB, userId, now);
   const token = randomToken();
   const family = crypto.randomUUID();
   const inserted = await env.AUTH_DB.prepare(`
     INSERT INTO sessions (hash, user_id, family, audience, device, created_at, expires_at)
-    SELECT ?, id, ?, 'auth', ?, ?, ? FROM users WHERE id = ? AND status = 'active'
+    SELECT ?, id, ?, 'auth', ?, ?, ? FROM users
+    WHERE id = ? AND (status = 'active' OR disabled_until IS NOT NULL)
     RETURNING hash
   `).bind(
     await hash(token),
@@ -378,7 +477,7 @@ export async function redeemGrant(env, grant, browsers, device, previous) {
     SELECT ?, s.user_id, s.family, 'website', ?, ?, s.expires_at
     FROM sessions s JOIN users u ON u.id = s.user_id
     WHERE s.family = ? AND s.audience = 'auth' AND s.revoked_at IS NULL
-      AND s.expires_at > ? AND u.status = 'active'
+      AND s.expires_at > ? AND (u.status = 'active' OR u.disabled_until IS NOT NULL)
     RETURNING expires_at
   `).bind(await hash(token), String(device || "").slice(0, 200), now, match.family, now).first();
   if (!result) {
@@ -386,7 +485,7 @@ export async function redeemGrant(env, grant, browsers, device, previous) {
     return null;
   }
 
-  const old = await findSession(env, previous);
+  const old = await findSession(env, previous, "website", { allowTempDisabled: true });
   if (old) {
     await db.prepare(
       "UPDATE sessions SET revoked_at = ? WHERE hash = ? AND audience = 'website' AND revoked_at IS NULL",

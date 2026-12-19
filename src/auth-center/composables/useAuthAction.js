@@ -16,8 +16,10 @@ export function useAuthAction() {
       await action();
     } catch (error) {
       const cancelled = error.name === "NotAllowedError" || error.name === "AbortError";
-      showError(cancelled ? "PASSKEY_CANCELLED" : error.code, error.reason);
-      onError?.(error);
+      const handled = onError?.(error) === true;
+      if (!handled) {
+        showError(cancelled ? "PASSKEY_CANCELLED" : error.code, error.reason);
+      }
     } finally {
       busy.value = false;
     }

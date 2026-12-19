@@ -13,6 +13,7 @@ const failureMessages = {
   link_session: "link-session",
   link_unavailable: "link-unavailable",
   link_rate_limited: "link-rate-limited",
+  disabled: "account-disabled",
 };
 
 export function authFailureMessage(failure) {

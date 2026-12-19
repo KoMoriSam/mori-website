@@ -97,6 +97,9 @@
       "backupExported": "阅读备份已导出",
       "backupImported": "已恢复阅读进度与排版",
       "backupInvalid": "备份文件格式无效",
+      "contactTitle": "隐私与安全联系",
+      "contactDesc": "账号数据疑问、安全异常或隐私事务可发邮件联系处理",
+      "contactButton": "发送邮件",
       "localDataTitle": "浏览器本地数据",
       "readingProgress": "小说阅读进度",
       "readingProgressCount": "已读 {count} 章",
@@ -276,7 +279,8 @@
       "passkeyLimitReached": "通行密钥数量已达上限。",
       "invalidPasskeyName": "请输入有效的通行密钥名称。",
       "rateLimited": "操作过于频繁，请稍后再试。",
-      "unlinkRequiresVerifiedEmail": "请先绑定并验证登录邮箱，再解绑最后一个第三方账号。"
+      "unlinkRequiresVerifiedEmail": "请先绑定并验证登录邮箱，再解绑最后一个第三方账号。",
+      "accountDisabled": "账号已被禁用，暂不可执行此操作。"
     }
   }
 }

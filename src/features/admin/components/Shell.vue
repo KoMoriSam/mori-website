@@ -235,7 +235,7 @@
                   align="start"
                   :gap="8"
                   trigger-class="btn btn-ghost btn-square btn-sm"
-                  panel-class="w-72 p-2.5 shadow-xl"
+                  panel-class="w-80 p-2.5 shadow-xl"
                   @open="switcherOpen = true"
                   @close="switcherOpen = false"
                 >
