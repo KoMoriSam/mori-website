@@ -1,7 +1,13 @@
 <template>
   <div class="admin-chart min-w-0" :aria-hidden="decorative || undefined">
     <div ref="plot" :style="{ minHeight: height + 'px' }"></div>
-    <p v-if="failed && !decorative" class="py-3 text-sm text-base-content/65" role="status">{{ t("admin.chartUnavailable") }}</p>
+    <p
+      v-if="failed && !decorative"
+      class="py-3 text-sm text-base-content/65"
+      role="status"
+    >
+      {{ t("admin.chartUnavailable") }}
+    </p>
   </div>
 </template>
 
@@ -23,20 +29,34 @@ let chart;
 let disposed = false;
 let ready = false;
 let updates = Promise.resolve();
-const colors = ["primary", "secondary", "info", "base-content", "base-100", "base-200", "primary-content"];
+const colors = [
+  "primary",
+  "secondary",
+  "info",
+  "base-content",
+  "base-100",
+  "base-200",
+  "primary-content",
+];
 
 function palette() {
   const style = getComputedStyle(plot.value);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  return Object.fromEntries(colors.map((name) => {
-    ctx.clearRect(0, 0, 1, 1);
-    ctx.fillStyle = style.getPropertyValue("--color-" + name).trim();
-    ctx.fillRect(0, 0, 1, 1);
-    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
-    return [name, "#" + [r, g, b].map((part) => part.toString(16).padStart(2, "0")).join("")];
-  }));
+  return Object.fromEntries(
+    colors.map((name) => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = style.getPropertyValue("--color-" + name).trim();
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+      return [
+        name,
+        "#" +
+          [r, g, b].map((part) => part.toString(16).padStart(2, "0")).join(""),
+      ];
+    }),
+  );
 }
 
 function chartOptions() {
@@ -45,10 +65,12 @@ function chartOptions() {
   return {
     ...options,
     chart: {
-      type: props.type, height: props.height,
+      type: props.type,
+      height: props.height,
       fontFamily: getComputedStyle(plot.value).fontFamily,
       foreColor: theme["base-content"],
-      toolbar: { show: false }, zoom: { enabled: false },
+      toolbar: { show: false },
+      zoom: { enabled: false },
       animations: { enabled: false },
       ...config,
     },
@@ -73,13 +95,18 @@ onMounted(async () => {
 });
 function refresh() {
   if (!ready) return;
-  updates = updates.then(() => {
-    if (!disposed) return chart.updateOptions(chartOptions(), false, false, false);
-  }).catch(report);
+  updates = updates
+    .then(() => {
+      if (!disposed)
+        return chart.updateOptions(chartOptions(), false, false, false);
+    })
+    .catch(report);
 }
 watch([() => props.options, () => props.height], refresh, { flush: "post" });
 // The site's view transition commits data-theme after the preference changes.
-useMutationObserver(() => plot.value?.ownerDocument.documentElement, refresh, { attributeFilter: ["data-theme"] });
+useMutationObserver(() => plot.value?.ownerDocument.documentElement, refresh, {
+  attributeFilter: ["data-theme"],
+});
 onBeforeUnmount(() => {
   disposed = true;
   chart?.destroy();
@@ -88,11 +115,13 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .admin-chart :deep(.apexcharts-tooltip) {
-  border: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent) !important;
+  border: 1px solid
+    color-mix(in oklab, var(--color-base-content) 10%, transparent) !important;
   border-radius: var(--radius-box);
   background: var(--color-base-100) !important;
   color: var(--color-base-content);
-  box-shadow: 0 10px 28px color-mix(in oklab, var(--color-base-content) 15%, transparent);
+  box-shadow: 0 8px 16px
+    color-mix(in oklab, var(--color-base-300) 15%, transparent);
 }
 .admin-chart :deep(.apexcharts-xaxistooltip) {
   display: none;

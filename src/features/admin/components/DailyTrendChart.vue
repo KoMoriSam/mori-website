@@ -18,14 +18,19 @@
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <div class="tabs tabs-border tabs-sm" :aria-label="t('admin.range')">
+          <div
+            class="tabs tabs-box tabs-sm"
+            role="radiogroup"
+            :aria-label="t('admin.range')"
+          >
             <button
               v-for="window in windows"
               :key="window"
               type="button"
+              role="radio"
               class="tab"
-              :class="{ 'tab-active': days === window }"
-              :aria-pressed="days === window"
+              :class="{ 'tab-active font-medium': days === window }"
+              :aria-checked="days === window"
               @click="days = window"
             >
               {{ t("admin.days", { count: window }) }}
@@ -42,7 +47,7 @@
               type="button"
               role="radio"
               class="tab"
-              :class="{ 'tab-active': mode === type }"
+              :class="{ 'tab-active font-medium': mode === type }"
               :aria-checked="mode === type"
               :title="t('admin.chartType.' + type)"
               :aria-label="t('admin.chartType.' + type)"

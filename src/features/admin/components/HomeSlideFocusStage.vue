@@ -18,10 +18,21 @@
         class="pointer-events-none size-full object-cover"
         @error="emit('broken')"
       />
-      <div v-else class="grid size-full place-items-center p-5 text-center text-xs text-base-content/55">
+      <div
+        v-else
+        class="grid size-full place-items-center p-5 text-center text-xs text-base-content/55"
+      >
         <div class="space-y-1.5">
           <i class="ri-image-2-line text-3xl opacity-60" aria-hidden="true"></i>
-          <p>{{ t(slide.src ? "admin.homeSlides.imageLoadError" : "admin.homeSlides.noImageYet") }}</p>
+          <p>
+            {{
+              t(
+                slide.src
+                  ? "admin.homeSlides.imageLoadError"
+                  : "admin.homeSlides.noImageYet",
+              )
+            }}
+          </p>
         </div>
       </div>
 
@@ -32,32 +43,53 @@
         :class="dragging ? 'scale-110' : ''"
         :style="{ left: `${slide.focusX}%`, top: `${slide.focusY}%` }"
       >
-        <span class="grid size-7 place-items-center rounded-full border-2 border-white bg-black/35 shadow-md ring-1 ring-black/45">
+        <span
+          class="grid size-7 place-items-center rounded-full border-2 border-white bg-black/35 shadow-md ring-1 ring-black/45"
+        >
           <span class="size-1.5 rounded-full bg-white shadow-xs"></span>
         </span>
       </span>
 
-      <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-linear-to-t from-black/65 via-black/30 to-transparent"></div>
-      <div class="pointer-events-none absolute inset-x-2.5 bottom-2 text-right text-white drop-shadow-xs">
-        <p v-if="description" class="line-clamp-2 font-serif text-xs leading-snug text-white/95">
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-linear-to-t from-black/65 via-black/30 to-transparent"
+      ></div>
+      <div
+        class="pointer-events-none absolute inset-x-2.5 bottom-2 text-right text-white drop-shadow-xs"
+      >
+        <p
+          v-if="description"
+          class="line-clamp-2 font-serif text-xs leading-snug text-white/95"
+        >
           {{ description }}
         </p>
-        <p v-if="location || year" class="mt-0.5 flex items-center justify-end gap-2 text-xs text-white/80">
+        <p
+          v-if="location || year"
+          class="mt-0.5 flex items-center justify-end gap-2 text-xs text-white/80"
+        >
           <span v-if="location">{{ location }}</span>
-          <span v-if="year" class="font-mono tabular-nums">{{ year }}</span>
+          <span v-if="year" class="font-mono">{{ year }}</span>
         </p>
       </div>
     </div>
 
-    <div class="mx-auto max-w-70 space-y-2.5 rounded-box border border-base-300/80 bg-base-200/35 p-3">
+    <div
+      class="mx-auto max-w-70 space-y-2.5 rounded-box border border-base-300/80 bg-base-200/35 p-3"
+    >
       <div class="flex items-center justify-between gap-2">
-        <span class="text-xs font-medium text-base-content/75">{{ t("admin.homeSlides.scale") }}</span>
+        <span class="text-xs font-medium text-base-content/75">{{
+          t("admin.homeSlides.scale")
+        }}</span>
         <div class="flex items-center gap-2">
-          <span class="font-mono text-xs tabular-nums text-base-content/75">{{ slide.scale }}%</span>
+          <span class="font-mono text-xs tabular-nums text-base-content/75"
+            >{{ slide.scale }}%</span
+          >
           <button
             type="button"
             class="btn btn-ghost btn-xs"
-            :disabled="slide.focusX === 43 && slide.focusY === 50 && slide.scale === 100"
+            :disabled="
+              slide.focusX === 43 && slide.focusY === 50 && slide.scale === 100
+            "
             @click="resetFraming"
           >
             {{ t("admin.homeSlides.resetFocus") }}
@@ -81,7 +113,7 @@
             min="0"
             max="100"
             required
-            class="min-w-0 grow text-right font-mono tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            class="min-w-0 grow text-right font-mono [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             :aria-label="t('admin.homeSlides.focusX')"
             @input="setCoordinate('focusX', $event.target.value)"
           />
@@ -95,7 +127,7 @@
             min="0"
             max="100"
             required
-            class="min-w-0 grow text-right font-mono tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            class="min-w-0 grow text-right font-mono [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             :aria-label="t('admin.homeSlides.focusY')"
             @input="setCoordinate('focusY', $event.target.value)"
           />
@@ -128,7 +160,11 @@
 <script setup>
 import { ref } from "vue";
 import { useLocale } from "@/i18n";
-import { SLIDE_SCALE_MAX, SLIDE_SCALE_MIN, slideImageStyle } from "../../../../shared/media.js";
+import {
+  SLIDE_SCALE_MAX,
+  SLIDE_SCALE_MIN,
+  slideImageStyle,
+} from "../../../../shared/media.js";
 
 const props = defineProps({
   slide: { type: Object, required: true },

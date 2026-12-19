@@ -2,7 +2,7 @@
   <template v-if="rows.length">
     <div
       v-if="sortable"
-      class="flex items-center gap-4 border-b border-base-300/70 pb-2 text-xs text-base-content/70"
+      class="flex items-center gap-2.5 border-b border-base-300/70 pb-2 text-xs text-base-content/70 sm:gap-4"
     >
       <span class="w-7 shrink-0 text-center font-semibold">#</span>
       <button

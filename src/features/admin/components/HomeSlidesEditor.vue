@@ -2,9 +2,9 @@
   <div class="space-y-4">
     <!-- 1. 顶部播放与核心操作栏 -->
     <div
-      class="flex flex-wrap items-center justify-between gap-3 rounded-box border border-base-300 bg-base-100 p-4"
+      class="flex min-h-9 flex-wrap items-center justify-between gap-2.5 rounded-box border border-base-300 bg-base-100 p-3 sm:gap-2 sm:p-4"
     >
-      <div class="flex flex-wrap items-center gap-4">
+      <div class="flex flex-wrap items-center gap-2.5 sm:gap-4">
         <div class="flex items-center gap-2">
           <span class="text-xs font-medium text-base-content/70">{{
             t("admin.homeSlides.order")
@@ -37,7 +37,7 @@
             max="30"
             step="1"
             required
-            class="w-12 text-center font-mono tabular-nums"
+            class="w-12 text-center font-mono"
           />
           <span class="label">{{ t("admin.homeSlides.secondsUnit") }}</span>
         </label>
@@ -91,7 +91,7 @@
           {{ t("admin.homeSlides.mediaLibrary") }}
           <span
             v-if="media.loaded.value"
-            class="badge badge-ghost badge-xs font-mono tabular-nums"
+            class="badge badge-ghost badge-xs font-mono"
           >
             {{ media.totalCount.value }}
           </span>
@@ -111,7 +111,7 @@
     <!-- 2. 画廊筛选与全局预览语言条 -->
     <div
       v-if="model.items.length"
-      class="flex flex-wrap items-center justify-between gap-3"
+      class="flex flex-wrap items-center justify-between gap-2 min-h-9"
     >
       <div
         class="tabs tabs-box tabs-sm"
@@ -124,14 +124,12 @@
           type="button"
           role="tab"
           :aria-selected="galleryFilter === tab.id"
-          class="tab gap-1"
+          class="tab gap-1.5"
           :class="{ 'tab-active font-medium': galleryFilter === tab.id }"
           @click="galleryFilter = tab.id"
         >
           {{ tab.label }}
-          <span class="font-mono text-xs opacity-70 tabular-nums">{{
-            tab.count
-          }}</span>
+          <span class="text-xs opacity-65 tabular-nums">{{ tab.count }}</span>
         </button>
       </div>
 
@@ -167,7 +165,10 @@
     >
       {{ t("admin.empty") }}
     </p>
-    <div v-else class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+    <div
+      v-else
+      class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4"
+    >
       <article
         v-for="{ slide, index, localeInfo } in visibleEntries"
         :key="slide.key"
@@ -220,7 +221,7 @@
               </span>
               <span
                 v-else-if="isSequential"
-                class="badge badge-neutral badge-xs font-mono tabular-nums shadow-xs"
+                class="badge badge-neutral badge-xs font-mono shadow-xs"
               >
                 #{{ index + 1 }}
               </span>
@@ -263,7 +264,7 @@
                 aria-hidden="true"
                 >·</span
               >
-              <span v-if="slide.shotDate" class="font-mono tabular-nums">{{
+              <span v-if="slide.shotDate" class="font-mono">{{
                 slide.shotDate
               }}</span>
             </p>
@@ -295,7 +296,7 @@
               "
             >
               <span
-                class="badge badge-xs font-mono tabular-nums"
+                class="badge badge-xs font-mono"
                 :class="
                   localeInfo.missing.length
                     ? 'badge-warning badge-soft'

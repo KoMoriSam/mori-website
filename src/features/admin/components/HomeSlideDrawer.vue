@@ -16,7 +16,7 @@
         </span>
         <span
           v-else-if="orderMode === 'sequential'"
-          class="badge badge-ghost badge-sm font-mono tabular-nums"
+          class="badge badge-ghost badge-sm font-mono"
         >
           #{{ slideIndex + 1 }}
         </span>
@@ -24,7 +24,9 @@
     </template>
 
     <template v-if="activeSlide" #header-details>
-      <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+      <div
+        class="mt-3 flex flex-wrap items-center justify-between gap-2 min-h-9"
+      >
         <label
           class="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-base-content/80"
         >
@@ -72,7 +74,9 @@
           <div
             class="space-y-3 rounded-box border border-base-300/80 bg-base-200/20 p-3.5"
           >
-            <div class="flex flex-wrap items-center justify-between gap-2">
+            <div
+              class="flex flex-wrap items-center justify-between gap-2 min-h-9"
+            >
               <div
                 class="tabs tabs-box tabs-sm"
                 role="tablist"
@@ -165,7 +169,7 @@
                   :value="activeSlide.shotDate ?? ''"
                   data-slide-field="shotDate"
                   type="text"
-                  class="input validator join-item min-w-0 flex-1 font-mono tabular-nums"
+                  class="input validator join-item min-w-0 flex-1 font-mono"
                   maxlength="10"
                   :pattern="SLIDE_DATE_INPUT_PATTERN"
                   :placeholder="t('admin.homeSlides.shotDatePlaceholder')"
@@ -223,7 +227,7 @@
               </legend>
               <select
                 :value="slideIndex"
-                class="select w-full font-mono tabular-nums"
+                class="select w-full font-mono"
                 :aria-label="t('admin.homeSlides.position')"
                 @change="emit('reorder', Number($event.target.value))"
               >
@@ -250,7 +254,9 @@
             >
               <div>
                 <label class="input validator w-full">
-                  <span class="label">{{ t("admin.homeSlides.imageSrc") }}</span>
+                  <span class="label">{{
+                    t("admin.homeSlides.imageSrc")
+                  }}</span>
                   <input
                     v-model.trim="activeSlide.src"
                     data-slide-field="src"
@@ -293,7 +299,7 @@
     </fieldset>
 
     <template v-if="activeSlide" #footer>
-      <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 min-h-9">
         <button
           type="button"
           class="btn btn-ghost text-error"
@@ -435,7 +441,8 @@ const isoPickerValue = computed(() =>
 );
 const shotDateHint = computed(() => {
   const raw = String(activeSlide.value?.shotDate ?? "").trim();
-  const yearMatch = /^(\d{4})(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/.exec(raw);
+  const yearMatch =
+    /^(\d{4})(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/.exec(raw);
   if (yearMatch) {
     const year = Number(yearMatch[1]);
     if (year < 1900 || year > 2100) {
@@ -467,7 +474,9 @@ watch(
   () => [props.slide?.key, props.duplicateId],
   ([, dup]) => {
     const field = bodyRef.value?.querySelector('[data-slide-field="id"]');
-    field?.setCustomValidity?.(dup ? t("admin.homeSlides.duplicateIdHint") : "");
+    field?.setCustomValidity?.(
+      dup ? t("admin.homeSlides.duplicateIdHint") : "",
+    );
   },
 );
 

@@ -2,32 +2,51 @@
   <Teleport to="body">
     <Modal
       :visible="visible"
-      :title="t(mode === 'pick' ? 'admin.homeSlides.pickFromLibrary' : 'admin.homeSlides.mediaLibrary')"
+      :title="
+        t(
+          mode === 'pick'
+            ? 'admin.homeSlides.pickFromLibrary'
+            : 'admin.homeSlides.mediaLibrary',
+        )
+      "
       button-mode="close"
       scroll-content
       panel-class="max-w-5xl"
       @close="emit('close')"
     >
       <template #header-details>
-        <div class="mt-3 flex flex-wrap items-center justify-between gap-2.5">
+        <div
+          class="mt-3 flex flex-wrap items-center justify-between gap-2 min-h-9.5"
+        >
           <div class="flex flex-wrap items-center gap-2">
-            <div class="tabs tabs-box tabs-sm" role="tablist" :aria-label="t('admin.homeSlides.mediaLibrary')">
+            <div
+              class="tabs tabs-box tabs-sm"
+              role="tablist"
+              :aria-label="t('admin.homeSlides.mediaLibrary')"
+            >
               <button
                 v-for="tab in statusTabs"
                 :key="tab.id"
                 type="button"
                 role="tab"
                 :aria-selected="statusFilter === tab.id"
-                class="tab gap-1"
+                class="tab gap-1.5"
                 :class="{ 'tab-active font-medium': statusFilter === tab.id }"
                 @click="statusFilter = tab.id"
               >
                 {{ tab.label }}
-                <span class="font-mono text-xs opacity-70 tabular-nums">{{ tab.count }}</span>
+                <span class="text-xs opacity-65 tabular-nums">{{
+                  tab.count
+                }}</span>
               </button>
             </div>
-            <label class="input input-sm w-44 sm:w-56">
-              <i class="ri-search-line text-sm opacity-60" aria-hidden="true"></i>
+            <label
+              class="input input-sm min-w-0 flex-1 sm:w-56 sm:flex-initial"
+            >
+              <i
+                class="ri-search-line text-sm opacity-60"
+                aria-hidden="true"
+              ></i>
               <input
                 v-model.trim="query"
                 type="search"
@@ -37,8 +56,12 @@
             </label>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <span v-if="media.loaded.value" class="badge badge-ghost badge-sm font-mono tabular-nums">
-              {{ media.totalCount.value }} / {{ media.maxObjects.value }} · {{ formatMediaBytes(media.totalBytes.value) }}
+            <span
+              v-if="media.loaded.value"
+              class="badge badge-ghost badge-sm font-mono"
+            >
+              {{ media.totalCount.value }} / {{ media.maxObjects.value }} ·
+              {{ formatMediaBytes(media.totalBytes.value) }}
             </span>
             <input
               ref="uploadInput"
@@ -54,7 +77,10 @@
               :disabled="media.uploading.value"
               @click="uploadInput?.click()"
             >
-              <span v-if="media.uploading.value" class="loading loading-spinner loading-xs"></span>
+              <span
+                v-if="media.uploading.value"
+                class="loading loading-spinner loading-xs"
+              ></span>
               <i v-else class="ri-upload-2-line text-sm" aria-hidden="true"></i>
               {{ t("admin.homeSlides.uploadPhoto") }}
             </button>
@@ -77,33 +103,62 @@
               @click="confirmCleanup = true"
             >
               <i class="ri-delete-bin-6-line text-sm" aria-hidden="true"></i>
-              {{ t("admin.homeSlides.cleanupUnused", { count: media.unusedCount.value }) }}
+              {{
+                t("admin.homeSlides.cleanupUnused", {
+                  count: media.unusedCount.value,
+                })
+              }}
             </button>
           </div>
         </div>
       </template>
 
       <template #description>
-        <div v-if="media.loading.value && !media.loaded.value" class="flex items-center justify-center gap-2 py-12 text-sm text-base-content/65">
-          <span class="loading loading-spinner loading-sm"></span>{{ t("admin.loading") }}
+        <div
+          v-if="media.loading.value && !media.loaded.value"
+          class="flex items-center justify-center gap-2 py-12 text-sm text-base-content/65"
+        >
+          <span class="loading loading-spinner loading-sm"></span
+          >{{ t("admin.loading") }}
         </div>
-        <p v-else-if="!filteredItems.length" class="py-12 text-center text-sm text-base-content/65">
+        <p
+          v-else-if="!filteredItems.length"
+          class="py-12 text-center text-sm text-base-content/65"
+        >
           {{ t("admin.empty") }}
         </p>
-        <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+        <div
+          v-else
+          class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
+        >
           <div
             v-for="item in filteredItems"
             :key="item.key"
             class="flex flex-col overflow-hidden rounded-box border bg-base-100 transition-colors"
-            :class="mode === 'pick' && item.url === currentSrc ? 'border-primary ring-2 ring-primary/30' : 'border-base-300'"
+            :class="
+              mode === 'pick' && item.url === currentSrc
+                ? 'border-primary ring-2 ring-primary/30'
+                : 'border-base-300'
+            "
           >
             <div class="relative aspect-4/5 overflow-hidden bg-base-200">
-              <img :src="item.url" :alt="item.file" loading="lazy" class="size-full object-cover" />
+              <img
+                :src="item.url"
+                :alt="item.file"
+                loading="lazy"
+                class="size-full object-cover"
+              />
               <span
                 class="badge badge-xs absolute top-1.5 left-1.5 shadow-xs"
                 :class="isItemUsed(item) ? 'badge-success' : 'badge-neutral'"
               >
-                {{ t(isItemUsed(item) ? "admin.homeSlides.inUse" : "admin.homeSlides.unused") }}
+                {{
+                  t(
+                    isItemUsed(item)
+                      ? "admin.homeSlides.inUse"
+                      : "admin.homeSlides.unused",
+                  )
+                }}
               </span>
               <span
                 v-if="mode === 'pick' && item.url === currentSrc"
@@ -113,18 +168,35 @@
               </span>
             </div>
             <div class="flex flex-1 flex-col gap-1.5 p-2.5">
-              <p class="truncate font-mono text-xs text-base-content/80" :title="item.file">{{ item.file }}</p>
-              <p class="text-xs text-base-content/55 tabular-nums">{{ formatMediaBytes(item.size) }}</p>
+              <p
+                class="truncate font-mono text-xs text-base-content/80"
+                :title="item.file"
+              >
+                {{ item.file }}
+              </p>
+              <p class="text-xs text-base-content/55 tabular-nums">
+                {{ formatMediaBytes(item.size) }}
+              </p>
               <div class="mt-auto flex items-center justify-between gap-1 pt-1">
                 <template v-if="mode === 'pick'">
                   <button
                     type="button"
                     class="btn btn-xs flex-1"
-                    :class="item.url === currentSrc ? 'btn-ghost btn-disabled' : 'btn-primary btn-soft'"
+                    :class="
+                      item.url === currentSrc
+                        ? 'btn-ghost btn-disabled'
+                        : 'btn-primary btn-soft'
+                    "
                     :disabled="item.url === currentSrc"
                     @click="emit('pick', item)"
                   >
-                    {{ t(item.url === currentSrc ? "admin.homeSlides.currentImage" : "admin.homeSlides.selectImage") }}
+                    {{
+                      t(
+                        item.url === currentSrc
+                          ? "admin.homeSlides.currentImage"
+                          : "admin.homeSlides.selectImage",
+                      )
+                    }}
                   </button>
                 </template>
                 <template v-else>
@@ -151,7 +223,10 @@
                         :aria-label="t('admin.delete') + ' · ' + item.file"
                         @click="media.remove(item.file)"
                       >
-                        <i class="ri-delete-bin-line text-sm" aria-hidden="true"></i>
+                        <i
+                          class="ri-delete-bin-line text-sm"
+                          aria-hidden="true"
+                        ></i>
                       </button>
                     </Tooltip>
                   </template>
@@ -166,7 +241,9 @@
     <Modal
       :visible="confirmCleanup"
       :title="t('admin.homeSlides.cleanupTitle')"
-      :description="t('admin.homeSlides.confirmCleanup', { count: media.unusedCount.value })"
+      :description="
+        t('admin.homeSlides.confirmCleanup', { count: media.unusedCount.value })
+      "
       button-mode="confirm"
       :button-text="t('admin.confirm')"
       :cancel-text="t('admin.cancel')"
@@ -200,7 +277,8 @@ const query = ref("");
 const confirmCleanup = ref(false);
 const uploadInput = ref(null);
 
-const isItemUsed = (item) => Boolean(item.inUse || props.draftUrls.has(item.url));
+const isItemUsed = (item) =>
+  Boolean(item.inUse || props.draftUrls.has(item.url));
 
 const counts = computed(() => {
   const list = props.media.items.value;
@@ -213,7 +291,11 @@ const counts = computed(() => {
 
 const statusTabs = computed(() => [
   { id: "all", label: t("admin.all"), count: counts.value.all },
-  { id: "unused", label: t("admin.homeSlides.unused"), count: counts.value.unused },
+  {
+    id: "unused",
+    label: t("admin.homeSlides.unused"),
+    count: counts.value.unused,
+  },
   { id: "used", label: t("admin.homeSlides.inUse"), count: counts.value.used },
 ]);
 
