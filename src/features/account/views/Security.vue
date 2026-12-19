@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-8">
+  <div class="space-y-4 sm:space-y-6">
     <EmailVerificationForm
       ref="emailFormRef"
       :security="security"
@@ -10,7 +10,7 @@
       :on-cancel-change="onCancelEmailChange"
     />
 
-    <div class="divider"></div>
+    <div class="divider my-1 sm:my-2"></div>
 
     <PasswordForm
       ref="passwordFormRef"
@@ -21,7 +21,7 @@
       @verify-email="openEmailVerification(true)"
     />
 
-    <div class="divider"></div>
+    <div class="divider my-1 sm:my-2"></div>
 
     <PasskeyList
       :passkeys="passkeys"
@@ -33,7 +33,7 @@
       :on-delete="onDeletePasskey"
     />
 
-    <div class="divider"></div>
+    <div class="divider my-1 sm:my-2"></div>
 
     <ConnectedAccounts
       :email-verified="hasVerifiedEmail"
@@ -43,17 +43,21 @@
       :on-unlink="onUnlinkIdentity"
     />
 
-    <div class="divider"></div>
+    <div class="divider my-1 sm:my-2"></div>
 
     <section
-      class="space-y-3"
+      class="space-y-2 sm:space-y-3"
       :aria-label="t('account.security.sessionsTitle')"
     >
-      <div class="flex flex-wrap items-center justify-between gap-2 min-h-9">
-        <h2 class="text-lg font-semibold">
+      <div
+        class="flex min-h-8 flex-wrap items-center justify-between gap-2 sm:min-h-9"
+      >
+        <h2
+          class="text-base min-h-8 leading-8 font-semibold sm:text-lg sm:min-h-9 sm:leading-9"
+        >
           {{ t("account.security.sessionsTitle") }}
         </h2>
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
             v-if="otherSessionsCount > 0"
             type="button"
@@ -120,8 +124,15 @@
                     }}</span>
                   </span>
                 </td>
-                <td class="whitespace-nowrap tabular-nums opacity-75">
-                  {{ formatDateTime(item.createdAt) }}
+                <td
+                  class="whitespace-nowrap text-xs tabular-nums opacity-75 sm:text-sm"
+                >
+                  <span class="md:hidden">{{
+                    formatDateTime(item.createdAt, "short")
+                  }}</span>
+                  <span class="hidden md:inline">{{
+                    formatDateTime(item.createdAt, "medium")
+                  }}</span>
                 </td>
                 <td>
                   <span
@@ -139,22 +150,22 @@
     </section>
 
     <template v-if="!isOwner">
-      <div class="divider"></div>
+      <div class="divider my-1 sm:my-2"></div>
 
       <section
-        class="space-y-3"
+        class="space-y-2 sm:space-y-3"
         :aria-label="t('account.security.dangerZoneTitle')"
       >
-        <h2 class="text-lg font-semibold text-error min-h-9">
+        <h2 class="text-base font-semibold text-error sm:text-lg">
           {{ t("account.security.dangerZoneTitle") }}
         </h2>
 
         <ul class="list rounded-box border border-error/40 bg-error/5">
           <li
-            class="list-row items-center max-sm:flex max-sm:flex-col max-sm:items-start"
+            class="list-row items-center max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:justify-between"
           >
-            <div class="list-col-grow min-w-0">
-              <div class="text-sm text-error font-semibold">
+            <div class="list-col-grow min-w-44 flex-1">
+              <div class="text-sm font-semibold text-error">
                 {{ t("account.security.deleteAccount") }}
               </div>
               <div class="mt-0.5 text-xs text-error opacity-70">
@@ -163,7 +174,7 @@
             </div>
             <button
               type="button"
-              class="btn btn-error btn-sm shrink-0"
+              class="btn btn-error btn-sm shrink-0 max-sm:ms-auto"
               :disabled="deleting || restricted"
               @click="openDeleteModal"
             >
@@ -303,7 +314,7 @@ const props = defineProps({
 });
 const emit = defineEmits(["revoke", "revoke-others", "delete-account"]);
 
-const { t, locale } = useLocale();
+const { t, date: formatLocaleDate } = useLocale();
 const { logout } = useMoriAuth();
 const route = useRoute();
 const router = useRouter();
@@ -329,15 +340,23 @@ function openEmailVerification(forPassword = false) {
   }
 }
 
-watch([() => route.query.verifyEmail, emailFormRef], async ([requested, form]) => {
-  if (requested !== "1" || !form) return;
-  const query = { ...route.query };
-  delete query.verifyEmail;
-  await router.replace({ query, hash: route.hash });
-  if (!props.restricted && (!hasVerifiedEmail.value || props.security.pendingEmail) && emailFormRef.value === form) {
-    openEmailVerification();
-  }
-}, { flush: "post" });
+watch(
+  [() => route.query.verifyEmail, emailFormRef],
+  async ([requested, form]) => {
+    if (requested !== "1" || !form) return;
+    const query = { ...route.query };
+    delete query.verifyEmail;
+    await router.replace({ query, hash: route.hash });
+    if (
+      !props.restricted &&
+      (!hasVerifiedEmail.value || props.security.pendingEmail) &&
+      emailFormRef.value === form
+    ) {
+      openEmailVerification();
+    }
+  },
+  { flush: "post" },
+);
 
 function openPasswordForm() {
   if (props.restricted) return;
@@ -388,11 +407,11 @@ function syncConfirmValidity() {
   );
 }
 
-const formatDateTime = (value) =>
-  new Intl.DateTimeFormat(locale.value, {
-    dateStyle: "medium",
+const formatDateTime = (value, dateStyle = "medium") =>
+  formatLocaleDate(value, {
+    dateStyle,
     timeStyle: "short",
-  }).format(new Date(value));
+  });
 
 function historyStatusBadge(item) {
   if (item.current) return "badge-primary";

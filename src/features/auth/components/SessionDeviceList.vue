@@ -2,12 +2,21 @@
   <div class="space-y-4">
     <div
       v-if="showOauth && oauth"
-      class="flex flex-wrap items-center justify-between gap-2 rounded-field bg-base-200/55 px-3 py-2 text-sm"
+      class="flex flex-wrap items-center justify-between gap-2 min-h-9 rounded-field bg-base-200/55 px-3 py-2 text-sm"
     >
       <div class="flex flex-wrap items-center gap-2">
         <span class="opacity-75">{{ t("auth.sessions.oauthStatus") }}</span>
-        <span class="badge badge-soft badge-sm" :class="oauth.connected ? 'badge-success' : 'badge-ghost'">
-          {{ t(oauth.connected ? "auth.sessions.oauthConnected" : "auth.sessions.oauthDisconnected") }}
+        <span
+          class="badge badge-soft badge-sm"
+          :class="oauth.connected ? 'badge-success' : 'badge-ghost'"
+        >
+          {{
+            t(
+              oauth.connected
+                ? "auth.sessions.oauthConnected"
+                : "auth.sessions.oauthDisconnected",
+            )
+          }}
         </span>
       </div>
       <slot name="oauth-actions" />
@@ -43,17 +52,25 @@
             >
               {{ session.parsed.label || t("auth.sessions.unknownDevice") }}
             </span>
-            <span v-if="session.current" class="badge badge-soft badge-primary badge-xs">{{
-              t("auth.sessions.currentSession")
-            }}</span>
+            <span
+              v-if="session.current"
+              class="badge badge-soft badge-primary badge-xs"
+              >{{ t("auth.sessions.currentSession") }}</span
+            >
           </div>
-          <p class="mt-0.5 text-xs opacity-60">
-            {{
+          <p class="mt-0.5 text-xs tabular-nums opacity-60">
+            <span class="md:hidden">{{
               t("auth.sessions.sessionDates", {
-                created: formatDate(session.createdAt),
-                expires: formatDate(session.expiresAt),
+                created: formatDate(session.createdAt, "short"),
+                expires: formatDate(session.expiresAt, "short"),
               })
-            }}
+            }}</span>
+            <span class="hidden md:inline">{{
+              t("auth.sessions.sessionDates", {
+                created: formatDate(session.createdAt, "medium"),
+                expires: formatDate(session.expiresAt, "medium"),
+              })
+            }}</span>
           </p>
         </div>
         <button
@@ -63,7 +80,8 @@
           :disabled="busy"
           @click="emit('revoke', session.family)"
         >
-          <i class="ri-logout-box-r-line text-sm" aria-hidden="true"></i>{{ t("auth.sessions.revokeDevice") }}
+          <i class="ri-logout-box-r-line text-sm" aria-hidden="true"></i
+          >{{ t("auth.sessions.revokeDevice") }}
         </button>
       </li>
     </ul>
@@ -84,13 +102,16 @@ const props = defineProps({
 });
 const emit = defineEmits(["revoke"]);
 
-const { t, locale } = useLocale();
+const { t, date: formatLocaleDate } = useLocale();
 const parsedSessions = computed(() =>
   props.sessions.map((session) => ({
     ...session,
     parsed: parseSessionDevice(session.device),
   })),
 );
-const formatDate = (value) =>
-  new Intl.DateTimeFormat(locale.value, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+const formatDate = (value, dateStyle = "medium") =>
+  formatLocaleDate(value, {
+    dateStyle,
+    timeStyle: "short",
+  });
 </script>

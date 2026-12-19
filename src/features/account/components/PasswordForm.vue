@@ -1,19 +1,21 @@
 <template>
   <section
     id="security-password"
-    class="space-y-3"
+    class="space-y-2 sm:space-y-3"
     :aria-label="t('account.security.passwordTitle')"
   >
-    <h2 class="text-lg font-semibold min-h-9 leading-9">
+    <h2
+      class="text-base min-h-8 leading-8 font-semibold sm:text-lg sm:min-h-9 sm:leading-9"
+    >
       {{ t("account.security.passwordTitle") }}
     </h2>
 
     <ul class="list rounded-box border border-base-300 bg-base-100">
       <li
-        class="list-row items-center max-sm:flex max-sm:flex-col max-sm:items-start"
+        class="list-row items-center max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:justify-between"
       >
-        <div class="list-col-grow min-w-0">
-          <div class="flex flex-wrap items-center gap-2">
+        <div class="list-col-grow min-w-40 flex-1">
+          <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <span class="text-sm font-semibold">
               {{
                 t(
@@ -38,18 +40,23 @@
           </div>
           <div
             v-if="security.passwordUpdatedAt"
-            class="mt-0.5 text-xs opacity-65"
+            class="mt-0.5 text-xs tabular-nums opacity-65"
           >
-            {{
+            <span class="md:hidden">{{
               t("account.security.passwordUpdatedAt", {
-                date: formatDate(security.passwordUpdatedAt),
+                date: formatDate(security.passwordUpdatedAt, "short"),
               })
-            }}
+            }}</span>
+            <span class="hidden md:inline">{{
+              t("account.security.passwordUpdatedAt", {
+                date: formatDate(security.passwordUpdatedAt, "medium"),
+              })
+            }}</span>
           </div>
         </div>
         <button
           type="button"
-          class="btn btn-sm shrink-0"
+          class="btn btn-sm shrink-0 max-sm:ms-auto"
           :class="
             security.hasPassword ? 'btn-outline border-base-300' : 'btn-primary'
           "
@@ -207,7 +214,7 @@ const props = defineProps({
 });
 
 const emit = defineEmits(["verify-email"]);
-const { t, locale } = useLocale();
+const { t, date: formatLocaleDate } = useLocale();
 const formId = `account-password-${useId()}`;
 
 const modalOpen = ref(false);
@@ -218,10 +225,8 @@ const showPassword = ref(false);
 const newPasswordInputEl = ref(null);
 const confirmInputEl = ref(null);
 
-const formatDate = (value) =>
-  new Intl.DateTimeFormat(locale.value, { dateStyle: "medium" }).format(
-    new Date(value),
-  );
+const formatDate = (value, dateStyle = "medium") =>
+  formatLocaleDate(value, { dateStyle });
 
 const passwordStrength = computed(() =>
   evaluatePasswordStrength(newPassword.value, {

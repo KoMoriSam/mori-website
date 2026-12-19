@@ -1,16 +1,21 @@
 <template>
-  <section class="space-y-3" :aria-label="t('account.security.emailTitle')">
-    <h2 class="text-lg font-semibold min-h-9 leading-9">
+  <section
+    class="space-y-2 sm:space-y-3"
+    :aria-label="t('account.security.emailTitle')"
+  >
+    <h2
+      class="text-base min-h-8 leading-8 font-semibold sm:text-lg sm:min-h-9 sm:leading-9"
+    >
       {{ t("account.security.emailTitle") }}
     </h2>
 
     <ul class="list rounded-box border border-base-300 bg-base-100">
       <li
-        class="list-row items-center max-sm:flex max-sm:flex-col max-sm:items-start"
+        class="list-row items-center max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:justify-between"
       >
-        <div class="list-col-grow min-w-0">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="truncate font-mono text-sm font-medium">
+        <div class="list-col-grow min-w-44 flex-1">
+          <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <span class="max-w-full truncate font-mono text-sm font-medium">
               {{ security.email || t("account.security.emailUnset") }}
             </span>
             <span
@@ -43,7 +48,9 @@
           </div>
         </div>
 
-        <div class="flex shrink-0 flex-wrap items-center gap-2">
+        <div
+          class="flex shrink-0 flex-wrap items-center gap-1.5 sm:gap-2 max-sm:ms-auto"
+        >
           <button
             v-if="
               security.email &&

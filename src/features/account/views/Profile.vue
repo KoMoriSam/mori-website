@@ -1,13 +1,17 @@
 <template>
-  <div class="space-y-6">
+  <div class="space-y-4 sm:space-y-6">
     <section :aria-label="t('account.profile.title')">
-      <div class="flex flex-wrap items-center justify-between gap-2 min-h-9">
-        <h2 class="text-lg font-semibold">{{ t("account.profile.title") }}</h2>
+      <div
+        class="flex min-h-8 flex-wrap items-center justify-between gap-2 sm:min-h-9"
+      >
+        <h2
+          class="text-base min-h-8 leading-8 font-semibold sm:text-lg sm:min-h-9 sm:leading-9"
+        >
+          {{ t("account.profile.title") }}
+        </h2>
         <span
           class="badge badge-soft badge-sm tabular-nums"
-          :class="
-            profileCompleteness === 100 ? 'badge-success' : 'badge-primary'
-          "
+          :class="profileComplete ? 'badge-success' : 'badge-primary'"
         >
           {{
             t("account.profile.completeness", { percent: profileCompleteness })
@@ -15,8 +19,11 @@
         </span>
       </div>
 
-      <form class="mt-4 space-y-4" @submit.prevent="submit">
-        <div class="grid items-start gap-4 sm:grid-cols-2">
+      <form
+        class="mt-2.5 space-y-2.5 sm:mt-4 sm:space-y-4"
+        @submit.prevent="submit"
+      >
+        <div class="grid items-start gap-2.5 sm:grid-cols-2 sm:gap-4">
           <fieldset class="fieldset">
             <legend class="fieldset-legend">
               {{ t("account.profile.nickname") }}
@@ -81,51 +88,7 @@
           </fieldset>
         </div>
 
-        <div class="grid items-start gap-4 sm:grid-cols-2">
-          <fieldset class="fieldset">
-            <legend class="fieldset-legend">
-              {{ t("account.profile.email") }}
-            </legend>
-            <label class="input w-full">
-              <input
-                :value="user.email || t('account.security.emailUnset')"
-                type="text"
-                class="grow font-mono text-base-content/75"
-                readonly
-              />
-              <RouterLink
-                :to="
-                  user.email
-                    ? { name: 'security' }
-                    : { name: 'security', query: { verifyEmail: '1' } }
-                "
-                class="link link-primary link-hover shrink-0 text-xs font-medium"
-              >
-                {{
-                  t(
-                    user.email
-                      ? "account.profile.manageEmailInSecurity"
-                      : "account.security.setEmail",
-                  )
-                }}
-              </RouterLink>
-            </label>
-            <label
-              v-if="user.email"
-              class="label cursor-pointer justify-between gap-3 pt-1"
-            >
-              <span class="text-xs">{{
-                t("account.profile.emailPublic")
-              }}</span>
-              <input
-                v-model="draft.emailPublic"
-                type="checkbox"
-                class="toggle toggle-sm"
-                :disabled="formDisabled"
-              />
-            </label>
-          </fieldset>
-
+        <div class="grid items-start gap-2.5 sm:grid-cols-2 sm:gap-4">
           <fieldset class="fieldset">
             <legend class="fieldset-legend">
               {{ t("account.profile.location") }}
@@ -139,29 +102,29 @@
               :disabled="formDisabled"
             />
           </fieldset>
-        </div>
 
-        <fieldset class="fieldset">
-          <legend class="fieldset-legend">
-            {{ t("account.profile.website") }}
-          </legend>
-          <label class="input validator w-full">
-            <span class="label font-mono">https://</span>
-            <input
-              :value="stripHttpsPrefix(draft.website)"
-              type="text"
-              inputmode="url"
-              maxlength="200"
-              :pattern="HTTPS_HOST_PATTERN"
-              placeholder="example.com"
-              :disabled="formDisabled"
-              @input="draft.website = applyHttpsPrefix($event.target.value)"
-            />
-          </label>
-          <p class="validator-hint hidden">
-            {{ t("account.profile.urlHint") }}
-          </p>
-        </fieldset>
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">
+              {{ t("account.profile.website") }}
+            </legend>
+            <label class="input validator w-full">
+              <span class="label font-mono">https://</span>
+              <input
+                :value="stripHttpsPrefix(draft.website)"
+                type="text"
+                inputmode="url"
+                maxlength="200"
+                :pattern="HTTPS_HOST_PATTERN"
+                placeholder="example.com"
+                :disabled="formDisabled"
+                @input="draft.website = applyHttpsPrefix($event.target.value)"
+              />
+            </label>
+            <p class="validator-hint hidden">
+              {{ t("account.profile.urlHint") }}
+            </p>
+          </fieldset>
+        </div>
 
         <fieldset class="fieldset">
           <legend class="fieldset-legend">
@@ -169,7 +132,7 @@
           </legend>
           <textarea
             v-model="draft.bio"
-            rows="3"
+            rows="2"
             maxlength="300"
             :placeholder="t('account.profile.bioPlaceholder')"
             class="textarea w-full"
@@ -178,14 +141,26 @@
         </fieldset>
 
         <fieldset class="fieldset">
-          <legend class="fieldset-legend">
-            {{ t("account.profile.socialLinks") }}
+          <legend
+            class="fieldset-legend flex w-full items-center justify-between gap-2"
+          >
+            <span>{{ t("account.profile.socialLinks") }}</span>
+            <button
+              v-if="draft.links.length < MAX_SOCIAL_LINKS"
+              type="button"
+              class="btn btn-ghost btn-xs font-normal"
+              :disabled="formDisabled"
+              @click="addLink"
+            >
+              <i class="ri-add-line text-sm" aria-hidden="true"></i>
+              {{ t("account.profile.addSocialLink") }}
+            </button>
           </legend>
-          <div class="space-y-2">
+          <div v-if="draft.links.length" class="space-y-2">
             <div
               v-for="(_, index) in draft.links"
               :key="index"
-              class="flex items-start gap-2"
+              class="flex items-start gap-1.5 sm:gap-2"
             >
               <div class="min-w-0 flex-1">
                 <label class="input validator w-full">
@@ -223,20 +198,51 @@
                 <i class="ri-close-line text-base" aria-hidden="true"></i>
               </button>
             </div>
-            <button
-              v-if="draft.links.length < MAX_SOCIAL_LINKS"
-              type="button"
-              class="btn btn-ghost btn-sm"
-              :disabled="formDisabled"
-              @click="addLink"
-            >
-              <i class="ri-add-line text-base" aria-hidden="true"></i>
-              {{ t("account.profile.addSocialLink") }}
-            </button>
           </div>
         </fieldset>
 
-        <div class="flex flex-wrap items-center gap-2 pt-2">
+        <ul class="list rounded-box border border-base-300 bg-base-100">
+          <li class="list-row items-center">
+            <div class="list-col-grow min-w-0">
+              <div class="text-sm font-medium">
+                {{ t("account.profile.email") }}
+              </div>
+              <div class="mt-0.5 truncate font-mono text-xs opacity-65">
+                {{ user.email || t("account.security.emailUnset") }}
+              </div>
+            </div>
+            <RouterLink
+              :to="
+                user.email
+                  ? { name: 'security' }
+                  : { name: 'security', query: { verifyEmail: '1' } }
+              "
+              class="btn btn-ghost btn-sm shrink-0"
+            >
+              {{
+                t(
+                  user.email
+                    ? "account.profile.manageEmailInSecurity"
+                    : "account.security.setEmail",
+                )
+              }}
+            </RouterLink>
+          </li>
+          <li v-if="user.email" class="list-row items-center">
+            <div class="list-col-grow min-w-0 text-sm font-medium">
+              {{ t("account.profile.emailPublic") }}
+            </div>
+            <input
+              v-model="draft.emailPublic"
+              type="checkbox"
+              class="toggle toggle-primary shrink-0"
+              :disabled="formDisabled"
+              :aria-label="t('account.profile.emailPublic')"
+            />
+          </li>
+        </ul>
+
+        <div class="flex flex-wrap items-center gap-2 pt-1 sm:pt-2">
           <button
             type="submit"
             class="btn btn-primary"
@@ -261,7 +267,7 @@
       </form>
     </section>
 
-    <div class="divider"></div>
+    <div class="divider my-1 sm:my-4"></div>
 
     <OverviewStats
       :user="user"
@@ -396,7 +402,7 @@ const normalizedDraftLinks = computed(() =>
   draft.links.map((item) => item.trim()).filter(Boolean),
 );
 
-const profileCompleteness = computed(() => {
+const profileStats = computed(() => {
   const checks = [
     Boolean(props.user.avatarUrl),
     Boolean(draft.nickname.trim()),
@@ -411,9 +417,14 @@ const profileCompleteness = computed(() => {
   const passed = checks.filter(Boolean).length;
   const total = checks.length;
   const percent = Math.round((passed / total) * 100);
-
-  return `${percent}% (${passed}/${total})`;
+  return { passed, total, percent };
 });
+
+const profileComplete = computed(() => profileStats.value.percent === 100);
+const profileCompleteness = computed(
+  () =>
+    `${profileStats.value.percent}% (${profileStats.value.passed}/${profileStats.value.total})`,
+);
 
 const linksDirty = computed(() => {
   const next = normalizedDraftLinks.value;

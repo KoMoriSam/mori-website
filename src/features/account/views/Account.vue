@@ -2,93 +2,110 @@
   <ContentPage
     :title="t('account.title')"
     :show-footer="true"
+    actions-first
     hide-mobile-footer
   >
     <template #actions>
-      <header
+      <div
         v-if="headerUser"
-        class="flex flex-wrap items-center justify-between gap-4"
+        class="flex w-full min-w-0 items-center gap-2.5 md:w-auto md:flex-row-reverse md:gap-3.5"
       >
-        <div class="flex min-w-0 items-center gap-3.5 md:flex-row-reverse">
-          <EditableAvatar
-            :src="headerUser.avatarUrl"
-            :name="headerUser.displayName"
-            size-class="size-14 md:size-18"
-            text-class="text-xl"
-            :saving="savingAvatar"
-            :disabled="(loading && !account) || isRestricted"
-            @upload="handleUploadAvatar"
-            @remove="resetAvatar"
-            @invalid-file="handleAvatarInvalidFile"
-          />
-          <div class="min-w-0 text-start md:text-end">
-            <div
-              class="flex gap-1 items-center justify-start md:flex-row-reverse"
+        <EditableAvatar
+          :src="headerUser.avatarUrl"
+          :name="headerUser.displayName"
+          size-class="size-12 md:size-18"
+          text-class="text-base md:text-xl"
+          :saving="savingAvatar"
+          :disabled="(loading && !account) || isRestricted"
+          @upload="handleUploadAvatar"
+          @remove="resetAvatar"
+          @invalid-file="handleAvatarInvalidFile"
+        />
+        <div class="min-w-0 flex-1 text-start md:flex-initial md:text-end">
+          <div
+            class="flex items-center justify-start gap-1.5 md:flex-row-reverse"
+          >
+            <h2
+              class="truncate font-serif text-base leading-snug font-bold md:text-xl md:font-black"
             >
-              <h2 class="truncate font-serif text-lg md:text-xl font-black">
-                {{ headerUser.displayName }}
-              </h2>
-              <Tooltip
-                v-if="headerUser.uid != null"
-                :text="t('account.copyUid')"
-                placement="bottom"
+              {{ headerUser.displayName }}
+            </h2>
+            <Tooltip
+              v-if="headerUser.uid != null"
+              :text="t('account.copyUid')"
+              placement="bottom"
+            >
+              <button
+                type="button"
+                class="badge badge-xs md:badge-sm shrink-0 cursor-pointer font-mono hover:badge-soft"
+                :title="t('account.copyUid')"
+                :aria-label="t('account.copyUid')"
+                @click="copyUid"
               >
-                <button
-                  type="button"
-                  class="badge badge-xs md:badge-sm cursor-pointer hover:badge-soft font-mono"
-                  :title="t('account.copyUid')"
-                  :aria-label="t('account.copyUid')"
-                  @click="copyUid"
-                >
-                  {{ formatUid(headerUser.uid) }}
-                </button>
-              </Tooltip>
-            </div>
-            <p
-              v-if="headerUser.username || headerUser.login || headerUser.email"
-              class="mt-0.5 truncate text-sm md:text-base opacity-60 font-mono"
-            >
-              {{
-                headerUser.username || headerUser.login
-                  ? `@${headerUser.username || headerUser.login}`
-                  : headerUser.email
-              }}
-            </p>
-            <p
-              v-if="headerUser.email"
-              class="max-md:hidden mt-0.5 truncate text-xs opacity-60"
-            >
-              {{ headerUser.email }}
-            </p>
+                {{ formatUid(headerUser.uid) }}
+              </button>
+            </Tooltip>
           </div>
+          <p
+            v-if="headerUser.username || headerUser.login || headerUser.email"
+            class="truncate font-mono text-xs opacity-60 md:mt-0.5 md:text-base"
+          >
+            {{
+              headerUser.username || headerUser.login
+                ? `@${headerUser.username || headerUser.login}`
+                : headerUser.email
+            }}
+          </p>
+          <p
+            v-if="headerUser.email"
+            class="mt-0.5 hidden truncate text-xs opacity-60 md:block"
+          >
+            {{ headerUser.email }}
+          </p>
         </div>
-      </header>
+      </div>
     </template>
     <template #meta>
       <span
         v-if="account?.user?.createdAt"
-        class="inline-flex items-center gap-1.5"
+        class="inline-flex items-center gap-1 whitespace-nowrap md:gap-1.5"
       >
         <i class="ri-calendar-line" aria-hidden="true"></i>
         {{ t("account.profile.registered") }}
-        <time :datetime="new Date(account.user.createdAt).toISOString()">
-          {{ formatDate(account.user.createdAt, { dateStyle: "medium" }) }}
+        <time
+          :datetime="new Date(account.user.createdAt).toISOString()"
+          class="tabular-nums"
+        >
+          <span class="md:hidden">{{
+            formatDate(account.user.createdAt, { dateStyle: "short" })
+          }}</span>
+          <span class="hidden md:inline">{{
+            formatDate(account.user.createdAt, { dateStyle: "medium" })
+          }}</span>
         </time>
       </span>
       <span
         v-if="account?.user?.lastLoginAt"
-        class="inline-flex items-center gap-1.5"
+        class="inline-flex items-center gap-1 whitespace-nowrap md:gap-1.5"
       >
         <i class="ri-login-circle-line" aria-hidden="true"></i>
         {{ t("account.profile.lastLogin") }}
-        <time :datetime="new Date(account.user.lastLoginAt).toISOString()">
-          {{ formatDate(account.user.lastLoginAt, { dateStyle: "medium" }) }}
+        <time
+          :datetime="new Date(account.user.lastLoginAt).toISOString()"
+          class="tabular-nums"
+        >
+          <span class="md:hidden">{{
+            formatDate(account.user.lastLoginAt, { dateStyle: "short" })
+          }}</span>
+          <span class="hidden md:inline">{{
+            formatDate(account.user.lastLoginAt, { dateStyle: "medium" })
+          }}</span>
         </time>
       </span>
       <RouterLink
         v-if="account?.sessions"
         :to="{ name: 'security' }"
-        class="inline-flex items-center gap-1.5 transition-colors hover:text-base-content"
+        class="inline-flex items-center gap-1 whitespace-nowrap transition-colors hover:text-base-content md:gap-1.5"
       >
         <i class="ri-device-line" aria-hidden="true"></i>
         {{
@@ -127,11 +144,11 @@
 
     <template v-else>
       <div
-        class="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8 lg:pb-0"
+        class="flex flex-col gap-4 max-md:border-t max-md:border-base-300/70 max-md:pt-3 lg:flex-row lg:items-start lg:gap-8 lg:pb-0"
         :class="
           hasMobileFloatingAlert
-            ? 'pb-[calc(10.5rem+env(safe-area-inset-bottom))]'
-            : 'pb-[calc(4rem+env(safe-area-inset-bottom))]'
+            ? 'pb-[calc(9.5rem+env(safe-area-inset-bottom))]'
+            : 'pb-[calc(3.5rem+env(safe-area-inset-bottom))]'
         "
       >
         <aside
@@ -194,7 +211,7 @@
           <template v-else-if="account">
             <div
               v-if="restriction"
-              class="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-float shadow-[0_-4px_12px_rgba(0,0,0,0.06)] lg:static lg:mb-6 lg:shadow-none"
+              class="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-float shadow-[0_-4px_12px_rgba(0,0,0,0.06)] lg:static lg:mb-6 lg:shadow-none"
             >
               <AccountDisabledNotice
                 class="max-lg:max-h-[40dvh] max-lg:overflow-y-auto max-lg:rounded-none max-lg:border-x-0 max-lg:border-b-0"
@@ -274,7 +291,7 @@
       </div>
 
       <nav
-        class="dock z-float bg-base-100/95 shadow-sm backdrop-blur-md lg:hidden"
+        class="dock dock-sm z-float bg-base-100/95 shadow-sm backdrop-blur-md lg:hidden"
         :aria-label="t('account.navigation')"
       >
         <RouterLink
@@ -287,12 +304,28 @@
         >
           <i
             :class="item.icon"
-            class="text-xl leading-none"
+            class="text-lg leading-none"
             aria-hidden="true"
           ></i>
           <span class="dock-label max-w-full truncate">{{
             t(item.labelKey)
           }}</span>
+        </RouterLink>
+        <RouterLink
+          v-if="auth.state.isAdmin"
+          to="/admin"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="min-w-0"
+        >
+          <i
+            class="ri-settings-3-line text-lg leading-none"
+            aria-hidden="true"
+          ></i>
+          <span class="dock-label max-w-full truncate"
+            >{{ t("auth.adminPanel") }}
+            <i class="ri-external-link-line opacity-60" aria-hidden="true"></i
+          ></span>
         </RouterLink>
       </nav>
     </template>
@@ -395,11 +428,13 @@ const accountSecurity = computed(() => ({
 const securityNotices = computed(() => {
   if (!account.value) return [];
   const { email, emailVerifiedAt, emailDeliveryMode } = accountSecurity.value;
-  const adminEmailRequired = auth.state.isAdmin && !meetsAdminEmailRequirement({
-    emailVerified: Boolean(email && emailVerifiedAt),
-    isPrimaryOwner: auth.state.profile?.isPrimaryOwner,
-    emailDeliveryMode,
-  });
+  const adminEmailRequired =
+    auth.state.isAdmin &&
+    !meetsAdminEmailRequirement({
+      emailVerified: Boolean(email && emailVerifiedAt),
+      isPrimaryOwner: auth.state.profile?.isPrimaryOwner,
+      emailDeliveryMode,
+    });
   return accountSecurityNotices({
     security: accountSecurity.value,
     passkeys: account.value.passkeys,

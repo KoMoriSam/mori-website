@@ -52,7 +52,11 @@
               fill="rgba(0, 0, 0, 0.56)"
               :mask="`url(#${maskId})`"
             />
-            <g v-if="dragging" stroke="rgba(255, 255, 255, 0.35)" stroke-width="0.35">
+            <g
+              v-if="dragging"
+              stroke="rgba(255, 255, 255, 0.35)"
+              stroke-width="0.35"
+            >
               <line x1="35.67" y1="7" x2="35.67" y2="93" />
               <line x1="64.33" y1="7" x2="64.33" y2="93" />
               <line x1="7" y1="35.67" x2="93" y2="35.67" />
@@ -72,16 +76,26 @@
             v-if="!ready && !decodeError"
             class="absolute inset-0 grid place-items-center bg-neutral/80"
           >
-            <span class="loading loading-spinner loading-md text-neutral-content" aria-hidden="true"></span>
+            <span
+              class="loading loading-spinner loading-md text-neutral-content"
+              aria-hidden="true"
+            ></span>
           </div>
         </div>
 
-        <p v-if="decodeError" role="alert" class="text-center text-sm text-error">
+        <p
+          v-if="decodeError"
+          role="alert"
+          class="text-center text-sm text-error"
+        >
           {{ t("account.errors.mediaInvalidFile") }}
         </p>
 
         <div class="flex items-center gap-3">
-          <i class="ri-zoom-out-line text-base text-base-content/60" aria-hidden="true"></i>
+          <i
+            class="ri-zoom-out-line text-base text-base-content/60"
+            aria-hidden="true"
+          ></i>
           <input
             v-model.number="zoom"
             type="range"
@@ -92,13 +106,18 @@
             :aria-label="t('account.avatar.zoom')"
             :disabled="!ready || saving"
           />
-          <i class="ri-zoom-in-line text-base text-base-content/60" aria-hidden="true"></i>
-          <span class="w-11 text-right font-mono text-xs tabular-nums text-base-content/70">
+          <i
+            class="ri-zoom-in-line text-base text-base-content/60"
+            aria-hidden="true"
+          ></i>
+          <span
+            class="w-11 text-right font-mono text-xs tabular-nums text-base-content/70"
+          >
             {{ Math.round(zoom * 100) }}%
           </span>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 min-h-9">
           <div class="flex items-center gap-2">
             <div
               class="relative size-10 shrink-0 overflow-hidden rounded-full border border-base-300 bg-base-200"
@@ -149,12 +168,7 @@
     </template>
 
     <template #actions>
-      <button
-        type="button"
-        class="btn"
-        :disabled="saving"
-        @click="handleClose"
-      >
+      <button type="button" class="btn" :disabled="saving" @click="handleClose">
         {{ t("common.modal.cancel") }}
       </button>
       <button
@@ -163,7 +177,11 @@
         :disabled="!ready || saving"
         @click="exportAndSave"
       >
-        <span v-if="saving" class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+        <span
+          v-if="saving"
+          class="loading loading-spinner loading-sm"
+          aria-hidden="true"
+        ></span>
         {{ t("account.avatar.apply") }}
       </button>
     </template>
@@ -224,8 +242,12 @@ function measureStage() {
 }
 
 const cropDiameter = computed(() => stageSize.value * CROP_RATIO);
-const effectiveW = computed(() => (rotation.value % 180 === 0 ? naturalW.value : naturalH.value));
-const effectiveH = computed(() => (rotation.value % 180 === 0 ? naturalH.value : naturalW.value));
+const effectiveW = computed(() =>
+  rotation.value % 180 === 0 ? naturalW.value : naturalH.value,
+);
+const effectiveH = computed(() =>
+  rotation.value % 180 === 0 ? naturalH.value : naturalW.value,
+);
 const baseScale = computed(() => {
   const shortest = Math.min(effectiveW.value, effectiveH.value);
   return shortest > 0 ? cropDiameter.value / shortest : 1;
@@ -233,7 +255,11 @@ const baseScale = computed(() => {
 const renderScale = computed(() => baseScale.value * zoom.value);
 
 const isDefaultTransform = computed(
-  () => zoom.value === 1 && rotation.value === 0 && offsetX.value === 0 && offsetY.value === 0,
+  () =>
+    zoom.value === 1 &&
+    rotation.value === 0 &&
+    offsetX.value === 0 &&
+    offsetY.value === 0,
 );
 
 function clampOffset(x, y) {
@@ -476,10 +502,19 @@ async function encodeCroppedBlob() {
   const ratio = size / cropDiameter.value;
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
-  ctx.translate(size / 2 + offsetX.value * ratio, size / 2 + offsetY.value * ratio);
+  ctx.translate(
+    size / 2 + offsetX.value * ratio,
+    size / 2 + offsetY.value * ratio,
+  );
   ctx.rotate((rotation.value * Math.PI) / 180);
   ctx.scale(renderScale.value * ratio, renderScale.value * ratio);
-  ctx.drawImage(image, -naturalW.value / 2, -naturalH.value / 2, naturalW.value, naturalH.value);
+  ctx.drawImage(
+    image,
+    -naturalW.value / 2,
+    -naturalH.value / 2,
+    naturalW.value,
+    naturalH.value,
+  );
 
   const candidates = [
     ["image/webp", 0.86, "avatar.webp"],

@@ -89,6 +89,7 @@ export const routes = [
     component: () => import("@/features/account/views/Account.vue"),
     meta: {
       title: "账户设置 | 远方之森",
+      hideToTop: true,
       localeGroups: ["account", "reader"],
     },
     children: [

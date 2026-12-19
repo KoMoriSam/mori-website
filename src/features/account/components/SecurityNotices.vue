@@ -9,7 +9,7 @@
         v-for="group in visibleGroups"
         :key="group.level"
         :role="group.level === 'info' ? 'status' : 'alert'"
-        class="alert alert-horizontal"
+        class="alert alert-horizontal alert-soft"
         :class="levelStyles[group.level].alert"
       >
         <i
@@ -57,7 +57,7 @@
     <!-- Mobile flush banners stacked upward directly above the bottom dock -->
     <div
       ref="mobileRootRef"
-      class="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-float shadow-[0_-4px_12px_rgba(0,0,0,0.06)] lg:hidden"
+      class="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-float shadow-[0_-4px_12px_rgba(0,0,0,0.06)] lg:hidden"
     >
       <div
         v-if="upperItems.length"
@@ -76,23 +76,25 @@
               v-for="item in upperItems"
               :key="item.id"
               :role="item.level === 'info' ? 'status' : 'alert'"
-              class="alert alert-horizontal grid-cols-[auto_minmax(0,1fr)] rounded-none border-x-0 border-b-0 shadow-sm"
+              class="alert alert-horizontal alert-soft grid-cols-[auto_minmax(0,1fr)] rounded-none border-x-0 border-b-0 shadow-none"
               :class="levelStyles[item.level].alert"
             >
               <i
                 :class="levelStyles[item.level].icon"
-                class="shrink-0 self-start pt-0.5 text-lg"
+                class="shrink-0 self-start pt-0.5 text-base"
                 aria-hidden="true"
               ></i>
               <div
-                class="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+                class="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5"
               >
-                <p class="min-w-0 text-start">
+                <p
+                  class="min-w-0 flex-1 text-start text-xs leading-snug sm:text-sm"
+                >
                   {{ translateMessage(item) }}
                 </p>
                 <div
                   v-if="item.actions.length"
-                  class="flex shrink-0 flex-wrap gap-1.5"
+                  class="ms-auto flex shrink-0 flex-wrap gap-1.5"
                 >
                   <template v-for="action in item.actions" :key="action">
                     <RouterLink
@@ -128,57 +130,52 @@
       <!-- Stationary bottom banner: identical layout before and after expanding -->
       <div
         :role="primaryItem.level === 'info' ? 'status' : 'alert'"
-        class="alert alert-horizontal grid-cols-[auto_minmax(0,1fr)] rounded-none border-x-0 border-b-0 shadow-sm"
+        class="alert alert-horizontal alert-soft grid-cols-[auto_minmax(0,1fr)] rounded-none border-x-0 border-b-0 shadow-none"
         :class="levelStyles[primaryItem.level].alert"
       >
         <i
           :class="levelStyles[primaryItem.level].icon"
-          class="shrink-0 self-start pt-0.5 text-lg"
+          class="shrink-0 self-start pt-0.5 text-base"
           aria-hidden="true"
         ></i>
         <div
-          class="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between w-full"
+          class="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5"
         >
-          <p class="min-w-0 text-start">
+          <p class="min-w-0 flex-1 text-start text-xs leading-snug sm:text-sm">
             {{ translateMessage(primaryItem) }}
           </p>
           <div
             v-if="primaryItem.actions.length || upperItems.length"
-            class="flex shrink-0 flex-wrap items-center justify-between gap-1.5 sm:justify-end"
+            class="ms-auto flex shrink-0 flex-wrap items-center gap-1.5"
           >
-            <div
-              v-if="primaryItem.actions.length"
-              class="flex flex-wrap gap-1.5"
-            >
-              <template v-for="action in primaryItem.actions" :key="action">
-                <RouterLink
-                  v-if="action === 'identities'"
-                  :to="{
-                    name: 'security',
-                    hash: '#security-connected-accounts',
-                  }"
-                  class="btn btn-xs"
-                  :class="levelStyles[primaryItem.level].button"
-                  @click="expanded = false"
-                >
-                  {{ t("account.security.notices.viewLinkedAccounts") }}
-                </RouterLink>
-                <button
-                  v-else
-                  type="button"
-                  class="btn btn-xs"
-                  :class="levelStyles[primaryItem.level].button"
-                  :disabled="busy"
-                  @click="triggerAction(action)"
-                >
-                  {{ t(actionLabels[action]) }}
-                </button>
-              </template>
-            </div>
+            <template v-for="action in primaryItem.actions" :key="action">
+              <RouterLink
+                v-if="action === 'identities'"
+                :to="{
+                  name: 'security',
+                  hash: '#security-connected-accounts',
+                }"
+                class="btn btn-xs"
+                :class="levelStyles[primaryItem.level].button"
+                @click="expanded = false"
+              >
+                {{ t("account.security.notices.viewLinkedAccounts") }}
+              </RouterLink>
+              <button
+                v-else
+                type="button"
+                class="btn btn-xs"
+                :class="levelStyles[primaryItem.level].button"
+                :disabled="busy"
+                @click="triggerAction(action)"
+              >
+                {{ t(actionLabels[action]) }}
+              </button>
+            </template>
             <button
               v-if="upperItems.length"
               type="button"
-              class="btn btn-ghost btn-xs ms-auto tabular-nums"
+              class="btn btn-ghost btn-xs tabular-nums"
               :aria-expanded="expanded"
               :aria-controls="panelId"
               :aria-label="
@@ -276,16 +273,16 @@ watch(
 const levelStyles = {
   error: {
     alert: "alert-error",
-    icon: "ri-error-warning-fill",
-    button: "btn-error btn-soft",
+    icon: "ri-error-warning-line",
+    button: "btn-error",
   },
   warning: {
-    alert: "alert-warning alert-soft",
+    alert: "alert-warning",
     icon: "ri-alert-line",
     button: "btn-warning",
   },
   info: {
-    alert: "alert-info alert-soft",
+    alert: "alert-info",
     icon: "ri-shield-user-line",
     button: "btn-info",
   },

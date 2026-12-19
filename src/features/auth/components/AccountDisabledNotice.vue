@@ -65,7 +65,7 @@
         <dt class="text-base-content/65">
           {{ t("auth.disabledNotice.disabledUntil") }}
         </dt>
-        <dd class="flex flex-wrap items-center gap-2">
+        <dd class="flex flex-wrap items-center gap-2 font-mono">
           <time :datetime="disabledUntilIso">{{ formattedDisabledUntil }}</time>
           <span
             v-if="remainingLabel"

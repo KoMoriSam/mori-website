@@ -1,8 +1,15 @@
 <template>
-  <div class="space-y-6">
-    <section class="space-y-3" :aria-label="t('account.privacy.cookiesTitle')">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-lg font-semibold">
+  <div class="space-y-4 sm:space-y-6">
+    <section
+      class="space-y-2 sm:space-y-3"
+      :aria-label="t('account.privacy.cookiesTitle')"
+    >
+      <div
+        class="flex min-h-8 flex-wrap items-center justify-between gap-2 sm:min-h-9"
+      >
+        <h2
+          class="text-base min-h-8 leading-8 font-semibold sm:text-lg sm:min-h-9 sm:leading-9"
+        >
           {{ t("account.privacy.cookiesTitle") }}
         </h2>
         <button type="button" class="btn btn-sm" @click="consent.openModal()">
@@ -32,10 +39,15 @@
       </ul>
     </section>
 
-    <div class="divider"></div>
+    <div class="divider my-1 sm:my-4"></div>
 
-    <section class="space-y-3" :aria-label="t('account.privacy.dataTitle')">
-      <h2 class="text-lg font-semibold">
+    <section
+      class="space-y-2 sm:space-y-3"
+      :aria-label="t('account.privacy.dataTitle')"
+    >
+      <h2
+        class="text-base min-h-8 leading-8 font-semibold sm:text-lg sm:min-h-9 sm:leading-9"
+      >
         {{ t("account.privacy.dataTitle") }}
       </h2>
 
@@ -48,9 +60,7 @@
       />
 
       <ul class="list rounded-box border border-base-300 bg-base-100">
-        <li
-          class="list-row items-center max-sm:flex max-sm:flex-col max-sm:items-start"
-        >
+        <li class="list-row items-center">
           <div class="list-col-grow min-w-0">
             <div class="text-sm font-medium">
               {{ t("account.privacy.exportTitle") }}
@@ -80,9 +90,9 @@
         </li>
 
         <li
-          class="list-row items-center max-sm:flex max-sm:flex-col max-sm:items-start"
+          class="list-row items-center max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:justify-between"
         >
-          <div class="list-col-grow min-w-0">
+          <div class="list-col-grow min-w-40 flex-1">
             <div class="text-sm font-medium">
               {{ t("account.privacy.readingBackup") }}
             </div>
@@ -90,7 +100,9 @@
               {{ t("account.privacy.readingBackupDesc") }}
             </div>
           </div>
-          <div class="flex shrink-0 flex-wrap items-center gap-2">
+          <div
+            class="flex shrink-0 flex-wrap items-center gap-1.5 sm:gap-2 max-sm:ms-auto"
+          >
             <button
               type="button"
               class="btn btn-sm"
@@ -107,6 +119,7 @@
             </button>
           </div>
         </li>
+
         <li v-if="privacyContactHref" class="list-row items-center">
           <div class="list-col-grow min-w-0">
             <div class="text-sm font-medium">
@@ -124,14 +137,18 @@
       </ul>
     </section>
 
-    <div class="divider"></div>
+    <div class="divider my-1 sm:my-4"></div>
 
     <section
-      class="space-y-3"
+      class="space-y-2 sm:space-y-3"
       :aria-label="t('account.privacy.localDataTitle')"
     >
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-lg font-semibold">
+      <div
+        class="flex min-h-8 flex-wrap items-center justify-between gap-2 sm:min-h-9"
+      >
+        <h2
+          class="text-base min-h-8 leading-8 font-semibold sm:text-lg sm:min-h-9 sm:leading-9"
+        >
           {{ t("account.privacy.localDataTitle") }}
         </h2>
         <button
@@ -306,6 +323,7 @@ const gameCacheCount = ref(0);
 const bannerDismissed = ref(false);
 const confirmClearAllOpen = ref(false);
 const pageUrl = ref("https://komori.cc/account/privacy");
+
 const privacyContactHref = computed(() =>
   buildSecurityPrivacyMailHref({
     recipient: siteConfig.emailAddress("security"),

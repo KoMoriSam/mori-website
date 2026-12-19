@@ -1,6 +1,11 @@
 <template>
-  <section class="space-y-3" :aria-label="t('account.profile.metaTitle')">
-    <h2 class="text-lg font-semibold min-h-9 leading-9">
+  <section
+    class="space-y-2 sm:space-y-3"
+    :aria-label="t('account.profile.metaTitle')"
+  >
+    <h2
+      class="text-base min-h-8 leading-8 font-semibold sm:text-lg sm:min-h-9 sm:leading-9"
+    >
       {{ t("account.profile.metaTitle") }}
     </h2>
     <div
@@ -11,11 +16,14 @@
           <Avatar
             :src="commentAvatarUrl"
             :name="commentDisplayName"
-            size-class="size-10"
-            text-class="text-lg"
+            size-class="size-9 sm:size-10"
+            text-class="text-base sm:text-lg"
           />
         </div>
-        <div v-else class="stat-figure text-2xl text-base-content/35">
+        <div
+          v-else
+          class="stat-figure text-xl text-base-content/35 sm:text-2xl"
+        >
           <i class="ri-github-fill" aria-hidden="true"></i>
         </div>
         <div class="stat-title">{{ t("account.profile.commentIdentity") }}</div>
@@ -44,7 +52,7 @@
       </div>
 
       <div class="stat min-w-0">
-        <div class="stat-figure text-2xl text-base-content/45">
+        <div class="stat-figure text-xl text-base-content/45 sm:text-2xl">
           <i :class="roleIcon" aria-hidden="true"></i>
         </div>
         <div class="stat-title">{{ t("account.profile.roleTitle") }}</div>
@@ -57,7 +65,7 @@
       </div>
 
       <div class="stat min-w-0">
-        <div class="stat-figure text-2xl" :class="noticeColor">
+        <div class="stat-figure text-xl sm:text-2xl" :class="noticeColor">
           <i
             :class="
               securityNoticeLevel

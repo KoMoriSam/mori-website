@@ -1,11 +1,15 @@
 <template>
-  <div class="space-y-6">
+  <div class="space-y-4 sm:space-y-6">
     <section
-      class="space-y-3"
+      class="space-y-2.5 sm:space-y-3"
       :aria-label="t('account.preferences.appearanceAndLanguage')"
     >
-      <div class="flex flex-wrap items-center justify-between gap-2 min-h-9">
-        <h2 class="text-lg font-semibold">
+      <div
+        class="flex min-h-8 flex-wrap items-center justify-between gap-2 sm:min-h-9"
+      >
+        <h2
+          class="text-base min-h-8 leading-8 font-semibold sm:text-lg sm:min-h-9 sm:leading-9"
+        >
           {{ t("account.preferences.appearanceAndLanguage") }}
         </h2>
         <div
@@ -36,7 +40,7 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
         <button
           v-for="item in themes.themeList"
           :key="item.value"
@@ -52,11 +56,11 @@
         >
           <figure
             :data-theme="item.value"
-            class="bg-base-200 w-full p-2.5"
+            class="bg-base-200 w-full p-2 sm:p-2.5"
             aria-hidden="true"
           >
             <div
-              class="bg-base-100 rounded-field flex w-full items-center justify-between p-2"
+              class="bg-base-100 rounded-field flex w-full items-center justify-between p-1.5 sm:p-2"
             >
               <span class="text-base-content text-xs font-semibold">Aa</span>
               <div class="flex items-center gap-1">
@@ -89,9 +93,7 @@
       </div>
 
       <ul class="list rounded-box border border-base-300 bg-base-100">
-        <li
-          class="list-row items-center max-sm:flex max-sm:flex-col max-sm:items-stretch"
-        >
+        <li class="list-row items-center">
           <div class="list-col-grow min-w-0">
             <div class="text-sm font-medium">{{ t("common.language") }}</div>
             <p
@@ -104,7 +106,7 @@
           </div>
           <select
             :value="locale"
-            class="select select-sm w-full shrink-0 sm:w-32"
+            class="select select-sm w-auto max-w-44 shrink-0 sm:w-36"
             :disabled="switchingLocale"
             :aria-label="t('common.language')"
             @change="onSelectLocale($event.target.value)"
@@ -117,21 +119,23 @@
       </ul>
     </section>
 
-    <div class="divider0"></div>
+    <div class="divider my-1 sm:my-4"></div>
 
     <section
-      class="space-y-3"
+      class="space-y-2 sm:space-y-3"
       :aria-label="t('account.preferences.readingAndComments')"
     >
-      <h2 class="text-lg font-semibold min-h-9 leading-9">
+      <h2
+        class="text-base min-h-8 leading-8 font-semibold sm:text-lg sm:min-h-9 sm:leading-9"
+      >
         {{ t("account.preferences.readingAndComments") }}
       </h2>
 
       <ul class="list rounded-box border border-base-300 bg-base-100">
         <li
-          class="list-row items-center max-sm:flex max-sm:flex-col max-sm:items-start"
+          class="list-row items-center max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:justify-between"
         >
-          <div class="list-col-grow min-w-0">
+          <div class="list-col-grow min-w-40 flex-1">
             <div class="text-sm font-medium">
               {{ t("account.preferences.readerLayout") }}
             </div>
@@ -141,7 +145,7 @@
           </div>
           <button
             type="button"
-            class="btn btn-sm btn-ghost shrink-0"
+            class="btn btn-sm btn-ghost shrink-0 max-sm:ms-auto"
             @click="formatModalOpen = true"
           >
             <i class="ri-font-size-2" aria-hidden="true"></i>
@@ -163,13 +167,15 @@
       </ul>
     </section>
 
-    <div class="divider"></div>
+    <div class="divider my-1 sm:my-4"></div>
 
     <section
-      class="space-y-3"
+      class="space-y-2 sm:space-y-3"
       :aria-label="t('account.preferences.gamesTitle')"
     >
-      <h2 class="text-lg font-semibold min-h-9 leading-9">
+      <h2
+        class="text-base min-h-8 leading-8 font-semibold sm:text-lg sm:min-h-9 sm:leading-9"
+      >
         {{ t("account.preferences.gamesTitle") }}
       </h2>
 

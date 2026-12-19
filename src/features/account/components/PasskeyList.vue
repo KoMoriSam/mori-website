@@ -1,11 +1,15 @@
 <template>
   <section
     id="security-passkeys"
-    class="space-y-3"
+    class="space-y-2 sm:space-y-3"
     :aria-label="t('account.security.passkeysTitle')"
   >
-    <div class="flex flex-wrap items-center justify-between gap-2 min-h-9">
-      <h2 class="text-lg font-semibold">
+    <div
+      class="flex min-h-8 flex-wrap items-center justify-between gap-2 sm:min-h-9"
+    >
+      <h2
+        class="text-base min-h-8 leading-8 font-semibold sm:text-lg sm:min-h-9 sm:leading-9"
+      >
         {{ t("account.security.passkeysTitle") }}
       </h2>
       <button
@@ -28,14 +32,14 @@
 
     <div
       v-if="!supported"
-      class="rounded-box border border-base-300 bg-base-100 p-4 text-sm opacity-70"
+      class="rounded-box border border-base-300 bg-base-100 p-3 text-sm opacity-70 sm:p-4"
     >
       {{ t("account.security.passkeyUnsupported") }}
     </div>
 
     <div
       v-else-if="!passkeys.length"
-      class="rounded-box border border-base-300 bg-base-100 p-4 text-sm opacity-70"
+      class="rounded-box border border-base-300 bg-base-100 p-3 text-sm opacity-70 sm:p-4"
     >
       {{ t("account.security.passkeysEmpty") }}
     </div>
@@ -44,36 +48,58 @@
       <li
         v-for="item in passkeys"
         :key="item.id"
-        class="list-row items-center max-sm:flex max-sm:flex-col max-sm:items-start"
+        class="list-row items-center max-sm:flex max-sm:flex-wrap max-sm:items-center"
       >
-        <i class="ri-key-2-line text-xl opacity-75" aria-hidden="true"></i>
-        <div class="list-col-grow min-w-0">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="truncate text-sm font-semibold">{{ item.name }}</span>
-            <span
-              v-if="item.backedUp"
-              class="badge badge-soft badge-info badge-xs"
-            >
-              {{ t("account.security.passkeySynced") }}
-            </span>
-          </div>
-          <div class="mt-0.5 text-xs opacity-65">
-            <span>{{
-              t("account.security.passkeyAddedAt", {
-                date: formatDate(item.createdAt),
-              })
-            }}</span>
-            <template v-if="item.lastUsedAt">
-              <span> · </span>
-              <span>{{
-                t("account.security.passkeyLastUsed", {
-                  date: formatDate(item.lastUsedAt),
-                })
+        <div class="flex min-w-44 flex-1 items-center gap-2.5 sm:contents">
+          <i
+            class="ri-key-2-line shrink-0 text-xl opacity-75"
+            aria-hidden="true"
+          ></i>
+          <div class="list-col-grow min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span class="truncate text-sm font-semibold">{{
+                item.name
               }}</span>
-            </template>
+              <span
+                v-if="item.backedUp"
+                class="badge badge-soft badge-info badge-xs"
+              >
+                {{ t("account.security.passkeySynced") }}
+              </span>
+            </div>
+            <div class="mt-0.5 text-xs tabular-nums opacity-65">
+              <span class="md:hidden">
+                {{
+                  t("account.security.passkeyAddedAt", {
+                    date: formatDate(item.createdAt, "short"),
+                  })
+                }}<template v-if="item.lastUsedAt">
+                  ·
+                  {{
+                    t("account.security.passkeyLastUsed", {
+                      date: formatDate(item.lastUsedAt, "short"),
+                    })
+                  }}</template
+                >
+              </span>
+              <span class="hidden md:inline">
+                {{
+                  t("account.security.passkeyAddedAt", {
+                    date: formatDate(item.createdAt, "medium"),
+                  })
+                }}<template v-if="item.lastUsedAt">
+                  ·
+                  {{
+                    t("account.security.passkeyLastUsed", {
+                      date: formatDate(item.lastUsedAt, "medium"),
+                    })
+                  }}</template
+                >
+              </span>
+            </div>
           </div>
         </div>
-        <div class="flex shrink-0 items-center gap-1.5">
+        <div class="flex shrink-0 items-center gap-1 sm:gap-1.5 max-sm:ms-auto">
           <button
             type="button"
             class="btn btn-ghost btn-sm"
@@ -177,7 +203,7 @@ const props = defineProps({
   onDelete: { type: Function, required: true },
 });
 
-const { t, locale } = useLocale();
+const { t, date: formatLocaleDate } = useLocale();
 const supported = browserSupportsWebAuthn();
 const renameFormId = `passkey-rename-${useId()}`;
 
@@ -185,10 +211,8 @@ const renamingItem = ref(null);
 const renameValue = ref("");
 const deletingItem = ref(null);
 
-const formatDate = (value) =>
-  new Intl.DateTimeFormat(locale.value, { dateStyle: "medium" }).format(
-    new Date(value),
-  );
+const formatDate = (value, dateStyle = "medium") =>
+  formatLocaleDate(value, { dateStyle });
 
 function openRename(item) {
   renamingItem.value = item;
