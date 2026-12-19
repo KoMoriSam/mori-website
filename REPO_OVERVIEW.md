@@ -30,7 +30,7 @@
 
 ### 1.3 统一开发、构建、检查与发版入口
 
-所有人工操作统一经 `pnpm menu`（`scripts/menu.mjs`）触发，底层共用 `scripts/run.mjs` 非交互脚本（CI/CD 直接调用 `scripts/run.mjs` 或底层脚本）：
+所有人工操作统一经 `pnpm menu`（`scripts/menu.mjs`）触发，菜单及 `scripts/run.mjs` 非交互入口共用 `scripts/lib/task-registry.mjs` 的任务定义与执行计划，`task-runner.mjs` 负责阶段执行及结果反馈，`project-state.mjs` 读取 Git、构建和部署状态。CI/CD 直接调用非交互入口或现有底层脚本：
 
 ```bash
 pnpm menu                     # 交互式总菜单（人工统一入口）

@@ -522,7 +522,7 @@ export const publishAnnouncements = async ({ dryRun = false, yes = false } = {})
       ? "网站已可获取本次公告。"
       : "公告已保存到云端，网站接口尚未返回本次内容。请稍后查看网站。",
   );
-  return { published: true, payload };
+  return { published: true, verified: publicVerified, payload };
 };
 
 const checkAnnouncements = async () => {

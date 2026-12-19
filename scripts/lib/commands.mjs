@@ -8,11 +8,11 @@ export const PROJECT_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
 export async function run(
   [tool, ...args],
-  { cwd = PROJECT_ROOT, env, capture = false, signal } = {},
+  { cwd = PROJECT_ROOT, env, capture = false, signal, rawOutput = false } = {},
 ) {
   env ??= tool === "git" || tool === "tar" ? buildEnvironment() : process.env;
   let executable = process.execPath;
-  if (tool === "git" || tool === "tar") executable = tool;
+  if (["git", "tar", "gh"].includes(tool)) executable = tool;
   else if (tool === "python") executable = env.PYTHON || "python";
   else if (tool !== "node") {
     const manifestPath = resolve(
@@ -46,14 +46,14 @@ export async function run(
       ),
     );
     child.once("close", (code, signal) => {
-      if (code === 0) resolve(output.trim());
+      if (code === 0) resolve(rawOutput ? output : output.trim());
       else
         reject(
           Object.assign(
             new Error(
               `命令未完成（${tool}，${signal ? `终止信号 ${signal}` : `退出码 ${code}`}）。请查看上方错误说明。`,
             ),
-            { exitCode: code || 1 },
+            { exitCode: code || 1, signal },
           ),
         );
     });
