@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { getArticleLocales, getArticlePath, getArticleRedirects, resolveArticleVersion, validateArticleIndex } from "../../src/features/blog/utils/article-versions.js";
+import { getRelatedArticles } from "../../src/features/blog/utils/related-articles.js";
 import { createArticleSnapshot } from "../lib/article-snapshot.mjs";
 import { createArticleMetadata, createPageData, restorePageData } from "../../src/core/utils/ssg-page-data.js";
 import { createRssFeed } from "../lib/rss-content.mjs";
@@ -15,6 +16,10 @@ const source = {
   },
 };
 const legacy = { id: "old", path: "old.md", title: "旧文章" };
+assert.deepEqual(
+  getRelatedArticles(source, [source, { ...legacy, tags: ["科普"] }]).map(({ id, relatedReason }) => ({ id, relatedReason })),
+  [{ id: legacy.id, relatedReason: "tag" }],
+);
 assert.deepEqual(getArticleLocales(source), ["zh-CN", "en", "si"]);
 assert.deepEqual(getArticleLocales(legacy), ["zh-CN"]);
 assert.equal(resolveArticleVersion(legacy, "en").lang, "zh-CN");

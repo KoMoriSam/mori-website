@@ -1,8 +1,7 @@
 import {
   normalizeArticleDate,
   normalizeArticleText,
-  splitArticleHighlight,
-} from "@/core/utils/content-meta";
+} from "../../../core/utils/content-meta.js";
 
 export { normalizeArticleDate, normalizeArticleText };
 
