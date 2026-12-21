@@ -294,18 +294,18 @@ async function testPlan(targets, fingerprints) {
   const backendStage = commands.length;
   if (backend.length) commands.push(step("初始化测试后端：" + backend.map(target => target === "auth" ? "认证、AUTH_DB" : "API、ANALYTICS_DB、KV、媒体 R2").join("；"),
     script("release/bootstrap-test.mjs", "--apply", ...(backend.length === 1 ? ["--" + backend[0] + "-only"] : []))));
-  const verification = target => ({ label: "验证 " + testLabels[target], mutates: false,
+  const recordDeployment = target => ({ label: target === "site" ? "记录测试预览站部署" : "验证 " + testLabels[target], mutates: false,
     run: async () => {
       const current = await testFingerprints();
       if (current[target] !== fingerprints[target]) throw new Error("部署期间源码发生变化，无法记录当前部署。");
       await recordTestDeployment(target, fingerprints[target]);
     } });
-  commands.push(...backend.map(target => ({ ...verification(target), requires: backendStage, continueAfterFailure: true })));
+  commands.push(...backend.map(target => ({ ...recordDeployment(target), requires: backendStage, continueAfterFailure: true })));
   if (targets.includes("site")) commands.push(
     step("准备本地测试数据", seedDev),
     step("构建测试预览", script("preview/build.mjs")),
     step("同步测试小说桶并部署预览站", script("preview/deploy-test.mjs")),
-    verification("site"));
+    recordDeployment("site"));
   return commands;
 }
 for (const [name, targets] of Object.entries({ test: ["site"], "test-all": ["auth", "api", "site"], "test-api": ["api"], "test-auth": ["auth"] })) {
@@ -327,7 +327,8 @@ register(["deploy", "test-custom"], "test", "自定义部署目标", { priority:
   } });
 for (const environment of ["test", "production"]) register(["deploy", "verify-" + environment], environment === "test" ? "test" : "release", "验证" + (environment === "test" ? "测试" : "正式") + "环境", {
   priority: environment === "test" ? 4 : 9, environment, risk: "read", continueOnError: true,
-  plan: () => Object.keys(testLabels).map(target => ({ label: testLabels[target].replace("测试", environment === "test" ? "测试" : "正式"), run: () => verifyService(environment, target) })),
+  plan: () => Object.keys(testLabels).filter(target => environment !== "test" || target !== "site")
+    .map(target => ({ label: testLabels[target].replace("测试", environment === "test" ? "测试" : "正式"), run: () => verifyService(environment, target) })),
 });
 
 for (const name of ["media", "api", "auth"]) {

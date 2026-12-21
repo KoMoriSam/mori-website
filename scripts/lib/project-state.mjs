@@ -130,12 +130,13 @@ export async function testFingerprints() {
   }
   return Object.fromEntries(Object.entries(hashes).map(([target, hash]) => [target, hash.digest("hex")]));
 }
-export async function suggestedTestTargets(fingerprints) {
-  const previous = await optionalJson(receiptPath);
+export async function suggestedTestTargets(fingerprints, { previous, verify = verifyService } = {}) {
+  previous ??= await optionalJson(receiptPath);
   const targets = await Promise.all(Object.keys(targetPatterns).map(async target => {
     if (fingerprints[target] !== previous?.[target]?.fingerprint) return target;
+    if (target === "site") return null;
     try {
-      const deployed = await verifyService("test", target);
+      const deployed = await verify("test", target);
       return deployed !== previous[target].version ? target : null;
     } catch (error) {
       console.warn("无法确认上次测试部署：" + target + " · " + error.message);
@@ -146,23 +147,34 @@ export async function suggestedTestTargets(fingerprints) {
 }
 
 const endpoints = {
-  test: { site: testOrigin + "/api/version", api: "https://api-test.komori.cc/announcements", auth: "https://auth-test.komori.cc/api/bootstrap" },
+  test: { api: "https://api-test.komori.cc/announcements", auth: "https://auth-test.komori.cc/api/bootstrap" },
   production: { site: "https://komori.cc/api/version", api: "https://api.komori.cc/announcements", auth: "https://auth.komori.cc/api/bootstrap" },
 };
-async function publicService(environment, target, signal) {
+async function publicService(environment, target, signal, { request = fetch } = {}) {
   const url = endpoints[environment][target];
   const timeout = AbortSignal.timeout(12000);
-  const response = await fetch(url, { cache: "no-store", signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+  const response = await request(url, {
+    headers: { Accept: "application/json" }, cache: "no-store", redirect: "manual",
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  });
+  if (response.status >= 300 && response.status < 400) {
+    throw new Error(url + " HTTP " + response.status + "，接口发生重定向");
+  }
   if (!response.ok) throw new Error(url + " HTTP " + response.status);
-  const data = await response.json();
-  if (target === "site" && !data.version) throw new Error("网站版本接口未返回版本标识");
-  if (target === "api" && !Array.isArray(data.items)) throw new Error("公告接口响应无效");
-  if (target === "auth" && !Array.isArray(data.providers)) throw new Error("认证服务响应无效");
+  const contentType = response.headers.get("content-type") || "";
+  if (!/^application\/(?:[\w.+-]+\+)?json(?:\s*;|$)/i.test(contentType))
+    throw new Error(url + " HTTP " + response.status + "，响应类型为 " + (contentType || "未知") + "，预期 JSON");
+  const data = await response.json().catch(error => {
+    throw new Error(url + " HTTP " + response.status + "，JSON 响应格式无效", { cause: error });
+  });
+  if (target === "site" && (typeof data?.version !== "string" || !data.version)) throw new Error("网站版本接口未返回版本标识");
+  if (target === "api" && !Array.isArray(data?.items)) throw new Error("公告接口响应无效");
+  if (target === "auth" && !Array.isArray(data?.providers)) throw new Error("认证服务响应无效");
   return { url, status: response.status, version: data.version };
 }
 
-export async function verifyService(environment, target) {
-  const { url, status, version } = await publicService(environment, target);
+export async function verifyService(environment, target, options) {
+  const { url, status, version } = await publicService(environment, target, undefined, options);
   let deployed = version;
   if (target !== "site") {
     const name = "mori-" + target + (environment === "test" ? "-test" : "");
@@ -191,11 +203,12 @@ export async function remoteSummary(environment, signal) {
 }
 
 export async function recordTestDeployment(target, fingerprint) {
-  const status = await verifyService("test", target);
+  const version = target === "site" ? undefined : await verifyService("test", target);
   const previous = await optionalJson(receiptPath) || {};
   await mkdir(".tmp", { recursive: true });
   const temporary = receiptPath + "." + process.pid + ".tmp";
   await writeFile(temporary, JSON.stringify({ ...previous,
-    [target]: { fingerprint, time: new Date().toISOString(), version: status } }, null, 2));
+    [target]: { fingerprint, time: new Date().toISOString(), version } }, null, 2));
   await rename(temporary, receiptPath);
+  if (target === "site") console.log("测试预览站已部署，请访问 " + testOrigin + " 验收。");
 }

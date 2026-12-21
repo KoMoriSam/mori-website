@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { announcementPublishPlan, categories, findTask, registry, taskPlan, visibleTasks } from "../lib/task-registry.mjs";
-import { checkTargets } from "../lib/project-state.mjs";
+import { checkTargets, suggestedTestTargets, verifyService } from "../lib/project-state.mjs";
 import { searchTasks } from "../lib/menu-app.mjs";
 import { fit, width } from "../lib/menu-terminal.mjs";
 import { releasePlan, publishNext } from "../lib/release-operation.mjs";
@@ -37,6 +37,47 @@ const test = await taskPlan(findTask(["deploy", "test-custom"]), ["auth", "api",
 assert.equal(test.filter(phase => phase.command?.includes("scripts/release/bootstrap-test.mjs")).length, 1);
 assert.equal(test.filter(phase => phase.command?.includes("scripts/preview/build.mjs")).length, 1);
 assert.equal(test.filter(phase => !phase.command).length, 3);
+assert.equal(test.at(-1).label, "记录测试预览站部署");
+assert.ok(!test.some(phase => phase.label === "验证 测试预览站"));
+const verifyTest = await taskPlan(findTask(["deploy", "verify-test"]), []);
+assert.deepEqual(verifyTest.map(phase => phase.label), ["测试 API", "测试认证"]);
+const verifyProduction = await taskPlan(findTask(["deploy", "verify-production"]), []);
+assert.equal(verifyProduction.length, 3);
+
+const fingerprints = { site: "site-fingerprint", auth: "auth-fingerprint", api: "api-fingerprint" };
+const previous = {
+  site: { fingerprint: fingerprints.site },
+  auth: { fingerprint: fingerprints.auth, version: "auth-version" },
+  api: { fingerprint: fingerprints.api, version: "api-version" },
+};
+const verifiedTargets = [];
+const verifyBackend = async (environment, target) => {
+  assert.equal(environment, "test");
+  assert.notEqual(target, "site");
+  verifiedTargets.push(target);
+  return previous[target].version;
+};
+assert.deepEqual(await suggestedTestTargets(fingerprints, { previous, verify: verifyBackend }), []);
+assert.deepEqual(verifiedTargets.sort(), ["api", "auth"]);
+assert.deepEqual(await suggestedTestTargets({ ...fingerprints, site: "changed" }, {
+  previous, verify: verifyBackend,
+}), ["site"]);
+
+await assert.rejects(verifyService("production", "site", { request: async () => Response.redirect("https://example.cloudflareaccess.com/login") }), /HTTP 302.*重定向/);
+await assert.rejects(verifyService("production", "site", { request: async () => new Response("<!DOCTYPE html>", {
+  headers: { "content-type": "text/html" },
+}) }), /text\/html.*预期 JSON/);
+await assert.rejects(verifyService("production", "site", { request: async () => new Response("invalid", {
+  headers: { "content-type": "application/json" },
+}) }), /JSON 响应格式无效/);
+assert.equal(await verifyService("production", "site", {
+  request: async (url, options) => {
+    assert.equal(url, "https://komori.cc/api/version");
+    assert.equal(options.redirect, "manual");
+    assert.deepEqual(options.headers, { Accept: "application/json" });
+    return Response.json({ version: "production-version" });
+  },
+}), "production-version");
 const mockTask = { id: "mock", environment: "local", risk: "normal" };
 const seen = [];
 const phases = ["first", "second", "third"].map(name => step(name, [name]));
