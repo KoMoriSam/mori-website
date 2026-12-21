@@ -235,9 +235,9 @@ export async function publishNovelRelease(version, {
         update({ completed: uploaded + reused, uploaded, reused });
       }));
     }
-  }, { completed: 0, total: objects.length, uploaded: 0, reused: 0 });
+  }, { completed: 0, total: objects.length, uploaded: 0, reused: 0 }, { mode: "milestone" });
   if (!manifestExists) await observeBuild("deploy", "store novel release manifest", () =>
     store.put(versionKey, privateManifest, true),
-    { version },
+    { version }, { mode: "silent" },
   );
 }

@@ -7,6 +7,9 @@ import { contentDeploymentEnvironment } from "../build/deploy.mjs";
 import { extractKaiming } from "../lib/kaiming-assets.mjs";
 import { createHash } from "node:crypto";
 import { Uint8ArrayReader, Uint8ArrayWriter, ZipWriter } from "@zip.js/zip.js";
+import { mock } from "node:test";
+import { stripVTControlCharacters } from "node:util";
+import { buildEvent, buildWarn, formatBytes, formatDuration, formatProfileEvent, observeBuild } from "../lib/build-report.mjs";
 import worker from "../../workers/content/index.js";
 
 const root = path.resolve(".");
@@ -20,7 +23,136 @@ async function put(relative, content) {
   await writeFile(file, typeof content === "string" ? content : JSON.stringify(content));
 }
 
+async function checkBuildReport() {
+  const profile = path.join(fixture, "build.ndjson");
+  const environment = ["CI", "WORKERS_CI", "TERM", "SSG_BUILD_PROFILE"];
+  const originalEnv = Object.fromEntries(environment.map(key => [key, process.env[key]]));
+  const stdoutProperties = ["isTTY", "columns"];
+  const descriptors = stdoutProperties.map(key => Object.getOwnPropertyDescriptor(process.stdout, key));
+  const setTTY = (value) => Object.defineProperty(process.stdout, "isTTY", { configurable: true, value });
+  const logs = [], writes = [];
+  let now = 0;
+  const advance = (ms) => { now += ms; mock.timers.tick(ms); };
+  try {
+    for (const key of environment) delete process.env[key];
+    process.env.SSG_BUILD_PROFILE = profile;
+    setTTY(false);
+    mock.method(console, "log", (message) => logs.push(message));
+    mock.method(process.stdout, "write", (message) => { writes.push(message); return true; });
+    mock.method(performance, "now", () => now);
+    mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
+    const silent = { mode: "silent" };
+    await observeBuild("inputs", "website commit", async () => 1, {}, silent);
+    assert.deepEqual(logs, [], "fast silent task must not print");
+    await observeBuild("smart", "restore", () =>
+      observeBuild("inventory", "hash files", async (update) => {
+        update({ completed: 3, total: 5 });
+        advance(9999);
+        assert.equal(logs.length, 1);
+        advance(1);
+        assert.match(logs.at(-1), /^… 计算产物文件指纹（3\/5 \(60%\) · 已用 10s）$/);
+        advance(10_000);
+        assert.match(logs.at(-1), /已用 20s/);
+      }, {}, silent), {}, { mode: "group", header: true });
+    assert.deepEqual(logs.slice(0, 1), ["▸ 恢复快照"]);
+    assert.equal(logs.filter(line => line.startsWith("…")).length, 2, "no parent heartbeat");
+    assert.equal(logs.at(-1), "✓ 计算产物文件指纹 · 20s");
+    await assert.rejects(observeBuild("lock", "acquire local lock", async () => { throw new Error("test"); }, {}, silent), /test/);
+    assert.match(logs.at(-1), /^× 获取本地构建锁 失败/);
+    await observeBuild("version", "install locked dependencies", async () => {
+      const count = logs.length;
+      advance(14_999);
+      assert.equal(logs.length, count);
+      advance(1);
+      assert.match(logs.at(-1), /^… 安装锁定的依赖 · 已用 15s$/);
+    }, {}, { mode: "passthrough" });
+    assert.equal(logs.at(-1), "✓ 安装锁定的依赖 · 15s");
+    await observeBuild("rss", "render feed entries", (update) => {
+      // A synchronous renderer may spend ten seconds without yielding to timers.
+      now += 10_000;
+      update({ completed: 2 });
+      assert.match(logs.at(-1), /^… 渲染订阅条目（已处理 2 · 已用 10s）$/);
+      const count = logs.length;
+      mock.timers.tick(10_000);
+      assert.equal(logs.length, count, "the timer must not repeat a heartbeat emitted by update");
+    }, {}, { mode: "milestone" });
+    await observeBuild("command", "build/images", async () => {
+      const count = logs.length;
+      advance(20_000);
+      assert.equal(logs.length, count);
+    }, {}, { mode: "silent", heartbeat: false });
+    const count = logs.length;
+    await observeBuild("images", "generate or reuse variants", async () => {}, {}, { mode: "milestone", summaryFollows: true });
+    assert.equal(logs.length, count);
+    buildEvent("version", "input fingerprint", "miss", {
+      fingerprint: "13b44e660000", websiteCommit: "618467b0000",
+      sources: [{ repository: "Mori/mori-notes", commit: "3844b230000" }, { repository: "Mori/mori-novels", commit: "0be9c780000" }, { repository: "Mori/Kaiming", release: "v1.1.0" }],
+    });
+    assert.equal(logs.at(-1), "• 输入已变更（指纹 13b44e66 · 网站 618467b · mori-notes 3844b23 · mori-novels 0be9c78 · Kaiming v1.1.0）");
+    assert.ok(logs.every(line => !line.startsWith("{") && !line.includes("\x1b")));
+    assert.equal(writes.length, 0);
+    const records = (await readFile(profile, "utf8")).trim().split("\n").map(JSON.parse);
+    assert.ok(records.every(record => record.time && record.stage && record.task && record.event &&
+      !("mode" in record) && !("heartbeat" in record) && !("summaryFollows" in record)));
+    assert.deepEqual(records.filter(record => record.stage === "inventory").map(record => record.event),
+      ["start", "heartbeat", "heartbeat", "finish"]);
+    assert.equal(records.find(record => record.stage === "inventory" && record.event === "heartbeat").completed, 3);
+    assert.match(formatProfileEvent(records.find(record => record.event === "miss")), /^• 输入已变更/);
+    assert.equal(formatDuration(230), "230ms");
+    assert.equal(formatDuration(4200), "4.2s");
+    assert.equal(formatDuration(72000), "1m 12s");
+    assert.equal(formatBytes(512), "512 B");
+    assert.equal(formatBytes(49357), "48.2 KiB");
+
+    setTTY(true);
+    Object.defineProperty(process.stdout, "columns", { configurable: true, value: 13 });
+    const lineCount = logs.length;
+    await observeBuild("images", "generate or reuse variants", async () => {
+      assert.ok(writes.length, "TTY milestone starts immediately");
+      const line = stripVTControlCharacters(writes.at(-1));
+      assert.equal(line, "⠋ 生成或复用", "five wide characters plus spinner fit in twelve columns");
+      buildWarn("动图将保留原始尺寸");
+      assert.equal(writes.at(-1), "\r\x1b[2K");
+      advance(120);
+      assert.ok(writes.at(-1).includes("⠙"));
+    }, {}, { mode: "milestone", summaryFollows: true });
+    assert.equal(logs.length, lineCount + 1);
+    assert.equal(writes.at(-1), "\r\x1b[2K");
+    const startWrites = writes.length;
+    await observeBuild("inputs", "website commit", async () => {
+      advance(360);
+      assert.equal(writes.length, startWrites);
+      advance(120);
+      assert.ok(writes.length > startWrites);
+    }, {}, silent);
+    assert.equal(writes.at(-1), "\r\x1b[2K");
+    for (const [key, value] of [["CI", "1"], ["WORKERS_CI", "1"], ["TERM", "dumb"]]) {
+      process.env[key] = value;
+      const count = writes.length;
+      await observeBuild("rss", "render feed entries", async () => {}, {}, { mode: "milestone" });
+      assert.equal(writes.length, count);
+      assert.ok(!logs.at(-1).includes("\x1b"));
+      delete process.env[key];
+    }
+  } finally {
+    mock.timers.reset();
+    mock.restoreAll();
+    for (const key of environment) {
+      if (originalEnv[key] === undefined) delete process.env[key];
+      else process.env[key] = originalEnv[key];
+    }
+    stdoutProperties.forEach((key, index) => {
+      if (descriptors[index]) Object.defineProperty(process.stdout, key, descriptors[index]);
+      else delete process.stdout[key];
+    });
+  }
+  const source = await readFile(new URL("../lib/build-report.mjs", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /(?:from\s+|import\s*\(\s*|import\s+)["']\.{1,2}\//);
+  console.log("检查通过：构建日志、终端宽度、进度心跳与历史 profile 兼容。");
+}
+
 try {
+  await checkBuildReport();
   const zip = new ZipWriter(new Uint8ArrayWriter(), { useWebWorkers: false });
   for (const [filename, content] of [
     ["fonts/kaiming-sans-variable.woff2", "wOF2sans"],

@@ -39,13 +39,13 @@ async function deploy(target, args) {
       "网站与内容版本不一致。请运行 pnpm build 重新生成发布文件。",
     );
   }
-  const novelVersion = await observeBuild("deploy", "verify novel release", () => assertNovelRelease());
+  const novelVersion = await observeBuild("deploy", "verify novel release", () => assertNovelRelease(), {}, { mode: "silent" });
   if (receipt.novelVersion !== novelVersion) throw new Error("Novel release receipt mismatch");
 
   const config = target === "website" ? "wrangler.jsonc" : "wrangler.content.jsonc";
   const env = target === "website" ? deployEnvironment() : contentDeploymentEnvironment(deployEnvironment());
   await observeBuild("deploy", uploadContent ? "upload legacy public content version" : "check Worker package", () =>
-    run(["wrangler", "versions", "upload", "--config", config, ...(dryRun ? ["--dry-run"] : [])], { env }));
+    run(["wrangler", "versions", "upload", "--config", config, ...(dryRun ? ["--dry-run"] : [])], { env }), {}, { mode: "passthrough" });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

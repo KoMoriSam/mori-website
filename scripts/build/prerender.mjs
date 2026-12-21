@@ -45,7 +45,7 @@ if (full) {
       }),
     );
   await observeBuild("vite", "compile client bundle", () =>
-    compile({ build: { ssrManifest: true, emptyOutDir: true } }),
+    compile({ build: { ssrManifest: true, emptyOutDir: true } }), {}, { mode: "passthrough" },
   );
   await mkdir(compiler, { recursive: true });
   await copyFile(
@@ -68,7 +68,7 @@ if (full) {
       rollupOptions: { output: { entryFileNames: "main.mjs" } },
     },
     ssr: { noExternal: ["vite-ssg"] },
-  }));
+  }), {}, { mode: "passthrough" });
 } else {
   buildEvent("vite", "client and SSR bundles", "skip", {
     reason: "incremental build uses snapshot bundles",
@@ -102,10 +102,10 @@ const {
   imageDependency,
   normalizeArticleDate,
 } = await observeBuild("ssg", "load SSR bundle", () =>
-  import(pathToFileURL(resolve(compiler, "server/main.mjs")).href),
+  import(pathToFileURL(resolve(compiler, "server/main.mjs")).href), {}, { mode: "silent" },
 );
 const { app, routes } = await observeBuild("ssg", "load application routes", () =>
-  createApp("/novel"),
+  createApp("/novel"), {}, { mode: "silent" },
 );
 const previous = full ? {} : await readJson(manifestFile);
 const entries = new Map(snapshot.articles.map((entry) => [entry.path, entry]));
@@ -273,7 +273,7 @@ if (!dryRun) {
     const require = createRequire(import.meta.url);
     const ssgRequire = createRequire(require.resolve("vite-ssg/node"));
     ({ JSDOM } = await observeBuild("ssg", "load rendering dependencies", () =>
-      import(pathToFileURL(ssgRequire.resolve("jsdom")).href),
+      import(pathToFileURL(ssgRequire.resolve("jsdom")).href), {}, { mode: "silent" },
     ));
   }
   const template = await readFile(resolve(compiler, "template.html"), "utf8");
@@ -361,7 +361,7 @@ if (!dryRun) {
       }
       update({ completed: ++completed, writeMs: Math.round(writeMs) });
     }
-  }, { completed: 0, total: changed.length, reused: paths.length - changed.length });
+  }, { completed: 0, total: changed.length, reused: paths.length - changed.length }, { mode: "milestone" });
   const publicData = resolve(output, "site-data");
   await mkdir(publicData, { recursive: true });
   await Promise.all(

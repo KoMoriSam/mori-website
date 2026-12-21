@@ -5,6 +5,7 @@ import { run } from "./commands.mjs";
 import { readReleaseFiles } from "../release/changelog-content.mjs";
 import { MANIFEST_PATH, SITE_RECEIPT_PATH } from "../build/content.mjs";
 import { testOrigin } from "../../shared/test-preview.js";
+import { formatBuildMode, formatProfileEvent } from "./build-report.mjs";
 
 export const git = (...args) => run(["git", ...args], { capture: true, rawOutput: args.includes("-z"), env: process.env });
 const paths = (value) => value.split("\0").filter(Boolean);
@@ -54,8 +55,8 @@ async function recentBuildSummary() {
     const lines = (await readFile(file, "utf8")).trim().split("\n").map(line => JSON.parse(line));
     const decision = lines.findLast(event => event.stage === "smart" && event.event === "decision");
     const completed = lines.findLast(event => event.stage === "smart" && event.task === "build");
-    return "最近构建报告 · " + (decision?.mode || "未知构建方式") + " · " +
-      (completed?.event === "success" ? "成功" : completed ? completed.event : "结果未确认") +
+    return "最近构建报告 · " + (decision?.mode ? formatBuildMode(decision.mode) : "未知构建方式") + " · " +
+      (completed?.event === "success" ? "成功" : completed ? "失败" : "结果未确认") +
       (completed?.time ? " · " + new Date(completed.time).toLocaleString() : "");
   } catch (error) { return "最近构建报告读取失败：" + error.message; }
 }
@@ -65,7 +66,7 @@ export async function showBuildReport() {
   console.log(file);
   const lines = (await readFile(file, "utf8")).trim().split("\n").map(line => JSON.parse(line));
   for (const event of lines.filter(event => ["finish", "error", "rejected", "success", "failure", "decision"].includes(event.event)))
-    console.log(event.stage + " / " + event.task + " · " + event.event + " · " + (event.elapsedMs ?? 0) + "ms");
+    console.log(formatProfileEvent(event));
 }
 
 export async function portInUse(port) {
