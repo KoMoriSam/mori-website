@@ -2168,6 +2168,13 @@ function convertUnwrappedLegacyText(input, options) {
     if (part.kind !== "candidate") {
       return { source, text: source, useLegacyFont: false };
     }
+    if (options.assumeLegacySinhala) {
+      return {
+        source,
+        text: fmToUnicode(source, options),
+        useLegacyFont: true,
+      };
+    }
     const previousToken = adjacentCandidate(index, -1);
     const nextToken = adjacentCandidate(index, 1);
     if (/^[A-Z]$/u.test(source) && nextToken === "-") {
@@ -2238,6 +2245,9 @@ function convertUnwrappedLegacyText(input, options) {
 
 export function fmToUnicodeSegments(input = "", options = {}) {
   const source = String(input ?? "");
+  if (options.assumeLegacySinhala) {
+    return mergeConversionSegments(convertUnwrappedLegacyText(source, options));
+  }
   const segments = [];
   let offset = 0;
   let wrapper = findNextLegacyWrapper(source, offset);

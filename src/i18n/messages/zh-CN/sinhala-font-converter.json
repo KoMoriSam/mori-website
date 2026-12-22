@@ -198,6 +198,43 @@
       "emailSubject": "[问题反馈] 僧伽罗字体编码转换器",
       "feedbackTemplate": "## 问题描述\n\n请简要说明遇到的问题。\n\n## 复现步骤\n\n1.\n2.\n3.\n\n## 输入示例\n\n请粘贴已移除敏感内容、可复现问题的 Unicode 或 Legacy 文本。\n\n## 实际结果\n\n请说明转换后出现了什么。\n\n## 预期结果\n\n请说明正确的转换结果或字形应当是什么。\n\n## 使用环境\n\n- 转换方向：Unicode → Legacy / Legacy → Unicode\n- 转换选项：\n- 浏览器及版本：\n- 操作系统："
     },
+    "ime": {
+      "label": "输入法",
+      "toggleShortcut": "切换输入法（Ctrl+Shift+Space）",
+      "enabledAnnouncement": "已开启输入法",
+      "disabledAnnouncement": "已关闭输入法",
+      "helpButton": "键位与组合速查",
+      "helpTitle": "输入法键位速查",
+      "help": {
+        "tabCombinations": "常用组合",
+        "tabLayout": "键盘布局",
+        "tabConjuncts": "合写字表",
+        "layerNormal": "默认",
+        "layerShift": "Shift",
+        "layerAltGr": "AltGr / Right Alt / {'|'}",
+        "layerShiftAltGr": "Shift + AltGr",
+        "defaultGuide": "点击下方键盘中的 Shift、Right Alt / AltGr 或 {'|'} 键切换附加键位",
+        "shiftGuide": "按住 Shift（或点右上 {'|'} 键进入 AltGr 扩展层）",
+        "altGrGuide": "按住 Right Alt / AltGr，或先按 Shift + \\（{'|'}）前导键再按对应键",
+        "resetLayer": "恢复默认",
+        "spaceLabel": "空格",
+        "spaceReset": "点击恢复默认层",
+        "legendShift": "切换第二层",
+        "legendAltGr": "切换前鼻音与扩展层",
+        "legendJoin": "合写连字（්+ZWJ）",
+        "layoutStandard": "SLS 1134 · Wijesekara（Wij 9）",
+        "zwjSection": "辅音简写与 ZWJ 合写",
+        "sanyakaSection": "前鼻音辅音与扩展字母",
+        "vowelSection": "前置元音与自动变形",
+        "shortcutsSection": "快捷控制",
+        "keys": "按键",
+        "result": "字形",
+        "fmCode": "FM 编码",
+        "toggleShortcutDesc": "开启或关闭输入法（关闭后可正常输入英文或混排）",
+        "altGrPrefixDesc": "作为 AltGr 前导键（无右 Alt 键盘适用，连按两次输出 {'|'}）",
+        "cancelPendingDesc": "取消当前等待组合状态"
+      }
+    },
     "characterCount": "{count} 字符"
   }
 }

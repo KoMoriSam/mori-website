@@ -15,6 +15,19 @@ import {
   analyzeSinhalaTextEncoding,
   detectSinhalaEncoding,
 } from "../../src/features/tools/sinhala/utils/detect-encoding.js";
+import {
+  applyLegacyImeAction,
+  applyLegacyImeBackspace,
+  createLegacyImeState,
+  describePendingImeState,
+  resetLegacyImeState,
+  resolveLegacyImeKey,
+  resolveMobileCharToKeyEvent,
+} from "../../src/features/tools/sinhala/utils/legacy-ime.js";
+import {
+  WIJESEKARA_KEYBOARD_ROWS,
+  WIJESEKARA_KEYMAP,
+} from "../../src/features/tools/sinhala/utils/legacy-ime-keymap.js";
 
 const explicitFmForms = new Map(
   FM_ABHAYA_MAPPINGS.map(({ unicode, legacy }) => [unicode, legacy]),
@@ -1640,4 +1653,364 @@ for (const options of [
   );
 }
 
-console.log(`检查通过：僧伽罗语编码转换，覆盖 ${FM_ABHAYA_MAPPINGS.length} 项基础映射与 ${FM_ABHAYA_DERIVED_MAPPINGS.length} 项补充映射。`);
+// Legacy Wijesekara (SLS 1134 / KBDSW09) FM IME unit tests
+{
+  assert.equal(
+    WIJESEKARA_KEYBOARD_ROWS.flat().length,
+    Object.keys(WIJESEKARA_KEYMAP).length,
+    "keyboard layout rows must cover every mapped physical key",
+  );
+
+  function simulateIme(steps, initialText = "", initialSelection = null) {
+    let text = initialText;
+    let selection = initialSelection ?? {
+      start: initialText.length,
+      end: initialText.length,
+    };
+    const state = createLegacyImeState();
+    for (const step of steps) {
+      if (step === "Backspace") {
+        const res = applyLegacyImeBackspace(text, selection, state);
+        if (res.handled && res.edit) {
+          text =
+            text.slice(0, res.edit.start) +
+            res.edit.replacement +
+            text.slice(res.edit.end);
+          selection = { start: res.edit.nextCaret, end: res.edit.nextCaret };
+        } else if (!res.handled) {
+          if (selection.start !== selection.end) {
+            text = text.slice(0, selection.start) + text.slice(selection.end);
+            selection = { start: selection.start, end: selection.start };
+          } else if (selection.start > 0) {
+            text =
+              text.slice(0, selection.start - 1) + text.slice(selection.start);
+            selection = {
+              start: selection.start - 1,
+              end: selection.start - 1,
+            };
+          }
+        }
+        continue;
+      }
+      if (typeof step === "object" && step.moveCaret !== undefined) {
+        selection = { start: step.moveCaret, end: step.moveCaret };
+        continue;
+      }
+      if (typeof step === "object" && step.select) {
+        selection = step.select;
+        continue;
+      }
+      const keyEvent =
+        typeof step === "string"
+          ? step === " "
+            ? { code: "Space" }
+            : step === "Escape"
+              ? { code: "Escape" }
+              : resolveMobileCharToKeyEvent(step)
+          : step;
+      assert.ok(keyEvent, `unmapped test key: ${JSON.stringify(step)}`);
+      const action = resolveLegacyImeKey(keyEvent, state);
+      const res = applyLegacyImeAction(text, selection, action, state);
+      if (res.handled && res.edit) {
+        text =
+          text.slice(0, res.edit.start) +
+          res.edit.replacement +
+          text.slice(res.edit.end);
+        selection = { start: res.edit.nextCaret, end: res.edit.nextCaret };
+      } else if (!res.handled && keyEvent.code === "Space") {
+        text = text.slice(0, selection.start) + " " + text.slice(selection.end);
+        selection = { start: selection.start + 1, end: selection.start + 1 };
+      }
+    }
+    return { text, selection, state };
+  }
+
+  const type = (sequence) => simulateIme([...sequence]).text;
+
+  // 1. Direct visual typing & full real sentence round trip
+  assert.equal(type("isxy,"), "isxy,");
+  const sampleSentenceFm = type(
+    "Y`S ,xldj bkaoshka id.rfha msysgs oQm;ls'",
+  );
+  assert.equal(sampleSentenceFm, "› ,xldj bkaÈhka id.rfha msysá ¥m;ls'");
+  assert.equal(
+    fmToUnicode(sampleSentenceFm),
+    "ශ්‍රී ලංකාව ඉන්දියන් සාගරයේ පිහිටි දූපතකි.",
+  );
+
+  // 2. Shaped non-ASCII / special vowel & virama combinations
+  for (const [keys, expectedFm, expectedUnicode] of [
+    ["os", "È", "දි"],
+    ["oS", "§", "දී"],
+    ["oq", "ÿ", "දු"],
+    ["oQ", "¥", "දූ"],
+    ["lq", "l=", "කු"],
+    ["lQ", "l+", "කූ"],
+    [".q", ".=", "ගු"],
+    [";q", ";=", "තු"],
+    ["Nq", "N=", "භු"],
+    ["Yq", "Y=", "ශු"],
+    [",q", "¨", "ලු"],
+    [",Q", "Æ", "ලූ"],
+    ["<q", "¿", "ළු"],
+    ["<Q", "¿E", "ළූ"],
+    ["J", "¿", "ළු"],
+    ["[q", "û", "ඤු"],
+    ["[Q", "ü", "ඤූ"],
+    ["rq", "re", "රු"],
+    ["rQ", "rE", "රූ"],
+    ["re", "/", "රැ"],
+    ["rE", "?", "රෑ"],
+    ["ra", "¾", "ර්"],
+    ["rs", "ß", "රි"],
+    ["rS", "Í", "රී"],
+    ["ua", "ï", "ම්"],
+    ["fua", "fï", "මේ"],
+    ["na", "í", "බ්"],
+    ["fna", "fí", "බේ"],
+    ["ga", "Ü", "ට්"],
+    ["fga", "fÜ", "ටේ"],
+    ["va", "â", "ඩ්"],
+    ["ja", "õ", "ව්"],
+    ["js", "ú", "වි"],
+    ["jS", "ù", "වී"],
+    ["fja", "fõ", "වේ"],
+    ["Ta", "´", "ඕ"],
+    ["wd", "wd", "ආ"],
+    ["we", "we", "ඇ"],
+    ["wE", "wE", "ඈ"],
+    ["WA", "W!", "ඌ"],
+    ["RD", "RD", "ඎ"],
+    ["ta", "ta", "ඒ"],
+    ["ft", "ft", "ඓ"],
+    ["TA", "T!", "ඖ"],
+    ["flA", "fl!", "කෞ"],
+    ["ffl", "ffl", "කෛ"],
+    ["flda", "flda", "කෝ"],
+    ["lDD", "lDD", "කෲ"],
+    ["F", "*", "ෆ"],
+    ["X", "#", "ඃ"],
+    ["C", "CO", "ඣ"],
+    ["Ca", "Cè", "ඣ්"],
+    ["Cs", "ˉ", "ඣි"],
+  ]) {
+    const actual = type(keys);
+    assert.equal(actual, expectedFm, `IME ${JSON.stringify(keys)} -> FM`);
+    assert.equal(
+      fmToUnicode(actual),
+      expectedUnicode,
+      `IME ${JSON.stringify(keys)} -> Unicode`,
+    );
+  }
+
+  // 3. ZWJ conjuncts (both KBDSW09 `C+\+C` and KBDSN1 `C+a+\+C`, plus AltGr+J)
+  for (const [keys, expectedFm, expectedUnicode] of [
+    ["l\\I", "CI", "ක්‍ෂ"],
+    ["la\\I", "CI", "ක්‍ෂ"],
+    ["fl\\I", "fCI", "ක්‍ෂෙ"],
+    ["fl\\Ia", "fCIa", "ක්‍ෂේ"],
+    ["fl\\IHda", "fCIHda", "ක්‍ෂ්‍යෝ"],
+    ["l\\j", "Cj", "ක්‍ව"],
+    [";\\:", "F:", "ත්‍ථ"],
+    [";\\j", "Fj", "ත්‍ව"],
+    ["k\\:", "J:", "න්‍ථ"],
+    ["k\\o", "Jo", "න්‍ද"],
+    ["k\\oq", "Jÿ", "න්‍දු"],
+    ["k\\oQ", "J¥", "න්‍දූ"],
+    ["k\\O", "JO", "න්‍ධ"],
+    ["k\\j", "Jj", "න්‍ව"],
+    ["k\\js", "Jú", "න්‍වි"],
+    ["o\\j", "„", "ද්‍ව"],
+    ["o\\js", "‰", "ද්‍වි"],
+    ["o\\O", "Š", "ද්‍ධ"],
+    ["o\\Os", "‹", "ද්‍ධි"],
+    ["[\\p", "`p", "ඤ්‍ච"],
+    ["[\\P", "`P", "ඤ්‍ඡ"],
+    ["g\\G", "`G", "ට්‍ඨ"],
+    ["u\\n", "U", "ඹ"],
+    ["ua\\n", "U", "ඹ"],
+    ["o\\r", "ø", "ද්‍ර"],
+    ["o`", "ø", "ද්‍ර"],
+    ["fo`", "fø", "ද්‍රෙ"],
+    ["fo`a", "føa", "ද්‍රේ"],
+    ["fo`da", "føda", "ද්‍රෝ"],
+    ["fo`A", "fø!", "ද්‍රෞ"],
+    ["fg`a", "fÜ%", "ට්‍රේ"],
+    ["fv`a", "fâ%", "ඩ්‍රේ"],
+    ["fO`a", "fè%", "ධ්‍රේ"],
+    ["fn`a", "fí%", "බ්‍රේ"],
+    ["g`s", "á%", "ට්‍රි"],
+    ["g`S", "à%", "ට්‍රී"],
+    ["gs`", "á%", "ට්‍රි"],
+    ["Y\\rS", "›", "ශ්‍රී"],
+    ["l\\h", "lH", "ක්‍ය"],
+    ["flHda", "flHda", "ක්‍යෝ"],
+  ]) {
+    const actual = type(keys);
+    assert.equal(actual, expectedFm, `IME ZWJ ${JSON.stringify(keys)} -> FM`);
+    assert.equal(fmToUnicode(actual), expectedUnicode);
+  }
+  assert.equal(
+    simulateIme([
+      { code: "KeyL" },
+      { code: "KeyA" },
+      { code: "KeyJ", altGrKey: true },
+      { code: "KeyI", shiftKey: true },
+    ]).text,
+    "CI",
+    "AltGr+J pure ZWJ must join virama consonant cluster",
+  );
+
+  // 4. Repaya (~ prefix and r+\+C, including tall bases & prebase Kombuwa)
+  for (const [keys, expectedFm, expectedUnicode] of [
+    ["~l", "l_", "ර්‍ක"],
+    ["r\\l", "l_", "ර්‍ක"],
+    ["ra\\l", "l_", "ර්‍ක"],
+    ["l~uh", "lu–h", "කර්‍මය"],
+    ["~fu", "fu–", "ර්‍මෙ"],
+    ["f~u", "fu–", "ර්‍මෙ"],
+    ["~fua", "fï–", "ර්‍මේ"],
+    ["f~ua", "fï–", "ර්‍මේ"],
+    ["~K", "“", "ර්‍ණ"],
+    ["~h", "©", "ර්‍ය"],
+    ["~lH", "lœ", "ර්‍ක්‍ය"],
+    ["~hH", "hœ", "ර්‍ය්‍ය"],
+  ]) {
+    const actual = type(keys);
+    assert.equal(actual, expectedFm, `IME Repaya ${JSON.stringify(keys)}`);
+    assert.equal(fmToUnicode(actual), expectedUnicode);
+  }
+
+  // 5. Prenasalized consonants & AltGr layer (both Right Alt/AltGr and | prefix)
+  assert.equal(type("|o|.|v|c|,|b"), "|Õ~`cÌÏ");
+  assert.equal(fmToUnicode(type("|o|.|v|c|,|b")), "ඳඟඬඦඏඐ");
+  assert.equal(type("|os|oq|.q|vaf|va"), "¢÷Õ=åfå");
+  assert.equal(fmToUnicode(type("|os|oq|.q|vaf|va")), "ඳිඳුඟුඬ්ඬේ");
+  assert.equal(type("||"), "|", "pressing | twice must emit literal pipe");
+  assert.equal(
+    simulateIme([
+      { code: "KeyO", altGrKey: true },
+      { code: "Period", altGrKey: true },
+      { code: "KeyV", altGrKey: true },
+      { code: "KeyC", altGrKey: true },
+      { code: "KeyL", altGrKey: true },
+      { code: "KeyF", altGrKey: true },
+      { code: "Equal", altGrKey: true },
+      { code: "Equal", altGrKey: true, shiftKey: true },
+    ]).text,
+    "|Õ~`c´wd«\u00ad",
+  );
+  assert.equal(
+    simulateIme([
+      { code: "KeyU" },
+      { code: "KeyR", altGrKey: true },
+    ]).text,
+    "fï",
+    "AltGr compound vowel ේ must place prebase Kombuwa automatically",
+  );
+  assert.equal(
+    simulateIme([
+      { code: "KeyA", altGrKey: true },
+      { code: "Quote", altGrKey: true },
+    ]).text,
+    "",
+    "unsupported FM slots ෳ and ෴ must not emit bare Unicode Sinhala",
+  );
+
+  // 6. Punctuation, smart curly quotes & assumeLegacySinhala mode (IME active vs normal mixed mode)
+  assert.equal(type("Zisxy,Z zisxy,z"), "—isxy,˜ zisxy,Z");
+  assert.equal(fmToUnicode(type("Zisxy,Z zisxy,z")), "“සිංහල” ‘සිංහල’");
+  assert.equal(type("']}\"/?! =+-*()"), "'¦(\"$@æ }¬-)^&");
+  assert.equal(fmToUnicode(type("']}\"/?! =+-*()")), ".;:,/?! =+-*()");
+  for (const [fmWord, expectedUnicode] of [
+    ["is", "සි"],
+    ["we", "ඇ"],
+    ["re", "රු"],
+    ["my", "පහ"],
+    ["he", "යැ"],
+    ["me", "පැ"],
+    ["or", "දර"],
+    ["no", "බද"],
+    ["hi", "යස"],
+  ]) {
+    assert.equal(
+      fmToUnicodePreservingNonSinhala(fmWord, { assumeLegacySinhala: true }),
+      expectedUnicode,
+      `IME active mode must decode ${JSON.stringify(fmWord)} as Sinhala without English heuristic`,
+    );
+    const segments = fmToUnicodeSegments(fmWord, { assumeLegacySinhala: true });
+    assert.equal(segments.length, 1);
+    assert.equal(segments[0].useLegacyFont, true);
+  }
+  assert.equal(
+    fmToUnicodePreservingNonSinhala("中文 is we 2026", {
+      assumeLegacySinhala: true,
+    }),
+    "中文 සි ඇ 2026",
+    "IME active mode must still preserve non-Latin scripts such as CJK",
+  );
+  assert.equal(
+    fmToUnicodePreservingNonSinhala("Zoom Link tl fï Group", {
+      assumeLegacySinhala: false,
+    }),
+    "Zoom Link එක මේ Group",
+    "normal mode (IME off) must continue preserving recognized English words",
+  );
+
+  // 7. Pending state badges, Escape cancel, caret movement & phonetic Backspace
+  {
+    const pendingState = createLegacyImeState();
+    let res = applyLegacyImeAction(
+      "l",
+      { start: 1, end: 1 },
+      resolveLegacyImeKey({ code: "Backslash" }, pendingState),
+      pendingState,
+    );
+    assert.equal(res.edit.replacement, "la");
+    assert.equal(describePendingImeState(pendingState, 2)?.kind, "join");
+    assert.equal(describePendingImeState(pendingState, 1), null);
+    applyLegacyImeAction(
+      "la",
+      { start: 2, end: 2 },
+      resolveLegacyImeKey({ code: "Escape" }, pendingState),
+      pendingState,
+    );
+    assert.equal(describePendingImeState(pendingState), null);
+    resetLegacyImeState(pendingState);
+  }
+  assert.equal(simulateIme(["o", "s", "Backspace"]).text, "o");
+  assert.equal(simulateIme(["o", "q", "Backspace"]).text, "o");
+  assert.equal(simulateIme(["l", "q", "Backspace"]).text, "l");
+  assert.equal(simulateIme(["r", "q", "Backspace"]).text, "r");
+  assert.equal(simulateIme(["Y", "`", "S", "Backspace"]).text, "Y%");
+  assert.equal(simulateIme(["Y", "`", "S", "Backspace", "Backspace"]).text, "Y");
+  assert.equal(simulateIme(["f", "u", "a", "Backspace"]).text, "fu");
+  assert.equal(simulateIme(["f", "u", "a", "Backspace", "Backspace"]).text, "f");
+  assert.equal(simulateIme(["f", "o", "`", "Backspace"]).text, "fo");
+  assert.equal(simulateIme(["f", "l", "\\", "I", "Backspace"]).text, "fl");
+  assert.equal(simulateIme(["l", "\\", "I", "Backspace"]).text, "la");
+  assert.equal(simulateIme(["l", "\\", "Backspace"]).text, "l");
+  assert.equal(simulateIme(["l", "a", "\\", "Backspace"]).text, "la");
+  assert.equal(
+    simulateIme(["|", "Backspace", "o"]).text,
+    "o",
+    "Backspace during pending AltGr must cancel prefix without eating text",
+  );
+  assert.equal(
+    simulateIme(["~", "Backspace", "l"]).text,
+    "l",
+    "Backspace during pending Repaya must cancel prefix without eating text",
+  );
+  assert.equal(
+    simulateIme(["l", "\\", { moveCaret: 0 }, "I"]).text,
+    "Ila",
+    "moving caret must invalidate stale pending ZWJ state",
+  );
+  assert.equal(
+    simulateIme([{ select: { start: 1, end: 3 } }, "o", "s"], "wxyz").text,
+    "wÈz",
+    "typing with a selection must replace the selected span cleanly",
+  );
+}
+
+console.log(`检查通过：僧伽罗语编码转换与 Legacy 输入法，覆盖 ${FM_ABHAYA_MAPPINGS.length} 项基础映射与 ${FM_ABHAYA_DERIVED_MAPPINGS.length} 项补充映射。`);

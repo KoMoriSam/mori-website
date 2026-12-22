@@ -198,6 +198,43 @@
       "emailSubject": "[ප්‍රතිචාර] සිංහල අකුරු කේතන පරිවර්තකය",
       "feedbackTemplate": "## ගැටලුව\n\nගැටලුව කෙටියෙන් විස්තර කරන්න.\n\n## නැවත ඇති කිරීමට පියවර\n\n1.\n2.\n3.\n\n## ආදාන උදාහරණය\n\nසංවේදී තොරතුරු ඉවත් කළ, ගැටලුව නැවත ඇති කළ හැකි Unicode හෝ Legacy පෙළ අලවන්න.\n\n## ලැබුණු ප්‍රතිඵලය\n\nපරිවර්තනයෙන් පසු සිදුවූ දේ විස්තර කරන්න.\n\n## අපේක්ෂිත ප්‍රතිඵලය\n\nනිවැරදි ප්‍රතිඵලය හෝ අක්ෂර හැඩය විස්තර කරන්න.\n\n## භාවිත පරිසරය\n\n- දිශාව: Unicode → Legacy / Legacy → Unicode\n- පරිවර්තන විකල්ප:\n- බ්‍රවුසරය සහ අනුවාදය:\n- මෙහෙයුම් පද්ධතිය:"
     },
+    "ime": {
+      "label": "සිංහල යතුරුපුවරුව",
+      "toggleShortcut": "සිංහල යතුරුපුවරුව සක්‍රිය/අක්‍රිය කරන්න (Ctrl+Shift+Space)",
+      "enabledAnnouncement": "සිංහල යතුරුපුවරුව සක්‍රිය කළා",
+      "disabledAnnouncement": "සිංහල යතුරුපුවරුව අක්‍රිය කළා",
+      "helpButton": "යතුරු සහ සංයෝජන මාර්ගෝපදේශය",
+      "helpTitle": "සිංහල යතුරුපුවරු මාර්ගෝපදේශය",
+      "help": {
+        "tabCombinations": "පොදු සංයෝජන",
+        "tabLayout": "යතුරු පිරිසැලසුම",
+        "tabConjuncts": "බැඳි අකුරු",
+        "layerNormal": "සාමාන්‍ය",
+        "layerShift": "Shift",
+        "layerAltGr": "AltGr / Right Alt / {'|'}",
+        "layerShiftAltGr": "Shift + AltGr",
+        "defaultGuide": "අතිරේක යතුරු ස්තර බැලීමට පහත යතුරුපුවරුවේ Shift, Right Alt / AltGr හෝ {'|'} ඔබන්න",
+        "shiftGuide": "Shift ඔබාගෙන සිටින්න (හෝ AltGr ස්තරය සඳහා {'|'} ඔබන්න)",
+        "altGrGuide": "Right Alt / AltGr ඔබාගෙන සිටින්න, නැතහොත් පළමුව Shift + \\ ({'|'}) ඔබන්න",
+        "resetLayer": "පෙරනිමියට",
+        "spaceLabel": "හිස්තැන",
+        "spaceReset": "සාමාන්‍ය ස්තරයට ආපසු යාමට ඔබන්න",
+        "legendShift": "Shift ස්තරය",
+        "legendAltGr": "සඤ්ඤක සහ AltGr ස්තරය",
+        "legendJoin": "බැඳි අකුරු සම්බන්ධකය (්+ZWJ)",
+        "layoutStandard": "SLS 1134 · විජේසේකර (Wij 9)",
+        "zwjSection": "ව්‍යඤ්ජන නියෝජක සංකේත සහ ZWJ බැඳි අකුරු",
+        "sanyakaSection": "සඤ්ඤක සහ අතිරේක අක්ෂර",
+        "vowelSection": "කොම්බුව සහ විශේෂ පිලි සංයෝග",
+        "shortcutsSection": "පාලන කෙටිමං",
+        "keys": "යතුරු",
+        "result": "අක්ෂරය",
+        "fmCode": "FM කේතය",
+        "toggleShortcutDesc": "සිංහල යතුරුපුවරුව සක්‍රිය හෝ අක්‍රිය කරන්න (ඉංග්‍රීසි හෝ මිශ්‍ර පෙළ සඳහා අක්‍රිය කරන්න)",
+        "altGrPrefixDesc": "Right Alt නොමැති යතුරුපුවරු සඳහා AltGr පූර්ව යතුර ({'|'} සඳහා දෙවරක් ඔබන්න)",
+        "cancelPendingDesc": "පොරොත්තු සංයෝජනය අවලංගු කරන්න"
+      }
+    },
     "characterCount": "අක්ෂර {count}ක්"
   }
 }

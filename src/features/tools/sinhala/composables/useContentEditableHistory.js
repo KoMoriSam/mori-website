@@ -44,6 +44,7 @@ export function useContentEditableHistory({
   onResetCopyStatus,
   onMarkLegacySource,
   onLayoutChange,
+  onExternalMutation,
 }) {
   const isEditing = ref(false);
   const isComposing = ref(false);
@@ -56,6 +57,7 @@ export function useContentEditableHistory({
   let pendingClipboardInputType = "";
   let pendingHistoryEntry = null;
   let pendingHistoryInputType = "";
+  let pendingSelection = null;
   let historyGroup = null;
   let renderToken = 0;
   const undoStack = [];
@@ -72,26 +74,35 @@ export function useContentEditableHistory({
       .join("");
   }
 
+  function getSelection() {
+    if (pendingSelection) return { ...pendingSelection };
+    const element = elementRef.value;
+    return element ? editableSelection(element) : null;
+  }
+
   function refreshPreview({ preserveSelection = false, selection = null } = {}) {
     if (isComposing.value) return;
 
     const element = elementRef.value;
     const savedSelection =
       selection ??
-      (preserveSelection && element ? editableSelection(element) : null);
+      (preserveSelection ? getSelection() : null);
     const html = previewHtml();
     const htmlChanged = renderedHtml.value !== html;
     const token = ++renderToken;
     renderedHtml.value = html;
 
     if (htmlChanged) {
+      pendingSelection = savedSelection ? { ...savedSelection } : null;
       nextTick(() => {
         if (token !== renderToken) return;
+        pendingSelection = null;
         restoreEditableSelection(elementRef.value, savedSelection);
       });
       return;
     }
 
+    pendingSelection = null;
     if (element && element.innerHTML !== html) {
       element.innerHTML = html;
     }
@@ -101,10 +112,12 @@ export function useContentEditableHistory({
   function resetHistory() {
     pendingHistoryEntry = null;
     pendingHistoryInputType = "";
+    pendingSelection = null;
     historyGroup = null;
     compositionHistoryEntry = null;
     undoStack.length = 0;
     redoStack.length = 0;
+    onExternalMutation?.();
   }
 
   function pushHistory(stack, entry) {
@@ -137,8 +150,10 @@ export function useContentEditableHistory({
     window.clearTimeout(compositionCommitTimer);
     compositionCommitTimer = null;
     clearExpectedClipboardInput();
+    pendingSelection = null;
     isComposing.value = false;
     compositionHistoryEntry = null;
+    onExternalMutation?.();
   }
 
   function scheduleConversion() {
@@ -205,8 +220,8 @@ export function useContentEditableHistory({
     if (!element || !entry) return;
 
     pushHistory(targetStack, {
-      text: editablePlainText(element),
-      selection: editableSelection(element),
+      text: pendingSelection ? fmText.value : editablePlainText(element),
+      selection: getSelection(),
     });
     pendingHistoryEntry = null;
     pendingHistoryInputType = "";
@@ -217,6 +232,59 @@ export function useContentEditableHistory({
     onConvert();
     refreshPreview({ selection: entry.selection });
     onLayoutChange();
+  }
+
+  function applyTextEdit({
+    start,
+    end,
+    replacement,
+    nextCaret = start + replacement.length,
+    groupable = true,
+    inputType = "insertText",
+  }) {
+    const element = elementRef.value;
+    if (!element || !isEditable.value) return;
+
+    const currentText = fmText.value;
+    const nextText = `${currentText.slice(0, start)}${replacement}${currentText.slice(end)}`;
+    const activeSelection = getSelection() ?? { start, end };
+    const nextSelection = { start: nextCaret, end: nextCaret };
+    const now = window.performance.now();
+    const continuesHistoryGroup =
+      groupable &&
+      GROUPABLE_INPUT_TYPES.has(inputType) &&
+      historyGroup?.inputType === inputType &&
+      now - historyGroup.updatedAt <= HISTORY_GROUP_DELAY &&
+      historyGroup.selection?.start === activeSelection.start &&
+      historyGroup.selection?.end === activeSelection.end;
+
+    if (!continuesHistoryGroup && currentText !== nextText) {
+      pushHistory(undoStack, {
+        text: currentText,
+        selection: activeSelection,
+      });
+    }
+    redoStack.length = 0;
+    pendingHistoryEntry = null;
+    pendingHistoryInputType = "";
+    compositionHistoryEntry = null;
+    window.clearTimeout(compositionCommitTimer);
+    compositionCommitTimer = null;
+    isComposing.value = false;
+    historyGroup =
+      groupable && GROUPABLE_INPUT_TYPES.has(inputType)
+        ? {
+            inputType,
+            selection: nextSelection,
+            updatedAt: now,
+          }
+        : null;
+
+    fmText.value = nextText;
+    onResetCopyStatus();
+    onMarkLegacySource();
+    refreshPreview({ selection: nextSelection });
+    scheduleConversion();
   }
 
   function selectedText(element) {
@@ -240,6 +308,7 @@ export function useContentEditableHistory({
     redoStack.length = 0;
     pendingHistoryEntry = null;
     pendingHistoryInputType = "";
+    pendingSelection = null;
     historyGroup = null;
     compositionHistoryEntry = null;
     window.clearTimeout(compositionCommitTimer);
@@ -247,6 +316,7 @@ export function useContentEditableHistory({
     isComposing.value = false;
     fmText.value = nextText;
     onMarkLegacySource();
+    onExternalMutation?.();
 
     const range = editableRange(element);
     const currentSelection = window.getSelection();
@@ -278,8 +348,10 @@ export function useContentEditableHistory({
     flushConversion();
     pendingHistoryEntry = null;
     pendingHistoryInputType = "";
+    pendingSelection = null;
     historyGroup = null;
     isEditing.value = false;
+    onExternalMutation?.();
     onLayoutChange();
   }
 
@@ -449,6 +521,8 @@ export function useContentEditableHistory({
   return {
     isEditing,
     renderedHtml,
+    getSelection,
+    applyTextEdit,
     refreshPreview,
     resetHistory,
     cancelPendingConversion,

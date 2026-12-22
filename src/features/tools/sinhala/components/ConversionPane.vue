@@ -64,10 +64,12 @@
     >
       <div
         ref="viewportEl"
-        class="relative min-h-32 w-full overflow-y-auto lg:min-h-48"
+        class="relative isolate min-h-32 w-full overflow-y-auto lg:min-h-48"
         @scroll.passive="emit('scroll')"
       >
         <slot />
+
+        <slot name="viewport-overlay" />
 
         <Tooltip
           v-if="hasText && isInput"

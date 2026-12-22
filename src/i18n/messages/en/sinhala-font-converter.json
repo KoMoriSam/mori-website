@@ -198,6 +198,43 @@
       "emailSubject": "[Feedback] Sinhala font encoding converter",
       "feedbackTemplate": "## Problem\n\nBriefly describe the issue.\n\n## Steps to reproduce\n\n1.\n2.\n3.\n\n## Sample input\n\nPaste reproducible Unicode or Legacy text with sensitive information removed.\n\n## Actual result\n\nDescribe what happened after conversion.\n\n## Expected result\n\nDescribe the correct output or glyphs.\n\n## Environment\n\n- Direction: Unicode → Legacy / Legacy → Unicode\n- Conversion options:\n- Browser and version:\n- Operating system:"
     },
+    "ime": {
+      "label": "Sinhala IME",
+      "toggleShortcut": "Toggle Sinhala input method (Ctrl+Shift+Space)",
+      "enabledAnnouncement": "Sinhala input method enabled",
+      "disabledAnnouncement": "Sinhala input method disabled",
+      "helpButton": "Keyboard & combination reference",
+      "helpTitle": "Sinhala IME Key Reference",
+      "help": {
+        "tabCombinations": "Combinations",
+        "tabLayout": "Keyboard layout",
+        "tabConjuncts": "Conjuncts",
+        "layerNormal": "Default",
+        "layerShift": "Shift",
+        "layerAltGr": "AltGr / Right Alt / {'|'}",
+        "layerShiftAltGr": "Shift + AltGr",
+        "defaultGuide": "Click Shift, Right Alt / AltGr or {'|'} on the keyboard below to inspect extra layers",
+        "shiftGuide": "Hold Shift (or click {'|'} to switch to the AltGr layer)",
+        "altGrGuide": "Hold Right Alt / AltGr, or press Shift + \\ ({'|'}) first as a prefix key",
+        "resetLayer": "Reset",
+        "spaceLabel": "Space",
+        "spaceReset": "Click to reset to default layer",
+        "legendShift": "Shift layer",
+        "legendAltGr": "Prenasalized & AltGr layer",
+        "legendJoin": "Conjunct joiner (්+ZWJ)",
+        "layoutStandard": "SLS 1134 · Wijesekara (Wij 9)",
+        "zwjSection": "Reduced forms & ZWJ conjuncts",
+        "sanyakaSection": "Prenasalized & extended letters",
+        "vowelSection": "Pre-base & shaped vowel signs",
+        "shortcutsSection": "Controls",
+        "keys": "Keys",
+        "result": "Glyph",
+        "fmCode": "FM code",
+        "toggleShortcutDesc": "Toggle Sinhala input method on or off (turn off to type Latin or mixed text)",
+        "altGrPrefixDesc": "AltGr prefix key for keyboards without Right Alt (press twice for {'|'})",
+        "cancelPendingDesc": "Cancel pending key composition"
+      }
+    },
     "characterCount": "{count} character | {count} characters"
   }
 }

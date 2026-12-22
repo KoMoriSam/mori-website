@@ -198,6 +198,43 @@
       "emailSubject": "[Retour] Convertisseur d’encodage de polices cinghalaises",
       "feedbackTemplate": "## Problème\n\nDécrivez brièvement le problème.\n\n## Étapes pour reproduire\n\n1.\n2.\n3.\n\n## Exemple de saisie\n\nCollez un texte Unicode ou traditionnel reproductible sans informations sensibles.\n\n## Résultat obtenu\n\nDécrivez le résultat de la conversion.\n\n## Résultat attendu\n\nDécrivez le texte ou les glyphes attendus.\n\n## Environnement\n\n- Sens : Unicode → traditionnel / traditionnel → Unicode\n- Options de conversion :\n- Navigateur et version :\n- Système d’exploitation :"
     },
+    "ime": {
+      "label": "Saisie cinghalaise",
+      "toggleShortcut": "Activer ou désactiver la saisie cinghalaise (Ctrl+Maj+Espace)",
+      "enabledAnnouncement": "Saisie cinghalaise activée",
+      "disabledAnnouncement": "Saisie cinghalaise désactivée",
+      "helpButton": "Aide-mémoire des touches et combinaisons",
+      "helpTitle": "Aide-mémoire de saisie cinghalaise",
+      "help": {
+        "tabCombinations": "Combinaisons",
+        "tabLayout": "Disposition du clavier",
+        "tabConjuncts": "Conjointes",
+        "layerNormal": "Par défaut",
+        "layerShift": "Maj",
+        "layerAltGr": "AltGr / Alt droite / {'|'}",
+        "layerShiftAltGr": "Maj + AltGr",
+        "defaultGuide": "Cliquez sur Shift, Right Alt / AltGr ou {'|'} sur le clavier pour voir les couches",
+        "shiftGuide": "Maintenez Maj (ou cliquez sur {'|'} pour afficher la couche AltGr)",
+        "altGrGuide": "Maintenez Alt droite / AltGr, ou appuyez d’abord sur Maj + \\ ({'|'})",
+        "resetLayer": "Réinitialiser",
+        "spaceLabel": "Espace",
+        "spaceReset": "Cliquer pour revenir à la couche par défaut",
+        "legendShift": "Couche Maj",
+        "legendAltGr": "Prénasalisées et couche AltGr",
+        "legendJoin": "Liaison conjointe (්+ZWJ)",
+        "layoutStandard": "SLS 1134 · Wijesekara (Wij 9)",
+        "zwjSection": "Formes réduites et conjointes ZWJ",
+        "sanyakaSection": "Consonnes prénasalisées et lettres étendues",
+        "vowelSection": "Voyelles antéposées et formes adaptées",
+        "shortcutsSection": "Raccourcis",
+        "keys": "Touches",
+        "result": "Glyphe",
+        "fmCode": "Code FM",
+        "toggleShortcutDesc": "Activer ou désactiver la saisie cinghalaise (désactivez pour le texte latin ou mixte)",
+        "altGrPrefixDesc": "Préfixe AltGr sans touche Alt droite (appuyez deux fois pour {'|'})",
+        "cancelPendingDesc": "Annuler la combinaison en cours"
+      }
+    },
     "characterCount": "{count} caractère | {count} caractères"
   }
 }
