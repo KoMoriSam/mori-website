@@ -84,6 +84,7 @@
     "reading": "Lecture en cours…",
     "downloadDocx": "Télécharger le DOCX",
     "dropHint": "Déposez les fichiers DOCX, PPTX ou PDF ici",
+    "dropToDocumentMode": "Déposez pour passer en mode document",
     "unicodePlaceholder": "Saisissez le texte cinghalais Unicode ici…",
     "unicodePreview": "Aperçu du texte Unicode",
     "sourcePlaceholder": "Saisissez la source de la police traditionnelle ici…",

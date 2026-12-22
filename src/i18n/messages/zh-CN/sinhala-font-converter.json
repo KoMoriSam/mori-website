@@ -84,6 +84,7 @@
     "reading": "读取中…",
     "downloadDocx": "下载 DOCX",
     "dropHint": "拖放 DOCX、PPTX 或 PDF 文件到这里",
+    "dropToDocumentMode": "松开进入文档模式",
     "unicodePlaceholder": "在此输入 Unicode 僧伽罗语文本…",
     "unicodePreview": "Unicode 文本预览",
     "sourcePlaceholder": "在此输入传统字体源码…",

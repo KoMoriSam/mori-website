@@ -39,14 +39,13 @@
     </div>
 
     <div
-      class="card card-dash min-h-42.5 min-w-0 border-base-content bg-base-100 transition-colors lg:min-h-58.5 motion-reduce:transition-none"
-      :class="{
-        'border-base-content/50 bg-base-200/60': isDragging,
-      }"
-      @dragenter.prevent="isDragging = !document.busy"
-      @dragover.prevent="isDragging = !document.busy"
-      @dragleave.prevent="handleDragLeave"
-      @drop.prevent="handleDrop"
+      ref="dropzoneEl"
+      class="card card-dash min-h-42.5 min-w-0 transition-colors lg:min-h-58.5 motion-reduce:transition-none"
+      :class="
+        dragging
+          ? 'border-primary bg-primary/5'
+          : 'border-base-content bg-base-100'
+      "
     >
       <div
         class="card-body min-w-0 justify-center gap-4 p-4 sm:gap-5 sm:p-5 lg:p-6"
@@ -56,12 +55,13 @@
             class="relative flex h-10 w-full min-w-0 items-center justify-center lg:h-12"
           >
             <span
-              class="flex size-10 shrink-0 items-center justify-center rounded-box bg-base-200 text-xl lg:size-12 lg:text-2xl"
+              class="flex size-10 shrink-0 items-center justify-center rounded-box text-xl transition-colors motion-reduce:transition-none lg:size-12 lg:text-2xl"
+              :class="dragging ? 'bg-primary/10 text-primary' : 'bg-base-200'"
               aria-hidden="true"
             >
               <i
                 :class="
-                  isDragging
+                  dragging
                     ? 'ri-file-transfer-line'
                     : document.file
                       ? document.isPdf
@@ -149,7 +149,7 @@
           <div v-else class="min-w-0 space-y-1">
             <h3 class="font-serif text-base font-bold lg:text-lg">
               {{
-                translate(isDragging ? "common.dropHint" : "sinhala.dropHint")
+                translate(dragging ? "common.dropHint" : "sinhala.dropHint")
               }}
             </h3>
             <p class="text-xs text-base-content/60 sm:text-sm">
@@ -308,13 +308,14 @@ const pdfSelectedFormat = defineModel("pdfSelectedFormat", {
 const props = defineProps({
   isDirectionReversed: { type: Boolean, required: true },
   document: { type: Object, required: true },
+  dragging: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(["swap", "select-file", "convert"]);
 
 const { t: translate, text: localizeText } = useLocale();
+const dropzoneEl = ref(null);
 const uploadInput = ref(null);
-const isDragging = ref(false);
 
 function handleSelection(event) {
   const file = event.target.files?.[0];
@@ -322,16 +323,5 @@ function handleSelection(event) {
   if (file && !props.document.busy) emit("select-file", file);
 }
 
-function handleDragLeave(event) {
-  if (!event.currentTarget.contains(event.relatedTarget)) {
-    isDragging.value = false;
-  }
-}
-
-function handleDrop(event) {
-  isDragging.value = false;
-  if (props.document.busy) return;
-  const file = event.dataTransfer?.files?.[0];
-  if (file) emit("select-file", file);
-}
+defineExpose({ dropzoneEl });
 </script>

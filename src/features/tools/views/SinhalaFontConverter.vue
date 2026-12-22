@@ -35,24 +35,40 @@
         <button
           type="button"
           role="tab"
-          class="tab gap-1"
-          :class="{ 'tab-active': inputMode === 'document' }"
+          class="tab gap-1 transition-colors motion-reduce:transition-none"
+          :class="{
+            'tab-active': inputMode === 'document',
+            'bg-primary/15 text-primary ring-1 ring-inset ring-primary/40':
+              isTextFileDragActive,
+          }"
           :aria-selected="inputMode === 'document'"
           @click="inputMode = 'document'"
         >
-          <i class="ri-file-text-line" aria-hidden="true"></i>
+          <i
+            :class="
+              isTextFileDragActive
+                ? 'ri-file-transfer-line'
+                : 'ri-file-text-line'
+            "
+            aria-hidden="true"
+          ></i>
           {{ translate("common.documents") }}
         </button>
       </div>
     </template>
 
-    <section>
+    <section
+      ref="converterSectionRef"
+      class="scroll-mt-(--navbar-scroll-offset)"
+    >
       <DocumentDropzone
         v-if="inputMode === 'document'"
+        ref="documentDropzoneRef"
         v-model:pdf-automatic="documentPdfAutomatic"
         v-model:pdf-selected-format="documentPdfSelectedFormat"
         :is-direction-reversed="isDirectionReversed"
         :document="documentView"
+        :dragging="isDocumentFileDragActive"
         @swap="swapPanels"
         @select-file="setDocumentFile"
         @convert="convertUploadedDocument"
@@ -60,8 +76,13 @@
 
       <div
         v-show="inputMode === 'text'"
-        class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-x-2"
+        ref="textWorkspaceRef"
+        class="relative isolate"
       >
+        <div
+          class="grid grid-cols-1 items-start gap-4 transition-opacity duration-150 motion-reduce:transition-none lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-x-2"
+          :class="{ 'opacity-35': isTextFileDragActive && isDropTargetVisible }"
+        >
         <ConversionPane
           ref="unicodePaneRef"
           side="unicode"
@@ -214,6 +235,13 @@
             </label>
           </template>
         </ConversionPane>
+        </div>
+
+        <DocumentDropOverlay
+          :visible="isTextFileDragActive && isDropTargetVisible"
+          :title="translate('sinhala.dropToDocumentMode')"
+          :description="translate('sinhala.documentHint')"
+        />
       </div>
 
       <p
@@ -247,6 +275,19 @@
 
     <Info @announcement="liveMessage = $event" />
 
+    <DocumentDropOverlay
+      :visible="isFileDragActive && !isDropTargetVisible"
+      fullscreen
+      :title="
+        translate(
+          inputMode === 'text'
+            ? 'sinhala.dropToDocumentMode'
+            : 'common.dropHint',
+        )
+      "
+      :description="translate('sinhala.documentHint')"
+    />
+
     <p class="sr-only" aria-live="polite">{{ liveMessage }}</p>
   </ContentPage>
 </template>
@@ -268,12 +309,14 @@ import ContentPage from "@/features/site/components/ContentPage.vue";
 import ModuleNotice from "@/features/site/components/ModuleNotice.vue";
 import ConversionOptions from "@/features/tools/sinhala/components/ConversionOptions.vue";
 import ConversionPane from "@/features/tools/sinhala/components/ConversionPane.vue";
+import DocumentDropOverlay from "@/features/tools/sinhala/components/DocumentDropOverlay.vue";
 import DocumentDropzone from "@/features/tools/sinhala/components/DocumentDropzone.vue";
 import Info from "@/features/tools/sinhala/components/Info.vue";
 import Notes from "@/features/tools/sinhala/components/Notes.vue";
 import { useClipboardActions } from "@/features/tools/sinhala/composables/useClipboardActions";
 import { useContentEditableHistory } from "@/features/tools/sinhala/composables/useContentEditableHistory";
 import { useDocumentConversion } from "@/features/tools/sinhala/composables/useDocumentConversion";
+import { useFileDrop } from "@/features/tools/sinhala/composables/useFileDrop";
 import { useSinhalaFonts } from "@/features/tools/sinhala/composables/useSinhalaFonts";
 import { useTextPaneLayout } from "@/features/tools/sinhala/composables/useTextPaneLayout";
 import { useLocale } from "@/i18n";
@@ -312,6 +355,9 @@ const textDirectionReversed = ref(false);
 const liveMessage = ref("");
 const conversionOptions = reactive(createDefaultConversionOptions());
 
+const converterSectionRef = ref(null);
+const documentDropzoneRef = ref(null);
+const textWorkspaceRef = ref(null);
 const unicodePaneRef = ref(null);
 const legacyPaneRef = ref(null);
 const unicodeInput = ref(null);
@@ -382,6 +428,39 @@ const {
   resolveLegacyDocumentFontPair,
   announce,
 });
+
+function handleDroppedFile(file, { targetVisible }) {
+  if (inputMode.value !== "document") {
+    inputMode.value = "document";
+  }
+  void setDocumentFile(file);
+  if (!targetVisible) {
+    nextTick(() => {
+      const behavior = window.matchMedia("(prefers-reduced-motion: reduce)")
+        .matches
+        ? "auto"
+        : "smooth";
+      converterSectionRef.value?.scrollIntoView({ behavior, block: "start" });
+    });
+  }
+}
+
+const { isDragging: isFileDragActive, isTargetVisible: isDropTargetVisible } =
+  useFileDrop({
+    disabled: documentBusy,
+    getTargetElement: () =>
+      inputMode.value === "document"
+        ? documentDropzoneRef.value?.dropzoneEl
+        : textWorkspaceRef.value,
+    onDropFile: handleDroppedFile,
+  });
+
+const isTextFileDragActive = computed(
+  () => isFileDragActive.value && inputMode.value === "text",
+);
+const isDocumentFileDragActive = computed(
+  () => isFileDragActive.value && inputMode.value === "document",
+);
 
 const isDirectionReversed = computed({
   get: () =>

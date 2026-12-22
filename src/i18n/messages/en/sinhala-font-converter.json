@@ -84,6 +84,7 @@
     "reading": "Reading…",
     "downloadDocx": "Download DOCX",
     "dropHint": "Drop DOCX, PPTX or PDF files here",
+    "dropToDocumentMode": "Drop to switch to Document mode",
     "unicodePlaceholder": "Enter Unicode Sinhala text here…",
     "unicodePreview": "Unicode text preview",
     "sourcePlaceholder": "Enter legacy font source here…",
