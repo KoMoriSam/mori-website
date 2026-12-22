@@ -5,16 +5,17 @@ import {
   splitScriptBoundaryParts,
 } from "./converter.js";
 import { hasEnglishWordForm } from "./lexicon.js";
+import {
+  PURE_NUMERIC_OR_DATE_RE,
+  SINHALA_BASE_LETTER_RE,
+  URL_OR_EMAIL_RE,
+  isSnakeCaseToken,
+} from "./legacy-orthography.js";
 
 const SINHALA_CHAR_RE = /[\u0d80-\u0dff]/gu;
-const SINHALA_BASE_LETTER_RE = /[\u0d85-\u0dc6]/u;
 const SINHALA_TEXT_RE = /[\u0d80-\u0dff]/u;
 const DOMINANCE_THRESHOLD = 0.7;
 
-const URL_OR_EMAIL_RE =
-  /^(?:https?:\/\/|www\.|[^\s@]+@[^\s@]+\.[^\s@]+$)/iu;
-const PURE_NUMERIC_OR_DATE_RE =
-  /^[\p{P}\p{S}]*\d+(?:[.,:/_-]\d+)*[\p{P}\p{S}%]*$/u;
 const LEADING_NUMERIC_PREFIX_RE = /^\d+(?:[.,:/-]\d+)*%?(?=\S)/u;
 const PURE_SYMBOLS_OR_DIGITS_RE = /^[\p{P}\p{S}\p{N}]+$/u;
 const PURE_LOWERCASE_ASCII_RE = /^[a-z]+$/u;
@@ -99,10 +100,7 @@ function classifySingleCandidateToken(token) {
     candidate = stripped;
   }
 
-  if (
-    candidate.includes("_") &&
-    candidate.split("_").every((part) => part && hasEnglishWordForm(part))
-  ) {
+  if (isSnakeCaseToken(candidate)) {
     return { strength: "none", chars: 0 };
   }
 

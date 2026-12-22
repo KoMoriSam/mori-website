@@ -8,6 +8,23 @@ import {
   hasSinhalaLexeme,
 } from "./lexicon.js";
 import { SINHALA_CONJUNCT_CATEGORIES } from "./conjuncts.js";
+import {
+  SINHALA_BLOCK_RE,
+  SINHALA_CONSONANT_RE,
+  SINHALA_DEPENDENT_VOWEL_RE,
+  SINHALA_INDEPENDENT_VOWEL_RE,
+  SINHALA_LEXEME_RE,
+  SINHALA_MODIFIER_RE,
+  decodeDottedCircleFmSign,
+  isAsciiAssignmentToken,
+  isDottedTechOrDomainToken,
+  isNonSinhalaNumericOrCodeToken,
+  isOrthographicallyValidFmCore,
+  isSlashJoinedLatinToken,
+  isSnakeCaseToken,
+  isStrictSinhalaWord,
+  isUrlOrEmailToken,
+} from "./legacy-orthography.js";
 
 // Conversion is performed with longest-match tries.  It is a single pass: text
 // emitted by one mapping can never be consumed by a later mapping.
@@ -1003,6 +1020,11 @@ legacyDecodeMap.set("œ", "්‍ය" + LEGACY_REPAYA_MARKER);
 for (const [legacy, target] of compositionalVowelMappings) {
   legacyDecodeMap.set(legacy, target);
 }
+for (const [unicode, legacy] of compactDaUnicodeToLegacyMap) {
+  if (!legacyDecodeMap.has(legacy) && !/ො/u.test(unicode)) {
+    legacyDecodeMap.set(legacy, unicode);
+  }
+}
 let legacyTrie = buildTrie([...legacyDecodeMap]);
 
 function addSeparatedSpecialUEndingAliases(unicodeMap) {
@@ -1256,15 +1278,129 @@ export function splitFmSourceClusters(input = "", options = {}) {
   return clusters;
 }
 
-const SINHALA_BLOCK_RE = /[\u0d80-\u0dff]/u;
-const SINHALA_INDEPENDENT_VOWEL_RE = /[\u0d85-\u0d96]/u;
-const SINHALA_CONSONANT_RE = /[\u0d9a-\u0dc6]/u;
-const SINHALA_DEPENDENT_VOWEL_RE = /[\u0dcf-\u0ddf\u0df2-\u0df3]/u;
-const SINHALA_MODIFIER_RE = /[\u0d82\u0d83]/u;
+const FM_OPEN_CONJUNCT_KEYS = new Set(["C", "F", "J"]);
+const ATOMIC_STACKED_CLUSTER_RE =
+  /^(?:ර්‍)?(?:[\u0d9a-\u0dc6](?:්\u200d)?)*[\u0d9a-\u0dc6][\u0dca\u0dcf-\u0ddf\u0df2-\u0df3]{2,}$/u;
+const WESTERN_EUROPEAN_LOWER_WORD_RE =
+  /^[a-zàâäáçéèêëíîïñóôöúùûüß]+$/u;
+
+function decodeFmWithTrace(input = "") {
+  const source = String(input ?? "");
+  const isWesternLowerWord = WESTERN_EUROPEAN_LOWER_WORD_RE.test(source);
+  let hasUnattachedPrebase = false;
+  let hasUnattachedOpenConjunct = false;
+  let hasUnconsumedBraid = false;
+  let hasUnmappedAscii = false;
+  let rawDecoded = "";
+  let normalizedRaw = "";
+  let prevWasPrebaseConsonant = false;
+  let prevWasSpecialStackedU = false;
+
+  convertLongest(source, legacyTrie, false, (matchedSource, matchedTarget) => {
+    if (matchedSource === "f" && matchedTarget === "ෙ") {
+      hasUnattachedPrebase = true;
+    }
+    if (
+      FM_OPEN_CONJUNCT_KEYS.has(matchedSource) &&
+      matchedTarget.endsWith("\u0dca\u200d")
+    ) {
+      hasUnattachedOpenConjunct = true;
+    }
+    if (matchedSource === "`" && matchedTarget === "`") {
+      hasUnconsumedBraid = true;
+    }
+    if (matchedSource === matchedTarget && /[A-Za-z]/u.test(matchedSource)) {
+      hasUnmappedAscii = true;
+    }
+
+    rawDecoded += matchedTarget;
+
+    if (
+      !isWesternLowerWord &&
+      matchedSource.length >= 2 &&
+      ATOMIC_STACKED_CLUSTER_RE.test(matchedTarget)
+    ) {
+      normalizedRaw += matchedTarget.replace(
+        /[\u0dca\u0dcf-\u0ddf\u0df2-\u0df3]{2,}$/u,
+        "ා",
+      );
+      prevWasPrebaseConsonant = matchedSource.startsWith("f");
+      prevWasSpecialStackedU = false;
+    } else if (
+      prevWasPrebaseConsonant &&
+      (matchedSource === "=" || matchedSource === "+")
+    ) {
+      prevWasSpecialStackedU = true;
+    } else if (
+      prevWasSpecialStackedU &&
+      (matchedSource === "d" || matchedSource === "a" || matchedSource === "da")
+    ) {
+      // Absorb trailing stacked vowel pieces (e.g. `f.a=da`).
+    } else {
+      normalizedRaw += matchedTarget;
+      prevWasPrebaseConsonant =
+        matchedSource.length >= 2 &&
+        matchedSource.startsWith("f") &&
+        /^[\u0d9a-\u0dc6]/u.test(matchedTarget);
+      prevWasSpecialStackedU = false;
+    }
+  });
+
+  let hasUnattachedRepaya = false;
+  const restoreTrackedRepaya = (text) => {
+    const characters = Array.from(text);
+    const output = [];
+    for (const character of characters) {
+      if (character !== LEGACY_REPAYA_MARKER) {
+        output.push(character);
+        continue;
+      }
+      let baseIndex = output.length - 1;
+      while (isSinhalaStackedSign(output[baseIndex])) baseIndex -= 1;
+      if (
+        output[baseIndex] === "ය" &&
+        output[baseIndex - 1] === ZERO_WIDTH_JOINER &&
+        output[baseIndex - 2] === SINHALA_VIRAMA
+      ) {
+        baseIndex -= 3;
+      }
+      if (isSinhalaConsonant(output[baseIndex])) {
+        output.splice(baseIndex, 0, ...SINHALA_REPAYA);
+      } else {
+        hasUnattachedRepaya = true;
+        output.push(...SINHALA_REPAYA);
+      }
+    }
+    return output.join("");
+  };
+
+  let decoded = decomposeStackedSinhalaVowelSigns(
+    composeSimpleSinhalaVowels(rawDecoded),
+  );
+  decoded = composeRakarUForms(decoded);
+  decoded = restoreTrackedRepaya(decoded);
+
+  let normalizedForOrthography = composeRakarUForms(
+    composeSimpleSinhalaVowels(normalizedRaw),
+  );
+  normalizedForOrthography = restoreLogicalRepayaFromLegacy(
+    normalizedForOrthography,
+  );
+
+  return {
+    decoded,
+    normalizedForOrthography,
+    hasUnattachedPrebase,
+    hasUnattachedOpenConjunct,
+    hasUnattachedRepaya,
+    hasUnconsumedBraid,
+    hasUnmappedAscii,
+  };
+}
+
 const UNICODE_LETTER_RE = /\p{L}/u;
 const LATIN_LEXEME_RE = /\p{Script=Latin}+(?:['’.-]\p{Script=Latin}+)*/gu;
 const LATIN_WORD_RE = /\p{Script=Latin}+(?:['’]\p{Script=Latin}+)*/gu;
-const SINHALA_LEXEME_RE = /[\u0d80-\u0dff\u200c\u200d]+/gu;
 const COMMON_SHORT_LATIN_WORDS = new Set([
   "a",
   "i",
@@ -1303,6 +1439,18 @@ const LEGACY_LATIN_WRAPPER_PAIRS = [
   ["z", "Z"],
   ["—", "˜"],
 ];
+const LEGACY_TERMINAL_PUNCTUATION = new Set([
+  "'",
+  '"',
+  "æ",
+  "@",
+  "¦",
+  "(",
+  "&",
+  "Z",
+  "˜",
+]);
+const LEADING_FM_NUMERIC_PREFIX_RE = /^\d+(?:'\d+)?\]?(?=\S)/u;
 const FM_STRUCTURAL_SIGNAL_RE = /[`%_=+\\|;<>]/u;
 const FM_POSITIONAL_PUNCTUATION_LETTER_RE = /(?:^,|\.(?=.))/u;
 const FM_STRUCTURAL_ASCII_SEQUENCES = new Set([
@@ -1334,6 +1482,13 @@ const FM_STANDALONE_LEGACY_SYMBOLS = new Set([
   "”",
   "•",
 ]);
+const FM_CANONICAL_PUNCTUATION_SLOTS = new Set([
+  ...FM_ABHAYA_MAPPINGS.filter(({ unicode }) =>
+    /^[\p{P}\p{S}]+$/u.test(unicode),
+  ).map(({ legacy }) => legacy),
+  ...FM_STANDALONE_LEGACY_SYMBOLS,
+]);
+const CONTEXTUAL_TYPOGRAPHIC_SYMBOLS = new Set(["—", "…", "·", "•"]);
 
 function containsSinhala(text) {
   return SINHALA_BLOCK_RE.test(text);
@@ -1358,12 +1513,92 @@ function hasDistinctiveLegacyCharacter(input) {
 
 function hasLegacyTerminalPunctuation(input) {
   const terminal = Array.from(input).at(-1);
-  if (!terminal) return false;
-  const target = legacyToUnicodeMap.get(terminal);
-  return (
-    target !== undefined &&
-    target !== terminal &&
-    /^[\p{P}\p{S}]+$/u.test(target)
+  return Boolean(terminal && LEGACY_TERMINAL_PUNCTUATION.has(terminal));
+}
+
+function extractFmWordCore(token) {
+  let core = token.replace(/^[\u200c\u200d]+|[\u200c\u200d]+$/gu, "");
+  while (hasLegacyTerminalPunctuation(core)) core = core.slice(0, -1);
+  if (
+    token.startsWith("Z") &&
+    token.endsWith("Z") &&
+    core.startsWith("Z") &&
+    core.length > 1
+  ) {
+    core = core.slice(1);
+  }
+  while (core.startsWith("^") || core.startsWith("—")) {
+    core = core.slice(1);
+  }
+  let hadLeadingNumericPrefix = false;
+  if (/\d/u.test(core)) {
+    const stripped = core.replace(LEADING_FM_NUMERIC_PREFIX_RE, "");
+    if (stripped && stripped !== core && !/\d/u.test(stripped)) {
+      core = stripped;
+      hadLeadingNumericPrefix = true;
+    }
+  }
+  return { core, hadLeadingNumericPrefix };
+}
+
+function hasFmOnlyCoreMarker(core, trace) {
+  if (hasDistinctiveLegacyCharacter(core)) return true;
+  if (
+    FM_STRUCTURAL_SIGNAL_RE.test(core) &&
+    !isSnakeCaseToken(core) &&
+    !trace.hasUnattachedRepaya &&
+    !trace.hasUnconsumedBraid
+  ) {
+    return true;
+  }
+  return Array.from(core).some((character) => {
+    const target = legacyToUnicodeMap.get(character);
+    const first = Array.from(target ?? "")[0];
+    return /^[\p{P}\p{S}]$/u.test(character) && isSinhalaConsonant(first);
+  });
+}
+
+function isValidFmCore(core, trace = decodeFmWithTrace(core)) {
+  if (!core) return false;
+  if (core.includes("-") && !core.startsWith("-") && !core.endsWith("-")) {
+    const parts = core.split("-");
+    if (parts.length > 1 && parts.every(Boolean)) {
+      return parts.every((part) => isValidFmCore(part));
+    }
+  }
+  return isOrthographicallyValidFmCore(trace, {
+    hasFmOnlyMarker: hasFmOnlyCoreMarker(core, trace),
+    classifyLexeme: classifySinhalaLexeme,
+  });
+}
+
+function isPureCanonicalFmPunctuationOrDigits(token) {
+  if (!token) return false;
+  let hasFmPunct = false;
+  for (const character of Array.from(token)) {
+    if (FM_CANONICAL_PUNCTUATION_SLOTS.has(character)) {
+      hasFmPunct = true;
+      continue;
+    }
+    if (character >= "0" && character <= "9") continue;
+    return false;
+  }
+  return hasFmPunct && fmToUnicode(token) !== token;
+}
+
+function isHyphenatedNonSinhalaToken(token) {
+  if (!token.includes("-") || token === "-") return false;
+  if (/^[A-Z]-$/u.test(token)) return true;
+  if (token.startsWith("-") || token.endsWith("-")) return false;
+  const parts = token.split("-");
+  if (parts.some((part) => !part)) return false;
+  if (hasDistinctiveLegacyCharacter(token)) return false;
+  if (parts.some((part) => isNonSinhalaNumericOrCodeToken(part))) return true;
+  return parts.every(
+    (part) =>
+      hasEnglishLexeme(part) ||
+      /^[A-Z]{2,}$/u.test(part) ||
+      /^\d+$/u.test(part),
   );
 }
 
@@ -1402,7 +1637,7 @@ function hasLatinWordEvidence(word) {
   return (
     /^\p{Lu}\p{Ll}{2,}$/u.test(word) &&
     !hasDistinctiveLegacyCharacter(word) &&
-    !isWellFormedSinhalaToken(fmToUnicode(word))
+    !isValidFmCore(word)
   );
 }
 
@@ -1440,9 +1675,22 @@ function hasFmPrebaseOrReducedForm(legacy, decoded) {
 }
 
 function hasStrongDecodedSinhalaStructure(input, isKnownLatin) {
-  let core = input;
-  while (hasLegacyTerminalPunctuation(core)) core = core.slice(0, -1);
-  const decoded = fmToUnicode(core);
+  if (
+    isUrlOrEmailToken(input) ||
+    isSnakeCaseToken(input) ||
+    isNonSinhalaNumericOrCodeToken(input) ||
+    isAsciiAssignmentToken(input) ||
+    isSlashJoinedLatinToken(input) ||
+    isHyphenatedNonSinhalaToken(input)
+  ) {
+    return false;
+  }
+  const { core } = extractFmWordCore(input);
+  if (!core) return false;
+  const trace = decodeFmWithTrace(core);
+  const { decoded } = trace;
+  if (isDottedTechOrDomainToken(core, decoded)) return false;
+  if (!isValidFmCore(core, trace)) return false;
   const mappedConsonantPunctuationCount = Array.from(core).filter(
     (character) => {
       const target = legacyToUnicodeMap.get(character);
@@ -1491,7 +1739,6 @@ function hasStrongDecodedSinhalaStructure(input, isKnownLatin) {
       (dependentVowelCount >= 2 ||
         (decoded.includes("්") && dependentVowelCount > 0)));
   return (
-    isWellFormedSinhalaToken(decoded) &&
     (baseLetterCount >= 3 || (baseLetterCount >= 2 && hasShortFmStructure)) &&
     (hasDistinctiveCharacter ||
       mappedConsonantPunctuationCount > 0 ||
@@ -1525,22 +1772,65 @@ function classifySinhalaLexeme(lexeme) {
   return null;
 }
 
-function classifyDecodedSinhalaToken(token, decoded = fmToUnicode(token)) {
-  const sinhalaLexemes = decoded.match(SINHALA_LEXEME_RE) ?? [];
-  if (!sinhalaLexemes.length) return null;
+function classifySingleDecodedSinhalaCore(core) {
+  const trace = decodeFmWithTrace(core);
+  if (!isValidFmCore(core, trace)) return null;
+  const { decoded } = trace;
+  if (!/^[\u0d80-\u0dff\u200c\u200d]+$/u.test(decoded)) return null;
+  const direct = classifySinhalaLexeme(decoded);
+  if (direct) return direct;
 
-  let confidence = "exact";
-  for (const lexeme of sinhalaLexemes) {
-    if (!isWellFormedSinhalaToken(lexeme)) return null;
-    const classification = classifySinhalaLexeme(lexeme);
-    if (!classification) return null;
-    if (classification === "weakly-inflected") {
-      confidence = "weakly-inflected";
-    } else if (classification === "inflected" && confidence === "exact") {
-      confidence = "inflected";
+  // Validate compound Sinhala words joined at a non-initial independent vowel
+  // (e.g. `එක්එක්`, `අන්අයෙක්`, `මහඇමති`, `මල්උයන`).
+  const parts = decoded.split(/(?<=.)(?=[\u0d85-\u0d96])/u);
+  if (
+    parts.length >= 2 &&
+    parts.every(
+      (part) =>
+        isStrictSinhalaWord(part) && countSinhalaBaseLetters(part) >= 2,
+    )
+  ) {
+    const classifications = parts.map((part) => classifySinhalaLexeme(part));
+    if (
+      classifications.every((cls) => cls === "exact" || cls === "inflected")
+    ) {
+      return "inflected";
     }
   }
-  return confidence;
+  return null;
+}
+
+function classifyDecodedSinhalaToken(token) {
+  if (
+    isUrlOrEmailToken(token) ||
+    isSnakeCaseToken(token) ||
+    isNonSinhalaNumericOrCodeToken(token) ||
+    isAsciiAssignmentToken(token) ||
+    isSlashJoinedLatinToken(token) ||
+    isHyphenatedNonSinhalaToken(token)
+  ) {
+    return null;
+  }
+  const { core } = extractFmWordCore(token);
+  if (!core) return null;
+
+  if (core.includes("-") && !core.startsWith("-") && !core.endsWith("-")) {
+    const subparts = core.split("-");
+    if (subparts.length > 1 && subparts.every(Boolean)) {
+      let confidence = "exact";
+      for (const subpart of subparts) {
+        const subClass = classifySingleDecodedSinhalaCore(subpart);
+        if (!subClass) return null;
+        if (subClass === "weakly-inflected") confidence = "weakly-inflected";
+        else if (subClass === "inflected" && confidence === "exact") {
+          confidence = "inflected";
+        }
+      }
+      return confidence;
+    }
+  }
+
+  return classifySingleDecodedSinhalaCore(core);
 }
 
 function isKnownDecodedSinhalaToken(token) {
@@ -1583,39 +1873,29 @@ function isLikelyLatinPhrase(source) {
 }
 
 function isWellFormedSinhalaToken(input) {
-  let state = "start";
-  for (const character of Array.from(input)) {
-    if (SINHALA_INDEPENDENT_VOWEL_RE.test(character)) {
-      if (state === "halant" || state === "joiner") return false;
-      state = "independent-vowel";
-    } else if (SINHALA_CONSONANT_RE.test(character)) {
-      state = "consonant";
-    } else if (SINHALA_DEPENDENT_VOWEL_RE.test(character)) {
-      if (state !== "consonant") return false;
-      state = "vowel-sign";
-    } else if (character === "්") {
-      if (state !== "consonant") return false;
-      state = "halant";
-    } else if (character === "\u200c" || character === "\u200d") {
-      if (state !== "halant") return false;
-      state = "joiner";
-    } else if (SINHALA_MODIFIER_RE.test(character)) {
-      if (
-        state !== "consonant" &&
-        state !== "vowel-sign" &&
-        state !== "independent-vowel"
-      ) {
-        return false;
-      }
-      state = "modifier";
-    } else {
-      return false;
-    }
-  }
-  return state !== "start" && state !== "joiner";
+  return isStrictSinhalaWord(input);
 }
 
 function classifyLexiconToken(token) {
+  if (
+    isUrlOrEmailToken(token) ||
+    isSnakeCaseToken(token) ||
+    isNonSinhalaNumericOrCodeToken(token) ||
+    isAsciiAssignmentToken(token) ||
+    isSlashJoinedLatinToken(token) ||
+    isHyphenatedNonSinhalaToken(token)
+  ) {
+    return "latin";
+  }
+
+  if (token === "œ" || isPureCanonicalFmPunctuationOrDigits(token)) {
+    return "legacy";
+  }
+
+  const { core } = extractFmWordCore(token);
+  const coreTrace = core ? decodeFmWithTrace(core) : null;
+  const validCore = Boolean(core && coreTrace && isValidFmCore(core, coreTrace));
+
   // Ordinary punctuation attached to a recognized English word belongs to
   // that word, not to Sinhala letters stored in the same punctuation slots.
   const punctuatedLatin = token.match(
@@ -1624,17 +1904,19 @@ function classifyLexiconToken(token) {
   const mappedTarget = legacyDecodeMap.get(token);
   if (
     mappedTarget &&
+    validCore &&
     (mappedTarget.includes(ZERO_WIDTH_JOINER) ||
       (hasDistinctiveLegacyCharacter(token) &&
-        hasFmPrebaseOrReducedForm(token, mappedTarget))) &&
-    isWellFormedSinhalaToken(fmToUnicode(token))
+        hasFmPrebaseOrReducedForm(token, mappedTarget)))
   ) {
     return "legacy";
   }
   const latinLexemes = token.match(LATIN_LEXEME_RE) ?? [];
   const isSingleLatinLexeme =
     latinLexemes.length === 1 && latinLexemes[0] === token;
-  const isKnownLatin = isSingleLatinLexeme && hasEnglishLexeme(token);
+  const isTwoCharCaseCodedFm = /^[a-z][A-Z]$/u.test(token) && validCore;
+  const isKnownLatin =
+    isSingleLatinLexeme && !isTwoCharCaseCodedFm && hasEnglishLexeme(token);
   if (
     isSingleLatinLexeme &&
     /^\p{Lu}{2,}$/u.test(token) &&
@@ -1642,13 +1924,15 @@ function classifyLexiconToken(token) {
   ) {
     return "latin";
   }
+  if (coreTrace && isDottedTechOrDomainToken(token, coreTrace.decoded)) {
+    return "latin";
+  }
 
-  const decodedToken = fmToUnicode(token);
-  const decodedSinhalaClassification = classifyDecodedSinhalaToken(
-    token,
-    decodedToken,
-  );
-  const legacyWrappedLatin = splitLegacyWrappedLatin(token);
+  const decodedToken = coreTrace ? coreTrace.decoded : fmToUnicode(token);
+  const decodedSinhalaClassification = classifyDecodedSinhalaToken(token);
+  const legacyWrappedLatin = isKnownLatin
+    ? null
+    : splitLegacyWrappedLatin(token);
   const isKnownSinhala = decodedSinhalaClassification !== null;
   const normalizedLatin = token.toLocaleLowerCase("en");
   const isAmbiguousShortLatin =
@@ -1679,16 +1963,25 @@ function classifyLexiconToken(token) {
   if (
     isKnownSinhala &&
     (!legacyWrappedLatin || decodedSinhalaClassification === "exact")
-  )
+  ) {
     return "legacy";
-  if (legacyWrappedLatin) return "latin-wrapped";
-  if (punctuatedLatin && hasEnglishLexeme(punctuatedLatin[1])) return "latin";
-  if (isAmbiguousShortLatin) return "legacy";
+  }
   if (isKnownLatin) return "latin";
+  if (legacyWrappedLatin) return "latin-wrapped";
+  if (
+    punctuatedLatin &&
+    (punctuatedLatin[1].length >= 3 ||
+      COMMON_SHORT_LATIN_WORDS.has(punctuatedLatin[1].toLocaleLowerCase("en"))) &&
+    hasEnglishLexeme(punctuatedLatin[1])
+  ) {
+    return "latin";
+  }
+  if (isTwoCharCaseCodedFm) return "legacy";
+  if (isAmbiguousShortLatin) return validCore ? "legacy" : "latin";
   if (isSingleLatinLexeme && hasLatinWordEvidence(token)) return "latin";
   if (hasStrongDecodedSinhalaStructure(token, isKnownLatin)) return "legacy";
 
-  if (token.startsWith("z")) return null;
+  if (token.startsWith("z") && validCore) return null;
 
   const wrappedLatinWords = token.match(LATIN_WORD_RE) ?? [];
   if (
@@ -1696,6 +1989,12 @@ function classifyLexiconToken(token) {
     !hasDistinctiveLegacyCharacter(token) &&
     !FM_POSITIONAL_PUNCTUATION_LETTER_RE.test(token) &&
     !FM_STRUCTURAL_SIGNAL_RE.test(token) &&
+    !(validCore && coreTrace && hasFmOnlyCoreMarker(core, coreTrace) &&
+      wrappedLatinWords.every(
+        (word) =>
+          word.length === 1 &&
+          !COMMON_SHORT_LATIN_WORDS.has(word.toLocaleLowerCase("en")),
+      )) &&
     wrappedLatinWords.every(hasLatinWordEvidence)
   ) {
     if (/^["']|["']$/u.test(token)) return "latin-wrapped";
@@ -1703,7 +2002,7 @@ function classifyLexiconToken(token) {
   }
 
   // Extended Latin words are preserved unless their FM decoding was already
-  // confirmed above. Plain ASCII remains Legacy-by-default in the Legacy box.
+  // confirmed above.
   if (
     isSingleLatinLexeme &&
     !FM_POSITIONAL_PUNCTUATION_LETTER_RE.test(token) &&
@@ -1740,6 +2039,7 @@ function splitLegacyWrappedLatin(token) {
 function isLikelyFmSinhalaToken(input = "") {
   const token = String(input ?? "");
   if (!token || /^\s+$/u.test(token) || containsSinhala(token)) return false;
+  if (decodeDottedCircleFmSign(token, fmToUnicode) !== null) return true;
   if (
     Array.from(token).some(
       (character) =>
@@ -1754,20 +2054,15 @@ function isLikelyFmSinhalaToken(input = "") {
   if (lexiconClassification !== null) {
     return lexiconClassification !== "latin";
   }
-  if (Array.from(token).some(isDistinctiveLegacyCharacter)) return true;
-  if (FM_STRUCTURAL_SIGNAL_RE.test(token)) {
-    return containsSinhala(fmToUnicode(token));
-  }
-  if (FM_POSITIONAL_PUNCTUATION_LETTER_RE.test(token)) {
-    return isWellFormedSinhalaToken(fmToUnicode(token));
-  }
-  if (
-    FM_STRUCTURAL_ASCII_SEQUENCES.has(token) ||
-    (FM_STANDALONE_LEGACY_SYMBOLS.has(token) && fmToUnicode(token) !== token)
-  ) {
+  if (isPureCanonicalFmPunctuationOrDigits(token)) {
     return true;
   }
-  return true;
+  const { core } = extractFmWordCore(token);
+  if (!core) return false;
+  if (FM_STRUCTURAL_ASCII_SEQUENCES.has(core)) {
+    return true;
+  }
+  return isValidFmCore(core);
 }
 
 function mergeConversionSegments(segments) {
@@ -1953,7 +2248,17 @@ const LEGACY_SPANNING_WRAPPERS = [
   { opening: "z", closing: "Z" },
   { opening: "—", closing: "˜" },
   { opening: "z", closing: "z", closingText: "’" },
+  { opening: "“", closing: "”", preserveWrapper: true },
+  { opening: "‘", closing: "’", preserveWrapper: true },
+  { opening: "(", closing: ")", preserveWrapper: true },
 ];
+
+function isPreservedNonFmWrapperContent(content) {
+  const trimmed = content.trim();
+  if (!trimmed) return false;
+  if (isNonSinhalaNumericOrCodeToken(trimmed)) return true;
+  return isLikelyLatinPhrase(content);
+}
 
 function findNextLegacyWrapper(source, offset) {
   for (let index = offset; index < source.length; index += 1) {
@@ -1968,6 +2273,13 @@ function findNextLegacyWrapper(source, offset) {
           continue;
         }
       }
+      if (
+        wrapper.opening === "(" &&
+        index > 0 &&
+        !/[\s([{“‘]/u.test(source[index - 1])
+      ) {
+        continue;
+      }
 
       const closingIndex = source.indexOf(
         wrapper.closing,
@@ -1979,6 +2291,16 @@ function findNextLegacyWrapper(source, offset) {
           index + wrapper.opening.length,
           closingIndex,
         );
+        if (wrapper.preserveWrapper) {
+          if (!isPreservedNonFmWrapperContent(content)) continue;
+          return {
+            ...wrapper,
+            index,
+            closingIndex,
+            content,
+            preserveContent: true,
+          };
+        }
         return {
           ...wrapper,
           index,
@@ -2122,12 +2444,12 @@ export function splitLegacyWrappers(source) {
 }
 
 export function inspectLegacyCandidate(token) {
-  let core = token;
-  while (hasLegacyTerminalPunctuation(core)) core = core.slice(0, -1);
-  const decoded = core ? fmToUnicode(core) : "";
+  const { core } = extractFmWordCore(token);
+  const trace = core ? decodeFmWithTrace(core) : null;
+  const decoded = trace ? trace.decoded : "";
   const lexiconClass = classifyLexiconToken(token);
-  const decodedClass = core ? classifyDecodedSinhalaToken(core, decoded) : null;
-  const wellFormed = Boolean(core) && isWellFormedSinhalaToken(decoded);
+  const decodedClass = core ? classifyDecodedSinhalaToken(token) : null;
+  const wellFormed = Boolean(core && trace && isValidFmCore(core, trace));
   const strongStructure =
     Boolean(core) && hasStrongDecodedSinhalaStructure(core, false);
   const hasPrebaseOrReduced =
@@ -2156,43 +2478,124 @@ export function inspectLegacyCandidate(token) {
   };
 }
 
+function isNonSinhalaLatinToken(entry) {
+  return Boolean(
+    entry &&
+      !entry.useLegacyFont &&
+      /\p{Script=Latin}/u.test(entry.source),
+  );
+}
+
+function isConfirmedSinhalaToken(entry) {
+  return Boolean(entry && entry.useLegacyFont && entry.hasSinhalaBase);
+}
+
 function convertUnwrappedLegacyText(input, options) {
   const parts = splitScriptBoundaryParts(input);
-  const adjacentCandidate = (startIndex, step) => {
-    let cursor = startIndex + step;
-    while (parts[cursor]?.kind === "space") cursor += step;
-    return parts[cursor]?.kind === "candidate" ? parts[cursor].text : undefined;
-  };
-  return parts.flatMap((part, index) => {
-    const source = part.text;
-    if (part.kind !== "candidate") {
-      return { source, text: source, useLegacyFont: false };
-    }
-    if (options.assumeLegacySinhala) {
+  if (options.assumeLegacySinhala) {
+    return parts.map((part) => {
+      const source = part.text;
+      if (part.kind !== "candidate") {
+        return { source, text: source, useLegacyFont: false };
+      }
       return {
         source,
         text: fmToUnicode(source, options),
         useLegacyFont: true,
       };
+    });
+  }
+
+  // Pass 1: independent token-level classification.
+  const entries = parts.map((part) => {
+    const source = part.text;
+    if (part.kind !== "candidate") {
+      return { kind: part.kind, source, useLegacyFont: false };
     }
-    const previousToken = adjacentCandidate(index, -1);
-    const nextToken = adjacentCandidate(index, 1);
-    if (/^[A-Z]$/u.test(source) && nextToken === "-") {
-      return { source, text: source, useLegacyFont: false };
+    const dottedCircleDecoded = decodeDottedCircleFmSign(source, (rest) =>
+      fmToUnicode(rest, options),
+    );
+    if (dottedCircleDecoded !== null) {
+      return {
+        kind: "candidate",
+        source,
+        dottedCircleDecoded,
+        useLegacyFont: true,
+        hasSinhalaBase: false,
+      };
     }
     const classification = classifyLexiconToken(source);
     const classifiedFallback =
       (options.touchingConjuncts || hasConjunctNormalization(options)) &&
       isClassifiedConjunctFallback(source, options);
-    if (classification === "latin-wrapped" && !classifiedFallback) {
+    const useLegacyFont =
+      Boolean(classifiedFallback) ||
+      (classification !== null
+        ? classification !== "latin"
+        : isLikelyFmSinhalaToken(source));
+    const decodedForCheck = useLegacyFont ? fmToUnicode(source, options) : "";
+    const { core: checkCore } = useLegacyFont
+      ? extractFmWordCore(source)
+      : { core: "" };
+    const checkTrace = checkCore ? decodeFmWithTrace(checkCore) : null;
+    return {
+      kind: "candidate",
+      source,
+      classification,
+      classifiedFallback,
+      useLegacyFont,
+      hasSinhalaBase:
+        useLegacyFont && /[\u0d85-\u0dc6]/u.test(decodedForCheck),
+      strongStructure:
+        useLegacyFont && hasStrongDecodedSinhalaStructure(source, false),
+      hasExplicitFmMarker: Boolean(
+        checkCore &&
+          checkTrace &&
+          (hasFmOnlyCoreMarker(checkCore, checkTrace) ||
+            hasFmPrebaseOrReducedForm(checkCore, checkTrace.decoded)),
+      ),
+      decodedClass: useLegacyFont ? classifyDecodedSinhalaToken(source) : null,
+    };
+  });
+
+  const adjacentCandidateEntry = (startIndex, step) => {
+    let cursor = startIndex + step;
+    while (entries[cursor]?.kind === "space") cursor += step;
+    return entries[cursor]?.kind === "candidate" ? entries[cursor] : null;
+  };
+
+  // Pass 2: contextual disambiguation using resolved neighbor classifications.
+  return entries.flatMap((entry, index) => {
+    const { source } = entry;
+    if (entry.kind !== "candidate") {
+      return { source, text: source, useLegacyFont: false };
+    }
+    if (entry.dottedCircleDecoded !== null && entry.dottedCircleDecoded !== undefined) {
+      return {
+        source,
+        text: entry.dottedCircleDecoded,
+        useLegacyFont: true,
+      };
+    }
+
+    const previous = adjacentCandidateEntry(index, -1);
+    const next = adjacentCandidateEntry(index, 1);
+    const previousToken = previous?.source;
+    const nextToken = next?.source;
+
+    if (/^[A-Z]$/u.test(source) && nextToken === "-") {
+      return { source, text: source, useLegacyFont: false };
+    }
+    if (entry.classification === "latin-wrapped" && !entry.classifiedFallback) {
       return convertWrappedLatinToken(source, options);
     }
-    let useLegacyFont =
-      Boolean(classifiedFallback) || isLikelyFmSinhalaToken(source);
+
+    let useLegacyFont = entry.useLegacyFont;
+
     if (
       useLegacyFont &&
       /^\p{Lu}\p{Ll}+$/u.test(source) &&
-      !hasStrongDecodedSinhalaStructure(source, false) &&
+      !entry.strongStructure &&
       [previousToken, nextToken].some(
         (neighbor) =>
           /^\p{Lu}\p{Ll}+$/u.test(neighbor ?? "") &&
@@ -2206,9 +2609,95 @@ function convertUnwrappedLegacyText(input, options) {
       // not merely because one FM token happens to start with a capital.
       useLegacyFont = false;
     }
+
+    // Shared typographic symbols (`—`, `…`, `·`, `•`) bordering non-Sinhala text
+    // remain punctuation instead of turning into stray FM symbols/conjuncts.
+    if (
+      useLegacyFont &&
+      CONTEXTUAL_TYPOGRAPHIC_SYMBOLS.has(source) &&
+      (previous || next) &&
+      !isConfirmedSinhalaToken(previous) &&
+      !isConfirmedSinhalaToken(next)
+    ) {
+      useLegacyFont = false;
+    }
+
+    // Single uppercase labels beside English words (`Vitamin B`, `Plan B`,
+    // `Option A, B, C`) remain Latin when not in a Sinhala run.
+    if (
+      useLegacyFont &&
+      /^[A-Z]$/u.test(source) &&
+      (isNonSinhalaLatinToken(previous) || isNonSinhalaLatinToken(next)) &&
+      !isConfirmedSinhalaToken(previous) &&
+      !isConfirmedSinhalaToken(next)
+    ) {
+      useLegacyFont = false;
+    }
+
+    // Single-letter comma list items (`a, b, c, d, e, f` / `A, B, C, D`)
+    // stay Latin when belonging to a contiguous single-letter list run that
+    // contains at least one non-Sinhala list item and no Sinhala word borders.
+    if (useLegacyFont && /^[A-Za-z],$/u.test(source)) {
+      let leftCursor = index;
+      let rightCursor = index;
+      let hasNonSinhalaSibling = false;
+      for (;;) {
+        const prevEntry = adjacentCandidateEntry(leftCursor, -1);
+        if (!prevEntry || !/^[A-Za-z],?$/u.test(prevEntry.source)) break;
+        if (!prevEntry.useLegacyFont) hasNonSinhalaSibling = true;
+        leftCursor = entries.indexOf(prevEntry);
+      }
+      for (;;) {
+        const nextEntry = adjacentCandidateEntry(rightCursor, 1);
+        if (!nextEntry || !/^[A-Za-z],?$/u.test(nextEntry.source)) break;
+        if (!nextEntry.useLegacyFont) hasNonSinhalaSibling = true;
+        rightCursor = entries.indexOf(nextEntry);
+      }
+      const leftBorder = adjacentCandidateEntry(leftCursor, -1);
+      const rightBorder = adjacentCandidateEntry(rightCursor, 1);
+      if (
+        hasNonSinhalaSibling &&
+        !isConfirmedSinhalaToken(leftBorder) &&
+        !isConfirmedSinhalaToken(rightBorder)
+      ) {
+        useLegacyFont = false;
+      }
+    }
+
+    // Single-letter math variables next to ASCII operators (`a + b = c`, `y = f(x)`).
+    if (
+      useLegacyFont &&
+      /^[a-z]$/u.test(source) &&
+      [previous, next].some(
+        (neighbor) =>
+          neighbor &&
+          !neighbor.useLegacyFont &&
+          /^[+=*/<>-]$/u.test(neighbor.source),
+      )
+    ) {
+      useLegacyFont = false;
+    }
+
+    // Unlisted, pure-lowercase ASCII words without explicit FM-only markers
+    // stay Latin when embedded in non-Sinhala Latin prose (e.g. `Hello komori world`,
+    // `nihao shijie zhongguo laoshi xuesheng`, `Using vercel and supabase`).
+    if (
+      useLegacyFont &&
+      /^[a-z]{3,}$/u.test(source) &&
+      !entry.decodedClass &&
+      !entry.hasExplicitFmMarker &&
+      ((isNonSinhalaLatinToken(previous) && isNonSinhalaLatinToken(next)) ||
+        (!entry.strongStructure &&
+          (isNonSinhalaLatinToken(previous) || isNonSinhalaLatinToken(next)) &&
+          !isConfirmedSinhalaToken(previous) &&
+          !isConfirmedSinhalaToken(next)))
+    ) {
+      useLegacyFont = false;
+    }
+
     if (
       !useLegacyFont &&
-      classification === "latin" &&
+      entry.classification === "latin" &&
       source.length <= 4 &&
       /^\p{Script=Latin}+$/u.test(source)
     ) {
@@ -2216,21 +2705,17 @@ function convertUnwrappedLegacyText(input, options) {
       // A short Latin word may also be a complete FM syllable. Resolve that
       // collision only inside an otherwise confirmed Sinhala run.
       const isShortFmSyllable =
-        isWellFormedSinhalaToken(decoded) &&
+        isStrictSinhalaWord(decoded) &&
         countSinhalaBaseLetters(decoded) === 1 &&
         SINHALA_DEPENDENT_VOWEL_RE.test(decoded) &&
         hasSinhalaLexeme(decoded);
       const isCaseEncodedHalant =
         /^[a-z][A-Z]a$/u.test(source) &&
-        isWellFormedSinhalaToken(decoded) &&
+        isStrictSinhalaWord(decoded) &&
         countSinhalaBaseLetters(decoded) === 2 &&
         decoded.endsWith("්");
-      const previousIsLegacy = Boolean(
-        previousToken && isLikelyFmSinhalaToken(previousToken),
-      );
-      const nextIsLegacy = Boolean(
-        nextToken && isLikelyFmSinhalaToken(nextToken),
-      );
+      const previousIsLegacy = Boolean(previous?.useLegacyFont);
+      const nextIsLegacy = Boolean(next?.useLegacyFont);
       useLegacyFont =
         (isShortFmSyllable && previousIsLegacy && nextIsLegacy) ||
         (isCaseEncodedHalant && (previousIsLegacy || nextIsLegacy));
@@ -2266,25 +2751,36 @@ export function fmToUnicodeSegments(input = "", options = {}) {
         source.slice(offset, wrapper.index),
         options,
       ),
-      {
-        source: wrapper.opening,
-        text: fmToUnicode(wrapper.opening, options),
-        useLegacyFont: true,
-      },
-      ...(preserveContent
+      ...(wrapper.preserveWrapper && preserveContent
         ? [
             {
-              source: wrapper.content,
-              text: decodeLegacySlashesInLatinContent(wrapper.content),
+              source: `${wrapper.opening}${wrapper.content}${wrapper.closing}`,
+              text: `${wrapper.opening}${wrapper.content}${wrapper.closing}`,
               useLegacyFont: false,
             },
           ]
-        : convertUnwrappedLegacyText(wrapper.content, options)),
-      {
-        source: wrapper.closing,
-        text: wrapper.closingText ?? fmToUnicode(wrapper.closing, options),
-        useLegacyFont: true,
-      },
+        : [
+            {
+              source: wrapper.opening,
+              text: fmToUnicode(wrapper.opening, options),
+              useLegacyFont: true,
+            },
+            ...(preserveContent
+              ? [
+                  {
+                    source: wrapper.content,
+                    text: decodeLegacySlashesInLatinContent(wrapper.content),
+                    useLegacyFont: false,
+                  },
+                ]
+              : convertUnwrappedLegacyText(wrapper.content, options)),
+            {
+              source: wrapper.closing,
+              text:
+                wrapper.closingText ?? fmToUnicode(wrapper.closing, options),
+              useLegacyFont: true,
+            },
+          ]),
     );
     offset = wrapper.closingIndex + wrapper.closing.length;
     wrapper = findNextLegacyWrapper(source, offset);

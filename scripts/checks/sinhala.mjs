@@ -1539,6 +1539,66 @@ assert.deepEqual(
     [" urns?", false],
   ],
 );
+
+// Orthographic gate: dependent-sign-initial words, standalone bare signs,
+// malformed FM encoding sequences, URLs, code, units and paired punctuation
+// must remain non-Sinhala while explicit `◌` typographic signs & valid FM
+// compounds/syllables convert accurately.
+for (const preserved of [
+  "a d e E s S q Q D DD f ff x # H % ! = + _ –",
+  "da de se si su sa ad ed es ef ex eq dd aa ee ss qq fa fd fe fs fq fx f_ Ca Fa Ja",
+  "deepseek antigravity docker eslint svelte shijie src sql svg qwen xiaomi ayubowan stuti",
+  "Huawei Hongqi Hormuz Cloudflare FMAbhaya Claude csrf utf8 pdf gif nuxt tailwind",
+  "github notion mongodb http https prettier jwt webp webpack chatgpt gitlab vite",
+  "crazy lazy cozy quiz jazz buzz fizz baz organize realize optimize normalize",
+  "https://komori.cc/tools user@example.com foo_bar user_name item_1 MAX_RETRY key=value id=123",
+  "UTF-8 SHA-256 gpt-4o claude-3.5 Vue.js Next.js Node.js example.com index.html",
+  "hello/world Power/lock UI/UX a/b 3.14 100% 10km 5kg 100px 500mb 60hz 1st 2nd 3rd 4th 4K 5G 3D",
+  "mp3 mp4 h264 x86 arm64 v1.2.3 C++ C# A+ S+ B- #1 #heading `code`",
+  "Hello – World 2020 – 2026 Hello — World Hello … World",
+  "“Hello” ‘Hello’ “English phrase” ‘English phrase’ (hello world) (2026)",
+  "Vitamin D Vitamin B Plan B Option A, B, C, D, E, F a, b, c, d, e, f",
+  "x = 1 + 2 a + b = c 1 + 2 = 3 Hello ! 50 %",
+  "Hello komori world",
+  "Please check pnpm and nginx",
+  "nihao shijie zhongguo laoshi xuesheng",
+  "Using vercel and supabase with docker",
+]) {
+  assert.equal(
+    fmToUnicodePreservingNonSinhala(preserved),
+    preserved,
+    `non-Sinhala or orthographically invalid Legacy text must stay untouched: ${preserved}`,
+  );
+}
+for (const [legacy, unicode] of [
+  [
+    "◌d ◌e ◌E ◌s ◌S ◌q ◌Q ◌D ◌DD ◌f ◌ff ◌a ◌x ◌# ◌H ◌% ◌_ ◌! ◌fa ◌fd ◌fda ◌f!",
+    "◌ා ◌ැ ◌ෑ ◌ි ◌ී ◌ු ◌ූ ◌ෘ ◌ෲ ◌ෙ ◌ෛ ◌් ◌ං ◌ඃ ◌්‍ය ◌්‍ර ◌ර්‍ ◌ෟ ◌ේ ◌ො ◌ෝ ◌ෞ",
+  ],
+  ["œ", "්‍යර්‍"],
+  ["isxy, + English = Sinhala 100% _test_", "සිංහල + English = Sinhala 100% _test_"],
+  [
+    "w;awvx.=jg tlatla wkawfhla uyweu;s u,aWhk rkawdNrK fjk;awh",
+    "අත්අඩංගුවට එක්එක් අන්අයෙක් මහඇමති මල්උයන රන්ආභරණ වෙනත්අය",
+  ],
+  ["f, f: f; f. f? m. k; l:", "ලෙ ථෙ තෙ ගෙ රෙෑ පග නත කථ"],
+  ["rE uS wE mE hE", "රූ මී ඈ පෑ යෑ"],
+  ["24lg 22'5la 2'7]lska 1990§ 10jeks 3la 100] 1¬2}3", "24කට 22.5ක් 2.7%කින් 1990දී 10වැනි 3ක් 100% 1+2=3"],
+  ["f‡ f‡a fˆ fˆa", "න්‍දෙ න්‍දේ න්‍දො න්‍දෝ"],
+]) {
+  assert.equal(
+    fmToUnicodePreservingNonSinhala(legacy),
+    unicode,
+    `valid FM spelling or dotted-circle sign must convert accurately: ${legacy}`,
+  );
+}
+assert.equal(detectSinhalaEncoding("w;awvx.=jg"), "legacy");
+assert.equal(
+  detectSinhalaEncoding(
+    "Cloudflare FMAbhaya deepseek antigravity crazy quiz 3.14 10km UTF-8 Vue.js foo_bar",
+  ),
+  null,
+);
 for (const [legacy, unicode] of [
   ["fm%a", "ප්‍රේ"],
   ["fma%", "ප්‍රේ"],
@@ -2177,6 +2237,18 @@ for (const options of [
       "v2.0",
       "https://example.com/a-b",
       "user@mail.com",
+      "deepseek",
+      "antigravity",
+      "docker",
+      "eslint",
+      "crazy",
+      "lazy",
+      "quiz",
+      "jazz",
+      "UTF-8",
+      "Vue.js",
+      "foo_bar",
+      "3.14",
     ]) {
       const committed = typeCommitted(nonSinhalaWord);
       assert.equal(

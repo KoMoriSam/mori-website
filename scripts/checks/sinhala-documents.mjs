@@ -353,5 +353,35 @@ const pdfUnicodeAnalysis = analyzeSinhalaDocumentEncoding(
 assert.equal(pdfUnicodeAnalysis.encoding, "unicode");
 assert.equal(pdfUnicodeAnalysis.isMixed, false);
 
+// Explicit FMAbhaya runs (e.g. linguistics/typography sign tables) must still
+// convert bare dependent vowel signs unconditionally.
+const docxExplicitFmSigns = await pack({
+  "word/document.xml": `<w:document xmlns:w="${W}"><w:body>
+    <w:p>${wordRun("d e s f a % _", "FMAbhaya")}</w:p>
+  </w:body></w:document>`,
+});
+const convertedExplicitSignsDocx = await unpack(
+  await convertSinhalaDocx(docxExplicitFmSigns, settings),
+);
+assert.deepEqual(
+  textOf(parse(convertedExplicitSignsDocx.get("word/document.xml")), W, "p"),
+  ["ා ැ ි ෙ ් ්‍ර ර්‍"],
+);
+
+// Fontless mixed Legacy DOCX (no FM font declared) must preserve non-Sinhala
+// tokens while still decoding valid FM compounds and `◌` typographic signs.
+const docxFontlessMixed = await pack({
+  "word/document.xml": `<w:document xmlns:w="${W}"><w:body>
+    <w:p>${wordRun("deepseek UTF-8 3.14 10km w;awvx.=jg ◌d ◌fda", "Calibri")}</w:p>
+  </w:body></w:document>`,
+});
+const convertedFontlessMixedDocx = await unpack(
+  await convertSinhalaDocx(docxFontlessMixed, settings),
+);
+assert.deepEqual(
+  textOf(parse(convertedFontlessMixedDocx.get("word/document.xml")), W, "p"),
+  ["deepseek UTF-8 3.14 10km අත්අඩංගුවට ◌ා ◌ෝ"],
+);
+
 window.close();
 console.log(`检查通过：文档跨样式拼合 ${splits} 个拆分位置，DOCX/PPTX/PDF 导出各 ${examples.length} 组用例、反向转换及多场景编码识别回归。`);

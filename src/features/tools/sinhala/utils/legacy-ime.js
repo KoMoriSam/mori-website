@@ -94,6 +94,9 @@ function extractAfterTokenContext(text, anchor) {
 
 function isRawWordNonSinhala(rawText, beforeContext, afterContext, options) {
   if (!rawText) return false;
+  // Pure numeric / punctuation / math keystrokes (e.g. `100%`, `1+2=3`) have
+  // no Latin letters; preserve the IME's explicit FM punctuation mapping.
+  if (!/\p{Script=Latin}/u.test(rawText)) return false;
   // Two-letter lower+UPPER sequences (e.g. `rE` = රෑ, `uS` = මී) are Wijesekara
   // consonant + uppercase vowel signs, never English words.
   if (/^[a-z][A-Z]$/u.test(rawText)) return false;
@@ -763,7 +766,7 @@ export function applyLegacyImeAction(
   const localPos = comp.composedFm.length;
   const localSel = { start: localPos, end: localPos };
   let edit = null;
-  let consumedRepaya = false;
+  let consumedExplicitGesture = false;
 
   if (action.type === "prebase") {
     state.pendingJoin = null;
@@ -791,6 +794,7 @@ export function applyLegacyImeAction(
           : "˜";
     edit = makeEdit(localPos, localPos, fmQuote);
   } else if (action.type === "consonant" || action.type === "syllable") {
+    const hadJoin = Boolean(state.pendingJoin);
     const hadRepaya = Boolean(state.pendingRepaya);
     edit = handleConsonantOrSyllable(
       comp.composedFm,
@@ -799,7 +803,9 @@ export function applyLegacyImeAction(
       action.type === "syllable",
       state,
     );
-    consumedRepaya = hadRepaya && !state.pendingRepaya;
+    consumedExplicitGesture =
+      (hadRepaya && !state.pendingRepaya) ||
+      (hadJoin && !state.pendingJoin && Boolean(edit) && edit.start < localPos);
   } else if (action.type === "independent-vowel") {
     edit = handleIndependentVowel(
       comp.composedFm,
@@ -816,6 +822,8 @@ export function applyLegacyImeAction(
     );
   } else if (action.type === "reduced") {
     edit = handleReduced(comp.composedFm, localSel, action.kind, state);
+    consumedExplicitGesture =
+      action.kind === "rakaransaya" && Boolean(edit) && edit.start < localPos;
   } else {
     if (!comp.steps.length) state.composition = null;
     return { handled: false };
@@ -826,7 +834,12 @@ export function applyLegacyImeAction(
     return { handled: true, mode: "pending" };
   }
 
-  commitCompositionStep(comp, edit, stepRaw, stepExplicit || consumedRepaya);
+  commitCompositionStep(
+    comp,
+    edit,
+    stepRaw,
+    stepExplicit || consumedExplicitGesture,
+  );
   return {
     handled: true,
     mode: "compose",
