@@ -1,5 +1,7 @@
 import {
   fmToUnicode,
+  fmToUnicodePreservingNonSinhala,
+  fmToUnicodeSegments,
   splitFmSourceClusters,
   unicodeToFm,
 } from "./converter.js";
@@ -53,13 +55,157 @@ export function createLegacyImeState() {
     pendingJoin: null,
     pendingRepaya: null,
     pendingAltGr: false,
+    composition: null,
   };
 }
 
 export function resetLegacyImeState(state) {
+  const hadComposition = Boolean(state.composition);
   state.pendingJoin = null;
   state.pendingRepaya = null;
   state.pendingAltGr = false;
+  state.composition = null;
+  return hadComposition;
+}
+
+export function getLegacyImeCompositionView(state, textLength = Infinity) {
+  const comp = state.composition;
+  if (!comp || !comp.composedFm) return null;
+  if (comp.anchor < 0 || comp.anchor > textLength) return null;
+  return {
+    anchor: comp.anchor,
+    rawText: comp.rawText,
+    composedFm: comp.composedFm,
+    explicitSinhala: comp.explicitSinhala,
+  };
+}
+
+function extractBeforeTokenContext(text, anchor) {
+  const before = text.slice(0, anchor);
+  const match = /(?:^|\s)(\S+[ \t]+)$/u.exec(before);
+  return match ? match[1] : "";
+}
+
+function extractAfterTokenContext(text, anchor) {
+  const after = text.slice(anchor);
+  const match = /^([ \t]+\S+)(?=\s|$)/u.exec(after);
+  return match ? match[1] : "";
+}
+
+function isRawWordNonSinhala(rawText, beforeContext, afterContext, options) {
+  if (!rawText) return false;
+  // Two-letter lower+UPPER sequences (e.g. `rE` = රෑ, `uS` = මී) are Wijesekara
+  // consonant + uppercase vowel signs, never English words.
+  if (/^[a-z][A-Z]$/u.test(rawText)) return false;
+
+  const probe = `${beforeContext}${rawText}${afterContext}`;
+  const rawStart = beforeContext.length;
+  const rawEnd = rawStart + rawText.length;
+  const segments = fmToUnicodeSegments(probe, options);
+
+  let offset = 0;
+  let sawOverlap = false;
+  for (const segment of segments) {
+    const nextOffset = offset + segment.source.length;
+    if (nextOffset > rawStart && offset < rawEnd) {
+      sawOverlap = true;
+      if (segment.useLegacyFont) return false;
+    }
+    offset = nextOffset;
+  }
+  return sawOverlap;
+}
+
+export function resolveLegacyImeCommit(
+  composition,
+  committedFmText = "",
+  options = {},
+) {
+  if (!composition) return "";
+  const { anchor, rawText, composedFm, explicitSinhala } = composition;
+  if (!rawText || explicitSinhala) return composedFm;
+  if (rawText === composedFm) return composedFm;
+
+  const beforeContext = extractBeforeTokenContext(committedFmText, anchor);
+  const afterContext = extractAfterTokenContext(committedFmText, anchor);
+  return isRawWordNonSinhala(rawText, beforeContext, afterContext, options)
+    ? rawText
+    : composedFm;
+}
+
+export function segmentFmWithImeComposition(
+  committedText = "",
+  composition = null,
+  options = {},
+) {
+  const source = String(committedText ?? "");
+  if (
+    !composition ||
+    !composition.composedFm ||
+    composition.anchor < 0 ||
+    composition.anchor > source.length
+  ) {
+    return fmToUnicodeSegments(source, options).map((segment) => ({
+      ...segment,
+      isComposing: false,
+    }));
+  }
+
+  const { anchor, composedFm } = composition;
+  const segments = [];
+  if (anchor > 0) {
+    segments.push(
+      ...fmToUnicodeSegments(source.slice(0, anchor), options).map(
+        (segment) => ({ ...segment, isComposing: false }),
+      ),
+    );
+  }
+  segments.push(
+    ...fmToUnicodeSegments(composedFm, {
+      ...options,
+      assumeLegacySinhala: true,
+    }).map((segment) => ({ ...segment, isComposing: true })),
+  );
+  if (anchor < source.length) {
+    segments.push(
+      ...fmToUnicodeSegments(source.slice(anchor), options).map((segment) => ({
+        ...segment,
+        isComposing: false,
+      })),
+    );
+  }
+  return segments;
+}
+
+export function convertFmWithImeComposition(
+  committedText = "",
+  composition = null,
+  options = {},
+) {
+  const source = String(committedText ?? "");
+  if (
+    !composition ||
+    !composition.composedFm ||
+    composition.anchor < 0 ||
+    composition.anchor > source.length
+  ) {
+    return fmToUnicodePreservingNonSinhala(source, options);
+  }
+
+  const { anchor, composedFm } = composition;
+  const before =
+    anchor > 0
+      ? fmToUnicodePreservingNonSinhala(source.slice(0, anchor), options)
+      : "";
+  const composing = fmToUnicodePreservingNonSinhala(composedFm, {
+    ...options,
+    assumeLegacySinhala: true,
+  });
+  const after =
+    anchor < source.length
+      ? fmToUnicodePreservingNonSinhala(source.slice(anchor), options)
+      : "";
+  return `${before}${composing}${after}`;
 }
 
 export function describePendingImeState(state, caret = null) {
@@ -107,7 +253,12 @@ export function resolveLegacyImeKey(eventInfo, state) {
   } = eventInfo;
 
   if (code === "Escape") {
-    if (state.pendingAltGr || state.pendingJoin || state.pendingRepaya) {
+    if (
+      state.pendingAltGr ||
+      state.pendingJoin ||
+      state.pendingRepaya ||
+      state.composition
+    ) {
       return { type: "cancel-pending" };
     }
     return { type: "passthrough" };
@@ -115,10 +266,10 @@ export function resolveLegacyImeKey(eventInfo, state) {
 
   if (state.pendingAltGr) {
     if (code === "Backslash" && shiftKey && !altGrKey) {
-      return { type: "literal", text: "|", clearAltGr: true };
+      return { type: "literal", text: "|", rawText: "|", clearAltGr: true };
     }
     if (code === "Space") {
-      return { type: "literal", text: "|", clearAltGr: true };
+      return { type: "literal", text: "|", rawText: "|", clearAltGr: true };
     }
     const entry = WIJESEKARA_KEYMAP[code];
     if (entry) {
@@ -126,7 +277,12 @@ export function resolveLegacyImeKey(eventInfo, state) {
         ? entry.shiftAltGr ?? entry.altGr
         : entry.altGr;
       if (altAction) {
-        return { ...altAction, clearAltGr: true };
+        return {
+          ...altAction,
+          clearAltGr: true,
+          explicitSinhala: true,
+          rawText: "",
+        };
       }
       return {
         ...(shiftKey ? entry.shift : entry.normal),
@@ -141,7 +297,7 @@ export function resolveLegacyImeKey(eventInfo, state) {
 
   const action = resolveKeyLayer(entry, { shiftKey, altGrKey });
   if (!action) return { type: "passthrough" };
-  return action;
+  return altGrKey ? { ...action, explicitSinhala: true, rawText: "" } : action;
 }
 
 export function resolveMobileCharToKeyEvent(char) {
@@ -348,16 +504,6 @@ function handleReduced(text, selection, kind, state) {
   const { start, end } = selection;
   const hasSelection = start !== end;
   state.pendingJoin = null;
-
-  if (kind === "repaya") {
-    if (hasSelection) {
-      state.pendingRepaya = { caret: start };
-      return makeEdit(start, end, "");
-    }
-    state.pendingRepaya = { caret: start };
-    return null;
-  }
-
   state.pendingRepaya = null;
   const reducedSuffix = kind === "yansaya" ? SINHALA_YANSAYA : SINHALA_RAKAR;
   const fallbackFm = kind === "yansaya" ? "H" : "%";
@@ -451,10 +597,44 @@ function handleJoin(text, selection, mode, state) {
   return null;
 }
 
-export function applyLegacyImeAction(text, selection, action, state) {
+function applyLocalEdit(source, edit) {
+  return `${source.slice(0, edit.start)}${edit.replacement}${source.slice(edit.end)}`;
+}
+
+function getOrCreateComposition(state, committedText, anchor) {
+  if (state.composition) return state.composition;
+  state.composition = {
+    anchor,
+    prefixContext: anchor > 0 ? committedText.slice(anchor - 1, anchor) : "",
+    rawText: "",
+    composedFm: "",
+    explicitSinhala: false,
+    steps: [],
+  };
+  return state.composition;
+}
+
+function commitCompositionStep(comp, edit, rawAppend, explicitSinhala) {
+  comp.steps.push({
+    rawText: comp.rawText,
+    composedFm: comp.composedFm,
+    explicitSinhala: comp.explicitSinhala,
+  });
+  comp.composedFm = applyLocalEdit(comp.composedFm, edit);
+  if (rawAppend) comp.rawText += rawAppend;
+  if (explicitSinhala) comp.explicitSinhala = true;
+}
+
+export function applyLegacyImeAction(
+  committedText,
+  selection,
+  action,
+  state,
+  { rawChar = "", conversionOptions = {} } = {},
+) {
   if (!action || action.type === "passthrough") {
     if (action?.clearAltGr) state.pendingAltGr = false;
-    return { handled: false, edit: null };
+    return { handled: false };
   }
 
   if (action.clearAltGr) {
@@ -464,44 +644,143 @@ export function applyLegacyImeAction(text, selection, action, state) {
   syncPendingCaret(state, selection.start);
 
   if (action.type === "cancel-pending") {
-    resetLegacyImeState(state);
-    return { handled: true, edit: null };
+    if (state.pendingAltGr || state.pendingJoin || state.pendingRepaya) {
+      state.pendingAltGr = false;
+      state.pendingJoin = null;
+      state.pendingRepaya = null;
+      return { handled: true, mode: "pending" };
+    }
+    if (state.composition) {
+      const comp = state.composition;
+      const committed = resolveLegacyImeCommit(
+        comp,
+        committedText,
+        conversionOptions,
+      );
+      state.composition = null;
+      return {
+        handled: true,
+        mode: "commit",
+        anchor: comp.anchor,
+        committedText: committed,
+        suffix: "",
+      };
+    }
+    return { handled: false };
   }
 
   if (action.type === "noop") {
-    return { handled: true, edit: null };
+    return { handled: true, mode: "pending" };
   }
 
   if (action.type === "altgr-prefix") {
     state.pendingJoin = null;
     state.pendingAltGr = true;
-    return { handled: true, edit: null };
+    return { handled: true, mode: "pending" };
   }
 
-  if (action.type === "prebase") {
-    state.pendingJoin = null;
-    const { start, end } = selection;
-    const edit = makeEdit(start, end, action.char);
-    if (state.pendingRepaya) {
-      state.pendingRepaya = { caret: edit.nextCaret };
-    }
-    return { handled: true, edit };
-  }
-
-  if (action.type === "literal") {
+  // Word-boundary literals such as `(` and `)` commit any active word first
+  // so wrapped Latin words like `(Zoom)` become `^Zoom&` instead of `^—oom&`.
+  if (action.type === "literal" && action.boundary) {
     state.pendingJoin = null;
     state.pendingRepaya = null;
+    if (state.composition) {
+      const comp = state.composition;
+      const committed = resolveLegacyImeCommit(
+        comp,
+        committedText,
+        conversionOptions,
+      );
+      state.composition = null;
+      return {
+        handled: true,
+        mode: "commit",
+        anchor: comp.anchor,
+        committedText: committed,
+        suffix: action.text,
+      };
+    }
     return {
       handled: true,
+      mode: "edit",
       edit: makeEdit(selection.start, selection.end, action.text),
     };
   }
 
-  if (action.type === "quote") {
+  const anchor = state.composition ? state.composition.anchor : selection.start;
+  const stepRaw = action.rawText !== undefined ? action.rawText : rawChar;
+  const stepExplicit = Boolean(action.explicitSinhala);
+
+  if (action.type === "reduced" && action.kind === "repaya") {
+    state.pendingJoin = null;
+    const caret = state.composition
+      ? anchor + state.composition.composedFm.length
+      : selection.start;
+    state.pendingRepaya = { caret };
+    if (!state.composition && selection.start !== selection.end) {
+      return {
+        handled: true,
+        mode: "edit",
+        edit: makeEdit(selection.start, selection.end, ""),
+      };
+    }
+    return { handled: true, mode: "pending" };
+  }
+
+  if (action.type === "join") {
+    state.pendingRepaya = null;
+    if (!state.composition || action.mode === "zwnj") {
+      state.pendingJoin = null;
+      return { handled: true, mode: "pending" };
+    }
+    const comp = state.composition;
+    const localPos = comp.composedFm.length;
+    const edit = handleJoin(
+      comp.composedFm,
+      { start: localPos, end: localPos },
+      action.mode,
+      state,
+    );
+    if (edit) {
+      commitCompositionStep(comp, edit, stepRaw, stepExplicit);
+      if (state.pendingJoin) {
+        state.pendingJoin.caret = anchor + comp.composedFm.length;
+      }
+      return {
+        handled: true,
+        mode: "compose",
+        caret: anchor + comp.composedFm.length,
+      };
+    }
+    if (state.pendingJoin) {
+      state.pendingJoin.caret = anchor + comp.composedFm.length;
+      if (stepExplicit) comp.explicitSinhala = true;
+    }
+    return { handled: true, mode: "pending" };
+  }
+
+  const comp = getOrCreateComposition(state, committedText, anchor);
+  const localPos = comp.composedFm.length;
+  const localSel = { start: localPos, end: localPos };
+  let edit = null;
+  let consumedRepaya = false;
+
+  if (action.type === "prebase") {
+    state.pendingJoin = null;
+    edit = makeEdit(localPos, localPos, action.char);
+    if (state.pendingRepaya) {
+      state.pendingRepaya = { caret: anchor + edit.nextCaret };
+    }
+  } else if (action.type === "literal") {
     state.pendingJoin = null;
     state.pendingRepaya = null;
-    const before = text.slice(0, selection.start);
-    const isOpening = OPEN_QUOTE_CONTEXT_RE.test(before);
+    edit = makeEdit(localPos, localPos, action.text);
+  } else if (action.type === "quote") {
+    state.pendingJoin = null;
+    state.pendingRepaya = null;
+    const isOpening = OPEN_QUOTE_CONTEXT_RE.test(
+      `${comp.prefixContext}${comp.composedFm}`,
+    );
     const fmQuote =
       action.quoteType === "single"
         ? isOpening
@@ -510,54 +789,49 @@ export function applyLegacyImeAction(text, selection, action, state) {
         : isOpening
           ? "—"
           : "˜";
-    return {
-      handled: true,
-      edit: makeEdit(selection.start, selection.end, fmQuote),
-    };
+    edit = makeEdit(localPos, localPos, fmQuote);
+  } else if (action.type === "consonant" || action.type === "syllable") {
+    const hadRepaya = Boolean(state.pendingRepaya);
+    edit = handleConsonantOrSyllable(
+      comp.composedFm,
+      localSel,
+      action.unicode,
+      action.type === "syllable",
+      state,
+    );
+    consumedRepaya = hadRepaya && !state.pendingRepaya;
+  } else if (action.type === "independent-vowel") {
+    edit = handleIndependentVowel(
+      comp.composedFm,
+      localSel,
+      action.unicode,
+      state,
+    );
+  } else if (action.type === "dependent-sign") {
+    edit = handleDependentSign(
+      comp.composedFm,
+      localSel,
+      action.unicode,
+      state,
+    );
+  } else if (action.type === "reduced") {
+    edit = handleReduced(comp.composedFm, localSel, action.kind, state);
+  } else {
+    if (!comp.steps.length) state.composition = null;
+    return { handled: false };
   }
 
-  if (action.type === "consonant" || action.type === "syllable") {
-    return {
-      handled: true,
-      edit: handleConsonantOrSyllable(
-        text,
-        selection,
-        action.unicode,
-        action.type === "syllable",
-        state,
-      ),
-    };
+  if (!edit) {
+    if (!comp.steps.length) state.composition = null;
+    return { handled: true, mode: "pending" };
   }
 
-  if (action.type === "independent-vowel") {
-    return {
-      handled: true,
-      edit: handleIndependentVowel(text, selection, action.unicode, state),
-    };
-  }
-
-  if (action.type === "dependent-sign") {
-    return {
-      handled: true,
-      edit: handleDependentSign(text, selection, action.unicode, state),
-    };
-  }
-
-  if (action.type === "reduced") {
-    return {
-      handled: true,
-      edit: handleReduced(text, selection, action.kind, state),
-    };
-  }
-
-  if (action.type === "join") {
-    return {
-      handled: true,
-      edit: handleJoin(text, selection, action.mode, state),
-    };
-  }
-
-  return { handled: false, edit: null };
+  commitCompositionStep(comp, edit, stepRaw, stepExplicit || consumedRepaya);
+  return {
+    handled: true,
+    mode: "compose",
+    caret: anchor + comp.composedFm.length,
+  };
 }
 
 function stripLastLogicalInputStep(unicode) {
@@ -620,50 +894,62 @@ function stripLastLogicalInputStep(unicode) {
   return null;
 }
 
-export function applyLegacyImeBackspace(text, selection, state) {
+export function applyLegacyImeBackspace(committedText, selection, state) {
   if (state.pendingAltGr) {
     state.pendingAltGr = false;
-    return { handled: true, edit: null };
+    return { handled: true, mode: "pending" };
   }
 
   syncPendingCaret(state, selection.start);
 
   if (state.pendingRepaya) {
     state.pendingRepaya = null;
-    return { handled: true, edit: null };
+    return { handled: true, mode: "pending" };
+  }
+
+  if (state.pendingJoin && !state.pendingJoin.addedVirama) {
+    state.pendingJoin = null;
+    return { handled: true, mode: "pending" };
+  }
+
+  if (state.composition) {
+    state.pendingJoin = null;
+    state.pendingRepaya = null;
+    const comp = state.composition;
+    const prev = comp.steps.pop();
+    if (!prev || (!prev.composedFm && !prev.rawText)) {
+      state.composition = null;
+      return { handled: true, mode: "compose", caret: comp.anchor };
+    }
+    comp.rawText = prev.rawText;
+    comp.composedFm = prev.composedFm;
+    comp.explicitSinhala = prev.explicitSinhala;
+    return {
+      handled: true,
+      mode: "compose",
+      caret: comp.anchor + comp.composedFm.length,
+    };
   }
 
   if (state.pendingJoin) {
-    const { addedVirama } = state.pendingJoin;
     state.pendingJoin = null;
-    if (!addedVirama || selection.start !== selection.end) {
-      return { handled: true, edit: null };
-    }
-    const cluster = extractTrailingFmCluster(text.slice(0, selection.start));
-    if (cluster && endsWithVirama(cluster.unicode)) {
-      const stripped = cluster.unicode.slice(0, -1);
-      return {
-        handled: true,
-        edit: makeEdit(cluster.start, selection.end, encodeSyllable(stripped)),
-      };
-    }
-    return { handled: true, edit: null };
+    return { handled: true, mode: "pending" };
   }
 
   if (selection.start !== selection.end || selection.start === 0) {
-    return { handled: false, edit: null };
+    return { handled: false };
   }
 
-  const cluster = extractTrailingFmCluster(text.slice(0, selection.start));
+  const cluster = extractTrailingFmCluster(committedText.slice(0, selection.start));
   if (!cluster || cluster.isBarePrebase) {
-    return { handled: false, edit: null };
+    return { handled: false };
   }
 
   // Only intercept when removing one logical step differs from a raw single-char delete
   // or when dealing with composed/non-ASCII FM forms.
   const nextUnicode = stripLastLogicalInputStep(cluster.unicode);
   if (nextUnicode === null) {
-    return { handled: false, edit: null };
+    return { handled: false };
   }
 
   const replacement =
@@ -677,6 +963,7 @@ export function applyLegacyImeBackspace(text, selection, state) {
 
   return {
     handled: true,
+    mode: "edit",
     edit: makeEdit(cluster.start, selection.end, replacement),
   };
 }

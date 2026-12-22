@@ -166,6 +166,10 @@
               <span>{{ translate("sinhala.ime.help.toggleShortcutDesc") }}</span>
             </li>
             <li class="flex flex-wrap items-center gap-2">
+              <kbd class="kbd kbd-xs">Enter</kbd>
+              <span>{{ translate("sinhala.ime.help.commitCompositionDesc") }}</span>
+            </li>
+            <li class="flex flex-wrap items-center gap-2">
               <span class="inline-flex items-center gap-1">
                 <kbd class="kbd kbd-xs">Shift</kbd>
                 <kbd class="kbd kbd-xs">\</kbd>

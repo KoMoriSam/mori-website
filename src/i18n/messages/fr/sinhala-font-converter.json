@@ -230,9 +230,10 @@
         "keys": "Touches",
         "result": "Glyphe",
         "fmCode": "Code FM",
-        "toggleShortcutDesc": "Activer ou désactiver la saisie cinghalaise (désactivez pour le texte latin ou mixte)",
+        "toggleShortcutDesc": "Activer ou désactiver la saisie cinghalaise",
+        "commitCompositionDesc": "Valider la saisie en cours sans insérer de saut de ligne",
         "altGrPrefixDesc": "Préfixe AltGr sans touche Alt droite (appuyez deux fois pour {'|'})",
-        "cancelPendingDesc": "Annuler la combinaison en cours"
+        "cancelPendingDesc": "Annuler la combinaison en cours ou valider la saisie active"
       }
     },
     "characterCount": "{count} caractère | {count} caractères"

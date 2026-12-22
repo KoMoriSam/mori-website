@@ -168,7 +168,9 @@
             :is-input="isDirectionReversed"
             :font="legacyFont"
             :controls-disabled="showLegacySource"
-            :character-count="fmText.length"
+            :character-count="
+              fmText.length + (legacyImeComposition?.composedFm.length ?? 0)
+            "
             :has-text="hasText"
             :clipboard-status="clipboardStatusFor('fm')"
             :downloading="downloadingField === 'legacy'"
@@ -381,12 +383,14 @@ import {
   createDefaultConversionOptions,
 } from "@/features/tools/sinhala/utils/conversion-options";
 import {
-  fmToUnicodePreservingNonSinhala,
-  fmToUnicodeSegments,
   unicodeToFmPreservingNonSinhala,
   unicodeToFmSegments,
 } from "@/features/tools/sinhala/utils/converter";
 import { detectSinhalaEncoding } from "@/features/tools/sinhala/utils/detect-encoding";
+import {
+  convertFmWithImeComposition,
+  segmentFmWithImeComposition,
+} from "@/features/tools/sinhala/utils/legacy-ime";
 import {
   editablePlainText,
   restoreEditableSelection,
@@ -532,19 +536,26 @@ const isDirectionReversed = computed({
   },
 });
 
-const hasText = computed(() => Boolean(unicodeText.value || fmText.value));
+const hasText = computed(() =>
+  Boolean(unicodeText.value || fmText.value || legacyImeComposition.value),
+);
 const sourceTextLength = computed(() =>
-  isDirectionReversed.value ? fmText.value.length : unicodeText.value.length,
+  isDirectionReversed.value
+    ? fmText.value.length + (legacyImeComposition.value?.composedFm.length ?? 0)
+    : unicodeText.value.length,
 );
 
 const fmPreviewSegments = computed(() => {
   if (isDirectionReversed.value && !fmTextDerivedFromUnicode.value) {
-    return fmToUnicodeSegments(fmText.value, buildLegacyDecodeOptions()).map(
-      ({ source, useLegacyFont }) => ({
-        text: source,
-        useLegacyFont,
-      }),
-    );
+    return segmentFmWithImeComposition(
+      fmText.value,
+      legacyImeComposition.value,
+      buildConjunctOptions(conversionOptions),
+    ).map(({ source, useLegacyFont, isComposing }) => ({
+      text: source,
+      useLegacyFont,
+      isComposing,
+    }));
   }
 
   return unicodeToFmSegments(
@@ -576,13 +587,6 @@ const {
   pasteFromClipboard,
 } = useClipboardActions({ announce });
 
-function buildLegacyDecodeOptions() {
-  return {
-    ...buildConjunctOptions(conversionOptions),
-    assumeLegacySinhala: isLegacyImeActive.value,
-  };
-}
-
 function convertUnicodeToFm() {
   fmText.value = unicodeToFmPreservingNonSinhala(
     unicodeText.value,
@@ -592,13 +596,18 @@ function convertUnicodeToFm() {
 }
 
 function convertFmToUnicode() {
-  unicodeText.value = fmToUnicodePreservingNonSinhala(
+  unicodeText.value = convertFmWithImeComposition(
     fmText.value,
-    buildLegacyDecodeOptions(),
+    legacyImeComposition.value,
+    buildConjunctOptions(conversionOptions),
   );
 }
 
-let clearLegacyImePending = () => {};
+let handleExternalImeMutation = () => false;
+let handleBeforeDomEdit = (selection) => ({
+  committed: false,
+  selection,
+});
 
 const {
   isEditing: isFmPreviewEditing,
@@ -623,16 +632,16 @@ const {
     fmTextDerivedFromUnicode.value = false;
   },
   onLayoutChange: scheduleTextareaResize,
-  onExternalMutation: () => {
-    clearLegacyImePending();
-  },
+  onExternalMutation: (reason) => handleExternalImeMutation(reason),
+  onBeforeDomEdit: (selection) => handleBeforeDomEdit(selection),
 });
 
 const {
   enabled: legacyImeEnabled,
-  isActive: isLegacyImeActive,
   pendingBadge: legacyImePendingBadge,
-  clearPending: resetLegacyImePending,
+  composition: legacyImeComposition,
+  clearPending: clearLegacyImePending,
+  commitComposition: commitLegacyImeComposition,
   handleShortcutKeydown: handleLegacyImeShortcut,
   handlers: legacyImeHandlers,
 } = useLegacyIme({
@@ -640,25 +649,30 @@ const {
   isEditable: isDirectionReversed,
   showSource: showLegacySource,
   getSelection: getFmSelection,
+  getConversionOptions: () => buildConjunctOptions(conversionOptions),
   applyTextEdit: applyFmTextEdit,
+  onCompositionUpdate: (caret) => {
+    cancelPendingFmConversion();
+    resetCopyStatus();
+    fmTextDerivedFromUnicode.value = false;
+    refreshFmPreview({ selection: { start: caret, end: caret } });
+    convertFmToUnicode();
+    scheduleTextareaResize();
+  },
+  onCompositionCancel: (anchor) => {
+    cancelPendingFmConversion();
+    refreshFmPreview({ selection: { start: anchor, end: anchor } });
+    convertFmToUnicode();
+    scheduleTextareaResize();
+  },
   announce,
 });
-clearLegacyImePending = resetLegacyImePending;
-
-watch(isLegacyImeActive, () => {
-  if (
-    inputMode.value !== "text" ||
-    !isDirectionReversed.value ||
-    fmTextDerivedFromUnicode.value ||
-    !fmText.value
-  ) {
-    return;
-  }
-  flushFmPreviewConversion();
-  convertFmToUnicode();
-  refreshFmPreview({ preserveSelection: isFmPreviewEditing.value });
-  scheduleTextareaResize();
-});
+handleExternalImeMutation = (reason) =>
+  reason === "commit"
+    ? commitLegacyImeComposition({ force: true }).committed
+    : clearLegacyImePending();
+handleBeforeDomEdit = (selection) =>
+  commitLegacyImeComposition({ mapSelection: selection });
 
 const fmCombinedHandlers = {
   ...fmEditorHandlers,
@@ -724,6 +738,7 @@ function handleUnicodeInput() {
 
 function handleFmInput() {
   cancelPendingFmConversion();
+  clearLegacyImePending();
   resetCopyStatus();
   fmTextDerivedFromUnicode.value = false;
   convertFmToUnicode();
@@ -733,7 +748,9 @@ function handleFmInput() {
 }
 
 function handleLegacySourceChange() {
+  commitLegacyImeComposition({ force: true });
   flushFmPreviewConversion();
+  convertFmToUnicode();
   refreshFmPreview();
   announce(
     showLegacySource.value
@@ -744,7 +761,7 @@ function handleLegacySourceChange() {
 }
 
 function handleLegacyImeChange() {
-  clearLegacyImePending();
+  commitLegacyImeComposition({ force: true });
   announce(
     legacyImeEnabled.value
       ? translate("sinhala.ime.enabledAnnouncement")
@@ -759,6 +776,7 @@ function handleConversionOptionsChange(event) {
     return;
   }
   cancelScheduledTextareaResize();
+  commitLegacyImeComposition({ force: true });
   flushFmPreviewConversion();
   resetCopyStatus();
   if (isDirectionReversed.value) {
@@ -781,6 +799,7 @@ function swapPanels(event) {
     return;
   }
   cancelScheduledTextareaResize();
+  commitLegacyImeComposition();
   flushFmPreviewConversion();
   isDirectionReversed.value = !isDirectionReversed.value;
   resetFmHistory();
@@ -809,6 +828,7 @@ function handleGlobalKeydown(event) {
 }
 
 function applyEncodingSuggestion() {
+  commitLegacyImeComposition();
   flushFmPreviewConversion();
   resetCopyStatus();
   if (isDirectionReversed.value) {
@@ -849,7 +869,8 @@ async function clearText() {
 }
 
 function handleCopy(field) {
-  if (field === "unicode" && isDirectionReversed.value) {
+  if (isDirectionReversed.value) {
+    commitLegacyImeComposition();
     flushFmPreviewConversion();
   }
   const text = field === "unicode" ? unicodeText.value : fmText.value;
@@ -884,7 +905,10 @@ function handleDownload(field) {
     unicodeText,
     fmText,
     beforeDownload: () => {
-      if (isDirectionReversed.value) flushFmPreviewConversion();
+      if (isDirectionReversed.value) {
+        commitLegacyImeComposition();
+        flushFmPreviewConversion();
+      }
     },
   });
 }

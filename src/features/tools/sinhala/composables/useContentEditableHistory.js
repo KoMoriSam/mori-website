@@ -45,6 +45,7 @@ export function useContentEditableHistory({
   onMarkLegacySource,
   onLayoutChange,
   onExternalMutation,
+  onBeforeDomEdit,
 }) {
   const isEditing = ref(false);
   const isComposing = ref(false);
@@ -68,8 +69,8 @@ export function useContentEditableHistory({
 
     return segments.value
       .map(
-        ({ text, useLegacyFont }) =>
-          `<span class="leading-none" style="${useLegacyFont ? "font-family:var(--legacy-preview-font);font-size:var(--legacy-preview-size);font-weight:var(--legacy-preview-weight)" : "font-family:var(--legacy-preview-non-sinhala-font);font-weight:var(--legacy-preview-non-sinhala-weight)"}">${escapePreviewHtml(text)}</span>`,
+        ({ text, useLegacyFont, isComposing }) =>
+          `<span class="leading-none${isComposing ? " underline decoration-dashed decoration-1 underline-offset-4 decoration-primary/70 [text-decoration-skip-ink:none]" : ""}" style="${useLegacyFont ? "font-family:var(--legacy-preview-font);font-size:var(--legacy-preview-size);font-weight:var(--legacy-preview-weight)" : "font-family:var(--legacy-preview-non-sinhala-font);font-weight:var(--legacy-preview-non-sinhala-weight)"}">${escapePreviewHtml(text)}</span>`,
       )
       .join("");
   }
@@ -117,7 +118,7 @@ export function useContentEditableHistory({
     compositionHistoryEntry = null;
     undoStack.length = 0;
     redoStack.length = 0;
-    onExternalMutation?.();
+    onExternalMutation?.("reset");
   }
 
   function pushHistory(stack, entry) {
@@ -153,7 +154,7 @@ export function useContentEditableHistory({
     pendingSelection = null;
     isComposing.value = false;
     compositionHistoryEntry = null;
-    onExternalMutation?.();
+    onExternalMutation?.("reset");
   }
 
   function scheduleConversion() {
@@ -239,16 +240,22 @@ export function useContentEditableHistory({
     end,
     replacement,
     nextCaret = start + replacement.length,
+    nextSelection = null,
     groupable = true,
     inputType = "insertText",
+    immediateConvert = false,
+    force = false,
   }) {
     const element = elementRef.value;
-    if (!element || !isEditable.value) return;
+    if (!element || (!isEditable.value && !force)) return;
 
     const currentText = fmText.value;
     const nextText = `${currentText.slice(0, start)}${replacement}${currentText.slice(end)}`;
     const activeSelection = getSelection() ?? { start, end };
-    const nextSelection = { start: nextCaret, end: nextCaret };
+    const resolvedSelection = nextSelection ?? {
+      start: nextCaret,
+      end: nextCaret,
+    };
     const now = window.performance.now();
     const continuesHistoryGroup =
       groupable &&
@@ -275,7 +282,7 @@ export function useContentEditableHistory({
       groupable && GROUPABLE_INPUT_TYPES.has(inputType)
         ? {
             inputType,
-            selection: nextSelection,
+            selection: resolvedSelection,
             updatedAt: now,
           }
         : null;
@@ -283,8 +290,14 @@ export function useContentEditableHistory({
     fmText.value = nextText;
     onResetCopyStatus();
     onMarkLegacySource();
-    refreshPreview({ selection: nextSelection });
-    scheduleConversion();
+    refreshPreview({ selection: resolvedSelection });
+    if (immediateConvert) {
+      cancelPendingConversion();
+      onConvert();
+      onLayoutChange();
+    } else {
+      scheduleConversion();
+    }
   }
 
   function selectedText(element) {
@@ -296,7 +309,12 @@ export function useContentEditableHistory({
     };
   }
 
-  function replaceSelection(element, selection, replacement) {
+  function replaceSelection(
+    element,
+    selection,
+    replacement,
+    { forceRefresh = false } = {},
+  ) {
     const currentText = fmText.value;
     const nextText = `${currentText.slice(0, selection.start)}${replacement}${currentText.slice(selection.end)}`;
     const nextCaret = selection.start + replacement.length;
@@ -316,11 +334,12 @@ export function useContentEditableHistory({
     isComposing.value = false;
     fmText.value = nextText;
     onMarkLegacySource();
-    onExternalMutation?.();
+    const hadExternalComposition =
+      forceRefresh || Boolean(onExternalMutation?.("reset"));
 
     const range = editableRange(element);
     const currentSelection = window.getSelection();
-    if (range && currentSelection) {
+    if (!hadExternalComposition && range && currentSelection) {
       range.deleteContents();
       if (replacement) {
         const textNode = document.createTextNode(replacement);
@@ -345,14 +364,16 @@ export function useContentEditableHistory({
 
   function onBlur() {
     commitComposition();
-    flushConversion();
     pendingHistoryEntry = null;
     pendingHistoryInputType = "";
     pendingSelection = null;
     historyGroup = null;
     isEditing.value = false;
-    onExternalMutation?.();
-    onLayoutChange();
+    const hadExternalComposition = onExternalMutation?.("commit");
+    flushConversion();
+    if (!hadExternalComposition) {
+      onLayoutChange();
+    }
   }
 
   function onBeforeInput(event) {
@@ -445,6 +466,7 @@ export function useContentEditableHistory({
 
   function onCompositionStart(event) {
     if (!isEditable.value) return;
+    onExternalMutation?.("reset");
     cancelPendingConversion();
     window.clearTimeout(compositionCommitTimer);
     compositionCommitTimer = null;
@@ -473,22 +495,33 @@ export function useContentEditableHistory({
 
   function onCut(event) {
     if (!isEditable.value) return;
-    const selected = selectedText(event.currentTarget);
-    if (!selected || !setClipboardText(event, selected.text)) return;
+    const rawSelection = editableSelection(event.currentTarget);
+    if (!rawSelection) return;
+    const beforeEdit = onBeforeDomEdit?.(rawSelection);
+    const selection = beforeEdit?.selection ?? rawSelection;
+    if (selection.start === selection.end) return;
+    const text = fmText.value.slice(selection.start, selection.end);
+    if (!setClipboardText(event, text)) return;
     expectClipboardInput("deleteByCut");
-    replaceSelection(event.currentTarget, selected.selection, "");
+    replaceSelection(event.currentTarget, selection, "", {
+      forceRefresh: Boolean(beforeEdit?.committed),
+    });
   }
 
   function onPaste(event) {
     if (!isEditable.value || !event.clipboardData) return;
-    const selection = editableSelection(event.currentTarget);
-    if (!selection) return;
+    const rawSelection = editableSelection(event.currentTarget);
+    if (!rawSelection) return;
+    const beforeEdit = onBeforeDomEdit?.(rawSelection);
+    const selection = beforeEdit?.selection ?? rawSelection;
     const text = event.clipboardData
       .getData("text/plain")
       .replace(/\r\n?/gu, "\n");
     event.preventDefault();
     expectClipboardInput("insertFromPaste");
-    replaceSelection(event.currentTarget, selection, text);
+    replaceSelection(event.currentTarget, selection, text, {
+      forceRefresh: Boolean(beforeEdit?.committed),
+    });
   }
 
   function onKeydown(event) {
@@ -497,11 +530,20 @@ export function useContentEditableHistory({
     const key = event.key.toLowerCase();
     if (key === "a") {
       event.preventDefault();
-      const range = document.createRange();
-      range.selectNodeContents(event.currentTarget);
-      const selection = window.getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(range);
+      const target = event.currentTarget;
+      const committed = onExternalMutation?.("commit");
+      const selectAll = () => {
+        const range = document.createRange();
+        range.selectNodeContents(target);
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      };
+      if (committed) {
+        nextTick(selectAll);
+      } else {
+        selectAll();
+      }
     } else if (key === "z") {
       event.preventDefault();
       applyHistory(

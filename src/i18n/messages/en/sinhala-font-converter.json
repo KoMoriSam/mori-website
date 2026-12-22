@@ -230,9 +230,10 @@
         "keys": "Keys",
         "result": "Glyph",
         "fmCode": "FM code",
-        "toggleShortcutDesc": "Toggle Sinhala input method on or off (turn off to type Latin or mixed text)",
+        "toggleShortcutDesc": "Toggle Sinhala input method on or off",
+        "commitCompositionDesc": "Commit active composing text without inserting a line break",
         "altGrPrefixDesc": "AltGr prefix key for keyboards without Right Alt (press twice for {'|'})",
-        "cancelPendingDesc": "Cancel pending key composition"
+        "cancelPendingDesc": "Cancel pending composition or commit active input"
       }
     },
     "characterCount": "{count} character | {count} characters"

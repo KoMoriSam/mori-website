@@ -18,8 +18,13 @@ const altGrPrefix = () =>
   Object.freeze({ type: "altgr-prefix", display: "AltGr" });
 const quote = (quoteType, display) =>
   Object.freeze({ type: "quote", quoteType, display });
-const literal = (text, display = text) =>
-  Object.freeze({ type: "literal", text, display });
+const literal = (text, display = text, boundary = false) =>
+  Object.freeze({
+    type: "literal",
+    text,
+    display,
+    ...(boundary ? { boundary: true } : {}),
+  });
 const unsupported = () => Object.freeze({ type: "noop", display: "" });
 
 export const WIJESEKARA_KEYMAP = Object.freeze({
@@ -74,13 +79,13 @@ export const WIJESEKARA_KEYMAP = Object.freeze({
   Digit9: Object.freeze({
     keyLabel: "9",
     normal: literal("9"),
-    shift: literal("^", "("),
+    shift: literal("^", "(", true),
     altGr: literal("z", "‘"),
   }),
   Digit0: Object.freeze({
     keyLabel: "0",
     normal: literal("0"),
-    shift: literal("&", ")"),
+    shift: literal("&", ")", true),
     altGr: literal("Z", "’"),
   }),
   Minus: Object.freeze({

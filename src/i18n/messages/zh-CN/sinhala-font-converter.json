@@ -230,9 +230,10 @@
         "keys": "按键",
         "result": "字形",
         "fmCode": "FM 编码",
-        "toggleShortcutDesc": "开启或关闭输入法（关闭后可正常输入英文或混排）",
+        "toggleShortcutDesc": "开启或关闭输入法",
+        "commitCompositionDesc": "确认当前输入内容并退出输入状态",
         "altGrPrefixDesc": "作为 AltGr 前导键（无右 Alt 键盘适用，连按两次输出 {'|'}）",
-        "cancelPendingDesc": "取消当前等待组合状态"
+        "cancelPendingDesc": "取消当前等待组合状态，或结束输入状态"
       }
     },
     "characterCount": "{count} 字符"

@@ -18,11 +18,15 @@ import {
 import {
   applyLegacyImeAction,
   applyLegacyImeBackspace,
+  convertFmWithImeComposition,
   createLegacyImeState,
   describePendingImeState,
+  getLegacyImeCompositionView,
   resetLegacyImeState,
+  resolveLegacyImeCommit,
   resolveLegacyImeKey,
   resolveMobileCharToKeyEvent,
+  segmentFmWithImeComposition,
 } from "../../src/features/tools/sinhala/utils/legacy-ime.js";
 import {
   WIJESEKARA_KEYBOARD_ROWS,
@@ -1668,10 +1672,29 @@ for (const options of [
       end: initialText.length,
     };
     const state = createLegacyImeState();
+
+    const commitActive = (suffix = "") => {
+      const comp = state.composition;
+      if (!comp) return false;
+      const committed = resolveLegacyImeCommit(comp, text);
+      resetLegacyImeState(state);
+      const replacement = `${committed}${suffix}`;
+      text = text.slice(0, comp.anchor) + replacement + text.slice(comp.anchor);
+      const caret = comp.anchor + replacement.length;
+      selection = { start: caret, end: caret };
+      return true;
+    };
+
     for (const step of steps) {
+      if (step === "Enter") {
+        commitActive("");
+        continue;
+      }
       if (step === "Backspace") {
         const res = applyLegacyImeBackspace(text, selection, state);
-        if (res.handled && res.edit) {
+        if (res.handled && res.mode === "compose") {
+          selection = { start: res.caret, end: res.caret };
+        } else if (res.handled && res.mode === "edit") {
           text =
             text.slice(0, res.edit.start) +
             res.edit.replacement +
@@ -1693,11 +1716,20 @@ for (const options of [
         continue;
       }
       if (typeof step === "object" && step.moveCaret !== undefined) {
+        commitActive("");
         selection = { start: step.moveCaret, end: step.moveCaret };
         continue;
       }
       if (typeof step === "object" && step.select) {
+        commitActive("");
         selection = step.select;
+        continue;
+      }
+      if (step === " " && !state.pendingAltGr) {
+        if (!commitActive(" ")) {
+          text = text.slice(0, selection.start) + " " + text.slice(selection.end);
+          selection = { start: selection.start + 1, end: selection.start + 1 };
+        }
         continue;
       }
       const keyEvent =
@@ -1710,8 +1742,32 @@ for (const options of [
           : step;
       assert.ok(keyEvent, `unmapped test key: ${JSON.stringify(step)}`);
       const action = resolveLegacyImeKey(keyEvent, state);
-      const res = applyLegacyImeAction(text, selection, action, state);
-      if (res.handled && res.edit) {
+      if (
+        !state.composition &&
+        selection.start !== selection.end &&
+        action.type !== "passthrough" &&
+        action.type !== "noop" &&
+        action.type !== "cancel-pending" &&
+        action.type !== "altgr-prefix" &&
+        !(action.type === "literal" && action.boundary) &&
+        !(action.type === "reduced" && action.kind === "repaya")
+      ) {
+        text = text.slice(0, selection.start) + text.slice(selection.end);
+        selection = { start: selection.start, end: selection.start };
+      }
+      const rawChar = typeof step === "string" && step.length === 1 ? step : "";
+      const res = applyLegacyImeAction(text, selection, action, state, {
+        rawChar,
+      });
+      if (res.handled && res.mode === "compose") {
+        selection = { start: res.caret, end: res.caret };
+      } else if (res.handled && res.mode === "commit") {
+        const replacement = `${res.committedText}${res.suffix}`;
+        text =
+          text.slice(0, res.anchor) + replacement + text.slice(res.anchor);
+        const caret = res.anchor + replacement.length;
+        selection = { start: caret, end: caret };
+      } else if (res.handled && res.mode === "edit") {
         text =
           text.slice(0, res.edit.start) +
           res.edit.replacement +
@@ -1722,10 +1778,22 @@ for (const options of [
         selection = { start: selection.start + 1, end: selection.start + 1 };
       }
     }
-    return { text, selection, state };
+    const comp = getLegacyImeCompositionView(state, text.length);
+    const previewText = comp
+      ? `${text.slice(0, comp.anchor)}${comp.composedFm}${text.slice(comp.anchor)}`
+      : text;
+    return {
+      text: previewText,
+      committedText: text,
+      composition: comp,
+      selection,
+      state,
+    };
   }
 
   const type = (sequence) => simulateIme([...sequence]).text;
+  const typeCommitted = (sequence, initialText = "") =>
+    simulateIme([...sequence, "Enter"], initialText).committedText;
 
   // 1. Direct visual typing & full real sentence round trip
   assert.equal(type("isxy,"), "isxy,");
@@ -1961,16 +2029,26 @@ for (const options of [
   {
     const pendingState = createLegacyImeState();
     let res = applyLegacyImeAction(
-      "l",
+      "",
+      { start: 0, end: 0 },
+      resolveLegacyImeKey({ code: "KeyL" }, pendingState),
+      pendingState,
+      { rawChar: "l" },
+    );
+    assert.equal(res.mode, "compose");
+    res = applyLegacyImeAction(
+      "",
       { start: 1, end: 1 },
       resolveLegacyImeKey({ code: "Backslash" }, pendingState),
       pendingState,
+      { rawChar: "\\" },
     );
-    assert.equal(res.edit.replacement, "la");
+    assert.equal(res.mode, "compose");
+    assert.equal(pendingState.composition.composedFm, "la");
     assert.equal(describePendingImeState(pendingState, 2)?.kind, "join");
     assert.equal(describePendingImeState(pendingState, 1), null);
     applyLegacyImeAction(
-      "la",
+      "",
       { start: 2, end: 2 },
       resolveLegacyImeKey({ code: "Escape" }, pendingState),
       pendingState,
@@ -2004,13 +2082,299 @@ for (const options of [
   assert.equal(
     simulateIme(["l", "\\", { moveCaret: 0 }, "I"]).text,
     "Ila",
-    "moving caret must invalidate stale pending ZWJ state",
+    "moving caret must commit active word and invalidate stale pending ZWJ state",
   );
   assert.equal(
     simulateIme([{ select: { start: 1, end: 3 } }, "o", "s"], "wxyz").text,
     "wÈz",
     "typing with a selection must replace the selected span cleanly",
   );
+  assert.equal(
+    simulateIme(["Backspace"], "È").committedText,
+    "o",
+    "phonetic Backspace must still strip one step on already-committed FM syllables",
+  );
+
+  // 8. Word-level preedit buffer: source untouched before commit, non-Sinhala preserved on commit
+  {
+    // Source remains untouched while composing; left preview shows shaped Sinhala glyphs with isComposing
+    const midWord = simulateIme(["i", "s"], "Zoom Link ");
+    assert.equal(
+      midWord.committedText,
+      "Zoom Link ",
+      "underlying FM source must not change before commit",
+    );
+    assert.equal(midWord.text, "Zoom Link is");
+    assert.deepEqual(midWord.composition, {
+      anchor: 10,
+      rawText: "is",
+      composedFm: "is",
+      explicitSinhala: false,
+    });
+    assert.equal(
+      convertFmWithImeComposition(midWord.committedText, midWord.composition),
+      "Zoom Link සි",
+      "composing span must default to Sinhala while committed prefix keeps normal English judgment",
+    );
+    const midSegments = segmentFmWithImeComposition(
+      midWord.committedText,
+      midWord.composition,
+    );
+    assert.deepEqual(
+      midSegments.map(({ source, useLegacyFont, isComposing }) => ({
+        source,
+        useLegacyFont,
+        isComposing,
+      })),
+      [
+        { source: "Zoom Link ", useLegacyFont: false, isComposing: false },
+        { source: "is", useLegacyFont: true, isComposing: true },
+      ],
+      "only the active composing segment may be marked isComposing",
+    );
+
+    // Mid-word English that produces shaped FM glyphs during typing (`host` -> preview `hÈt`, source untouched!)
+    const typingHost = simulateIme(["h", "o", "s", "t"], "isxy, ");
+    assert.equal(
+      typingHost.committedText,
+      "isxy, ",
+      "typing `host` must not mutate source before commit",
+    );
+    assert.equal(typingHost.composition.rawText, "host");
+    assert.equal(typingHost.composition.composedFm, "hÈt");
+    assert.equal(
+      typeCommitted("host", "isxy, "),
+      "isxy, host",
+      "committing `host` must preserve raw English instead of mutated `hÈt`",
+    );
+
+    // Comprehensive non-Sinhala words that would otherwise be corrupted by eager FM conversion
+    for (const nonSinhalaWord of [
+      "name",
+      "game",
+      "post",
+      "host",
+      "cost",
+      "lost",
+      "most",
+      "first",
+      "read",
+      "react",
+      "java",
+      "Zoom",
+      "zero",
+      "size",
+      "Facebook",
+      "PDF",
+      "DOCX",
+      "ChatGPT",
+      "don't",
+      "hello.",
+      "hello,",
+      "what?",
+      "first!",
+      "e-mail",
+      "v2.0",
+      "https://example.com/a-b",
+      "user@mail.com",
+    ]) {
+      const committed = typeCommitted(nonSinhalaWord);
+      assert.equal(
+        committed,
+        nonSinhalaWord,
+        `word-level commit must preserve non-Sinhala word ${JSON.stringify(nonSinhalaWord)}`,
+      );
+      assert.equal(
+        fmToUnicodePreservingNonSinhala(committed),
+        nonSinhalaWord,
+        `committed ${JSON.stringify(nonSinhalaWord)} must decode intact`,
+      );
+    }
+
+    // Backspace typo recovery inside English word (`namr` -> Backspace -> `e` -> `name`)
+    assert.equal(
+      simulateIme(["n", "a", "m", "r", "Backspace", "e", "Enter"]).committedText,
+      "name",
+      "Backspace inside composing buffer must restore raw English spelling cleanly",
+    );
+
+    // Context-aware proper noun preservation after committed English (`Hello Gana`)
+    assert.equal(
+      typeCommitted("Gana", "Hello "),
+      "Hello Gana",
+      "proper noun following English word must not be mangled into FM glyphs",
+    );
+
+    // Parenthesized words commit cleanly for both English and Sinhala
+    assert.equal(typeCommitted("(Zoom)"), "^Zoom&");
+    assert.equal(fmToUnicodePreservingNonSinhala(typeCommitted("(Zoom)")), "(Zoom)");
+    assert.equal(typeCommitted("(first)"), "^first&");
+    assert.equal(fmToUnicodePreservingNonSinhala(typeCommitted("(first)")), "(first)");
+    assert.equal(typeCommitted("(isxy,)"), "^isxy,&");
+    assert.equal(
+      fmToUnicodePreservingNonSinhala(typeCommitted("(isxy,)")),
+      "(සිංහල)",
+    );
+    assert.equal(
+      fmToUnicodePreservingNonSinhala(typeCommitted("Zoom(isxy,)")),
+      "Zoom(සිංහල)",
+    );
+
+    // Real Sinhala words (including shaped forms, ZWJ, Repaya, AltGr, quotes, math, punctuation) commit proper FM
+    for (const [rawKeys, expectedFm, expectedUnicode] of [
+      ["isxy,", "isxy,", "සිංහල"],
+      ["msysgs", "msysá", "පිහිටි"],
+      ["bkaoshka", "bkaÈhka", "ඉන්දියන්"],
+      ["oQm;ls'", "¥m;ls'", "දූපතකි."],
+      ["Y`S", "›", "ශ්‍රී"],
+      ["l\\I", "CI", "ක්‍ෂ"],
+      ["fua", "fï", "මේ"],
+      ["os", "È", "දි"],
+      ["oq", "ÿ", "දු"],
+      ["rE", "?", "රෑ"],
+      ["uS", "ó", "මී"],
+      ["reia", "/ia", "රැස්"],
+      ["~l", "l_", "ර්‍ක"],
+      ["|o", "|", "ඳ"],
+      ["|os", "¢", "ඳි"],
+      ["Zisxy,Z", "—isxy,˜", "“සිංහල”"],
+      ["l;d?", "l;d@", "කතා?"],
+      ["100%", "100]", "100%"],
+      ["1+2=3", "1¬2}3", "1+2=3"],
+    ]) {
+      const committed = typeCommitted(rawKeys);
+      assert.equal(
+        committed,
+        expectedFm,
+        `Sinhala word ${JSON.stringify(rawKeys)} must commit FM ${JSON.stringify(expectedFm)}`,
+      );
+      assert.equal(
+        fmToUnicodePreservingNonSinhala(committed),
+        expectedUnicode,
+        `committed ${JSON.stringify(rawKeys)} must decode to ${expectedUnicode}`,
+      );
+    }
+
+    // Continuous mixed-language sentence typed with IME ON throughout
+    const mixedSentence = typeCommitted(
+      "Zoom Link isxy, name oQm;ls' first! (Zoom) (isxy,)",
+    );
+    assert.equal(
+      mixedSentence,
+      "Zoom Link isxy, name ¥m;ls' first! ^Zoom& ^isxy,&",
+    );
+    assert.equal(
+      fmToUnicodePreservingNonSinhala(mixedSentence),
+      "Zoom Link සිංහල name දූපතකි. first! (Zoom) (සිංහල)",
+    );
+
+    // Mid-sentence composing overlay between two committed English spans
+    assert.equal(
+      convertFmWithImeComposition("Zoom Link  Group", {
+        anchor: 10,
+        rawText: "we",
+        composedFm: "we",
+        explicitSinhala: false,
+      }),
+      "Zoom Link ඇ Group",
+      "surrounding committed English spans must remain unaffected during mid-sentence composition",
+    );
+    assert.equal(
+      getLegacyImeCompositionView(
+        { composition: { anchor: 9, rawText: "a", composedFm: "a" } },
+        5,
+      ),
+      null,
+      "out-of-bounds composition anchor must be ignored safely",
+    );
+
+    // Backspace empties composition cleanly without touching committed prefix
+    const backspacedOnce = simulateIme(["i", "s", "Backspace"], "Zoom Link ");
+    assert.equal(backspacedOnce.committedText, "Zoom Link ");
+    assert.equal(backspacedOnce.text, "Zoom Link i");
+    assert.equal(backspacedOnce.composition?.composedFm, "i");
+    const backspacedAll = simulateIme(
+      ["i", "s", "Backspace", "Backspace"],
+      "Zoom Link ",
+    );
+    assert.equal(backspacedAll.committedText, "Zoom Link ");
+    assert.equal(backspacedAll.text, "Zoom Link ");
+    assert.equal(
+      backspacedAll.composition,
+      null,
+      "backspacing the entire composing span must exit composition state",
+    );
+
+    // Shaped single-char cluster (`o` + `s` -> `È`) rolls back cleanly inside composition
+    const shaped = simulateIme(["o", "s"], "Zoom ");
+    assert.equal(shaped.committedText, "Zoom ");
+    assert.equal(shaped.text, "Zoom È");
+    const shapedBack = simulateIme(["o", "s", "Backspace"], "Zoom ");
+    assert.equal(shapedBack.text, "Zoom o");
+    assert.equal(shapedBack.composition?.rawText, "o");
+    const shapedCleared = simulateIme(
+      ["o", "s", "Backspace", "Backspace"],
+      "Zoom ",
+    );
+    assert.equal(shapedCleared.text, "Zoom ");
+    assert.equal(shapedCleared.composition, null);
+
+    // First Escape cancels pending join while preserving composition; second Escape commits composition
+    const escState = createLegacyImeState();
+    applyLegacyImeAction(
+      "",
+      { start: 0, end: 0 },
+      resolveLegacyImeKey({ code: "KeyL" }, escState),
+      escState,
+      { rawChar: "l" },
+    );
+    applyLegacyImeAction(
+      "",
+      { start: 1, end: 1 },
+      resolveLegacyImeKey({ code: "Backslash" }, escState),
+      escState,
+      { rawChar: "\\" },
+    );
+    assert.equal(escState.composition?.composedFm, "la");
+    assert.equal(describePendingImeState(escState, 2)?.kind, "join");
+    const firstEsc = applyLegacyImeAction(
+      "",
+      { start: 2, end: 2 },
+      resolveLegacyImeKey({ code: "Escape" }, escState),
+      escState,
+    );
+    assert.equal(firstEsc.handled, true);
+    assert.equal(firstEsc.mode, "pending");
+    assert.equal(describePendingImeState(escState, 2), null);
+    assert.equal(
+      escState.composition?.composedFm,
+      "la",
+      "first Escape must only cancel pending join state",
+    );
+    const secondEsc = applyLegacyImeAction(
+      "",
+      { start: 2, end: 2 },
+      resolveLegacyImeKey({ code: "Escape" }, escState),
+      escState,
+    );
+    assert.equal(secondEsc.handled, true);
+    assert.equal(secondEsc.mode, "commit");
+    assert.equal(secondEsc.committedText, "la");
+    assert.equal(escState.composition, null);
+
+    // resetLegacyImeState reports whether composition was active
+    const resetState = createLegacyImeState();
+    assert.equal(resetLegacyImeState(resetState), false);
+    applyLegacyImeAction(
+      "",
+      { start: 0, end: 0 },
+      resolveLegacyImeKey({ code: "KeyI" }, resetState),
+      resetState,
+      { rawChar: "i" },
+    );
+    assert.equal(resetLegacyImeState(resetState), true);
+    assert.equal(resetState.composition, null);
+  }
 }
 
 console.log(`检查通过：僧伽罗语编码转换与 Legacy 输入法，覆盖 ${FM_ABHAYA_MAPPINGS.length} 项基础映射与 ${FM_ABHAYA_DERIVED_MAPPINGS.length} 项补充映射。`);
