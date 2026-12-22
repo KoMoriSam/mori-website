@@ -8,6 +8,7 @@ import {
   DRAWING_NS,
   PRESENTATION_NS,
   drawingChild as child,
+  pptxSlidePaths,
   readPptxParts,
   relatedPptxPart,
 } from "./pptx-package.js";
@@ -309,17 +310,76 @@ function convertPart(xml, resolveStyle, settings, hasLegacyFonts) {
   return changed;
 }
 
+export async function readPptxDocumentData(file, onStage) {
+  const { BlobReader, ZipReader } = await import("@zip.js/zip.js");
+  const archive = new ZipReader(new BlobReader(file));
+  try {
+    const { parts } = await readPptxParts(archive, onStage);
+    const slidePaths = pptxSlidePaths(parts);
+    const slideSet = new Set(slidePaths);
+    const slideTexts = [];
+    const allTexts = [];
+    const encodingParagraphs = [];
+
+    const collectPart = (path, isBody) => {
+      const xml = parts.get(path);
+      if (!xml) return;
+      const resolve = styleResolver(parts, path);
+      const paragraphTexts = [];
+      for (const paragraph of xml.getElementsByTagNameNS(DRAWING_NS, "p")) {
+        let paragraphText = "";
+        const runs = [];
+        const visit = (node) => {
+          if (node.namespaceURI === DRAWING_NS) {
+            if (node.localName === "r" || node.localName === "fld") {
+              const text = child(node, "t")?.textContent || "";
+              if (text) {
+                const { sourceFont } = resolve(node);
+                paragraphText += text;
+                if (!/^(?:Wingdings|Webdings|Symbol)/iu.test(sourceFont)) {
+                  runs.push({ text, sourceFont });
+                }
+              }
+              return;
+            }
+            if (node.localName === "br") {
+              paragraphText += "\n";
+              runs.push({ text: "\n", sourceFont: "" });
+              return;
+            }
+          }
+          for (const childNode of node.children) visit(childNode);
+        };
+        visit(paragraph);
+        paragraphTexts.push(paragraphText);
+        if (runs.length) encodingParagraphs.push({ isBody, runs });
+      }
+      const joined = paragraphTexts.join("\n");
+      if (isBody) slideTexts.push(joined);
+      allTexts.push(joined);
+    };
+
+    for (const path of slidePaths) collectPart(path, true);
+    for (const path of parts.keys()) {
+      if (TEXT_PART.test(path) && !slideSet.has(path)) collectPart(path, false);
+    }
+
+    const slideText = slideTexts.join("\n\n");
+    return {
+      text: slideText.trim() ? slideText : allTexts.join("\n\n"),
+      encodingParagraphs,
+    };
+  } finally {
+    await archive.close();
+  }
+}
+
 export async function convertSinhalaPptx(file, settings) {
   const { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter } =
     await import("@zip.js/zip.js");
   const archive = new ZipReader(new BlobReader(file));
   try {
     const { entries, parts } = await readPptxParts(archive);
-    const hasLegacyFonts = [...parts.values()].some((xml) =>
-      [...xml.getElementsByTagNameNS(DRAWING_NS, "*")].some((node) =>
-        isLegacyFont(node.getAttribute("typeface") || ""),
-      ),
-    );
     // Resolve every inherited style before editing any layout/master text.
     const resolvers = new Map(
       [...parts]
@@ -335,6 +395,16 @@ export async function convertSinhalaPptx(file, settings) {
           return [path, (run) => styles.get(run)];
         }),
     );
+    const hasLegacyFonts = [...resolvers].some(([path, resolve]) => {
+      const xml = parts.get(path);
+      return [
+        ...xml.getElementsByTagNameNS(DRAWING_NS, "r"),
+        ...xml.getElementsByTagNameNS(DRAWING_NS, "fld"),
+      ].some((run) => {
+        const text = child(run, "t")?.textContent || "";
+        return text.trim() && isLegacyFont(resolve(run).sourceFont);
+      });
+    });
     const writer = new ZipWriter(new BlobWriter(PPTX_MIME));
     for (const entry of entries) {
       const xml = parts.get(entry.filename);

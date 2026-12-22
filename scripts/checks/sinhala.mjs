@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { SINHALA_CONJUNCT_CATEGORIES } from "../../src/features/tools/sinhala/utils/conjuncts.js";
 import { hasEnglishWordForm } from "../../src/features/tools/sinhala/utils/lexicon.js";
 import {
-  detectSinhalaEncoding,
   FM_ABHAYA_DERIVED_MAPPINGS,
   FM_ABHAYA_MAPPINGS,
   fmToUnicode,
@@ -12,6 +11,10 @@ import {
   unicodeToFmPreservingNonSinhala,
   unicodeToFmSegments,
 } from "../../src/features/tools/sinhala/utils/converter.js";
+import {
+  analyzeSinhalaTextEncoding,
+  detectSinhalaEncoding,
+} from "../../src/features/tools/sinhala/utils/detect-encoding.js";
 
 const explicitFmForms = new Map(
   FM_ABHAYA_MAPPINGS.map(({ unicode, legacy }) => [unicode, legacy]),
@@ -1346,6 +1349,92 @@ assert.equal(detectSinhalaEncoding("WoEikls"), "legacy");
 assert.equal(detectSinhalaEncoding("WoEiklaæ"), "legacy");
 assert.equal(detectSinhalaEncoding("iïnkaOfhkao"), "legacy");
 assert.equal(detectSinhalaEncoding("hello 中文"), null);
+
+// CJK-adjacent Legacy Sinhala must be both detected and converted accurately.
+assert.equal(detectSinhalaEncoding("中文isxy,中文bkaÈhka"), "legacy");
+assert.equal(
+  fmToUnicodePreservingNonSinhala("中文isxy,中文bkaÈhka"),
+  "中文සිංහල中文ඉන්දියන්",
+);
+assert.equal(detectSinhalaEncoding("标题：isxy,（bkaÈhka）"), "legacy");
+assert.equal(
+  fmToUnicodePreservingNonSinhala("标题：isxy,（bkaÈhka）"),
+  "标题：සිංහල（ඉන්දියන්）",
+);
+assert.equal(detectSinhalaEncoding("“你好”isxy,"), "legacy");
+assert.equal(fmToUnicodePreservingNonSinhala("“你好”isxy,"), "“你好”සිංහල");
+assert.equal(fmToUnicodePreservingNonSinhala("“කරණීයං”"), "“කරණීයං”");
+
+// Mixed Unicode + Legacy passages must follow dominant Sinhala character share.
+const mostlyLegacyWithUnicodeLead =
+  "ශ්‍රී ලංකාව\n› ,xldj bkaÈhka id.rfha msysá ¥m;ls' wo ^19& kj l%Svd /lshdjla Ndr .;af;ah'";
+assert.equal(detectSinhalaEncoding(mostlyLegacyWithUnicodeLead), "legacy");
+const mostlyLegacyAnalysis = analyzeSinhalaTextEncoding(
+  mostlyLegacyWithUnicodeLead,
+);
+assert.equal(mostlyLegacyAnalysis.encoding, "legacy");
+assert.equal(mostlyLegacyAnalysis.dominant, "legacy");
+assert.equal(mostlyLegacyAnalysis.isMixed, true);
+assert.equal(mostlyLegacyAnalysis.ambiguous, false);
+
+const cjkLegacyWithUnicodeLead =
+  "සිංහල\n中文 isxy, bkaÈhka ,xldj id.rfha msysá ¥m;ls'";
+assert.equal(detectSinhalaEncoding(cjkLegacyWithUnicodeLead), "legacy");
+
+const mostlyUnicodeWithLegacyWord =
+  "ශ්‍රී ලංකාව ඉන්දියන් සාගරයේ පිහිටි දූපතකි. bkaÈhka";
+assert.equal(detectSinhalaEncoding(mostlyUnicodeWithLegacyWord), "unicode");
+const mostlyUnicodeAnalysis = analyzeSinhalaTextEncoding(
+  mostlyUnicodeWithLegacyWord,
+);
+assert.equal(mostlyUnicodeAnalysis.encoding, "unicode");
+assert.equal(mostlyUnicodeAnalysis.isMixed, true);
+assert.equal(mostlyUnicodeAnalysis.ambiguous, false);
+
+const balancedMixed = analyzeSinhalaTextEncoding("සිංහල = isxy,");
+assert.equal(balancedMixed.encoding, null);
+assert.equal(balancedMixed.dominant, null);
+assert.equal(balancedMixed.isMixed, true);
+assert.equal(balancedMixed.ambiguous, true);
+
+const closeMixed = analyzeSinhalaTextEncoding("ශ්‍රී ලංකාව\n,xldj bkaÈhka");
+assert.equal(closeMixed.encoding, null);
+assert.equal(closeMixed.dominant, "legacy");
+assert.equal(closeMixed.isMixed, true);
+assert.equal(closeMixed.ambiguous, true);
+
+// Non-Sinhala text (CJK, digits, punctuation, English abbreviations, URLs,
+// breadcrumbs, Pinyin, Romaji and accented European prose) must not be mistaken
+// for Legacy Sinhala.
+for (const nonSinhala of [
+  "你好世界",
+  "第 1 课 2026 年 — “你好世界” —— …… 简介",
+  "Hello - World (2026) v1.2.3",
+  "The distance is 10 km and weight is 5 kg (id: 123, fig 1, ch 2).",
+  "Visit https://komori.cc/tools or mail@example.com",
+  "Home › Tools › Sinhala © 2026 § 12",
+  "前端开发指南：本文介绍 ui、ux、msg 和 cjk 字体渲染 (user_name, foo_bar)",
+  "nihao shijie zhongguo laoshi xuesheng sumimasen wakarimasu",
+  "Bonjour, ceci est un problème général à l'école en été, vraiment parler français.",
+  "München Zürich Köln sprechen machen haben Arbeit Sprache",
+  "Buenos días amigos, hablar español gracias siempre",
+]) {
+  const analysis = analyzeSinhalaTextEncoding(nonSinhala);
+  assert.equal(
+    analysis.encoding,
+    null,
+    `non-Sinhala text must not trigger encoding detection: ${nonSinhala}`,
+  );
+  assert.equal(analysis.unicodeCount, 0);
+  assert.equal(analysis.legacyCount, 0);
+}
+
+const unicodeWithNoise = analyzeSinhalaTextEncoding(
+  "ශ්‍රී ලංකාව 2026 - 10 km 中文 (id: 1, ui/cjk)",
+);
+assert.equal(unicodeWithNoise.encoding, "unicode");
+assert.equal(unicodeWithNoise.isMixed, false);
+assert.equal(unicodeWithNoise.legacyCount, 0);
 
 const sentence = "(‘ගු’ සහ “තු”)";
 assert.equal(fmToUnicode(unicodeToFm(sentence)), sentence);

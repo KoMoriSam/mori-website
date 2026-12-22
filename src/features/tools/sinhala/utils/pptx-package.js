@@ -56,7 +56,7 @@ export function relatedPptxPart(parts, source, type) {
   )?.path;
 }
 
-function pptxSlidePaths(parts) {
+export function pptxSlidePaths(parts) {
   const presentation = parts.get("ppt/presentation.xml");
   if (!presentation) throw new Error("PPTX 文档缺少演示文稿");
   const relationships = pptxRelationships(parts, "ppt/presentation.xml");
@@ -90,30 +90,4 @@ export async function readPptxParts(archive, onStage) {
   }
   pptxSlidePaths(parts);
   return { entries, parts };
-}
-
-export async function readPptxText(file, onStage) {
-  const { BlobReader, ZipReader } = await import("@zip.js/zip.js");
-  const archive = new ZipReader(new BlobReader(file));
-  try {
-    const { parts } = await readPptxParts(archive, onStage);
-    return pptxSlidePaths(parts)
-      .map((path) =>
-        [...parts.get(path).getElementsByTagNameNS(DRAWING_NS, "p")]
-          .map((paragraph) => {
-            const text = (node) => {
-              if (node.namespaceURI === DRAWING_NS && node.localName === "t")
-                return node.textContent;
-              if (node.namespaceURI === DRAWING_NS && node.localName === "br")
-                return "\n";
-              return [...node.children].map(text).join("");
-            };
-            return text(paragraph);
-          })
-          .join("\n"),
-      )
-      .join("\n\n");
-  } finally {
-    await archive.close();
-  }
 }

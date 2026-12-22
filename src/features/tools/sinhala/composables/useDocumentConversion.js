@@ -6,10 +6,10 @@ import {
   buildUnicodeToFmOptions,
 } from "@/features/tools/sinhala/utils/conversion-options";
 import {
-  detectSinhalaEncoding,
   fmToUnicodePreservingNonSinhala,
   unicodeToFmSegments,
 } from "@/features/tools/sinhala/utils/converter";
+import { analyzeSinhalaDocumentEncoding } from "@/features/tools/sinhala/utils/detect-encoding";
 import { convertSinhalaDocx } from "@/features/tools/sinhala/utils/convert-docx";
 import { createSinhalaDocx } from "@/features/tools/sinhala/utils/create-docx";
 import { isFmAbabldFont } from "@/features/tools/sinhala/utils/font-catalog";
@@ -90,7 +90,7 @@ export function useDocumentConversion({
   const pdfPages = shallowRef(null);
   const pdfFormat = ref("auto");
   const pdfSuggestedFormat = ref(null);
-  const detectedEncoding = ref(null);
+  const encodingAnalysis = ref(null);
   const error = ref("");
   const reading = ref(false);
   const readStage = ref("reading");
@@ -141,11 +141,27 @@ export function useDocumentConversion({
     if (!text.value && error.value) {
       return translate("sinhala.readFailed");
     }
-    return detectedEncoding.value
-      ? translate("sinhala.detectedEncoding", {
-          p0: detectedEncoding.value === "legacy" ? "Legacy" : "Unicode",
-        })
-      : translate("sinhala.unknownEncoding");
+    const analysis = encodingAnalysis.value;
+    if (!analysis || (!analysis.encoding && !analysis.dominant && !analysis.isMixed)) {
+      return translate("sinhala.unknownEncoding");
+    }
+    const labelOf = (encoding) => (encoding === "legacy" ? "Legacy" : "Unicode");
+    if (analysis.isMixed && analysis.ambiguous) {
+      return analysis.dominant
+        ? translate("sinhala.detectedMixedDominant", {
+            p0: labelOf(analysis.dominant),
+          })
+        : translate("sinhala.detectedMixedBalanced");
+    }
+    if (analysis.isMixed) {
+      return translate("sinhala.detectedMixedMinor", {
+        p0: labelOf(analysis.encoding),
+        p1: analysis.encoding === "legacy" ? "Unicode" : "Legacy",
+      });
+    }
+    return translate("sinhala.detectedEncoding", {
+      p0: labelOf(analysis.encoding),
+    });
   });
 
   const fileStatus = computed(() =>
@@ -213,7 +229,8 @@ export function useDocumentConversion({
     sourceDocx.value = null;
     pdfPages.value = null;
     pdfSuggestedFormat.value = null;
-    detectedEncoding.value = null;
+    encodingAnalysis.value = null;
+    directionManual.value = false;
     error.value = "";
     readStage.value = "reading";
     reading.value = Boolean(selectedFile);
@@ -250,22 +267,35 @@ export function useDocumentConversion({
       readStage.value = "detecting";
       await nextTick();
       if (request !== readRequest) return;
-      const encoding = detectSinhalaEncoding(loaded.text);
+      const analysis = analyzeSinhalaDocumentEncoding(
+        loaded.encodingParagraphs ?? loaded.text,
+      );
+      const recommendedEncoding = analysis.encoding || analysis.dominant;
       text.value = loaded.text;
       sourceDocx.value = loaded.sourceDocx;
       pdfPages.value = loaded.pdfPages || null;
       pdfSuggestedFormat.value = loaded.pdfSuggestedFormat || null;
-      detectedEncoding.value = encoding;
-      if (encoding && !directionManual.value) {
-        directionReversed.value = encoding === "legacy";
+      encodingAnalysis.value = analysis;
+      if (recommendedEncoding && !directionManual.value) {
+        directionReversed.value = recommendedEncoding === "legacy";
       }
+      const labelOf = (encoding) => (encoding === "legacy" ? "Legacy" : "Unicode");
       announce(
-        encoding
-          ? translate("sinhala.encodingDetected", {
-              p0: selectedFile.name,
-              p1: encoding === "legacy" ? "Legacy" : "Unicode",
-            })
-          : translate("sinhala.encodingUndetected", { p0: selectedFile.name }),
+        analysis.isMixed
+          ? recommendedEncoding
+            ? translate("sinhala.encodingMixedDetected", {
+                p0: selectedFile.name,
+                p1: labelOf(recommendedEncoding),
+              })
+            : translate("sinhala.encodingMixedBalancedDetected", {
+                p0: selectedFile.name,
+              })
+          : recommendedEncoding
+            ? translate("sinhala.encodingDetected", {
+                p0: selectedFile.name,
+                p1: labelOf(recommendedEncoding),
+              })
+            : translate("sinhala.encodingUndetected", { p0: selectedFile.name }),
       );
     } catch (caughtError) {
       if (request === readRequest) {

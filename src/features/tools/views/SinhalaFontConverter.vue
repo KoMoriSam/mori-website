@@ -284,12 +284,12 @@ import {
   createDefaultConversionOptions,
 } from "@/features/tools/sinhala/utils/conversion-options";
 import {
-  detectSinhalaEncoding,
   fmToUnicodePreservingNonSinhala,
   fmToUnicodeSegments,
   unicodeToFmPreservingNonSinhala,
   unicodeToFmSegments,
 } from "@/features/tools/sinhala/utils/converter";
+import { detectSinhalaEncoding } from "@/features/tools/sinhala/utils/detect-encoding";
 import {
   editablePlainText,
   restoreEditableSelection,

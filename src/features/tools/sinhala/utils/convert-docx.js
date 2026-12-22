@@ -4,6 +4,7 @@ import {
   splitFmSourceClusters,
   unicodeToFmSegments,
 } from "./converter.js";
+import { isEastAsiaOnlyRun, isLegacySinhalaFont } from "./detect-encoding.js";
 
 const WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const XML_NS = "http://www.w3.org/XML/1998/namespace";
@@ -11,10 +12,18 @@ const DOCX_MIME =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const TEXT_PART =
   /^word\/(?:document|header\d*|footer\d*|footnotes|endnotes|comments)\.xml$/u;
-export const isLegacyFont = (family = "") =>
-  /^(?:FM|Bu_?Nisansala$)/iu.test(family.replace(/\s/gu, ""));
+export const isLegacyFont = isLegacySinhalaFont;
 export const isIntrinsicBoldFont = (family = "") =>
   /fm(?:ababld|ganganee)/iu.test(family);
+
+function resolveRunSourceFont(fonts) {
+  return (
+    [fonts.hAnsi, fonts.ascii].find(isLegacyFont) ||
+    fonts.hAnsi ||
+    fonts.ascii ||
+    ""
+  );
+}
 
 export function convertDocumentText(
   text,
@@ -59,13 +68,24 @@ export function convertDocumentRuns(runs, settings, hasLegacyFonts = false) {
   }
   const result = runs.map(() => []);
   for (let start = 0; start < runs.length; ) {
-    const legacy = isLegacyFont(runs[start].sourceFont);
+    const startRun = runs[start];
+    if (isEastAsiaOnlyRun(startRun.text, startRun.eastAsiaHint)) {
+      result[start].push({
+        source: startRun.text,
+        text: startRun.text,
+        useLegacyFont: false,
+      });
+      start += 1;
+      continue;
+    }
+    const legacy = isLegacyFont(startRun.sourceFont);
     let end = start + 1;
     while (
       end < runs.length &&
+      !isEastAsiaOnlyRun(runs[end].text, runs[end].eastAsiaHint) &&
       (legacy
         ? isLegacyFont(runs[end].sourceFont)
-        : runs[end].sourceFont === runs[start].sourceFont)
+        : runs[end].sourceFont === startRun.sourceFont)
     )
       end += 1;
     const group = runs.slice(start, end);
@@ -350,7 +370,8 @@ function convertTextPart(xml, resolveStyle, settings, hasLegacyFonts) {
           .filter((node) => node.localName === "t")
           .map((node) => node.textContent)
           .join(""),
-        sourceFont: effective.fonts.hAnsi || effective.fonts.ascii || "",
+        sourceFont: resolveRunSourceFont(effective.fonts),
+        eastAsiaHint: effective.fonts.hint === "eastAsia",
         effective,
       };
     });
@@ -366,9 +387,10 @@ function convertTextPart(xml, resolveStyle, settings, hasLegacyFonts) {
           ...sources.slice(1).map(() => []),
         ];
     for (const [index, item] of group.entries()) {
-      const { text, sourceFont, effective } = sources[index];
+      const { text, sourceFont, eastAsiaHint, effective } = sources[index];
       const segments = converted[index];
-      const explicitLegacy = isLegacyFont(sourceFont);
+      const explicitLegacy =
+        isLegacyFont(sourceFont) && !isEastAsiaOnlyRun(text, eastAsiaHint);
       if (
         segments.map((segment) => segment.text).join("") === text &&
         !segments.some((segment) => segment.useLegacyFont) &&
@@ -394,6 +416,99 @@ function convertTextPart(xml, resolveStyle, settings, hasLegacyFonts) {
     }
   }
   return changed;
+}
+
+export async function readDocxDocumentData(file, onStage) {
+  const { BlobReader, TextWriter, ZipReader } = await import("@zip.js/zip.js");
+  const archive = new ZipReader(new BlobReader(file));
+  try {
+    const entries = await archive.getEntries();
+    if (!entries.some(({ filename }) => filename === "word/document.xml")) {
+      throw new Error("DOCX 文档缺少正文");
+    }
+    onStage?.("parsing");
+    const parts = new Map();
+    for (const entry of entries) {
+      if (
+        TEXT_PART.test(entry.filename) ||
+        entry.filename === "word/styles.xml"
+      ) {
+        parts.set(
+          entry.filename,
+          parseXml(await entry.getData(new TextWriter())),
+        );
+      }
+    }
+    const resolveStyle = styleResolver(parts.get("word/styles.xml"));
+    const bodyLines = [];
+    const allLines = [];
+    const encodingParagraphs = [];
+
+    for (const [filename, xml] of parts) {
+      if (!TEXT_PART.test(filename)) continue;
+      const isBody = filename === "word/document.xml";
+      for (const paragraph of xml.getElementsByTagNameNS(WORD_NS, "p")) {
+        let paragraphText = "";
+        const runs = [];
+        const visit = (node) => {
+          if (node !== paragraph && node.namespaceURI === WORD_NS) {
+            if (node.localName === "p") return;
+            if (node.localName === "r") {
+              const effective = resolveStyle(node);
+              const sourceFont = resolveRunSourceFont(effective.fonts);
+              const eastAsiaHint = effective.fonts.hint === "eastAsia";
+              let runText = "";
+              const collectRun = (childNode) => {
+                if (childNode.namespaceURI === WORD_NS) {
+                  if (childNode.localName === "p") return;
+                  if (childNode.localName === "t") {
+                    runText += childNode.textContent;
+                    return;
+                  }
+                  if (childNode.localName === "tab") {
+                    runText += "\t";
+                    return;
+                  }
+                  if (childNode.localName === "br") {
+                    runText += "\n";
+                    return;
+                  }
+                }
+                for (const nested of childNode.children) collectRun(nested);
+              };
+              collectRun(node);
+              if (runText) {
+                paragraphText += runText;
+                runs.push({ text: runText, sourceFont, eastAsiaHint });
+              }
+              return;
+            }
+            if (node.localName === "tab") {
+              paragraphText += "\t";
+              return;
+            }
+            if (node.localName === "br") {
+              paragraphText += "\n";
+              return;
+            }
+          }
+          for (const childNode of node.children) visit(childNode);
+        };
+        visit(paragraph);
+        if (isBody) bodyLines.push(paragraphText);
+        allLines.push(paragraphText);
+        if (runs.length) encodingParagraphs.push({ isBody, runs });
+      }
+    }
+
+    const bodyText = bodyLines.join("\n");
+    return {
+      text: bodyText.trim() ? bodyText : allLines.join("\n"),
+      encodingParagraphs,
+    };
+  } finally {
+    await archive.close();
+  }
 }
 
 export async function convertSinhalaDocx(file, settings) {
@@ -425,12 +540,24 @@ export async function convertSinhalaDocx(file, settings) {
       }
     }
     const resolveStyle = styleResolver(parts.get("word/styles.xml"));
-    const hasLegacyFonts = [...parts.values()].some((xml) =>
-      [...xml.getElementsByTagNameNS(WORD_NS, "rFonts")].some((fonts) =>
-        [...fonts.attributes].some((attribute) =>
-          isLegacyFont(attribute.value),
-        ),
-      ),
+    const hasLegacyFonts = [...parts].some(
+      ([filename, xml]) =>
+        TEXT_PART.test(filename) &&
+        [...xml.getElementsByTagNameNS(WORD_NS, "r")].some((run) => {
+          const runText = [...run.children]
+            .filter(
+              (node) => node.namespaceURI === WORD_NS && node.localName === "t",
+            )
+            .map((node) => node.textContent)
+            .join("");
+          if (!runText.trim()) return false;
+          const effective = resolveStyle(run);
+          const sourceFont = resolveRunSourceFont(effective.fonts);
+          return (
+            isLegacyFont(sourceFont) &&
+            !isEastAsiaOnlyRun(runText, effective.fonts.hint === "eastAsia")
+          );
+        }),
     );
     for (const entry of entries) {
       const xml = parts.get(entry.filename);

@@ -2015,15 +2015,161 @@ function isClassifiedConjunctFallback(source, options) {
   );
 }
 
+const NON_FM_PUNCTUATION_RE = /[\u3000-\u303f\uff00-\uffef]/u;
+const SHARED_CJK_PUNCTUATION_RE = /^[“”‘’—…·]+$/u;
+const LEADING_SHARED_CJK_PUNCTUATION_RE = /^([“”‘’—…·]+)(.+)$/u;
+const TRAILING_SHARED_CJK_PUNCTUATION_RE = /^(.+?)([“”‘’—…·]+)$/u;
+
+function isOtherScriptLetter(character) {
+  return (
+    isNonSinhalaLetter(character) &&
+    character.codePointAt(0) > 0x7f &&
+    !/\p{Script=Latin}/u.test(character) &&
+    !isDistinctiveLegacyCharacter(character)
+  );
+}
+
+export function splitScriptBoundaryParts(input = "") {
+  const characters = Array.from(input);
+  const grouped = [];
+  for (let index = 0; index < characters.length; index += 1) {
+    const character = characters[index];
+    let kind;
+    if (/\s/u.test(character)) {
+      kind = "space";
+    } else if (
+      SINHALA_BLOCK_RE.test(character) ||
+      (SINHALA_JOINERS.has(character) &&
+        (SINHALA_BLOCK_RE.test(characters[index - 1] ?? "") ||
+          SINHALA_BLOCK_RE.test(characters[index + 1] ?? "")))
+    ) {
+      kind = "sinhala";
+    } else if (isOtherScriptLetter(character)) {
+      kind = "other-script";
+    } else if (NON_FM_PUNCTUATION_RE.test(character)) {
+      kind = "non-fm-punct";
+    } else {
+      kind = "candidate";
+    }
+    const previous = grouped.at(-1);
+    if (previous?.kind === kind) previous.text += character;
+    else grouped.push({ kind, text: character });
+  }
+
+  // Shared curly quotes, em-dashes and ellipses bordering CJK or Unicode
+  // Sinhala belong to that surrounding script rather than FM legacy slots.
+  const parts = [];
+  const isBorderScript = (kind) => kind === "other-script" || kind === "sinhala";
+  for (let index = 0; index < grouped.length; index += 1) {
+    const part = grouped[index];
+    if (part.kind !== "candidate") {
+      parts.push(part);
+      continue;
+    }
+    const touchesLeft = isBorderScript(grouped[index - 1]?.kind);
+    const touchesRight = isBorderScript(grouped[index + 1]?.kind);
+    if (
+      (touchesLeft || touchesRight) &&
+      SHARED_CJK_PUNCTUATION_RE.test(part.text)
+    ) {
+      parts.push({ kind: "non-fm-punct", text: part.text });
+      continue;
+    }
+    let remaining = part.text;
+    let trailing = "";
+    if (touchesLeft) {
+      const leading = LEADING_SHARED_CJK_PUNCTUATION_RE.exec(remaining);
+      if (leading) {
+        parts.push({ kind: "non-fm-punct", text: leading[1] });
+        remaining = leading[2];
+      }
+    }
+    if (touchesRight) {
+      const tail = TRAILING_SHARED_CJK_PUNCTUATION_RE.exec(remaining);
+      if (tail) {
+        remaining = tail[1];
+        trailing = tail[2];
+      }
+    }
+    if (remaining) parts.push({ kind: "candidate", text: remaining });
+    if (trailing) parts.push({ kind: "non-fm-punct", text: trailing });
+  }
+  return parts;
+}
+
+export function splitLegacyWrappers(source) {
+  const chunks = [];
+  let offset = 0;
+  let wrapper = findNextLegacyWrapper(source, offset);
+  while (wrapper) {
+    if (wrapper.index > offset) {
+      chunks.push({
+        kind: "unwrapped",
+        text: source.slice(offset, wrapper.index),
+      });
+    }
+    chunks.push({
+      kind: wrapper.preserveContent ? "wrapped-latin" : "wrapped-legacy",
+      text: wrapper.content,
+    });
+    offset = wrapper.closingIndex + wrapper.closing.length;
+    wrapper = findNextLegacyWrapper(source, offset);
+  }
+  if (offset < source.length) {
+    chunks.push({ kind: "unwrapped", text: source.slice(offset) });
+  }
+  return chunks;
+}
+
+export function inspectLegacyCandidate(token) {
+  let core = token;
+  while (hasLegacyTerminalPunctuation(core)) core = core.slice(0, -1);
+  const decoded = core ? fmToUnicode(core) : "";
+  const lexiconClass = classifyLexiconToken(token);
+  const decodedClass = core ? classifyDecodedSinhalaToken(core, decoded) : null;
+  const wellFormed = Boolean(core) && isWellFormedSinhalaToken(decoded);
+  const strongStructure =
+    Boolean(core) && hasStrongDecodedSinhalaStructure(core, false);
+  const hasPrebaseOrReduced =
+    Boolean(core) && hasFmPrebaseOrReducedForm(core, decoded);
+  const isStructuralAscii = FM_STRUCTURAL_ASCII_SEQUENCES.has(core);
+  const hasExactLegacyMapEntry = Boolean(core) && legacyDecodeMap.has(core);
+  const hasMappedConsonantPunctuation = Array.from(core).some((character) => {
+    const target = legacyToUnicodeMap.get(character);
+    return (
+      /^[\p{P}\p{S}]$/u.test(character) &&
+      Array.from(target ?? "").length === 1 &&
+      isSinhalaConsonant(target)
+    );
+  });
+  return {
+    core,
+    decoded,
+    lexiconClass,
+    decodedClass,
+    wellFormed,
+    strongStructure,
+    hasPrebaseOrReduced,
+    isStructuralAscii,
+    hasExactLegacyMapEntry,
+    hasMappedConsonantPunctuation,
+  };
+}
+
 function convertUnwrappedLegacyText(input, options) {
-  const parts = input.match(/\s+|[^\s]+/gu) ?? [];
-  return parts.flatMap((source, index) => {
-    const previousToken = /^\s+$/u.test(parts[index - 1] ?? "")
-      ? parts[index - 2]
-      : parts[index - 1];
-    const nextToken = /^\s+$/u.test(parts[index + 1] ?? "")
-      ? parts[index + 2]
-      : parts[index + 1];
+  const parts = splitScriptBoundaryParts(input);
+  const adjacentCandidate = (startIndex, step) => {
+    let cursor = startIndex + step;
+    while (parts[cursor]?.kind === "space") cursor += step;
+    return parts[cursor]?.kind === "candidate" ? parts[cursor].text : undefined;
+  };
+  return parts.flatMap((part, index) => {
+    const source = part.text;
+    if (part.kind !== "candidate") {
+      return { source, text: source, useLegacyFont: false };
+    }
+    const previousToken = adjacentCandidate(index, -1);
+    const nextToken = adjacentCandidate(index, 1);
     if (/^[A-Z]$/u.test(source) && nextToken === "-") {
       return { source, text: source, useLegacyFont: false };
     }
@@ -2148,14 +2294,6 @@ export function fmToUnicodePreservingNonSinhala(input = "", options = {}) {
   return fmToUnicodeSegments(input, options)
     .map(({ text }) => text)
     .join("");
-}
-
-export function detectSinhalaEncoding(input = "") {
-  const text = String(input ?? "");
-  if (containsSinhala(text)) return "unicode";
-  return fmToUnicodeSegments(text).some(({ useLegacyFont }) => useLegacyFont)
-    ? "legacy"
-    : null;
 }
 
 export { FM_ABHAYA_LEGACY_ALIASES, FM_ABHAYA_MAPPINGS };
