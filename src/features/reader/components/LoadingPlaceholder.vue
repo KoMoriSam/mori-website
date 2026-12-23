@@ -2,7 +2,13 @@
   <section
     class="not-prose min-w-0 w-full max-w-full"
     :class="[
-      page ? (mobileNovel ? MOBILE_READER_PAGE_CLASS : READER_PAGE_CLASS) : '',
+      page
+        ? mobileNovel
+          ? preview
+            ? ['h-full', MOBILE_READER_SURFACE_CLASS]
+            : MOBILE_READER_PAGE_CLASS
+          : READER_PAGE_CLASS
+        : '',
       !page && mobileNovel ? 'flex h-full min-h-0 flex-1 flex-col overflow-hidden' : '',
       preview ? '[&_.skeleton]:animate-none' : '',
     ]"
@@ -44,7 +50,7 @@ import ContentPlaceholder from './ContentPlaceholder.vue';
 import TocPlaceholder from './TocPlaceholder.vue';
 import CommentsPlaceholder from "@/features/comments/components/CommentsPlaceholder.vue";
 import {
-  READER_PAGE_CLASS, READER_GRID_CLASS, MOBILE_READER_PAGE_CLASS,
+  READER_PAGE_CLASS, READER_GRID_CLASS, MOBILE_READER_SURFACE_CLASS, MOBILE_READER_PAGE_CLASS,
   MOBILE_READER_CONTAINER_CLASS, MOBILE_READER_GRID_CLASS, MOBILE_READER_CONTENT_CLASS,
 } from '@/features/reader/layout';
 

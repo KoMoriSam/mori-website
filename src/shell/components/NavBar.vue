@@ -112,7 +112,7 @@ import SiteLogo from "./SiteLogo.vue";
 const navbar = ref(null);
 const readerNavbarVisible = ref(false);
 const isNovelReaderRoute = computed(
-  () => route.name === "novel-reader" && moriSession.authenticated,
+  () => route.name === "novel-reader" && moriSession.canReadNovel,
 );
 const overlayNavbar = computed(
   () => gameNavbarMode.value || isNovelReaderRoute.value,
