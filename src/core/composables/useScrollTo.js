@@ -14,8 +14,15 @@ export function useScrollTo() {
     return canScroll && element.scrollHeight > element.clientHeight;
   };
 
+  const getScrollElement = () => {
+    const target = scrollRef.value;
+    if (target instanceof Element) return target;
+    if (target?.$el instanceof Element) return target.$el;
+    return null;
+  };
+
   const getScrollContainer = () => {
-    const element = scrollRef.value;
+    const element = getScrollElement();
 
     if (!element) return window;
 
@@ -47,10 +54,9 @@ export function useScrollTo() {
 
   const scrollToBottom = () => {
     const container = getScrollContainer();
+    const target = getScrollElement();
 
     if (container === window) {
-      const target = scrollRef.value;
-
       if (target) {
         const top =
           target.getBoundingClientRect().top +
@@ -70,7 +76,6 @@ export function useScrollTo() {
       return;
     }
 
-    const target = scrollRef.value;
     if (target && container.contains(target)) {
       const top =
         target.offsetTop + target.scrollHeight - container.clientHeight;

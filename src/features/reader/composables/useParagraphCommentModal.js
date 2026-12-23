@@ -10,29 +10,33 @@ export function useParagraphCommentModal() {
   const modal = useModal();
   const { t: translate, locale } = useLocale();
 
-  useGlobalEventListener("paragraph-comment-modal-open", (event) => {
-    const {
-      paragraphId,
-      sourceType = "article",
-      titleHtml = "",
-      lang,
-      resolver,
-    } = event.detail || {};
-    if (!paragraphId) return;
-
-    const titleNode = h("hgroup", { class: "space-y-1" }, [
-      h("h3", { class: "text-base" }, translate("reader.paragraphComments.current")),
-      h(ParagraphQuote, {
-        html: titleHtml,
-        lang: lang || locale.value,
+  const { addEventListener } = useGlobalEventListener(
+    "paragraph-comment-modal-open",
+    (event) => {
+      const {
+        paragraphId,
+        sourceType = "article",
+        titleHtml = "",
+        lang,
         resolver,
-      }),
-    ]);
+      } = event.detail || {};
+      if (!paragraphId) return;
 
-    modal.info(titleNode, h(ParagraphComments, { paragraphId, sourceType }), {
-      buttonMode: "close",
-      scrollContent: "nested",
-      panelClass: RESPONSIVE_COMMENT_DIALOG_SIZE_CLASS,
-    });
-  });
+      const titleNode = h("hgroup", { class: "space-y-1" }, [
+        h("h3", { class: "text-base" }, translate("reader.paragraphComments.current")),
+        h(ParagraphQuote, {
+          html: titleHtml,
+          lang: lang || locale.value,
+          resolver,
+        }),
+      ]);
+
+      modal.info(titleNode, h(ParagraphComments, { paragraphId, sourceType }), {
+        buttonMode: "close",
+        scrollContent: "nested",
+        panelClass: RESPONSIVE_COMMENT_DIALOG_SIZE_CLASS,
+      });
+    },
+  );
+  addEventListener();
 }

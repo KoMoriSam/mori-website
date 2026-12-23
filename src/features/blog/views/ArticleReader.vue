@@ -9,7 +9,7 @@
     <Renderer
       layout="reading"
       v-if="article && (loading || content)"
-      :ref="scrollRef"
+      ref="scrollRef"
       :content="content"
       :lang="article.lang || article.sourceLocale || 'zh-CN'"
       :is-loading="loading"

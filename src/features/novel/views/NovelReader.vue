@@ -12,7 +12,7 @@
     </template>
 
     <section
-      :ref="scrollRef"
+      ref="scrollRef"
       class="min-w-0 w-full max-w-full overflow-x-clip"
       :class="{ 'relative flex h-full min-h-0 flex-col': isMobileReader }"
       @pointerdown.capture="handleReaderPointerDown"
