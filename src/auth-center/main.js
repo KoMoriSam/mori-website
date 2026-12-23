@@ -27,8 +27,15 @@ const authMessageLoaders = Object.fromEntries(
   ]),
 );
 
+const authBase =
+  import.meta.env.BASE_URL !== "/"
+    ? import.meta.env.BASE_URL
+    : import.meta.env.DEV
+      ? "/auth-center/"
+      : "/";
+
 const router = createRouter({
-  history: createWebHistory(import.meta.env.DEV ? "/auth-center/" : "/"),
+  history: createWebHistory(authBase),
   routes: [
     { path: "/", redirect: "/login" },
     { path: "/login", name: "login", component: Login },

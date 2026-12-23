@@ -335,7 +335,13 @@ const handleCancel = () => {
 };
 
 const handleEscapeKeydown = (event) => {
-  if (!isConfirm.value && !hasBack.value) return;
+  if (
+    event.isComposing ||
+    event.keyCode === 229 ||
+    (!isConfirm.value && !hasBack.value)
+  ) {
+    return;
+  }
   event.preventDefault();
   event.stopPropagation();
 

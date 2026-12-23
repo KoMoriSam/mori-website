@@ -1,5 +1,5 @@
 <template>
-  <Teleport to="body">
+  <Teleport v-if="mounted" to="body">
     <Modal
       :visible="visible"
       :title="
@@ -254,7 +254,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
 import Modal from "@/ui/overlay/Modal.vue";
 import { formatMediaBytes } from "@/features/admin/composables/useAdminMedia";
@@ -276,6 +276,10 @@ const statusFilter = ref("all");
 const query = ref("");
 const confirmCleanup = ref(false);
 const uploadInput = ref(null);
+const mounted = ref(false);
+onMounted(() => {
+  mounted.value = true;
+});
 
 const isItemUsed = (item) =>
   Boolean(item.inUse || props.draftUrls.has(item.url));

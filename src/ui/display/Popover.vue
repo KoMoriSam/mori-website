@@ -17,7 +17,7 @@
   >
     <slot name="trigger" />
   </button>
-  <Teleport :to="portal">
+  <Teleport v-if="mounted" :to="portal">
     <Transition
       appear
       enter-active-class="motion-safe:transition motion-safe:duration-150 motion-safe:ease-out"
@@ -57,7 +57,7 @@
 
 <script setup>
 import {
-  nextTick, onBeforeUnmount, ref, shallowRef, useId, watch,
+  nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch,
 } from "vue";
 import { getFloatingSize, observeFloatingPosition } from "@/core/utils/layout/observe-floating-position";
 import {
@@ -88,6 +88,10 @@ const id = `popover-${useId()}`;
 const trigger = ref(null);
 const panel = ref(null);
 const open = ref(false);
+const mounted = ref(false);
+onMounted(() => {
+  mounted.value = true;
+});
 watch(() => props.disabled, (disabled) => {
   if (disabled) close({ restoreFocus: false });
 });
@@ -306,7 +310,13 @@ function handleOutsidePointerDown(event) {
 }
 
 function handleEscape(event) {
-  if (event.key === "Escape" && !event.defaultPrevented && isOpen()) {
+  if (
+    event.key === "Escape" &&
+    !event.defaultPrevented &&
+    !event.isComposing &&
+    event.keyCode !== 229 &&
+    isOpen()
+  ) {
     event.preventDefault();
     event.stopPropagation();
     close();

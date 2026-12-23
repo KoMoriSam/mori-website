@@ -27,7 +27,7 @@
 </p>
 
 <p align="center">
-  වත්මන් අනුවාදය: <strong>3.0.0</strong>
+  වත්මන් අනුවාදය: <strong>3.0.1</strong>
 </p>
 
 ## 远方之森 ගැන

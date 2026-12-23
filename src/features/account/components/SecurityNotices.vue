@@ -253,7 +253,8 @@ const upperItems = computed(() => flatItems.value.slice(1).reverse());
 onClickOutside(mobileRootRef, () => {
   expanded.value = false;
 });
-onKeyStroke("Escape", () => {
+onKeyStroke("Escape", (event) => {
+  if (event.isComposing || event.keyCode === 229) return;
   expanded.value = false;
 });
 

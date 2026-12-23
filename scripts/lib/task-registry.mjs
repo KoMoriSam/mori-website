@@ -278,8 +278,8 @@ group(["build:smart"], "build", "智能构建", [script("build/smart.mjs")], { p
 group(["build"], "build", "强制全量构建", [script("build/smart.mjs", "--full")], { visibility: "advanced", usage: "[--profile] [--dry-run | --explain]", section: "高级构建选项" });
 group(["build:smart", "--profile"], "build", "生成构建性能报告", [script("build/smart.mjs", "--profile")], { section: "高级构建选项", visibility: "advanced" });
 group(["build:smart", "--dry-run"], "build", "查看构建计划", [script("build/smart.mjs", "--dry-run")], { priority: 4, risk: "read" });
-register(["build:smart", "preview"], "build", "构建并预览", { priority: 2, input: "build", plan: args => [step("智能构建", script("build/smart.mjs", ...args)), step("启动预览", ["vite", "preview", "--host", "0.0.0.0"])] });
-group(["preview"], "build", "预览现有构建", [["vite", "preview", "--host", "0.0.0.0"]], { priority: 3, input: "preview" });
+register(["build:smart", "preview"], "build", "构建并预览", { priority: 2, input: "build", plan: args => [step("智能构建", script("build/smart.mjs", ...args)), step("启动本地构建预览", script("preview/start.mjs"))] });
+group(["preview"], "build", "预览现有构建", [script("preview/start.mjs")], { priority: 3, input: "preview", usage: "[--port <port>]", description: "本地 Worker 托管 dist/（含 SSG 水合、认证与完整 API）" });
 register(["build:smart", "report"], "build", "查看构建报告", { priority: 5, risk: "read",
   plan: () => [{ label: "最近构建性能报告", run: showBuildReport }] });
 group(["deploy", "website", "--dry-run"], "maintenance", "检查网站部署包", [script("build/deploy.mjs", "website", "--dry-run")], { visibility: "advanced", priority: 2, section: "构建与部署诊断", risk: "read" });

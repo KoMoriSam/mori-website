@@ -99,6 +99,7 @@ export function useAccount() {
     try {
       const data = await fetchJson("/api/account", {
         cache: "no-store",
+        timeout: 10_000,
         signal: controller.signal,
       });
       if (controller.signal.aborted) return null;

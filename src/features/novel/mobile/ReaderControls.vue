@@ -1,5 +1,5 @@
 <template>
-  <Teleport to="body">
+  <Teleport v-if="mounted" to="body">
     <Transition
       enter-active-class="transition-opacity duration-200 ease-out"
       enter-from-class="opacity-0"
@@ -274,6 +274,10 @@ import TapZoneEditor from "./TapZoneEditor.vue";
 
 const DIALOG_EXIT_DURATION_MS = 300;
 const { t: translate } = useLocale();
+const mounted = ref(false);
+onMounted(() => {
+  mounted.value = true;
+});
 
 const DIALOG_BOX_CLASSES = {
   search: "max-h-[72dvh] rounded-t-box",
