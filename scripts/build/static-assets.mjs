@@ -67,9 +67,9 @@ export async function generateStaticAssets() {
     await readFile(require.resolve("@fontsource/zhi-mang-xing/index.css"), "utf8"),
     "@fontsource/zhi-mang-xing",
   );
-  await mkdir(path.join(root, "src/games/fogport"), { recursive: true });
+  await mkdir(path.join(root, "src/features/games/fogport/utils"), { recursive: true });
   await mkdir(path.join(root, "src/assets/font"), { recursive: true });
-  await writeFile(path.join(root, "src/games/fogport/art-manifest.generated.json"), `${JSON.stringify(files)}\n`);
+  await writeFile(path.join(root, "src/features/games/fogport/utils/art-manifest.generated.json"), `${JSON.stringify(files)}\n`);
   await writeFile(path.join(root, "src/assets/font/remixicon.generated.css"), css);
   await writeFile(path.join(root, "src/assets/font/zhi-mang-xing.generated.css"), scriptFont);
   console.log(`网站图片与字体资源已就绪，包含 ${files.length} 项游戏图片。`);

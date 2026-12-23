@@ -14,7 +14,7 @@ import { LOCALES } from "../../src/i18n/locale.js";
 // Catch the original failure even when a quantity and its label use separate
 // interpolations: searching message placeholders alone cannot detect it.
 const fragments = /^(?:reader\.chapters\.(?:characters|reads|countUnit|volumes)|blog\.list\.(?:countUnit|articleLabel|minutes|found|viewing)|common\.pagination\.(?:of|page|pages)|sinhala\.characters|image\.frames)$/;
-for (const root of ["src/views", "src/components", "src/composables"]) {
+for (const root of ["src/ui", "src/features", "src/core/composables"]) {
   for (const name of fs.readdirSync(root, { recursive: true })) {
     if (!/\.(?:vue|js)$/.test(name)) continue;
     const file = path.join(root, name);
@@ -54,18 +54,18 @@ const text = (html) => html.replace(/<!--[\s\S]*?-->/g, "").replace(/<[^>]+>/g, 
 let renders = 0;
 try {
   const { createLocaleService } = await server.ssrLoadModule("/src/i18n/index.js");
-  const { useAnalyticsStore } = await server.ssrLoadModule("/src/stores/analytics.js");
-  const { useCommentCountsStore } = await server.ssrLoadModule("/src/stores/comment-counts.js");
-  const { useNovelStore } = await server.ssrLoadModule("/src/stores/novel/index.js");
+  const { useAnalyticsStore } = await server.ssrLoadModule("/src/core/stores/analytics.js");
+  const { useCommentCountsStore } = await server.ssrLoadModule("/src/features/comments/counts-store.js");
+  const { useNovelStore } = await server.ssrLoadModule("/src/features/novel/store/index.js");
   const components = Object.fromEntries(await Promise.all([
-    ["list", "views/blog/ArticleList.vue"], ["article", "views/blog/ArticleReader.vue"],
-    ["novel", "views/novel/NovelDetail.vue"], ["chapters", "components/novel/ChapterList.vue"],
-    ["tools", "views/Tools.vue"], ["games", "views/Games.vue"],
-    ["images", "views/tools/ImageConverter.vue"], ["sinhala", "views/tools/SinhalaFontConverter.vue"],
-    ["licenses", "views/Licenses.vue"],
-    ["rulebook", "components/games/avalon/display/Rulebook.vue"],
-    ["tile", "components/games/fogport/display/TileFace.vue"],
-    ["history", "components/games/fogport/display/History.vue"],
+    ["list", "features/blog/views/ArticleList.vue"], ["article", "features/blog/views/ArticleReader.vue"],
+    ["novel", "features/novel/views/NovelDetail.vue"], ["chapters", "features/novel/components/ChapterList.vue"],
+    ["tools", "features/tools/views/Tools.vue"], ["games", "features/games/views/Games.vue"],
+    ["images", "features/tools/views/ImageConverter.vue"], ["sinhala", "features/tools/views/SinhalaFontConverter.vue"],
+    ["licenses", "features/site/views/Licenses.vue"],
+    ["rulebook", "features/games/avalon/components/Rulebook.vue"],
+    ["tile", "features/games/fogport/components/TileFace.vue"],
+    ["history", "features/games/fogport/components/History.vue"],
   ].map(async ([key, file]) => [key, (await server.ssrLoadModule(`/src/${file}`)).default])));
   const samples = (n) => Array.from({ length: n }, (_, i) => ({
     id: `sample-${i}`, uuid: `sample-${i}`, title: `Sample ${i}`, date: "2026-09-25", uploadDate: "2026-09-25",

@@ -7,13 +7,18 @@ import {
 import {
   FM_ABHAYA_MAPPINGS, FM_ABHAYA_DERIVED_MAPPINGS,
   fmToUnicode, unicodeToFm,
-} from "../../src/utils/sinhala/converter.js";
+} from "../../src/features/tools/sinhala/utils/converter.js";
 import {
   convertDocumentRuns, convertDocumentText, convertSinhalaDocx,
-} from "../../src/utils/sinhala/convert-docx.js";
-import { convertSinhalaPptx } from "../../src/utils/sinhala/convert-pptx.js";
-import { escapeXml } from "../../src/utils/sinhala/create-docx.js";
-import { createPdfPptx } from "../../src/utils/sinhala/create-pdf-pptx.js";
+  readDocxDocumentData,
+} from "../../src/features/tools/sinhala/utils/convert-docx.js";
+import {
+  convertSinhalaPptx, readPptxDocumentData,
+} from "../../src/features/tools/sinhala/utils/convert-pptx.js";
+import { escapeXml } from "../../src/features/tools/sinhala/utils/create-docx.js";
+import { analyzeSinhalaDocumentEncoding } from "../../src/features/tools/sinhala/utils/detect-encoding.js";
+import { buildPdfEncodingParagraphs } from "../../src/features/tools/sinhala/utils/read-document.js";
+import { createPdfPptx } from "../../src/features/tools/sinhala/pdf/create-pdf-pptx.js";
 
 const require = createRequire(import.meta.url);
 const ssgRequire = createRequire(require.resolve("vite-ssg/node"));
@@ -183,5 +188,200 @@ const reversePptxParts = await unpack(pptx);
 reversePptxParts.set("ppt/slides/slide1.xml", `<p:sld xmlns:p="${P}" xmlns:a="${A}"><p:cSld><p:spTree><p:sp><p:txBody><a:p>${drawingRun("ව", "Iskoola Pota")}${drawingRun("ෙ", "Iskoola Pota")}</a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`);
 const reverseSlides = await unpack(await convertSinhalaPptx(await pack(Object.fromEntries(reversePptxParts)), reverseSettings));
 assert.deepEqual(textOf(parse(reverseSlides.get("ppt/slides/slide1.xml")), A, "p"), ["fj"]);
+
+// Document encoding detection regressions: CJK + Legacy, mixed Unicode/Legacy,
+// Chinese Word templates, unused Legacy styles, fontless documents, and PDF furniture.
+const docxCjkLegacy = await pack({
+  "word/document.xml": `<w:document xmlns:w="${W}"><w:body><w:p>${wordRun("标题：", "SimSun")}${wordRun("isxy,", "FMAbhaya")}${wordRun("（", "SimSun")}${wordRun("bkaÈhka", "FMAbhaya")}${wordRun("）", "SimSun")}</w:p></w:body></w:document>`,
+});
+const cjkLegacyAnalysis = analyzeSinhalaDocumentEncoding(
+  (await readDocxDocumentData(docxCjkLegacy)).encodingParagraphs,
+);
+assert.equal(cjkLegacyAnalysis.encoding, "legacy");
+assert.equal(cjkLegacyAnalysis.isMixed, false);
+assert.ok(cjkLegacyAnalysis.explicitLegacyFontCount > 0);
+
+const docxUnicodeLeadMostlyLegacy = await pack({
+  "word/document.xml": `<w:document xmlns:w="${W}"><w:body>
+    <w:p>${wordRun("ශ්‍රී ලංකාව", "Iskoola Pota")}</w:p>
+    <w:p>${wordRun("中文说明：", "SimSun")}${wordRun("› ,xldj bkaÈhka id.rfha msysá ¥m;ls' wo kj l%Svd /lshdjla Ndr .;af;ah'", "FMAbhaya")}</w:p>
+  </w:body></w:document>`,
+});
+const unicodeLeadAnalysis = analyzeSinhalaDocumentEncoding(
+  (await readDocxDocumentData(docxUnicodeLeadMostlyLegacy)).encodingParagraphs,
+);
+assert.equal(unicodeLeadAnalysis.encoding, "legacy");
+assert.equal(unicodeLeadAnalysis.dominant, "legacy");
+assert.equal(unicodeLeadAnalysis.isMixed, true);
+assert.equal(unicodeLeadAnalysis.ambiguous, false);
+const convertedMixedDocx = await unpack(
+  await convertSinhalaDocx(docxUnicodeLeadMostlyLegacy, settings),
+);
+assert.deepEqual(textOf(parse(convertedMixedDocx.get("word/document.xml")), W, "p"), [
+  "ශ්‍රී ලංකාව",
+  "中文说明：ශ්‍රී ලංකාව ඉන්දියන් සාගරයේ පිහිටි දූපතකි. අද නව ක්‍රීඩා රැකියාවක් භාර ගත්තේය.",
+]);
+
+// Chinese Word/WPS template: ascii=FMAbhaya while hAnsi/eastAsia=宋体.
+const docxChineseTemplate = await pack({
+  "word/document.xml": `<w:document xmlns:w="${W}"><w:body><w:p><w:r><w:rPr><w:rFonts w:ascii="FMAbhaya" w:hAnsi="宋体" w:eastAsia="宋体"/></w:rPr><w:t>bkaÈhka</w:t></w:r></w:p></w:body></w:document>`,
+});
+const chineseTemplateAnalysis = analyzeSinhalaDocumentEncoding(
+  (await readDocxDocumentData(docxChineseTemplate)).encodingParagraphs,
+);
+assert.equal(chineseTemplateAnalysis.encoding, "legacy");
+assert.ok(chineseTemplateAnalysis.explicitLegacyFontCount > 0);
+const convertedChineseTemplate = await unpack(
+  await convertSinhalaDocx(docxChineseTemplate, settings),
+);
+assert.deepEqual(
+  textOf(parse(convertedChineseTemplate.get("word/document.xml")), W, "p"),
+  ["ඉන්දියන්"],
+);
+
+// Unicode DOCX built on a Normal style that still declares ascii=FMAbhaya and
+// includes eastAsia-hinted Chinese smart quotes must stay Unicode and untouched.
+const docxUnicodeWithLegacyTemplate = await pack({
+  "word/styles.xml": `<w:styles xmlns:w="${W}"><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:rPr><w:rFonts w:ascii="FMAbhaya" w:hAnsi="FMAbhaya" w:eastAsia="宋体" w:cs="Iskoola Pota"/></w:rPr></w:style><w:style w:type="character" w:styleId="UnusedFM"><w:rPr><w:rFonts w:ascii="FMAbhaya" w:hAnsi="FMAbhaya"/></w:rPr></w:style></w:styles>`,
+  "word/document.xml": `<w:document xmlns:w="${W}"><w:body><w:p><w:r><w:rPr><w:rFonts w:hint="eastAsia"/></w:rPr><w:t>“中文注释”</w:t></w:r><w:r><w:t> ශ්‍රී ලංකාව</w:t></w:r></w:p></w:body></w:document>`,
+});
+const unicodeTemplateAnalysis = analyzeSinhalaDocumentEncoding(
+  (await readDocxDocumentData(docxUnicodeWithLegacyTemplate)).encodingParagraphs,
+);
+assert.equal(unicodeTemplateAnalysis.encoding, "unicode");
+assert.equal(unicodeTemplateAnalysis.isMixed, false);
+assert.equal(unicodeTemplateAnalysis.legacyCount, 0);
+const convertedUnicodeTemplate = await unpack(
+  await convertSinhalaDocx(docxUnicodeWithLegacyTemplate, settings),
+);
+assert.deepEqual(
+  textOf(parse(convertedUnicodeTemplate.get("word/document.xml")), W, "p"),
+  ["“中文注释” ශ්‍රී ලංකාව"],
+);
+
+// Fontless Legacy DOCX (raw FM + CJK in Calibri) and pure CJK/English DOCX.
+const docxFontlessLegacy = await pack({
+  "word/document.xml": `<w:document xmlns:w="${W}"><w:body><w:p>${wordRun("第一课：isxy,（bkaÈhka）", "Calibri")}</w:p></w:body></w:document>`,
+});
+assert.equal(
+  analyzeSinhalaDocumentEncoding(
+    (await readDocxDocumentData(docxFontlessLegacy)).encodingParagraphs,
+  ).encoding,
+  "legacy",
+);
+
+const docxPureCjkEnglish = await pack({
+  "word/document.xml": `<w:document xmlns:w="${W}"><w:body><w:p>${wordRun("第 1 课 2026 年 — “你好世界” 10 km, 5 kg, id: 123, ui/cjk", "SimSun")}</w:p></w:body></w:document>`,
+});
+const pureCjkAnalysis = analyzeSinhalaDocumentEncoding(
+  (await readDocxDocumentData(docxPureCjkEnglish)).encodingParagraphs,
+);
+assert.equal(pureCjkAnalysis.encoding, null);
+assert.equal(pureCjkAnalysis.unicodeCount, 0);
+assert.equal(pureCjkAnalysis.legacyCount, 0);
+
+const docxBalancedMixed = await pack({
+  "word/document.xml": `<w:document xmlns:w="${W}"><w:body><w:p>${wordRun("සිංහල ", "Iskoola Pota")}${wordRun("isxy,", "FMAbhaya")}</w:p></w:body></w:document>`,
+});
+const balancedDocxAnalysis = analyzeSinhalaDocumentEncoding(
+  (await readDocxDocumentData(docxBalancedMixed)).encodingParagraphs,
+);
+assert.equal(balancedDocxAnalysis.encoding, null);
+assert.equal(balancedDocxAnalysis.isMixed, true);
+assert.equal(balancedDocxAnalysis.ambiguous, true);
+
+// DOCX body-first priority: Unicode header must not flip Legacy body.
+const docxLegacyBodyUnicodeHeader = await pack({
+  "word/document.xml": `<w:document xmlns:w="${W}"><w:body><w:p>${wordRun("isxy, bkaÈhka", "FMAbhaya")}</w:p></w:body></w:document>`,
+  "word/header1.xml": `<w:hdr xmlns:w="${W}"><w:p>${wordRun("ශ්‍රී ලංකා ප්‍රජාතාන්ත්‍රික සමාජවාදී ජනරජය", "Iskoola Pota")}</w:p></w:hdr>`,
+});
+const bodyPriorityDocx = analyzeSinhalaDocumentEncoding(
+  (await readDocxDocumentData(docxLegacyBodyUnicodeHeader)).encodingParagraphs,
+);
+assert.equal(bodyPriorityDocx.encoding, "legacy");
+assert.equal(bodyPriorityDocx.isMixed, false);
+
+// PPTX with CJK + Slide 1 Unicode title + Legacy body.
+const pptxMixed = await pack({
+  "ppt/presentation.xml": `<p:presentation xmlns:p="${P}" xmlns:r="${R}"><p:sldIdLst><p:sldId id="256" r:id="rId1"/><p:sldId id="257" r:id="rId2"/></p:sldIdLst></p:presentation>`,
+  "ppt/_rels/presentation.xml.rels": `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/slide" Target="slides/slide1.xml"/><Relationship Id="rId2" Type="${R}/slide" Target="slides/slide2.xml"/></Relationships>`,
+  "ppt/slides/slide1.xml": `<p:sld xmlns:p="${P}" xmlns:a="${A}"><p:cSld><p:spTree><p:sp><p:txBody><a:p>${drawingRun("සිංහල", "Iskoola Pota")}${drawingRun(" 课程介绍", "SimSun")}</a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`,
+  "ppt/slides/slide2.xml": `<p:sld xmlns:p="${P}" xmlns:a="${A}"><p:cSld><p:spTree><p:sp><p:txBody><a:p>${drawingRun("中文：", "SimSun")}${drawingRun(",xldj bkaÈhka id.rfha msysá ¥m;ls'", "FMAbhaya")}</a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`,
+});
+const pptxMixedAnalysis = analyzeSinhalaDocumentEncoding(
+  (await readPptxDocumentData(pptxMixed)).encodingParagraphs,
+);
+assert.equal(pptxMixedAnalysis.encoding, "legacy");
+assert.equal(pptxMixedAnalysis.isMixed, true);
+assert.equal(pptxMixedAnalysis.ambiguous, false);
+
+// PDF body-first priority: repeated Unicode running headers/page numbers must
+// not outweigh Legacy body text, and Wingdings bullets must be ignored.
+const pdfLegacyWithUnicodeHeaders = [1, 2, 3].map((pageNum) => ({
+  paragraphs: [
+    {
+      runningPosition: "header",
+      lines: [{ spans: [{ text: `ශ්‍රී ලංකා ප්‍රජාතාන්ත්‍රික සමාජවාදී ජනරජය - පිටුව ${pageNum}`, fontFamily: "Iskoola Pota" }] }],
+    },
+    {
+      lines: [
+        { spans: [{ text: "中文说明 ", fontFamily: "SimSun" }, { text: "isxy, bkaÈhka", fontFamily: "FMAbhaya" }] },
+        { spans: [{ text: ",xldj", fontFamily: "FMAbhaya" }] },
+      ],
+    },
+  ],
+}));
+const pdfLegacyAnalysis = analyzeSinhalaDocumentEncoding(
+  buildPdfEncodingParagraphs(pdfLegacyWithUnicodeHeaders),
+);
+assert.equal(pdfLegacyAnalysis.encoding, "legacy");
+assert.equal(pdfLegacyAnalysis.isMixed, false);
+
+const pdfUnicodeWithWingdings = [{
+  paragraphs: [{
+    lines: [{
+      spans: [
+        { text: "l", fontFamily: "Wingdings" },
+        { text: " ශ්‍රී ලංකාව 2026 中文", fontFamily: "Iskoola Pota" },
+      ],
+    }],
+  }],
+}];
+const pdfUnicodeAnalysis = analyzeSinhalaDocumentEncoding(
+  buildPdfEncodingParagraphs(pdfUnicodeWithWingdings),
+);
+assert.equal(pdfUnicodeAnalysis.encoding, "unicode");
+assert.equal(pdfUnicodeAnalysis.isMixed, false);
+
+// Explicit FMAbhaya runs (e.g. linguistics/typography sign tables) must still
+// convert bare dependent vowel signs unconditionally.
+const docxExplicitFmSigns = await pack({
+  "word/document.xml": `<w:document xmlns:w="${W}"><w:body>
+    <w:p>${wordRun("d e s f a % _", "FMAbhaya")}</w:p>
+  </w:body></w:document>`,
+});
+const convertedExplicitSignsDocx = await unpack(
+  await convertSinhalaDocx(docxExplicitFmSigns, settings),
+);
+assert.deepEqual(
+  textOf(parse(convertedExplicitSignsDocx.get("word/document.xml")), W, "p"),
+  ["ා ැ ි ෙ ් ්‍ර ර්‍"],
+);
+
+// Fontless mixed Legacy DOCX (no FM font declared) must preserve non-Sinhala
+// tokens while still decoding valid FM compounds and `◌` typographic signs.
+const docxFontlessMixed = await pack({
+  "word/document.xml": `<w:document xmlns:w="${W}"><w:body>
+    <w:p>${wordRun("deepseek UTF-8 3.14 10km w;awvx.=jg ◌d ◌fda", "Calibri")}</w:p>
+  </w:body></w:document>`,
+});
+const convertedFontlessMixedDocx = await unpack(
+  await convertSinhalaDocx(docxFontlessMixed, settings),
+);
+assert.deepEqual(
+  textOf(parse(convertedFontlessMixedDocx.get("word/document.xml")), W, "p"),
+  ["deepseek UTF-8 3.14 10km අත්අඩංගුවට ◌ා ◌ෝ"],
+);
+
 window.close();
-console.log(`检查通过：文档跨样式拼合 ${splits} 个拆分位置，DOCX/PPTX/PDF 导出各 ${examples.length} 组用例及反向转换回归。`);
+console.log(`检查通过：文档跨样式拼合 ${splits} 个拆分位置，DOCX/PPTX/PDF 导出各 ${examples.length} 组用例、反向转换及多场景编码识别回归。`);

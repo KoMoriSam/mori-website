@@ -1,14 +1,14 @@
 import { parseFragment, serialize } from "parse5";
 
-import { wikiLinkDependencies } from "../../src/utils/markdown/markdown-it-wikilink.js";
-import { createArticleWikiLinkResolver } from "../../src/utils/blog/article-wiki-links.js";
-import { createArticleAssetResolver } from "../../src/utils/resolve-article-assets.js";
-import { getArticlePath, getSourceLocale } from "../../src/utils/blog/article-versions.js";
+import { wikiLinkDependencies } from "../../src/features/markdown/plugins/markdown-it-wikilink.js";
+import { createArticleWikiLinkResolver } from "../../src/features/blog/utils/article-wiki-links.js";
+import { createArticleAssetResolver } from "../../src/core/utils/resolve-content-assets.js";
+import { getArticlePath, getSourceLocale } from "../../src/features/blog/utils/article-versions.js";
 import { renderRssMarkdown } from "./rss-markdown.mjs";
 
-export const RSS_ITEM_LIMIT = 20;
-export const RSS_SITE_URL = "https://komori.cc";
-export const RSS_PATH = "/rss.xml";
+const RSS_ITEM_LIMIT = 20;
+const RSS_SITE_URL = "https://komori.cc";
+const RSS_PATH = "/rss.xml";
 
 const normalizeText = (value) => String(value ?? "").trim();
 

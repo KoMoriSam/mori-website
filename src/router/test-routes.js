@@ -1,15 +1,36 @@
-import {
-  TEST_SECTIONS,
-  TEST_SECTION_COMPONENTS,
-} from "@/constants/test-sections";
-import { MARKDOWN_SAMPLES } from "@/views/test/markdown-samples";
+import { TEST_SECTIONS } from "@/features/playground/sections";
+import { MARKDOWN_SAMPLES } from "@/features/playground/fixtures/markdown-samples";
+
 const localeGroups = ["blog", "novel", "reader"];
+
+const TEST_SECTION_COMPONENTS = {
+  "page-layout": () => import("@/features/playground/views/PageLayout.vue"),
+  routing: () => import("@/features/playground/views/Routing.vue"),
+  toast: () => import("@/features/playground/views/Toast.vue"),
+  modal: () => import("@/features/playground/views/Modal.vue"),
+  "announcement-modal": () => import("@/features/playground/views/AnnouncementModal.vue"),
+  markdown: () => import("@/features/playground/views/Markdown.vue"),
+  comments: () => import("@/features/playground/views/Comments.vue"),
+  rss: () => import("@/features/playground/views/Rss.vue"),
+  "mobile-reader": () => import("@/features/playground/views/MobileReader.vue"),
+  "number-controller": () => import("@/features/playground/views/NumberController.vue"),
+  loading: () => import("@/features/playground/views/Loading.vue"),
+  pagination: () => import("@/features/playground/views/Pagination.vue"),
+  codeblock: () => import("@/features/playground/views/CodeBlock.vue"),
+  "to-top": () => import("@/features/playground/views/ToTop.vue"),
+  "click-limit": () => import("@/features/playground/views/ClickLimit.vue"),
+  "image-load": () => import("@/features/playground/views/ImageLoad.vue"),
+  "reader-share": () => import("@/features/playground/views/ReaderShare.vue"),
+  storage: () => import("@/features/playground/views/Storage.vue"),
+  environment: () => import("@/features/playground/views/Environment.vue"),
+  api: () => import("@/features/playground/views/Api.vue"),
+};
 
 export const testRoutes = [
   {
     path: "/test",
     name: "test",
-    component: () => import("@/views/Test.vue"),
+    component: () => import("@/features/playground/views/Test.vue"),
     meta: { title: "测试 | 远方之森", localeGroups },
   },
   ...TEST_SECTIONS.map((section) => ({

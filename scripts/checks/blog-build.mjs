@@ -4,7 +4,7 @@ import path from "node:path";
 import { parse } from "parse5";
 import snapshot from "../../src/router/ssg-data.generated.js";
 import metadata from "../../src/router/article-metadata.generated.js";
-import { getArticleLocales, getArticlePath } from "../../src/utils/blog/article-versions.js";
+import { getArticleLocales, getArticlePath } from "../../src/features/blog/utils/article-versions.js";
 
 const sitemap = fs.readFileSync("dist/sitemap.xml", "utf8");
 const search = JSON.parse(fs.readFileSync("dist/pagefind/pagefind-entry.json", "utf8"));

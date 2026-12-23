@@ -37,7 +37,7 @@ export function formatDate(date, locale, options) {
   if (language === "zh") {
     return formatter
       .format(date)
-      .replace(/(\p{Nd})(?=[年月日])|([年月日])(?=\p{Nd})/gu, "$1$2 ");
+      .replace(/(\p{Nd})(?=[年月日])|([年月日])(?=\p{Nd})/gu, "$1$2\u2005");
   }
 
   if (

@@ -15,6 +15,7 @@ import {
 } from "./locale.js";
 
 export { LOCALES } from "./locale.js";
+/** @public Loaded dynamically via Vite ssrLoadModule in scripts/checks/build-assets.mjs */
 export const LOCALE_SERVICE = Symbol("mori-locale");
 function indexSources(messages, sourceKeys, prefix = "") {
   for (const [key, value] of Object.entries(messages)) {

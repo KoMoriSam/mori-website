@@ -19,12 +19,13 @@ export async function deployWebsiteVersion(versionId, { env, assertCurrent, chan
     versions.some((v) => v.version_id === previousId && v.percentage === 100) &&
     versions.some((v) => v.version_id === versionId && v.percentage === 0);
 
-  async function verify(candidate = false) {
+  async function verify(candidate, update) {
     const headers = candidate ? { "Cloudflare-Workers-Version-Overrides": `mori-website="${versionId}"` } : {};
     const get = (path, method = "GET") => request(new URL(path, origin), {
       method, headers, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(6000),
     });
     for (let attempt = 1; ; attempt++) {
+      update({ attempt, maxAttempts: 8 });
       try {
         const [version, homepage, log] = await Promise.all([
           get("/api/version"), get("/"), get("/changelog.json"),
@@ -54,7 +55,7 @@ export async function deployWebsiteVersion(versionId, { env, assertCurrent, chan
     }
   }
 
-  const active = await observeBuild("deploy", "read active website deployment", status);
+  const active = await observeBuild("deploy", "read active website deployment", status, {}, { mode: "silent" });
   const previousId = active.versions?.find(({ percentage }) => percentage === 100)?.version_id;
   if (!previousId) throw new Error("Expected an existing website version with 100% traffic");
   await assertCurrent();
@@ -66,15 +67,15 @@ export async function deployWebsiteVersion(versionId, { env, assertCurrent, chan
           if ((await status()).id !== active.id) throw new Error("Production traffic changed before staging");
           changedTraffic = true;
           await deploy(`${previousId}@100%`, `${versionId}@0%`);
-        }, { versionId });
-        await observeBuild("deploy", "verify candidate with no public traffic", () => verify(true), { versionId });
+        }, { versionId }, { mode: "passthrough" });
+        await observeBuild("deploy", "verify candidate with no public traffic", (update) => verify(true, update), { versionId }, { mode: "milestone" });
       }
       await assertCurrent();
       const staged = await status();
       if (previousId === versionId ? staged.id !== active.id : !isStaged(staged, previousId))
         throw new Error("The active deployment changed during verification");
-      await observeBuild("deploy", "switch traffic to verified version", () => deploy(`${versionId}@100%`), { versionId });
-      await observeBuild("deploy", "verify production website", () => verify(), { versionId });
+      await observeBuild("deploy", "switch traffic to verified version", () => deploy(`${versionId}@100%`), { versionId }, { mode: "passthrough" });
+      await observeBuild("deploy", "verify production website", (update) => verify(false, update), { versionId }, { mode: "milestone" });
       if (!isActive(await status())) throw new Error("The verified website version is not at 100%");
     } catch (error) {
       try {
@@ -83,7 +84,7 @@ export async function deployWebsiteVersion(versionId, { env, assertCurrent, chan
           await observeBuild("deploy", "restore previous website version", async () => {
             await deploy(`${previousId}@100%`);
             if (!isActive(await status(), previousId)) throw new Error("Rollback did not restore 100% traffic");
-          }, { previousId });
+          }, { previousId }, { mode: "passthrough" });
         }
       } catch (rollbackError) {
         throw new AggregateError([error, rollbackError], `Deployment failed and restoration of ${previousId} could not be verified`);
@@ -91,7 +92,7 @@ export async function deployWebsiteVersion(versionId, { env, assertCurrent, chan
       throw error;
     }
   } else {
-    await observeBuild("deploy", "verify already active website version", () => verify(), { versionId });
+    await observeBuild("deploy", "verify already active website version", (update) => verify(false, update), { versionId }, { mode: "milestone" });
   }
   const deployment = await status();
   if (!isActive(deployment)) throw new Error("Production traffic changed before deployment verification finished");

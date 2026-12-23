@@ -1,0 +1,33 @@
+<template>
+  <ContentPage
+    eyebrow="Development Diagnostics"
+    :title="section?.title || '测试项'"
+    :description="section?.description"
+  >
+    <template #meta>
+      <span class="inline-flex items-center gap-1">
+        <i class="ri-test-tube-line"></i>
+        仅开发环境
+      </span>
+    </template>
+
+    <slot></slot>
+  </ContentPage>
+</template>
+
+<script setup>
+import { computed } from "vue";
+import { TEST_SECTIONS } from "@/features/playground/sections";
+import ContentPage from "@/features/site/components/ContentPage.vue";
+
+const props = defineProps({
+  sectionId: {
+    type: String,
+    required: true,
+  },
+});
+
+const section = computed(() =>
+  TEST_SECTIONS.find((item) => item.id === props.sectionId),
+);
+</script>

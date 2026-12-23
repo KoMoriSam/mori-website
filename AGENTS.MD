@@ -2,10 +2,12 @@
 
 ## 核心原则
 
-- **克制优先**：聚焦实际需求，优先采用简单、直接的实现；不做无关重构，但也禁止为了省事把新职责继续堆入已臃肿的单文件。
+- **克制优先**：聚焦实际需求，优先采用简单、直接的实现；不夹带无关改动，不擅自抽离或重构未要求的既有实现，但也禁止为了省事把新职责继续堆入已臃肿的单文件。
+- **举一反三**：用户指出的具体问题默认视为同类问题的代表，排查与修复时须全仓检视同类场景一并解决，而非只改被点名的一处。
 - **自主完成**：能自行检查、修改、验证和执行的操作不要交给用户，不要求用户了解内部技术流程。
-- **统一操作入口**：`pnpm menu` 是开发、构建、部署和发版的统一人工入口。改动相关工具或脚本前先检查菜单及调用关系，新增或变更人工操作时同步更新并实际验证菜单。菜单、`package.json` 命令和 CI/CD 共用底层脚本，避免平行流程。CI/CD 直接调用非交互脚本。
+- **统一操作入口**：`pnpm menu` 是开发、构建、部署和发版的统一人工入口。改动相关工具或脚本前先检查菜单及调用关系，新增或变更人工操作时同步更新并实际验证菜单。所有人工任务统一注册于 `scripts/lib/task-registry.mjs`，菜单与 CLI 共享任务定义、参数和执行计划；内部及 CI 专用任务不进入常规菜单。CI/CD 直接调用非交互脚本。新增任务须通过项目控制台一致性检查。
 - **非必要不写文档**：除非任务需要或用户明确要求，否则不新增 README、GUIDE 等文档；如根目录存在 `REPO_OVERVIEW.md` 且本次改动涉及架构边界或核心数据流变更，同步更新对应条目。
+- **按需验证**：仅运行与本次改动直接相关的定向自动化检查；未经用户明确要求，非必要不启动真实浏览器测试，也不做全量测试或反复全量构建，避免无谓的时间与成本消耗。
 - **用户验收**：代码修改和自动化测试通过不代表任务完成，实际效果以用户验收为准。
 - **验收后自动提交**：用户明确确认结果符合预期后，自动创建 Git Commit，无需再次询问。
 - **简洁沟通**：使用通俗、直接的语言，只提供当前有用的信息，不堆砌技术细节和冗长报告。
@@ -13,7 +15,7 @@
 ## 工作流程
 
 1. **理解需求**：优先查阅 `REPO_OVERVIEW.md`（如存在）确认模块边界与已有复用设施，再检查相关源码和现有实现，明确实际需要修改的范围。
-2. **完成修改**：自主实现需求并执行适用的检查，尽量解决能够自行发现的问题。
+2. **完成修改**：自主实现需求并仅运行与改动直接相关的必要检查，尽量解决能够自行发现的问题；非必要不做浏览器实测或全量测试。
 3. **等待验收**：简要说明完成的改动，告诉用户需要验证什么。不得仅凭自动化测试结果自行认定功能、优化或 Bug 修复已经达到预期。
 4. **持续调整**：如果用户反馈不满意，继续修改。同一任务的多轮调整视为一个整体，不创建中间 Commit。
 5. **自动提交**：用户明确确认效果符合预期后，检查最终 Git 差异，自动生成准确的提交消息并创建 Commit，不再重复征求提交许可。
@@ -27,14 +29,54 @@
 - **严禁副作用反模式**：禁止在 Vue `computed()` getter 内修改响应式状态或写回 Storage；禁止通过 `globalThis` 或无文档全局 `CustomEvent` 在组件间隐式传递状态。
 - **局部坏味道即刻止损**：修改旧代码时，若顺手触及明显的死分支、空 `catch` 或重复校验，应在当前任务范围内一并清理，不继续沿用旧坏模式。
 
+## 界面设计、文案与交互克制红线
+
+- **贴合真实场景与通行惯例**：界面架构与交互须以实际使用目的为导向，参考成熟产品与业界通行做法（如 GitHub、Cloudflare、DaisyUI 官方范例）并融入本站统一视觉与动效；按业务域自然分组排序，不凭空造概念，也不把无关功能生硬拼在同一分组。
+- **克制容器与空间形态**：严禁滥用卡片或“卡片套卡片”，已划分操作区时直接排布内容；编辑或审核内容较多时优先采用抽屉（Drawer）或侧边/全高面板，避免把大表单硬塞进局促弹窗；避免滥用 `select`/`join` 替代更直观的分段切换（`tabs-box`）或行内控件。
+- **瞬态提示不得推挤页面布局**：异步出现的状态提示、报错、同步冲突与批量操作栏禁止以行内插入方式顶动下方内容，统一复用全站 `useToast` 或固定定位（如 `sticky` 批量操作栏）。
+- **严禁贴“狗皮膏药”式无效提示与跨元素复述**：禁止堆砌解释显而易见行为、泄露内部实现细节、或复述表头/区块标题/控件本身含义的文案（例如后台向管理员解释前台逻辑或存储结构、`UID` 列下每行重复 `UID `、已有「改用本地」按钮时再赘述「已应用云端设置」、已有增减图标时再写 `+/-` 号）；绝不向界面暴露原始 i18n 翻译键。
+- **形式服从功能，严禁为了改而改**：界面优先靠清晰标签、占位符、实时预览和状态控件自解释，仅在存在**不可逆风险、非直观约束、报错原因、或需要引导用户完成下一步动作**时展示提示；`Label`、前后缀、图标与徽标必须带来真实输入便利或替代多余 `<fieldset>`（如免敲 `https://`/`/`/`@`/`mailto:` 并自动补全去重、带单位），严禁叠加无实际作用的纯装饰包装；点击复制标识符（如 UID）只写入纯值本身，不夹带展示前后缀。
+- **按受众视角收敛界面信息**：不同角色看到什么、能做什么由权限与交互自然表达，不向当前角色重复宣告其已知身份或内部规则。
+
+## 排版层级与 DaisyUI 5 尺寸规范
+
+- **显式区分三层控件尺寸，禁止全站扁平为 `sm`/`xs`**：
+  - **主层级（默认 `md`，40px）**：页面顶部操作栏（主 CTA 及同栏操作）、门禁卡片主操作、一级页面 `tabs-border`、所有配置/编辑主表单字段（`input` / `select` / `textarea` / `toggle` 及同行配对 `join` 按钮）、弹窗底栏与页底保存栏。
+  - **次层级（`sm`，32px）**：筛选/搜索工具栏、卡片头按钮、表格行内操作、批量操作栏、分页器、工具栏与弹窗内分段切换 `tabs-box`、卡片内 `tabs-border`、表格/区块状态 `badge-sm`。
+  - **微层级（`xs`，24px）**：仅限密集卡片底栏、缩略图角标、窄栏辅助微控件与标签行内快捷预设。
+- **使用 DaisyUI 5 原生结构、尺寸与内边距，同时守住真实布局几何**：
+  - 凡 DaisyUI 5 已提供原生语义组件（如 `drawer` / `drawer-end`、`modal` 及 `modal-start`/`modal-bottom`、`tabs`、`collapse`、`dropdown`、`stats`、`list`、`card`、`label` 等），必须先查阅 `.agents/skills/daisyui/` 并严格按原生 DOM 结构与语义插槽实现（如弹窗操作区统一放 `.modal-action`），严禁用 Tailwind 手写平行遮罩抽屉、自定义弹窗或重写既有动效；使用原生类后仍须核对网格跨列、窄屏排布以及相邻元素的间距与边框一致性，不得因套原生类而放任布局错乱。
+  - 严禁在 `.btn` 上手写 `p-*`/`px-*`/`py-*`/`h-*`/`min-h-*` 或冗余 `gap-1`/`gap-1.5`（原生 `.btn` 已含 `gap: 0.375rem`，纯图标按钮统一用 `btn-square`/`btn-circle`）。
+  - 严禁在 `.tab` 上手写 `px-*`/`py-*`，在 `.input`/`.select`/`.textarea`/`.alert`/`.list`/`.fieldset` 上手写字号、内边距或冗余 `gap`。
+  - 卡片统一使用 `card-sm`/`card-md`/`card-lg` 尺寸修饰符，禁止在 `.card-body` 手写 `p-*` 或在 `.card-title` 重复声明 `text-lg font-semibold`；`.stat`/`.stat-title`/`.stat-value`/`.stat-desc` 与 `.collapse-title` 优先使用原生字号和内边距。
+  - 严禁使用任意像素字号与字距（如 `text-[0.6875rem]`、`text-[11px]`、`tracking-[0.16em]`），统一使用 Tailwind 标准排版阶梯。
+
+## 全站 `z-index` 层级与堆叠隔离规范
+
+- **三域分离（严禁“被挡住就随手加数字”）**：
+  - **Zone 1 · 局部堆叠域**：组件内部前后叠放（卡片封面/标题/点击层、滚动渐隐、棋盘内控件、抽屉内吸顶头尾等），**容器根部必须声明 `isolate`**（或本身已是创建独立堆叠上下文的定位节点），内部仅允许使用 `-z-10`（背景装饰）与 `z-0` / `z-1` / `z-2` / `z-10` / `z-20`，严禁使用 `z-30+`、任意值 `z-[...]` 或外泄至文档根。
+  - **Zone 2 · 全局视口层**：所有相对视口堆叠的 `fixed` / 顶层 `sticky` / Teleport 浮层，**必须使用 `src/assets/main.css` `@theme` 定义的语义令牌**，严禁手写任意值 `z-[...]` 或 `z-30` 及以上裸数字：
+    - `z-sticky` (`10`)：内容区粘性条与短暂过渡克隆体（粘性目录、移动端吸顶预览、`BatchBar`）
+    - `z-float` (`20`)：页面常驻悬浮控件、移动端底部 Dock、顶栏下挂侧栏（`FAB`、`BackToTop`、`SectionNavigation`、各页 `dock`、后台左侧导航栏）
+    - `z-nav` (`30`)：全站常驻导航外壳与高优底部提示条（`NavBar` 常态、后台吸顶顶栏、`CookieConsentBar`）
+    - `z-stage` (`40`)：移动端全屏沉浸工作区画布（沉浸小说阅读器、未登录门禁）
+    - `z-drawer` (`50`)：覆盖整屏的侧边抽屉、悬浮面板与沉浸控制蒙层（后台编辑抽屉、游戏侧栏抽屉、移动悬浮目录、阅读器控制蒙层）
+    - `z-overlay` (`60`)：沉浸浮层导航与全局拖拽跟手浮影（`NavBar` 沉浸浮层、桌游拖拽预览）
+    - `z-modal` (`70`)：非原生 `<dialog>` 的全屏模态/阻断层（全站搜索、全屏图片灯箱 `--pswp-root-z-index`、手势区编辑器、换章加载遮罩）
+    - `z-toast` (`80`)：全站通知层（`useToast` 兜底层，同时配合原生 `popover="manual"`）
+    - `z-progress` (`90`)：视口极顶非阻塞系统进度条（`NavigationFeedback`）
+  - **Zone 3 · 浏览器原生 Top Layer**：使用 `<dialog>.showModal()` 或 `popover` + `showPopover()` 的组件（`Modal.vue`、`Popover.vue`、`Tooltip.vue` 等）由浏览器顶层栈按打开先后自动叠放，高于一切 `z-index`，**严禁附加冗余 `z-*`**。
+- **显式覆写 DaisyUI 默认值与清理无效声明**：DaisyUI 5 内置 `.fab`（`999`）、`.drawer-side`（`10`）、`.dock`（`1`），全站使用时须显式声明对应全局语义类；普通非定位文档流元素（如 `SiteBanner`）禁止写无效 `z-*`。
+
 ## 组件拆分与复用规范
 
 - **单文件与 Props 拆分红线**：新增或迭代代码时，单 `.vue` 或逻辑文件超过约 **500 行**或承担 2 个以上独立职责时应拆分出子组件、Composable 或纯工具函数；通用组件 Props 原则上不超过 **10 个**，跨 3 层以上透传优先使用 `provide/inject` 或状态收口。
-- **严禁业务污染通用层**：`src/components/{display,feedback,interaction,layout,markdown}/`、`src/components/games/Room.vue` 等通用组件严禁硬编码特定业务名称、阶段或数据列表；业务差异必须通过 Props、插槽或配置对象注入。
-- **先查复用再落码**：新增或修改以下能力前，必须先检查并复用统一入口，严禁复制平行实现：
+- **严禁过度封装与强行复用**：只封装真正沉淀状态、行为或复杂结构的组件；禁止把只透传 Props 的薄壳按钮或简单片段抽成独立组件，也禁止把布局结构不适配的页面硬套进同一套模板。
+- **严禁业务污染通用层**：`src/ui/`、`src/core/`、`src/features/games/room/components/Room.vue` 等通用组件严禁硬编码特定业务名称、阶段或数据列表；业务差异必须通过 Props、插槽或配置对象注入。
+- **先查复用再落码，按需扩展通用能力**：新增或修改以下能力前，必须先检查并直接复用全站统一入口，严禁复制平行实现；若既有通用组件缺少标准能力，优先为其补齐通用配置项（如给 `Modal.vue` 补 DaisyUI 位置选项），而非另写平行实现或擅自拆改无关页面：
   - 前后端/脚本共享协议与规则 → `shared/`
-  - 客户端持久化偏好 → `src/composables/storage/useHydratedStorage.js`
-  - HTTP 请求/超时、弹窗、浮层、Toast → 复用现有统一服务与组件（不手写平行 `<dialog>` 或 `AbortController` 超时样板）
+  - 客户端持久化偏好 → `src/core/composables/storage/useHydratedStorage.js`
+  - HTTP 请求/超时、弹窗（`Modal.vue`）、浮层菜单（`Popover.vue` / `ActionMenu.vue`）、提示气泡（`Tooltip.vue`）、消息提示（`useToast`）、Markdown 渲染（`Renderer.vue`）、批量操作 → 复用现有统一服务与组件（不手写平行 `<dialog>`、`<details class="dropdown">` 或 `AbortController` 超时样板）
 - **统一后同步清理旧实现**：重构收敛出统一接口后，同步切换既有调用方并删除旧别名与旧文件，不长期保留双套平行 API。
 
 ## 操作引导
@@ -52,11 +94,20 @@
 
 ## 文件组织与命名
 
-- 按业务和实际职责组织文件，优先遵循仓库现有结构，不为分类而过度拆分目录。
-- 业务专属代码放在对应业务目录，真正跨业务复用的代码才放在通用目录。
-- Vue 组件使用 PascalCase，Composable 使用 `useX.js`，Pinia Store 与其他手写 JS、CSS 文件统一使用 `kebab-case`（新增 Store 遵循此规范，旧 `*Store.js` 随重构逐步收敛）。
-- 文件及组件名称应准确反映职责，避免含糊命名和不必要的业务名前缀。
-- 移动或重命名文件时，同步维护相关引用、路由、样式及检查脚本。
+- **按架构层级严格归位**：
+  - 业务域全部自包含于 `src/features/<domain>/`（含本域 `views/`、`components/`、`composables/`、`utils/`、API、状态与样式）；禁止将业务专用文件放入 `src/core/` 或 `src/ui/`。
+  - 真正跨业务复用的通用 UI 组件严格归入 `src/ui/{controls,display,feedback,navigation,overlay}/`，禁止另起 `common/`、`shared/` 等平行顶层目录。
+  - 边缘 Workers 按部署单元隔离于 `workers/{website,api,auth,content,dev}/`，跨 Worker 公共能力下沉至 `workers/lib/` 或 `shared/`（新增前先查 `workers/lib/`、`src/core/`、`shared/`，严禁重复实现）。
+- **克制目录深度与粒度**：
+  - 一级业务域按需在 `src/features/<domain>/` 下建立 `views/`、`components/`、`composables/`、`utils/`，不为分类而过度拆分。
+  - **禁止单文件二级子目录与单文件通用工具目录**：域内二级子目录仅在承载 **≥ 2 个高内聚文件**时创建，单文件直接放上级域目录；单个跨业务工具文件直接放 `src/core/utils/<name>.js`（不为单文件新建子目录）。
+- **基础命名风格**：
+  - Vue 组件使用 `PascalCase.vue`；Composable 使用 `useX.js`；Pinia Store、API、Utils、Constants、Shared、Workers、Scripts 与静态资源文件统一使用 `kebab-case`；D1 迁移文件统一 `NNNN_snake_case.sql`。
+- **去目录前缀与统一语义后缀**：
+  - 文件放入 `<domain>/` 后禁止重复目录名前缀（如 `features/account/views/Profile.vue`、`features/admin/components/Shell.vue`、`workers/api/comments/admin.js`）；Composable 按函数名导入，仅在通用名词易产生歧义时保留域前缀（如 `useAdminRequest`）。
+  - 新增弹窗统一 `*Modal.vue`、侧边抽屉统一 `*Drawer.vue`、表单/配置子块按职责用 `*Form.vue` / `*Editor.vue`，路由子页面直接使用简洁领域名词（如 `Overview.vue`、`Users.vue`、`Profile.vue`），不混用 `Manager`/`Panel`/`Dashboard`/`Section`/`Dialog`。
+  - 工具模块文件名须准确覆盖其全部导出，禁止把无关功能塞进不相干文件名或使用含糊命名（如笼统的 `device.js`）。
+- **变更同步与清理**：移动、拆分或重命名文件时，同步维护全仓引用、路由、样式、检查脚本与 `REPO_OVERVIEW.md`，并及时清理空目录与无实际职责的薄壳文件。
 
 ## Git 提交规范
 
@@ -87,5 +138,23 @@
 - `style:` 样式调整
 - `perf:` 性能优化
 - `chore:` 构建、工具和配置更新
+
+## 静态架构门禁与目录映射
+
+- **强制门禁**：每次新增、移动或重构文件后，必须运行 `pnpm check:structure`（串联 `eslint`、`dependency-cruiser`、`knip`）并确保 **0 报错**；严禁通过放宽 `projectStructure.json` 白名单、修改 `eslint.config.mjs` 边界或添加 `ignore` 来绕过报错。
+- **命名铁律**：Vue 组件 `PascalCase.vue`，Composable `use*.js`，其余 JS/MJS/CSS 模块 `kebab-case`。
+
+| 目录 | 唯一职责与边界 |
+| --- | --- |
+| `shared/` | 前后端与脚本共享协议及纯规则引擎（禁止依赖 `src/`、`workers/`、`scripts/`） |
+| `workers/lib/` | 跨 Worker 共享底层库（仅依赖 `workers/lib/`、`shared/`） |
+| `workers/{website,api,auth,content,dev}/` | 按部署单元隔离的 Worker 与本地包装（严禁跨 Worker 横向引用） |
+| `src/core/{constants,utils,api,media,stores,composables}/` | 无业务语义的前端基础底座（禁止反向依赖 `ui/`、`shell/`、`features/`） |
+| `src/ui/{controls,display,feedback,navigation,overlay}/` | 纯领域无关通用 UI 组件库（禁止依赖 `features/`、`shell/`） |
+| `src/shell/{components,composables}/` | 仅由 `App.vue` 挂载的顶层应用外壳（禁止任何业务域反向依赖） |
+| `src/features/<domain>/` | 业务自包含目录（含本域视图、组件、样式、API、状态与工具；跨域依赖须符合 DAG） |
+| `src/auth-center/` | 独立认证中心 SPA（除 `features/auth/` 外严禁依赖主站业务域、`shell/`、`router/`） |
+| `src/{assets,router,i18n}/` | 全局样式字体、路由与 SSG 数据、多语言文案 |
+| `scripts/` | 统一构建、检查、发布与菜单脚本（入口为 `menu.mjs` / `run.mjs`） |
 
 **最终原则：Agent 负责实现、排查、引导和提交，用户只负责确认实际效果及完成无法代劳的必要操作。**

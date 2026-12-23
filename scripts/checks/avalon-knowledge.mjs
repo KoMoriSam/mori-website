@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { avalon } from "../../workers/avalon/rules.js";
+import { avalon } from "../../workers/api/games/avalon/rules.js";
 import {
   roleRoster,
   roleAlignment,
@@ -13,8 +13,8 @@ import {
   possibleRoles,
   playerAlignment,
   knownPlayer,
-} from "../../src/games/avalon/presentation.js";
-import { possibleMarks, validNotes } from "../../src/games/avalon/notes.js";
+} from "../../src/features/games/avalon/utils/presentation.js";
+import { possibleMarks, validNotes } from "../../src/features/games/avalon/utils/notes.js";
 
 let checks = 0;
 const check = (actual, expected) => {

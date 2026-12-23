@@ -19,12 +19,12 @@ import {
   loadImageManifest,
   registerImageManifest,
   restoreOriginalImage,
-} from "../../src/utils/images/responsive-images.js";
+} from "../../src/core/media/responsive-images.js";
 import {
   parseHtmlFragment,
   renderHtmlFragment,
-} from "../../src/utils/markdown/render-html-vnodes.js";
-import { createArticleAssetResolver } from "../../src/utils/resolve-article-assets.js";
+} from "../../src/features/markdown/utils/render-html-vnodes.js";
+import { createArticleAssetResolver } from "../../src/core/utils/resolve-content-assets.js";
 
 const tempRoot = path.resolve(".tmp");
 sharp.cache(false);

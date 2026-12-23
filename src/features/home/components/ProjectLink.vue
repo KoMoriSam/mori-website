@@ -1,0 +1,28 @@
+<template>
+  <CatalogCard
+    :to="to"
+    :href="href"
+    layout="compact"
+    :title="title"
+    title-tag="h4"
+    :description="description"
+  >
+    <template #cover>
+      <span class="grid size-full place-items-center text-3xl text-primary"><i :class="icon" aria-hidden="true"></i></span>
+    </template>
+    <template #meta><CatalogMeta v-if="meta" :icon="icon">{{ meta }}</CatalogMeta></template>
+  </CatalogCard>
+</template>
+
+<script setup>
+import CatalogCard from '@/ui/navigation/CatalogCard.vue';
+import CatalogMeta from '@/ui/navigation/CatalogMeta.vue';
+defineProps({
+  to: { type: [String, Object], default: null },
+  href: { type: String, default: '' },
+  title: { type: String, required: true },
+  description: { type: String, required: true },
+  icon: { type: String, required: true },
+  meta: { type: String, default: '' },
+});
+</script>

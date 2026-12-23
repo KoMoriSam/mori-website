@@ -7,8 +7,8 @@ import { resolve } from "node:path";
 
 import licenseData from "../../src/router/license-data.generated.js";
 import ssgData from "../../src/router/ssg-data.generated.js";
-import { createLicenseAnchor } from "../../src/utils/create-license-anchor.js";
-import { createMarkdownSearchBlocks } from "../../src/utils/markdown/search-anchors.js";
+import { createLicenseAnchor } from "../../src/features/site/utils/create-license-anchor.js";
+import { createMarkdownSearchBlocks } from "../../src/features/markdown/utils/search-anchors.js";
 import { fetchContent } from "../lib/content-source.mjs";
 import { buildCache, digest } from "../lib/build-cache.mjs";
 import { buildEvent, observeBuild } from "../lib/build-report.mjs";
@@ -295,7 +295,7 @@ const loadBlogRecords = () => observeBuild("pagefind", "read public documents", 
     }),
   );
   return groups.flat();
-}, { completed: 0, total: blogDocuments.length });
+}, { completed: 0, total: blogDocuments.length }, { mode: "milestone", summaryFollows: true });
 const blogRecords = buildPublic ? await loadBlogRecords() : [];
 
 const loadNovelRecords = async () => {
@@ -392,7 +392,7 @@ const loadNovelRecords = async () => {
     );
 
     return chapterRecordGroups.flat();
-  }, { completed: 0, total: chapters.length });
+  }, { completed: 0, total: chapters.length }, { mode: "milestone", summaryFollows: true });
 };
 
 const changelogRecords = (ssgData.changelog?.items || []).map(
@@ -513,11 +513,11 @@ async function writeIndex(records, outputPath, novel) {
         if (result.errors.length) throw new Error(result.errors.join(";"));
         update({ completed: ++completed });
       }
-    }, { completed: 0, total: records.length });
+    }, { completed: 0, total: records.length }, { mode: "milestone" });
     await observeBuild("pagefind", `write ${scope} index`, async () => {
       const output = await index.writeFiles({ outputPath });
       if (output.errors.length) throw new Error(output.errors.join(";"));
-    });
+    }, {}, { mode: "milestone" });
   } finally {
     await index.deleteIndex();
   }
@@ -528,7 +528,7 @@ async function writeIndex(records, outputPath, novel) {
     for (const entry of files)
       bytes += (await stat(resolve(entry.parentPath, entry.name))).size;
     update({ files: files.length, bytes });
-  });
+  }, {}, { mode: "silent" });
 }
 if (buildPublic) {
   buildEvent("pagefind", "public records", "summary", {
@@ -546,7 +546,7 @@ if (buildNovel) {
     records: novelRecords.length,
   });
   await observeBuild("pagefind", "clear private index", () =>
-    rm(searchDirectory, { recursive: true, force: true }),
+    rm(searchDirectory, { recursive: true, force: true }), {}, { mode: "silent" },
   );
   await writeIndex(novelRecords, searchDirectory, true);
 }

@@ -8,7 +8,6 @@
     "emptyHint": "Les prochaines modifications apparaîtront ici.",
     "latest": "Dernière version",
     "retryHint": "Veuillez réessayer plus tard.",
-    "date": "{p2}/{p1}/{p0}",
     "beforeUpgrading": "Avant la mise à niveau",
     "releaseNotes": "Notes de version",
     "releasesCount": "{count} publication | {count} publications",

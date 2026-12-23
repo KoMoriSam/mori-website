@@ -92,7 +92,11 @@
     }
   },
   "common": {
-    "chat": { "sending": "Sending", "delivered": "Delivered", "read": "Read" },
+    "chat": {
+      "sending": "Sending",
+      "delivered": "Delivered",
+      "read": "Read"
+    },
     "actions": {
       "paste": "Paste from clipboard",
       "confirm": "Confirm"
@@ -170,7 +174,10 @@
       "other": "Subscriptions & feedback",
       "issues": "GitHub Issues",
       "discussions": "GitHub Discussions",
-      "email": "Email feedback",
+      "issueEmail": "Report a bug by email",
+      "feedbackEmail": "Send feedback",
+      "contactEmail": "Contact owner",
+      "security": "Security & privacy",
       "social": "Social accounts",
       "oldSiteHint": "Looking for the old website?",
       "oldSiteLink": "Visit it here",
@@ -300,6 +307,21 @@
         "softDark": "Soft dark"
       }
     },
+    "password": {
+      "levels": {
+        "weak": "Weak",
+        "fair": "Fair",
+        "good": "Good",
+        "strong": "Strong"
+      },
+      "ruleLength": "{min}–{max} characters (12+ recommended)",
+      "ruleVariety": "Mix at least 2 character types (letters, numbers, symbols), or 16+ chars",
+      "ruleNotWeak": "Not a common password or your account info",
+      "hintLength": "Password must be {min}–{max} characters",
+      "hintNeedsVariety": "Mix at least two character types (uppercase, lowercase, numbers, symbols) or use 16+ characters",
+      "hintTooWeak": "This password is too weak or contains your account info; try a stronger one",
+      "mismatch": "Passwords do not match"
+    },
     "navigation": {
       "home": "Home",
       "blog": "Blog",
@@ -353,6 +375,86 @@
     },
     "language": "Language",
     "languageLoadFailed": "Language failed to load. Please retry.",
+    "cookies": {
+      "title": "Cookies & storage",
+      "bannerText": "This site uses necessary cookies for sign-in and core features. Anonymous visit analytics are enabled only with your consent.",
+      "customize": "Preferences",
+      "essentialOnly": "Essential only",
+      "acceptAll": "Accept all",
+      "saveSelection": "Save preferences",
+      "footerLink": "Cookie settings",
+      "modalTitle": "Cookie & storage settings",
+      "essentialTitle": "Essential storage",
+      "essentialDesc": "Keeps you signed in, secures sign-in checks, and remembers this choice.",
+      "alwaysActive": "Always active",
+      "functionalTitle": "Functional preferences",
+      "functionalDesc": "Remembers theme, language, reader layout, and interaction preferences.",
+      "localOnlyBadge": "Local only",
+      "analyticsTitle": "Anonymous analytics",
+      "analyticsDesc": "Counts site visits and reads without linking to your account.",
+      "viewStorageList": "View stored keys",
+      "items": {
+        "session": "Site sign-in session",
+        "center": "Cross-site sign-in session",
+        "oauthFlow": "Sign-in security verification",
+        "consent": "Saved cookie preference",
+        "globalInfo": "Theme and language",
+        "reader": "Reader layout and progress",
+        "announcements": "Read announcement state",
+        "interaction": "Comment and game preferences",
+        "analytics": "Anonymous analytics session"
+      }
+    },
+    "preferencesSync": {
+      "conflict": "Local and cloud preferences differ",
+      "keepLocal": "Keep local",
+      "useCloud": "Use cloud",
+      "keptLocal": "Local preferences synced to cloud",
+      "switchedToCloud": "Switched to cloud preferences",
+      "syncFailed": "Failed to sync to cloud. Please try again."
+    },
+    "moduleUnavailable": "This feature is currently unavailable or under maintenance.",
+    "moduleMaintenance": {
+      "badge": "Maintenance",
+      "viewDetails": "View details",
+      "modalTitle": "{name} · Under maintenance",
+      "guestHint": "Check site announcements or contact the site owner for updates. Administrators can sign in to continue.",
+      "userHint": "Check site announcements or contact the site owner for details and updates.",
+      "adminLogin": "Sign in as admin",
+      "viewAnnouncements": "Site announcements",
+      "contactOwner": "Contact owner",
+      "manage": "Manage modules"
+    },
+    "iconPicker": {
+      "label": "Icon picker",
+      "search": "Search names or keywords",
+      "searchLabel": "Search Remix Icon names or keywords",
+      "categories": "Remix Icon categories",
+      "allCategories": "All categories",
+      "icons": "Remix Icon icons",
+      "noMatches": "No matching icons",
+      "groups": {
+        "arrows": "Arrows",
+        "buildings": "Buildings",
+        "business": "Business",
+        "communication": "Communication",
+        "design": "Design",
+        "development": "Development",
+        "devices": "Devices",
+        "editing": "Editing",
+        "finance": "Finance",
+        "foodDrink": "Food & drink",
+        "gamesSports": "Games & sports",
+        "healthMedical": "Health & medical",
+        "brandLogos": "Brand logos",
+        "maps": "Maps",
+        "media": "Media",
+        "system": "System",
+        "usersEmoji": "Users & emoji",
+        "weather": "Weather",
+        "other": "Other"
+      }
+    },
     "errors": {
       "rateLimit": "Too many actions. Please wait and try again!",
       "unknown": "Unknown error"
@@ -400,7 +502,92 @@
       "reserved": "The author retains the rights to the original article content.",
       "publicDomain": "Original content is offered under the CC0 1.0 public domain dedication, subject to its terms.",
       "custom": "The terms for using this article follow the author’s declaration for this license.",
-      "thirdParty": "Third-party materials retain their own terms."
+      "thirdParty": "Third-party materials retain their own terms.",
+      "contactCopyright": "Copyright & licensing"
+    },
+    "contactMail": {
+      "fields": {
+        "displayName": "Account name: {value}",
+        "uid": "UID: {value}",
+        "handle": "Username: {value}",
+        "email": "Email: {value}",
+        "disabledType": "Disable type: {value}",
+        "disabledAt": "Disabled at: {value}",
+        "disabledUntil": "Lifts at: {value}",
+        "disabledReason": "Reason: {value}",
+        "module": "Module: {value}",
+        "pageUrl": "Page URL: {value}",
+        "locale": "Interface language: {value}",
+        "userAgent": "Browser: {value}",
+        "contentType": "Content type: {value}",
+        "contentTitle": "Title: {value}",
+        "license": "License: {value}"
+      },
+      "disabledTypes": {
+        "temporary": "Temporary disable",
+        "permanent": "Permanent disable"
+      },
+      "contentTypes": {
+        "blog": "Blog post",
+        "novel": "Original novel"
+      },
+      "accountDisabled": {
+        "subject": "Disabled account appeal",
+        "subjectWithAccount": "Disabled account appeal ({account})",
+        "intro": "Hello, my account has been disabled and I would like to request a review:",
+        "details": "Additional details:"
+      },
+      "novelAccess": {
+        "subject": "Novel reading access request",
+        "subjectWithAccount": "Novel reading access request ({account})",
+        "intro": "Hello, I would like to request novel reading access for my account:",
+        "details": "Note:"
+      },
+      "moduleMaintenance": {
+        "subject": "Module maintenance inquiry: {module}",
+        "intro": "Hello, I have a question about the following module under maintenance:",
+        "details": "Details:"
+      },
+      "contact": {
+        "subject": "Contact site owner",
+        "intro": "Hello, I would like to get in touch regarding:",
+        "details": "Message:"
+      },
+      "feedback": {
+        "subject": "Site feedback",
+        "intro": "Hello, I would like to share the following feedback or suggestion:",
+        "details": "Feedback:"
+      },
+      "issue": {
+        "subject": "Site bug report",
+        "intro": "Hello, I encountered the following issue on the website:",
+        "details": "Issue description:\n\nSteps to reproduce:\n\nExpected behavior:"
+      },
+      "security": {
+        "subject": "Security & privacy report",
+        "intro": "Hello, I would like to report a security or privacy issue:",
+        "details": "Summary:\n\nImpact or reproduction details:"
+      },
+      "privacy": {
+        "subject": "Privacy & data inquiry",
+        "subjectWithAccount": "Privacy & data inquiry ({account})",
+        "intro": "Hello, I have a question regarding my account privacy or personal data:",
+        "details": "Details:"
+      },
+      "copyright": {
+        "subject": "Copyright & licensing inquiry",
+        "subjectWithTitle": "Copyright & licensing: {title}",
+        "intro": "Hello, I am reaching out regarding copyright, reuse permission, or attribution for the following content:",
+        "details": "Details:"
+      }
+    },
+    "duration": {
+      "lessThanMinute": "less than 1 min",
+      "minutes": "{minutes} min",
+      "hours": "{hours} hr",
+      "hoursMinutes": "{hours} hr {minutes} min",
+      "days": "{days} d",
+      "daysHours": "{days} d {hours} hr"
     }
   },
   "markdown": {
@@ -444,6 +631,8 @@
       "zoom": "Diagram zoom",
       "zoomInLabel": "Zoom in on diagram",
       "zoomIn": "Zoom in",
+      "resetLabel": "Reset diagram view",
+      "reset": "Reset",
       "zoomOutLabel": "Zoom out of diagram",
       "zoomOut": "Zoom out",
       "invalidSvg": "Mermaid did not return a valid SVG",
@@ -587,9 +776,29 @@
     "reaction": "React with {emoji}",
     "failed": "Could not load or update comments.",
     "reauthorize": "Reconnect GitHub to continue commenting.",
+    "githubBindTitle": "Connect GitHub to comment",
+    "githubBindDesc": "Comments on this site are powered by GitHub Discussions. Connect your GitHub account to post, reply, or react. Your draft has been saved.",
+    "githubBindAction": "Connect GitHub",
+    "githubReauthorizeTitle": "Reauthorize GitHub",
+    "githubReauthorizeDesc": "Your GitHub authorization has expired. Reauthorize to continue posting comments and reactions. Your draft has been saved.",
+    "githubReauthorizeAction": "Reauthorize GitHub",
     "forbidden": "GitHub denied this action.",
     "rateLimited": "Too many requests. Try again shortly.",
-    "duplicate": "This request was already received. Reload the discussion to check its result."
+    "duplicate": "This request was already received. Reload the discussion to check its result.",
+    "moderation": {
+      "lock": "Lock discussion",
+      "unlock": "Unlock discussion",
+      "minimize": "Hide comment",
+      "unminimize": "Unhide comment",
+      "confirm": "Confirm action",
+      "reason": "Reason",
+      "chooseReason": "Choose a reason",
+      "noReason": "No reason",
+      "tooHeated": "Too heated",
+      "confirmAction": "Proceed with this action?"
+    },
+    "emailVerificationTitle": "Verify your email to comment",
+    "emailVerificationDescription": "Add and verify your sign-in email to post comments and interact. Your draft has been saved."
   },
   "reader": {
     "contextMenu": {
@@ -627,20 +836,28 @@
     "description": "Choose a board game, create a room and invite your friends."
   },
   "auth": {
-    "login": "Sign in with GitHub",
+    "login": "Sign in",
     "logout": "Sign out",
+    "switchAccount": "Switch account",
+    "providerLinked": "Connected {provider} account",
+    "providers": {
+      "github": "GitHub",
+      "google": "Google",
+      "discord": "Discord",
+      "apple": "Apple",
+      "microsoft": "Microsoft",
+      "qq": "QQ",
+      "wechat": "WeChat"
+    },
     "retry": "Recheck",
     "guest": "Guest",
-    "loadingProfile": "Loading GitHub profile",
-    "checking": "Checking GitHub session…",
+    "loadingProfile": "Loading account profile",
+    "checking": "Checking sign-in status…",
     "novelGate": "Sign in to read chapters and search the novel text.",
-    "novelForbidden": "This account does not have access to the novel.",
+    "novelForbiddenTitle": "Reading access required",
+    "novelForbidden": "This account does not have novel reading access yet. Contact the site owner to request access.",
     "close": "Close",
-    "githubProfile": "Use GitHub avatar",
-    "customProfile": "Custom name and default avatar",
     "saveProfile": "Save player profile",
-    "profileError": "GitHub profile is unavailable. Retry or use a custom name.",
-    "nickname": "Custom name",
     "avatar": "Player avatar",
     "account": "Account and settings",
     "loginTitle": "Sign in to continue reading",
@@ -650,15 +867,21 @@
       "token-missing": "No sign-in credential was found. Please sign in again.",
       "token-invalid": "The GitHub credential is invalid. Please sign in again.",
       "token-expired": "Your Mori session has expired. Please sign in again.",
-      "oauth-start": "Could not start GitHub sign-in. Please try again.",
-      "oauth-denied": "GitHub authorization was cancelled.",
+      "oauth-start": "Could not start third-party sign-in. Please try again.",
+      "oauth-denied": "Third-party authorization was cancelled.",
       "oauth-state": "The sign-in request expired or could not be verified. Please restart sign-in.",
-      "oauth-exchange": "GitHub could not exchange the authorization. Please try again.",
-      "oauth-profile": "Could not load your GitHub profile.",
+      "oauth-exchange": "Could not complete third-party authorization. Please try again.",
+      "oauth-profile": "Could not load your third-party account profile.",
       "oauth-database": "Could not save your account details.",
       "oauth-session": "Could not create your session.",
       "oauth-grant": "The sign-in ticket expired. Please sign in again.",
       "oauth-unavailable": "Sign-in is temporarily unavailable. Please try again later.",
+      "link-session": "Your session expired. Sign in again to link an account.",
+      "link-unavailable": "Connecting this provider is currently unavailable.",
+      "link-rate-limited": "Too many attempts to link an account. Please try again shortly.",
+      "account-disabled": "This account has been disabled. Contact the site owner or an administrator for help.",
+      "provider-taken": "This third-party account is already connected to another account.",
+      "email-exists": "An account with this email already exists. Sign in first, then connect this provider in Security.",
       "session-invalid": "The sign-in credential could not be decoded. Please sign in again.",
       "session-mismatch": "The session and returned sign-in state do not match. Recheck or sign in again.",
       "rate-limit": "GitHub requests are rate limited. Recheck later.",
@@ -668,6 +891,78 @@
       "api": "The sign-in check service is unavailable. Please recheck.",
       "timeout": "The sign-in check timed out. State is unknown. Please recheck.",
       "storage": "Sign-in storage could not be read or cleared. Allow browser storage and retry."
+    },
+    "administrator": "Administrator",
+    "currentBadge": "Current",
+    "roles": {
+      "owner": "Site owner",
+      "admin": "Administrator",
+      "member": "Member",
+      "user": "User"
+    },
+    "devSwitcher": {
+      "title": "Local test accounts",
+      "current": "Active",
+      "disabled": "Disabled",
+      "tempDisabled": "Temp disabled",
+      "switchTab": "Switch",
+      "createTab": "New account",
+      "presetsGroup": "Preset accounts",
+      "customGroup": "Created test accounts",
+      "noCustom": "No created test accounts yet",
+      "goCreate": "Create one",
+      "deleteAccount": "Delete test account",
+      "nameLabel": "Display name (optional)",
+      "namePlaceholder": "Leave blank to auto-generate",
+      "roleLabel": "Initial role",
+      "followDefault": "Follow default ({role})",
+      "createAndLogin": "Create & sign in",
+      "createOnly": "Create only",
+      "createdToast": "Created test account \"{name}\"",
+      "deletedToast": "Deleted test account \"{name}\"",
+      "loadFailed": "Could not load local accounts; showing presets only",
+      "actionFailed": "Action failed. Please try again."
+    },
+    "accountSettings": "Account settings",
+    "sessions": {
+      "oauthStatus": "GitHub OAuth credential",
+      "oauthConnected": "Connected",
+      "oauthDisconnected": "Not connected",
+      "unknownDevice": "Unknown device",
+      "currentSession": "This device",
+      "sessionDates": "Signed in {created} · Expires {expires}",
+      "revokeDevice": "Sign out device",
+      "empty": "No active sessions"
+    },
+    "adminPanel": "Site administration",
+    "editSiteConfig": "Edit site settings",
+    "newAnnouncement": "New announcement",
+    "manageAnnouncements": "Manage announcements",
+    "editAnnouncement": "Edit announcement",
+    "expireAnnouncement": "End announcement",
+    "verifyEmailAction": "Verify email",
+    "disabledNotice": {
+      "title": "Account disabled",
+      "loginSummary": "This account cannot sign in right now.",
+      "temporaryLoginSummary": "This action is unavailable until the restriction ends.",
+      "sessionSummary": "Your current session has ended.",
+      "temporarySessionSummary": "Some features are unavailable and will restore automatically once expired.",
+      "disabledAt": "Disabled at",
+      "disabledUntil": "Lifts at",
+      "remainingBadge": "{duration} left",
+      "compactRemaining": "Account disabled ({duration} left)",
+      "unbannedToast": "Your account access has been restored.",
+      "reason": "Reason",
+      "appeal": "Contact the site owner or an administrator if you have questions.",
+      "contactAction": "Send appeal email",
+      "useAnotherAccount": "Sign in with another account",
+      "acknowledge": "Got it",
+      "scopes": {
+        "comments": "Account disabled — posting and reactions are unavailable.",
+        "novel": "Novel reading and search are unavailable until the restriction ends.",
+        "admin": "Account disabled — site administration is unavailable.",
+        "account": "Account disabled — profile and security edits are unavailable."
+      }
     }
   }
 }

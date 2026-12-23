@@ -20,7 +20,7 @@ import { formatLocalIso } from "../lib/release-utils.mjs";
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 export const PROJECT_ROOT = resolve(SCRIPT_DIR, "../..");
 export const CHANGELOG_DIR = join(PROJECT_ROOT, "changelog", "releases");
-export const STATIC_CHANGELOG_PATH = join(
+const STATIC_CHANGELOG_PATH = join(
   PROJECT_ROOT,
   ".tmp",
   "changelog",
@@ -44,7 +44,6 @@ const PLACEHOLDERS = [
   "请说明破坏性变化和升级方式。",
 ];
 
-export { formatLocalIso };
 
 export const formatLocalDate = (date = new Date()) => {
   const pad = (value) => String(value).padStart(2, "0");
@@ -168,7 +167,7 @@ const splitReleaseBody = (body, source) => {
   return { intro, groups, ...special };
 };
 
-export const validateRelease = (release, source = "更新日志") => {
+const validateRelease = (release, source = "更新日志") => {
   const errors = [];
   const version = normalizeText(
     release?.version,
@@ -276,7 +275,7 @@ export const nextVersion = (version, bump) => {
   return `${major}.${minor}.${patch + 1}`;
 };
 
-export const inferReleaseBump = (release) => {
+const inferReleaseBump = (release) => {
   if (release.breaking) return "major";
   return release.groups.some((group) => group.type === "feature")
     ? "minor"
@@ -354,7 +353,7 @@ export const readReleaseFiles = async (options) => {
   return releases;
 };
 
-export const toPublicRelease = (release) => ({
+const toPublicRelease = (release) => ({
   version: release.version,
   date: release.date,
   summary: release.summary,

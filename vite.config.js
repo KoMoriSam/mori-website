@@ -7,7 +7,7 @@ import vueDevTools from "vite-plugin-vue-devtools";
 import tailwindcss from "@tailwindcss/vite";
 
 import { singleThreadCodecs } from "./scripts/build/single-thread-codecs.mjs";
-import { initializeSiteTheme, SITE_THEME_NAMES } from "./src/utils/layout/site-theme.js";
+import { initializeSiteTheme, SITE_THEME_NAMES } from "./src/core/utils/layout/site-theme.js";
 
 const outputPaths = {
   entryFileNames: "js/[name]-[hash].js",

@@ -21,7 +21,7 @@ export const SPECIAL_ROLES = [
   "untrustworthy_servant",
   "trickster",
 ];
-export const BASE_ROLES = ["merlin", "servant", "assassin", "minion"];
+const BASE_ROLES = ["merlin", "servant", "assassin", "minion"];
 export const ROLES = [...BASE_ROLES, ...SPECIAL_ROLES];
 export const DEFAULT_SPECIAL_ROLES = ["percival", "morgana"];
 export const LANCELOTS = ["good_lancelot", "evil_lancelot"];

@@ -9,7 +9,7 @@ modified: 2026-11-10T09:30:00.000Z
 tags:
   - 阅读器测试/分享
   - 随笔/行走
-banner: /assets/images/banners/boating_in_beihai_park.jpg
+banner: /api/media/slides/beihai-boating.webp
 license: All Rights Reserved
 type: evergreen
 public: true

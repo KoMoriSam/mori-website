@@ -76,7 +76,7 @@ export function nightInformation(
 export const gameView = (room) =>
   room.game && typeof room.game === "object" ? room.game : room;
 // A private swap cannot be inferred from the original character card.
-export function alignmentOptions(
+function alignmentOptions(
   room,
   role,
   quest = gameView(room).questIndex ?? 0,

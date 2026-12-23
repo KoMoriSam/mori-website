@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { avalon } from "../../workers/avalon/rules.js";
+import { avalon } from "../../workers/api/games/avalon/rules.js";
 import {
   LANCELOTS,
   roleAlignment,
@@ -9,8 +9,8 @@ import {
 } from "../../shared/games/avalon/index.js";
 import { roleRecommendations } from "../../shared/games/avalon/recommendations.js";
 import { playerKnowledge } from "../../shared/games/avalon/knowledge.js";
-import { audioSnapshot, audioCue } from "../../src/games/audio.js";
-import { roleImage } from "../../src/games/avalon/presentation.js";
+import { audioSnapshot, audioCue } from "../../src/features/games/room/utils/audio.js";
+import { roleImage } from "../../src/features/games/avalon/utils/presentation.js";
 
 let checks = 0;
 const check = (actual, expected) => {

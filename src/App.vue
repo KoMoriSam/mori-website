@@ -1,7 +1,9 @@
 <template>
   <NavigationFeedback />
-  <NavBar />
+  <SiteBanner v-if="!route.meta.adminLayout" />
+  <NavBar v-if="!route.meta.adminLayout" />
   <NoticeDialog
+    v-if="!route.meta.adminLayout"
     :mode="overlayMode"
     :selected-announcement="selectedAnnouncement"
     :summary-announcements="summaryAnnouncements"
@@ -13,48 +15,409 @@
     @open="announcementStore.openAnnouncement"
   />
   <router-view />
+  <CookieConsentBar v-if="!route.meta.adminLayout" />
+  <CookieConsentModal v-if="!route.meta.adminLayout" />
   <BackToTop v-if="!route.meta.hideToTop" />
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, watch } from "vue";
-import { loadImageManifest } from "@/utils/images/responsive-images";
+import { h, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { loadImageManifest } from "@/core/media/responsive-images";
 import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 
-import { useMoriAuth } from "@/composables/auth/useMoriAuth";
-import NavBar from "@/components/layout/NavBar.vue";
-import NavigationFeedback from "@/components/feedback/NavigationFeedback.vue";
-import NoticeDialog from "@/components/announcement/interaction/NoticeDialog.vue";
-import BackToTop from "./components/interaction/navigation/BackToTop.vue";
-import { useAnalyticsStore } from "@/stores/analytics";
-import { useAnnouncementStore } from "@/stores/announcements";
+import AccountDisabledNotice from "@/features/auth/components/AccountDisabledNotice.vue";
+import {
+  buildAccountDisabledMailHref,
+  buildModuleMaintenanceMailHref,
+} from "@/core/utils/contact-mail";
+import { useAuthNotice } from "@/features/auth/composables/useAuthNotice";
+import { isAuthGuardedPath } from "../shared/auth-routes.js";
+import { useSiteConfigStore } from "@/core/stores/site-config";
+import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
+import { TOOLS } from "@/features/tools/catalog";
+import { GAMES } from "@/features/games/catalog";
+import NavBar from "@/shell/components/NavBar.vue";
+import SiteBanner from "@/shell/components/SiteBanner.vue";
+import CookieConsentBar from "@/shell/components/CookieConsentBar.vue";
+import CookieConsentModal from "@/shell/components/CookieConsentModal.vue";
+import NavigationFeedback from "@/ui/feedback/NavigationFeedback.vue";
+import NoticeDialog from "@/features/announcements/components/NoticeDialog.vue";
+import BackToTop from "./ui/navigation/BackToTop.vue";
+import { useAnalyticsStore } from "@/core/stores/analytics";
+import { useAnnouncementStore } from "@/features/announcements/store";
+import { usePreferenceSyncStore } from "@/features/account/preference-sync";
+import { useModal } from "@/core/composables/useModal";
 
-import { useSearchResultHighlight } from "@/composables/useSearchResultHighlight";
+import { useSearchResultHighlight } from "@/features/search/composables/useSearchResultHighlight";
+import { useParagraphCommentModal } from "@/features/reader/composables/useParagraphCommentModal";
 
-import { useStorageMigration } from "@/composables/storage/useStorageMigration";
+import { useStorageMigration } from "@/core/composables/storage/useStorageMigration";
 import { useLocale } from "@/i18n";
-import { useSiteHead } from "@/composables/layout/useSiteHead";
-import { useThemeTransition } from "@/composables/layout/useThemeTransition";
-import { useGlobalStorage } from "@/composables/storage/useGlobalStorage";
-import { useToast } from "@/composables/useToast";
+import { useSiteHead } from "@/shell/composables/useSiteHead";
+import { useThemeTransition } from "@/core/composables/layout/useThemeTransition";
+import { useGlobalStorage } from "@/core/composables/storage/useGlobalStorage";
+import { useToast } from "@/core/composables/useToast";
 
-const { t: translate, restoreLocale } = useLocale();
+const { t: translate, date: formatDate, restoreLocale } = useLocale();
 const { GLOBAL_INFO } = useGlobalStorage();
 const localeToast = useToast();
+const showAuthNotice = useAuthNotice();
 
 const route = useRoute();
 useThemeTransition();
 useSiteHead();
+useParagraphCommentModal();
 const auth = useMoriAuth();
+const siteConfig = useSiteConfigStore();
 const router = useRouter();
+const modal = useModal();
+const readyForMaintenanceModal = ref(false);
+
+function showMaintenanceModal({ moduleId, targetPath }) {
+  const entry =
+    GAMES.find((item) => item.id === moduleId) ||
+    TOOLS.find((item) => item.name === moduleId);
+  const name = entry ? translate(entry.titleKey) : moduleId;
+  const notice =
+    siteConfig.moduleNotice(moduleId) || translate("common.moduleUnavailable");
+  const returnTo =
+    targetPath || (entry?.to ?? (entry ? `/games/${entry.id}` : ""));
+  const contactHref = buildModuleMaintenanceMailHref({
+    recipient: siteConfig.emailAddress("contact"),
+    moduleName: name,
+    targetPath: returnTo
+      ? `${window.location.origin}${returnTo}`
+      : window.location.href,
+    account: auth.state.profile,
+    t: translate,
+  });
+  let instance;
+
+  const openAnnouncements = () => {
+    instance?.close();
+    void router.push({ name: "announcements" });
+  };
+
+  const loginAsAdmin = () => {
+    instance?.close();
+    auth.login({
+      returnTo,
+      ...(import.meta.env.DEV ? { fixture: "admin" } : {}),
+    });
+  };
+
+  const links = [
+    h(
+      "button",
+      {
+        type: "button",
+        class: "btn btn-ghost btn-xs gap-1 px-2",
+        onClick: openAnnouncements,
+      },
+      [
+        h("i", { class: "ri-megaphone-line text-sm", "aria-hidden": "true" }),
+        translate("common.moduleMaintenance.viewAnnouncements"),
+      ],
+    ),
+  ];
+  if (contactHref) {
+    links.push(
+      h(
+        "a",
+        {
+          href: contactHref,
+          class: "btn btn-ghost btn-xs gap-1 px-2",
+        },
+        [
+          h("i", { class: "ri-mail-line text-sm", "aria-hidden": "true" }),
+          translate("common.moduleMaintenance.contactOwner"),
+        ],
+      ),
+    );
+  }
+  if (auth.state.authenticated && !import.meta.env.DEV) {
+    links.push(
+      h(
+        "button",
+        {
+          type: "button",
+          class: "btn btn-ghost btn-xs gap-1 px-2",
+          onClick: () => {
+            instance?.close();
+            auth.login({ returnTo, switchAccount: true });
+          },
+        },
+        [
+          h("i", {
+            class: "ri-user-shared-line text-sm",
+            "aria-hidden": "true",
+          }),
+          translate("auth.switchAccount"),
+        ],
+      ),
+    );
+  }
+
+  const leadingAction = !auth.state.authenticated
+    ? h(
+        "button",
+        {
+          type: "button",
+          class: "btn btn-primary gap-1.5",
+          onClick: loginAsAdmin,
+        },
+        [
+          h("i", { class: "ri-admin-line text-base", "aria-hidden": "true" }),
+          translate("common.moduleMaintenance.adminLogin"),
+        ],
+      )
+    : null;
+
+  instance = modal.info(
+    [
+      h("span", { class: "inline-flex items-center gap-2" }, [
+        h("i", {
+          class: [entry?.icon || "ri-tools-line", "text-xl text-warning"],
+          "aria-hidden": "true",
+        }),
+        h("span", translate("common.moduleMaintenance.modalTitle", { name })),
+      ]),
+    ],
+    h("div", { class: "space-y-3" }, [
+      h("div", { class: "alert alert-warning alert-soft text-sm" }, [
+        h("i", {
+          class: "ri-error-warning-line shrink-0 text-lg",
+          "aria-hidden": "true",
+        }),
+        h("span", { class: "min-w-0 flex-1 wrap-anywhere" }, notice),
+      ]),
+      h(
+        "p",
+        { class: "text-sm leading-relaxed text-base-content/75" },
+        translate(
+          auth.state.authenticated
+            ? "common.moduleMaintenance.userHint"
+            : "common.moduleMaintenance.guestHint",
+        ),
+      ),
+      h("div", { class: "flex flex-wrap items-center gap-1.5" }, links),
+    ]),
+    {
+      buttonText: translate("common.modal.close"),
+      leadingAction,
+    },
+  );
+}
+
+watch(
+  () => [readyForMaintenanceModal.value, siteConfig.maintenanceAlert],
+  ([ready, alert]) => {
+    if (!ready || !alert) return;
+    const target = siteConfig.consumeModuleMaintenance();
+    if (target) void nextTick(() => showMaintenanceModal(target));
+  },
+);
+
+const RESTRICTION_SEEN_KEY = "mori:restriction-seen";
+let disabledModal = null;
+let disabledModalTemporary = false;
+
+function showAccountDisabledModal(info, { temporary = false } = {}) {
+  if (disabledModal) {
+    if (disabledModalTemporary && !temporary) {
+      disabledModal.close();
+    } else {
+      return;
+    }
+  }
+  const contactHref = buildAccountDisabledMailHref({
+    recipient: siteConfig.emailAddress("feedback"),
+    account: info.account,
+    disabledAt: info.disabledAt,
+    disabledUntil: info.disabledUntil,
+    reason: info.disabledReason,
+    t: translate,
+    date: formatDate,
+  });
+  let switching = false;
+
+  const switchAccount = () => {
+    switching = true;
+    disabledModal?.close();
+    auth.clearDisabledNotice();
+    auth.login({ switchAccount: true });
+  };
+
+  const leadingActions = [];
+  if (contactHref) {
+    leadingActions.push(
+      h(
+        "a",
+        {
+          href: contactHref,
+          class: "btn btn-ghost",
+        },
+        [
+          h("i", { class: "ri-mail-line text-base", "aria-hidden": "true" }),
+          translate("auth.disabledNotice.contactAction"),
+        ],
+      ),
+    );
+  }
+  if (!temporary) {
+    leadingActions.push(
+      h(
+        "button",
+        {
+          type: "button",
+          class: "btn btn-primary",
+          onClick: switchAccount,
+        },
+        [
+          h("i", {
+            class: "ri-user-shared-line text-base",
+            "aria-hidden": "true",
+          }),
+          translate("auth.disabledNotice.useAnotherAccount"),
+        ],
+      ),
+    );
+  }
+
+  disabledModalTemporary = temporary;
+  disabledModal = modal.info(
+    [
+      h("span", { class: "inline-flex items-center gap-2" }, [
+        h("i", {
+          class: temporary
+            ? "ri-spam-2-line font-normal text-xl text-warning"
+            : "ri-spam-2-line font-normal text-xl text-error",
+          "aria-hidden": "true",
+        }),
+        h("span", translate("auth.disabledNotice.title")),
+      ]),
+    ],
+    h(AccountDisabledNotice, {
+      context: "session",
+      account: info.account,
+      disabledAt: info.disabledAt,
+      disabledUntil: info.disabledUntil,
+      reason: info.disabledReason,
+      showAppealHint: !contactHref,
+    }),
+    {
+      buttonText: translate("auth.disabledNotice.acknowledge"),
+      leadingAction: leadingActions,
+      onClose: () => {
+        disabledModal = null;
+        disabledModalTemporary = false;
+        if (temporary || switching) return;
+        const leaveGuarded = isAuthGuardedPath(route.path);
+        if (leaveGuarded) {
+          void router.replace("/").finally(() => auth.clearDisabledNotice());
+        } else {
+          auth.clearDisabledNotice();
+        }
+      },
+    },
+  );
+}
+
+watch(
+  () => [readyForMaintenanceModal.value, auth.state.disabledInfo],
+  ([ready, info]) => {
+    if (!ready || !info) return;
+    void nextTick(() => showAccountDisabledModal(info));
+  },
+  { immediate: true },
+);
+
+watch(
+  () => [
+    readyForMaintenanceModal.value,
+    auth.state.authenticated,
+    auth.state.profile?.id,
+    auth.state.restriction,
+  ],
+  ([ready, authenticated, userId, restriction]) => {
+    if (!ready || !authenticated || !userId || !restriction) return;
+    const seenKey = `${userId}:${restriction.disabledAt || ""}:${restriction.disabledUntil || ""}`;
+    try {
+      if (sessionStorage.getItem(RESTRICTION_SEEN_KEY) === seenKey) return;
+      sessionStorage.setItem(RESTRICTION_SEEN_KEY, seenKey);
+    } catch {
+      /* Storage can be unavailable. */
+    }
+    void nextTick(() =>
+      showAccountDisabledModal(
+        {
+          account: auth.state.profile,
+          disabledAt: restriction.disabledAt,
+          disabledUntil: restriction.disabledUntil,
+          disabledReason: restriction.disabledReason,
+        },
+        { temporary: true },
+      ),
+    );
+  },
+  { immediate: true },
+);
+
+function showUnbannedNotice() {
+  if (disabledModal && disabledModalTemporary) {
+    disabledModal.close();
+  }
+  localeToast.success(translate("auth.disabledNotice.unbannedToast"), {
+    duration: 4000,
+  });
+}
+
+watch(
+  () => [
+    route.meta.moduleId,
+    route.meta.moduleId
+      ? siteConfig.isModuleEnabled(route.meta.moduleId)
+      : true,
+    auth.state.isAdmin,
+    auth.state.checking,
+    auth.state.status,
+  ],
+  ([moduleId, enabled, isAdmin, checking, status]) => {
+    if (
+      import.meta.env.SSR ||
+      !moduleId ||
+      enabled ||
+      isAdmin ||
+      checking ||
+      status === "unknown"
+    ) {
+      return;
+    }
+    siteConfig.notifyModuleMaintenance(moduleId, route.fullPath);
+    void router.replace({
+      name: route.meta.navName === "games" ? "games" : "tools",
+    });
+  },
+);
 let stopAuth;
 onMounted(() => {
-  stopAuth = auth.start(router);
+  stopAuth = auth.start(router, {
+    onNotice: showAuthNotice,
+    onUnbanned: showUnbannedNotice,
+  });
+  void siteConfig.load();
 });
+watch(
+  () => auth.state.isAdmin,
+  (isAdmin) => {
+    if (isAdmin) void siteConfig.load({ force: true });
+  },
+);
 onBeforeUnmount(() => stopAuth?.());
 const analyticsStore = useAnalyticsStore();
 const announcementStore = useAnnouncementStore();
+const preferenceSync = usePreferenceSyncStore();
 const {
   canReturnToSummary,
   overlayMode,
@@ -82,18 +445,27 @@ onMounted(() => {
   const { migrateStorage } = useStorageMigration();
   migrateStorage();
 
-  void restoreLocale(GLOBAL_INFO).catch(() =>
-    localeToast.error(translate("common.languageLoadFailed")),
-  );
+  void restoreLocale(GLOBAL_INFO)
+    .catch(() => localeToast.error(translate("common.languageLoadFailed")))
+    .finally(() => {
+      readyForMaintenanceModal.value = true;
+      preferenceSync.start();
+    });
 
   void announcementStore.fetchAnnouncements().then((announcements) => {
-    if (announcements) announcementStore.showImportantSummary();
+    if (announcements && !route.meta.adminLayout)
+      announcementStore.showImportantSummary();
   });
 
-  analyticsStore.startTracking();
+  if (!route.meta.adminLayout) analyticsStore.startTracking();
   stopAnalyticsRouteWatch = watch(
     () => route.fullPath,
     () => {
+      if (route.meta.adminLayout) {
+        analyticsStore.stopTracking();
+        return;
+      }
+      analyticsStore.startTracking();
       void analyticsStore.trackVisit();
     },
   );
@@ -102,5 +474,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   stopAnalyticsRouteWatch?.();
   analyticsStore.stopTracking();
+  preferenceSync.stop();
 });
 </script>

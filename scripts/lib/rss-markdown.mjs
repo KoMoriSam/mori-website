@@ -8,16 +8,16 @@ import sub from "markdown-it-sub";
 import sup from "markdown-it-sup";
 import MarkdownIt from "markdown-it";
 
-import { alertPlugin } from "../../src/utils/markdown/markdown-it-alert.js";
-import { chatContainerPlugin } from "../../src/utils/markdown/markdown-it-chat.js";
-import { parseCodeFenceInfo } from "../../src/utils/markdown/markdown-it-code.js";
-import { figurePlugin } from "../../src/utils/markdown/markdown-it-figure.js";
-import { footnotePlugin } from "../../src/utils/markdown/markdown-it-footnote.js";
-import { rubyPlugin } from "../../src/utils/markdown/markdown-it-ruby.js";
-import { taskStatusPlugin } from "../../src/utils/markdown/markdown-it-task-status.js";
-import { projectMarkdownComponentProps } from "../../src/utils/markdown/markdown-component-props.js";
-import { MARKDOWN_MODE_STANDARD, renderMarkdown } from "../../src/utils/markdown/render-markdown.js";
-import { sanitizeMarkdownHtml } from "../../src/utils/markdown/sanitize-html.js";
+import { alertPlugin } from "../../src/features/markdown/plugins/markdown-it-alert.js";
+import { chatContainerPlugin } from "../../src/features/markdown/plugins/markdown-it-chat.js";
+import { parseCodeFenceInfo } from "../../src/features/markdown/plugins/markdown-it-code.js";
+import { figurePlugin } from "../../src/features/markdown/plugins/markdown-it-figure.js";
+import { footnotePlugin } from "../../src/features/markdown/plugins/markdown-it-footnote.js";
+import { rubyPlugin } from "../../src/features/markdown/plugins/markdown-it-ruby.js";
+import { taskStatusPlugin } from "../../src/features/markdown/plugins/markdown-it-task-status.js";
+import { projectMarkdownComponentProps } from "../../src/features/markdown/utils/markdown-component-props.js";
+import { MARKDOWN_MODE_STANDARD, renderMarkdown } from "../../src/features/markdown/utils/render-markdown.js";
+import { sanitizeMarkdownHtml } from "../../src/features/markdown/utils/sanitize-html.js";
 
 const { escapeHtml } = MarkdownIt().utils;
 const getAttribute = (node, name) => node.attrs?.find((attr) => attr.name === name)?.value;

@@ -24,7 +24,7 @@ import {
 import { localSnapshotStore } from "./snapshot-store.mjs";
 import { removeBuildDirectory } from "../lib/content-files.mjs";
 import { run } from "../lib/commands.mjs";
-import { buildEvent, observeBuild } from "../lib/build-report.mjs";
+import { buildEvent, buildWarn, formatBuildMode, formatBytes, formatDuration, observeBuild } from "../lib/build-report.mjs";
 
 const flags = new Set(process.argv.slice(2));
 const upload = flags.has("--upload") || flags.has("--deploy");
@@ -71,7 +71,7 @@ async function inventory(directory) {
     const files = entries.filter((entry) => !entry.isDirectory());
     update({ completed: files.length });
     return files;
-  }, { directory: name });
+  }, { directory: name }, { mode: "silent" });
   const result = await observeBuild("inventory", "hash files", async (update) => {
     const hashes = {};
     let completed = 0;
@@ -84,7 +84,7 @@ async function inventory(directory) {
       update({ completed: ++completed });
     }
     return hashes;
-  }, { directory: name, completed: 0, total: files.length });
+  }, { directory: name, completed: 0, total: files.length }, { mode: "silent" });
   return Object.fromEntries(
     Object.entries(result).sort(([a], [b]) => a.localeCompare(b, "en")),
   );
@@ -108,16 +108,39 @@ function changes(previous = {}, current) {
 }
 const started = performance.now();
 const phases = {};
+const phaseNames = { restore: "恢复快照", content: "内容准备", render: "站点渲染", indexes: "索引整理", snapshot: "保存快照" };
 async function phase(name, action) {
   const start = performance.now();
   try {
-    return await observeBuild("smart", name, action);
+    return await observeBuild("smart", name, action, {}, Object.hasOwn(phaseNames, name)
+      ? { mode: "group", header: true } : { mode: "silent" });
   } finally {
     phases[name] = Math.round(performance.now() - start);
   }
 }
-const step = (file, ...args) =>
-  observeBuild("command", file, () => run(["node", `scripts/${file}.mjs`, ...args], { env: buildEnvironment() }));
+const selfReportingScripts = new Set(["build/images", "build/rss", "build/prerender", "build/pagefind"]);
+const step = async (file, ...args) => {
+  const selfReporting = selfReportingScripts.has(file);
+  const output = await observeBuild("command", file, () => run(["node", `scripts/${file}.mjs`, ...args], {
+    env: { ...buildEnvironment(), WORKERS_CI: process.env.WORKERS_CI },
+    capture: !selfReporting,
+  }), {}, { mode: "silent", heartbeat: !selfReporting });
+  if (output) console.log(output);
+};
+const totalTime = () => formatDuration(performance.now() - started);
+
+function showPlan({ mode, reason, snapshotHit, restoredBytes, contentChanges, updatedImages, totalPages, regeneratedPages, reusedPages, removedPages, routes, removed }) {
+  console.log("构建计划（预演，未写入产物）");
+  console.log(`  模式：${formatBuildMode(mode, reason)}`);
+  console.log(`  快照：${snapshotHit ? `命中（${formatBytes(restoredBytes)}）` : "未命中"}`);
+  console.log(`  内容变更：新增 ${contentChanges.added}、修改 ${contentChanges.modified}、删除 ${contentChanges.deleted} 篇文档；更新 ${updatedImages} 张图片`);
+  console.log(totalPages === undefined ? "  页面预渲染：全量编译后确定页面数量"
+    : `  页面预渲染：共 ${totalPages} 页（将更新 ${regeneratedPages} 页，复用 ${reusedPages} 页，移除 ${removedPages} 页）`);
+  for (const [label, paths] of [["待更新路由", routes], ["待移除路由", removed]]) {
+    if (!paths?.length) continue;
+    console.log(`  ${label}（${paths.length}）：${paths.slice(0, 10).join("、")}${paths.length > 10 ? `…… 等共 ${paths.length} 个路由` : ""}`);
+  }
+}
 const snapshotDirectories = [
   "dist",
   ".output/content",
@@ -133,7 +156,7 @@ if (profile) {
   const directory = resolve(".tmp/build-profiles");
   await mkdir(directory, { recursive: true });
   process.env.SSG_BUILD_PROFILE ||= join(directory, `${randomUUID()}.ndjson`);
-  console.log(`Build profile: ${process.env.SSG_BUILD_PROFILE}`);
+  console.log(`构建性能报告：${process.env.SSG_BUILD_PROFILE}`);
 }
 const lock = resolve(".tmp/site-build.lock");
 class InvalidSnapshot extends Error {}
@@ -144,12 +167,12 @@ try {
   await observeBuild("lock", "acquire local lock", async () => {
     await mkdir(lock);
     localLocked = true;
-  });
+  }, {}, { mode: "silent" });
   scratch = await mkdtemp(resolve(".tmp/site-publish-"));
   const stateFile = join(scratch, "state.json");
   const archive = join(scratch, "snapshot.tar.gz");
   const websiteCommit = await observeBuild("inputs", "website commit", () =>
-    run(["git", "rev-parse", "HEAD"], { capture: true }),
+    run(["git", "rev-parse", "HEAD"], { capture: true }), {}, { mode: "silent" },
   );
   await execute();
   result = "success";
@@ -183,7 +206,7 @@ try {
           "LICENSES",
         ],
         { capture: true },
-      ))
+      ), {}, { mode: "silent" })
     )
       .split("\0")
       .filter(Boolean);
@@ -204,7 +227,7 @@ try {
         update({ completed: inputs.length });
       }
       return inputs;
-    }, { completed: 0, total: files.length });
+    }, { completed: 0, total: files.length }, { mode: "silent" });
     const platform = [process.version, process.platform, process.arch];
     const fingerprint = hash([platform, config, inputs]);
     const contentFingerprint = hash([
@@ -221,14 +244,15 @@ try {
       file === "scripts/build/pagefind.mjs" ||
       file === "scripts/lib/content-source.mjs" ||
       file === "scripts/lib/build-cache.mjs" ||
-      file === "src/utils/create-license-anchor.js" ||
-      file.startsWith("src/utils/markdown/") ||
-      file.startsWith("src/utils/novel/"),
+      file === "src/features/site/utils/create-license-anchor.js" ||
+      file.startsWith("src/features/markdown/") ||
+      file.startsWith("src/features/novel/utils/"),
     )]);
     process.env.SSG_RSS_CACHE_VERSION = hash([platform, inputs.filter(([file]) =>
       file === "pnpm-lock.yaml" || file === "scripts/build/rss.mjs" ||
-      file === "scripts/lib/rss-content.mjs" || file.startsWith("src/utils/markdown/") ||
-      file.startsWith("src/utils/blog/") || file === "src/utils/resolve-article-assets.js",
+      file === "scripts/lib/rss-content.mjs" || file.startsWith("src/features/markdown/") ||
+      file.startsWith("src/features/blog/utils/") ||
+      file === "src/core/utils/resolve-content-assets.js",
     )]);
     let previous;
     let snapshotHit = false;
@@ -241,7 +265,7 @@ try {
           const found = await store.get("latest.json", stateFile);
           update({ cache: found ? "hit" : "miss" });
           return found;
-        }, { storage }))) return;
+        }, { storage }, { mode: "silent" }))) return;
         const state = await readJson(stateFile).catch((error) => {
           if (!(error instanceof SyntaxError)) throw error;
           throw new InvalidSnapshot("invalid snapshot metadata");
@@ -261,20 +285,20 @@ try {
             throw new InvalidSnapshot("snapshot archive missing");
           restoredBytes = (await stat(archive)).size;
           update({ bytes: restoredBytes });
-        }, { storage });
+        }, { storage }, { mode: "milestone" });
         await observeBuild("restore", "verify archive SHA-256", async () => {
           if ((await hashFile(archive)) !== state.archiveHash)
             throw new InvalidSnapshot("snapshot checksum mismatch");
-        }, { bytes: restoredBytes });
+        }, { bytes: restoredBytes }, { mode: "silent" });
         await observeBuild("restore", "remove old directories", async (update) => {
           let completed = 0;
           for (const directory of snapshotDirectories) {
             await removeBuildDirectory(resolve(directory), resolve("."));
             update({ completed: ++completed });
           }
-        }, { completed: 0, total: snapshotDirectories.length });
+        }, { completed: 0, total: snapshotDirectories.length }, { mode: "silent" });
         await observeBuild("restore", "extract archive", () =>
-          run(["tar", "-xzf", archive]), { bytes: restoredBytes });
+          run(["tar", "-xzf", archive]), { bytes: restoredBytes }, { mode: "milestone" });
         await observeBuild("restore", "validate restored structure", async () => {
           const files = [
             "dist/index.html",
@@ -308,7 +332,7 @@ try {
               throw new InvalidSnapshot("snapshot has missing or invalid site, renderer or content files");
             throw error;
           }
-        });
+        }, {}, { mode: "silent" });
         previous = state;
         snapshotHit = true;
         reason = state.fingerprint !== fingerprint ? "application inputs changed" : "";
@@ -350,22 +374,15 @@ try {
         if (!versionBuild) await phase("include public content", () => includePublicContent());
       }
       await saveBuildResult({ mode: "SKIPPED", snapshotId: previous.id });
-      console.log(
-        JSON.stringify({
-          mode: "SKIPPED",
-          ...source,
-          snapshotHit,
-          restoredBytes,
-          phases,
-          regeneratedPages: 0,
-          reusedPages: Object.keys(previous.rendererPages || {}).length,
-          assets: {
-            total:
-              Object.keys(previous.site).length + Object.keys(content).length,
-            changed: 0,
-          },
-        }),
-      );
+      const pages = Object.keys(previous.rendererPages || {}).length;
+      if (dryRun) showPlan({
+        mode: "SKIPPED", reason: "exported content unchanged", snapshotHit, restoredBytes, contentChanges: { added: 0, modified: 0, deleted: 0 },
+        updatedImages: 0, totalPages: pages, regeneratedPages: 0, reusedPages: pages, removedPages: 0,
+      });
+      else {
+        console.log(`✓ 构建完成（跳过构建，内容无变更） · 总耗时 ${totalTime()}`);
+        console.log(`  复用 ${pages} 页 · 产物 ${Object.keys(previous.site).length + Object.keys(content).length} 个 · 恢复快照 ${formatBytes(restoredBytes)}`);
+      }
       return;
     }
     const changedDocuments = [
@@ -421,27 +438,24 @@ try {
       ),
     );
     const rendered = dryRun && full ? {} : await readJson(renderReport);
-    const summary = {
-      mode,
-      ...source,
-      reason,
-      snapshotHit,
-      restoredBytes,
-      phases,
-      ...rendered,
-      contentChanges: {
-        added: contentChanges.added.length,
-        modified: contentChanges.modified.length,
-        deleted: contentChanges.deleted.length,
-      },
-      updatedImages: [...delta.added, ...delta.modified].filter(
-        (file) =>
-          /\.(avif|gif|jpe?g|png|svg|webp)$/iu.test(file) &&
-          !file.includes("/_optimized/"),
-      ).length,
-    };
     if (dryRun) {
-      console.log(JSON.stringify({ ...summary, dryRun }));
+      showPlan({
+        mode,
+        reason: reason || "exported content changed",
+        snapshotHit,
+        restoredBytes,
+        ...rendered,
+        contentChanges: {
+          added: contentChanges.added.length,
+          modified: contentChanges.modified.length,
+          deleted: contentChanges.deleted.length,
+        },
+        updatedImages: [...delta.added, ...delta.modified].filter(
+          (file) =>
+            /\.(avif|gif|jpe?g|png|svg|webp)$/iu.test(file) &&
+            !file.includes("/_optimized/"),
+        ).length,
+      });
       return;
     }
     await phase("indexes", async () => {
@@ -510,43 +524,35 @@ try {
         await run(["tar", "-czf", archive, ...snapshotDirectories]);
         state.archiveBytes = (await stat(archive)).size;
         update({ bytes: state.archiveBytes });
-      });
+      }, {}, { mode: "milestone" });
       state.archiveHash = await observeBuild("snapshot", "hash archive", () =>
-        hashFile(archive), { bytes: state.archiveBytes });
+        hashFile(archive), { bytes: state.archiveBytes }, { mode: "silent" });
       await observeBuild("snapshot", "store archive", async () => {
         if (!await store.put(`${id}.tar.gz`, archive, Boolean(remote)))
           throw new Error("Snapshot already exists");
-      }, { storage, bytes: state.archiveBytes });
+      }, { storage, bytes: state.archiveBytes }, { mode: "milestone" });
       if (remote) await observeBuild("snapshot", "verify uploaded archive", async () => {
         const uploaded = join(scratch, "uploaded-snapshot.tar.gz");
         if (!await store.get(`${id}.tar.gz`, uploaded) || await hashFile(uploaded) !== state.archiveHash)
           throw new Error("Stored snapshot SHA-256 mismatch");
         await rm(uploaded);
-      }, { storage, bytes: state.archiveBytes });
+      }, { storage, bytes: state.archiveBytes }, { mode: "milestone" });
     });
 
     await writeFile(stateFile, JSON.stringify(state));
     await observeBuild("snapshot", "store latest metadata", () =>
-      store.put("latest.json", stateFile), { storage });
+      store.put("latest.json", stateFile), { storage }, { mode: "silent" });
     if (previous)
       await store
         .delete(`${previous.id}.tar.gz`)
         .catch((error) =>
-          console.warn(`Previous snapshot cleanup failed: ${error.message}`),
+          buildWarn(`清理旧快照失败：${error.message}`),
         );
     await saveBuildResult({ mode, snapshotId: id });
     if (!versionBuild) await phase("include public content", () => includePublicContent());
-    console.log(
-      JSON.stringify({
-        ...summary,
-        archiveBytes: state.archiveBytes,
-        durationMs: Math.round(performance.now() - started),
-        assets: {
-          total: Object.keys(site).length + Object.keys(content).length,
-          changed: siteDelta.total + delta.total,
-        },
-      }),
-    );
+    console.log(`✓ 构建完成（${formatBuildMode(mode)}） · 总耗时 ${totalTime()}`);
+    console.log(`  阶段耗时：${Object.entries(phaseNames).map(([name, label]) => `${label} ${formatDuration(phases[name])}`).join(" · ")}`);
+    console.log(`  产物统计：共 ${Object.keys(site).length + Object.keys(content).length} 个（变更 ${siteDelta.total + delta.total} 个） · 预渲染 ${rendered.regeneratedPages}/${rendered.totalPages} 页 · 快照归档 ${formatBytes(state.archiveBytes)}`);
   }
 } finally {
   try {

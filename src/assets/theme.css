@@ -11,14 +11,16 @@
   --border: 1px;
   --depth: 1;
   --noise: 0;
-  --color-info: oklch(70% 0.165 254.624);
-  --color-info-content: oklch(0% 0 0);
-  --color-success: oklch(69% 0.17 162.48);
-  --color-success-content: oklch(0% 0 0);
-  --color-warning: oklch(79% 0.184 86.047);
+  --color-neutral: oklch(16.9% 0.098 108.6);
+  --color-neutral-content: oklch(86.196% 0.015 108.6);
+  --color-info: oklch(67% 0.178 224.14);
+  --color-info-content: oklch(17.238% 0.009 224.14);
+  --color-success: oklch(61.5% 0.25 157.85);
+  --color-success-content: oklch(17.238% 0.009 157.85);
+  --color-warning: oklch(72% 0.296 102.15);
   --color-warning-content: oklch(17.238% 0.009 102.15);
-  --color-error: oklch(51% 0.222 16.935);
-  --color-error-content: oklch(100% 0 0);
+  --color-error: oklch(60% 0.265 25.85);
+  --color-error-content: oklch(100% 0 360);
 }
 
 @plugin "daisyui/theme" {
@@ -34,6 +36,8 @@
   --border: 1px;
   --depth: 1;
   --noise: 0;
+  --color-neutral: oklch(29.2% 0.011 171.364);
+  --color-neutral-content: oklch(86.139% 0.007 171.364);
 }
 
 @plugin "daisyui/theme" {
@@ -49,6 +53,14 @@
   --border: 1px;
   --depth: 1;
   --noise: 0;
+  --color-info: oklch(57% 0.146 221.723);
+  --color-info-content: oklch(100% 0 0);
+  --color-success: oklch(56.9% 0.161 149.214);
+  --color-success-content: oklch(100% 0 0);
+  --color-warning: oklch(73.6% 0.231 91.936);
+  --color-warning-content: oklch(0% 0 0);
+  --color-error: oklch(58.9% 0.238 22.216);
+  --color-error-content: oklch(100% 0 0);
 }
 
 @plugin "daisyui/theme" {
@@ -76,7 +88,11 @@
   --radius-2xl: calc(var(--radius-box) * 2);
   --radius-3xl: calc(var(--radius-box) * 3);
   --radius-4xl: calc(var(--radius-box) * 4);
-  --radius-photo: clamp(calc(var(--radius-box) * 3), 6vw, calc(var(--radius-box) * 8));
+  --radius-photo: clamp(
+    calc(var(--radius-box) * 3),
+    6vw,
+    calc(var(--radius-box) * 8)
+  );
 }
 
 :root {
@@ -111,22 +127,230 @@
 }
 
 @utility card {
-  --surface-radius: var(--radius-box);
+  @layer daisyui.l1 {
+    --surface-radius: var(--radius-box);
+    --surface-inset: 0px;
+    --surface-min-radius: initial;
 
-  &:has(> figure) {
-    overflow: hidden;
+    &:has(> figure) {
+      overflow: hidden;
+    }
+
+    & > figure {
+      border-radius: 0;
+      corner-shape: inherit;
+    }
   }
+}
 
-  & > figure {
-    border-radius: 0;
-    corner-shape: inherit;
+@utility tabs-box {
+  @layer daisyui.l1 {
+    --tabs-box-p: 0.25rem;
+    --tabs-box-border: 0px;
+    --surface-radius: var(--radius-field);
+    --surface-inset: calc(var(--tabs-box-p) + var(--tabs-box-border));
+    --surface-min-radius: initial;
+    padding: var(--tabs-box-p);
+    border-radius: var(--surface-radius);
+
+    &:where(.border) {
+      --tabs-box-border: var(--border);
+    }
+
+    & > .tab,
+    & > .tab-content {
+      border-radius: min(
+        var(--surface-radius),
+        max(
+          var(
+            --surface-min-radius,
+            min(
+              calc(var(--radius-selector) * 0.5),
+              calc(var(--surface-radius) * 0.5)
+            )
+          ),
+          calc(var(--surface-radius) - var(--surface-inset))
+        )
+      );
+      corner-shape: inherit;
+    }
+  }
+}
+
+@utility megamenu {
+  @layer daisyui.l1 {
+    --surface-radius: var(--radius-field);
+    --surface-inset: var(--border);
+    --surface-min-radius: initial;
+    border-radius: var(--surface-radius);
+
+    & .megamenu-active {
+      border-radius: max(
+        0px,
+        calc(var(--surface-radius) - var(--surface-inset))
+      );
+      corner-shape: inherit;
+    }
+  }
+}
+
+@utility aura {
+  @layer daisyui.l1 {
+    border-radius: calc(
+      var(--aura-radius, var(--radius-box)) +
+        min(
+          var(--aura-padding),
+          calc(var(--aura-radius, var(--radius-box)) * 3)
+        )
+    );
+
+    &:has(> :is(.rounded-full, .btn-circle, .radio)) {
+      border-radius: calc(infinity * 1px);
+      corner-shape: round;
+
+      &::before,
+      &::after {
+        corner-shape: round;
+      }
+    }
+
+    &:has(> .toggle) {
+      border-radius: calc(var(--radius-selector) * 999);
+      corner-shape: round;
+
+      &::before,
+      &::after {
+        corner-shape: round;
+      }
+    }
+  }
+}
+
+@utility select {
+  @layer daisyui.l1 {
+    --select-picker-radius: var(--radius-box);
+    --select-picker-inset: calc(0.5rem + var(--border));
+    --select-picker-min-radius: initial;
+
+    &::picker(select),
+    & select::picker(select) {
+      border-radius: var(--select-picker-radius);
+    }
+
+    & option {
+      border-radius: min(
+        var(--select-picker-radius),
+        max(
+          var(
+            --select-picker-min-radius,
+            min(
+              calc(var(--radius-selector) * 0.5),
+              calc(var(--select-picker-radius) * 0.5)
+            )
+          ),
+          calc(var(--select-picker-radius) - var(--select-picker-inset))
+        )
+      );
+      corner-shape: var(--corner-shape, round);
+    }
+  }
+}
+
+@utility menu {
+  @layer daisyui.l1 {
+    &:where(
+      .rounded-box,
+      .rounded-field,
+      .rounded-selector,
+      .rounded-xs,
+      .rounded-sm,
+      .rounded-md,
+      .rounded-lg,
+      .rounded-xl,
+      .rounded-2xl,
+      .rounded-3xl,
+      .rounded-4xl,
+      .rounded-full,
+      .rounded-none
+    ) {
+      --menu-border: 0px;
+      --surface-inset: calc(0.5rem + var(--menu-border));
+      --surface-min-radius: initial;
+
+      &:where(.border) {
+        --menu-border: var(--border);
+      }
+
+      &
+        :where(
+          li:not(.menu-title) > :not(ul, menu, details, .menu-title, .btn)
+        ),
+      & :where(li:not(.menu-title) > details > summary:not(.menu-title)) {
+        border-radius: min(
+          var(--surface-radius, var(--radius-box)),
+          max(
+            var(
+              --surface-min-radius,
+              min(
+                calc(var(--radius-selector) * 0.5),
+                calc(var(--surface-radius, var(--radius-box)) * 0.5)
+              )
+            ),
+            calc(
+              var(--surface-radius, var(--radius-box)) - var(--surface-inset)
+            )
+          )
+        );
+        corner-shape: inherit;
+      }
+    }
+  }
+}
+
+@utility menu-horizontal {
+  @layer daisyui.l1 {
+    & > li:not(.menu-title) > details > :is(ul, menu) {
+      --surface-radius: var(--radius-box);
+      --surface-inset: 0.5rem;
+      --surface-min-radius: initial;
+
+      &
+        :where(
+          li:not(.menu-title) > :not(ul, menu, details, .menu-title, .btn)
+        ),
+      & :where(li:not(.menu-title) > details > summary:not(.menu-title)) {
+        border-radius: min(
+          var(--surface-radius),
+          max(
+            var(
+              --surface-min-radius,
+              min(
+                calc(var(--radius-selector) * 0.5),
+                calc(var(--surface-radius) * 0.5)
+              )
+            ),
+            calc(var(--surface-radius) - var(--surface-inset))
+          )
+        );
+        corner-shape: inherit;
+      }
+    }
   }
 }
 
 @utility rounded-inner {
-  border-radius: max(
-    var(--surface-min-radius, 0px),
-    calc(var(--surface-radius, var(--radius-box)) - var(--surface-inset, 0px))
+  border-radius: min(
+    var(--surface-radius, var(--radius-box)),
+    max(
+      var(
+        --surface-min-radius,
+        min(
+          calc(var(--radius-selector) * 0.5),
+          calc(var(--surface-radius, var(--radius-box)) * 0.5)
+        )
+      ),
+      calc(var(--surface-radius, var(--radius-box)) - var(--surface-inset, 0px))
+    )
   );
   corner-shape: inherit;
 }
@@ -136,7 +360,62 @@
   corner-shape: inherit;
 }
 
+@utility rounded-box {
+  @layer daisyui.l1 {
+    --surface-radius: var(--radius-box);
+  }
+}
+
+@utility rounded-field {
+  @layer daisyui.l1 {
+    --surface-radius: var(--radius-field);
+  }
+}
+
+@utility rounded-selector {
+  @layer daisyui.l1 {
+    --surface-radius: var(--radius-selector);
+  }
+}
+
+@utility rounded-none {
+  --surface-radius: 0px;
+}
+
+@utility rounded-xs {
+  --surface-radius: calc(var(--radius-selector) * 0.25);
+}
+
+@utility rounded-sm {
+  --surface-radius: calc(var(--radius-selector) * 0.5);
+}
+
+@utility rounded-md {
+  --surface-radius: calc(var(--radius-field) * 0.75);
+}
+
+@utility rounded-lg {
+  --surface-radius: var(--radius-box);
+}
+
+@utility rounded-xl {
+  --surface-radius: calc(var(--radius-box) * 1.5);
+}
+
+@utility rounded-2xl {
+  --surface-radius: calc(var(--radius-box) * 2);
+}
+
+@utility rounded-3xl {
+  --surface-radius: calc(var(--radius-box) * 3);
+}
+
+@utility rounded-4xl {
+  --surface-radius: calc(var(--radius-box) * 4);
+}
+
 @utility rounded-full {
+  --surface-radius: 9999px;
   corner-shape: round;
 
   &::before,
@@ -149,15 +428,31 @@
   corner-shape: round;
 }
 
-@utility radio {
-  corner-shape: round;
+@utility badge {
+  @layer daisyui.l1 {
+    &:empty {
+      corner-shape: round;
+    }
+  }
 }
 
-@utility toggle {
+@utility radio {
   corner-shape: round;
 
   &::before {
     corner-shape: round;
+  }
+}
+
+@utility toggle {
+  @layer daisyui.l1 {
+    border-radius: calc(var(--radius-selector) * 999);
+    corner-shape: round;
+
+    &::before {
+      border-radius: calc(var(--radius-selector) * 999);
+      corner-shape: round;
+    }
   }
 }
 
@@ -171,15 +466,107 @@
 }
 
 @utility progress {
-  corner-shape: round;
+  @layer daisyui.l1 {
+    corner-shape: round;
+
+    &::-webkit-progress-bar {
+      corner-shape: round;
+    }
+
+    &::-webkit-progress-value {
+      corner-shape: round;
+    }
+
+    &::-moz-progress-bar {
+      corner-shape: round;
+    }
+  }
 }
 
 @utility range {
-  corner-shape: round;
+  @layer daisyui.l1 {
+    border-radius: calc(var(--radius-selector) * 999);
+    corner-shape: round;
+
+    &::-webkit-slider-runnable-track {
+      border-radius: calc(var(--radius-selector) * 999);
+      corner-shape: round;
+    }
+
+    &::-webkit-slider-thumb {
+      border-radius: calc(var(--radius-selector) * 999);
+      corner-shape: round;
+    }
+
+    &::-moz-range-track {
+      border-radius: calc(var(--radius-selector) * 999);
+      corner-shape: round;
+    }
+
+    &::-moz-range-thumb {
+      border-radius: calc(var(--radius-selector) * 999);
+      corner-shape: round;
+    }
+  }
 }
 
 @utility status {
   corner-shape: round;
+}
+
+@utility avatar-group {
+  & .avatar {
+    corner-shape: round;
+  }
+}
+
+@utility avatar-online {
+  &::before {
+    corner-shape: round;
+  }
+}
+
+@utility avatar-offline {
+  &::before {
+    corner-shape: round;
+  }
+}
+
+@utility steps {
+  & .step > .step-icon,
+  & .step::after {
+    corner-shape: round;
+  }
+}
+
+@utility dock {
+  & > :not(:where(script, style, template))::after {
+    corner-shape: round;
+  }
+}
+
+@utility diff-item-2 {
+  &::after {
+    corner-shape: round;
+  }
+}
+
+@utility mockup-code {
+  &::before {
+    corner-shape: round;
+  }
+}
+
+@utility mockup-window {
+  &::before {
+    corner-shape: round;
+  }
+}
+
+@utility mockup-browser {
+  & .mockup-browser-toolbar::before {
+    corner-shape: round;
+  }
 }
 
 :root,

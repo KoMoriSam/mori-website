@@ -7,7 +7,7 @@ lang: en
 translationOf: blog-demo-locales
 machineTranslated: false
 modified: 2026-11-10T05:00:00.000Z
-banner: /assets/images/banners/boating_in_beihai_park.jpg
+banner: /api/media/slides/beihai-boating.webp
 license: CC BY 4.0
 public: true
 ---

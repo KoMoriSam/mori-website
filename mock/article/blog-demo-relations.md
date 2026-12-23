@@ -5,7 +5,7 @@ date: 2025-01-08T03:00:00.000Z
 modified: 2025-02-01T10:12:34.000Z
 tags:
   - 博客测试/引用实验
-banner: /assets/images/banners/bell_tower.jpg
+banner: /api/media/slides/bell-tower.webp
 type: technical
 public: true
 ---

@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { buildCache, digest } from "./build-cache.mjs";
-import { buildEvent, observeBuild } from "./build-report.mjs";
+import { buildEvent, buildWarn, observeBuild } from "./build-report.mjs";
 
 const WIDTHS = [64, 128, 320, 640, 960, 1440, 1920];
 // Bound the resized frame stack (~256 MiB RGBA), while decoding frames sequentially.
@@ -60,7 +60,7 @@ export async function generateImageVariants({ root, exclude = [] }) {
   await observeBuild("images", "scan originals", async (update) => {
     await scan(root);
     update({ completed: files.length });
-  });
+  }, {}, { mode: "silent" });
   const scanMs = Math.round(performance.now() - started);
   files.sort((a, b) => a.relative.localeCompare(b.relative, "en"));
   const images = {};
@@ -121,7 +121,7 @@ export async function generateImageVariants({ root, exclude = [] }) {
         )
           maxWidth -= 1;
         if (maxWidth < 1) {
-          console.warn(`动图将保留原始尺寸：${relative} 的帧数较多。`);
+          buildWarn(`动图将保留原始尺寸：${relative} 的帧数较多。`);
           stats.skipped++;
           continue;
         }
@@ -211,7 +211,7 @@ export async function generateImageVariants({ root, exclude = [] }) {
       images[key] = { width, height, revision, variants };
     }
     update({ completed, encoded: stats.encoded, reused: stats.reused });
-  }, { completed: 0, total: files.length });
+  }, { completed: 0, total: files.length }, { mode: "milestone", summaryFollows: true });
   const manifest = { version: 1, images };
   await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
   // Only remove files created by this generator, inside its exact output directory.

@@ -92,7 +92,11 @@
     }
   },
   "common": {
-    "chat": { "sending": "发送中", "delivered": "已送达", "read": "已读" },
+    "chat": {
+      "sending": "发送中",
+      "delivered": "已送达",
+      "read": "已读"
+    },
     "actions": {
       "paste": "从剪贴板粘贴",
       "confirm": "确认"
@@ -170,7 +174,10 @@
       "other": "订阅与反馈",
       "issues": "GitHub 问题反馈",
       "discussions": "GitHub 讨论",
-      "email": "邮件反馈",
+      "issueEmail": "邮件报告问题",
+      "feedbackEmail": "意见反馈",
+      "contactEmail": "联系站长",
+      "security": "安全与隐私报告",
       "social": "社交帐号",
       "oldSiteHint": "在找旧版网页？",
       "oldSiteLink": "这里跳转",
@@ -300,6 +307,21 @@
         "softDark": "柔和深色"
       }
     },
+    "password": {
+      "levels": {
+        "weak": "弱",
+        "fair": "一般",
+        "good": "较强",
+        "strong": "强"
+      },
+      "ruleLength": "{min}–{max} 位字符（推荐 12 位以上）",
+      "ruleVariety": "混合至少两种字符（大小写字母、数字或符号），或 16 位以上",
+      "ruleNotWeak": "非常见弱密码，且不含账号信息",
+      "hintLength": "密码需为 {min}–{max} 位字符",
+      "hintNeedsVariety": "请至少混合两种字符（大小写字母、数字或符号），或使用 16 位以上密码",
+      "hintTooWeak": "密码过于简单或包含账号信息，请换用更强的组合",
+      "mismatch": "两次输入的密码不一致"
+    },
     "navigation": {
       "home": "主页",
       "blog": "博客",
@@ -353,6 +375,86 @@
     },
     "language": "语言",
     "languageLoadFailed": "语言加载失败，请重试",
+    "cookies": {
+      "title": "Cookie 与存储",
+      "bannerText": "本站使用必要 Cookie 保障登录与基本功能，匿名访问统计仅在你同意后启用。",
+      "customize": "自定义设置",
+      "essentialOnly": "仅必要存储",
+      "acceptAll": "全部接受",
+      "saveSelection": "保存偏好",
+      "footerLink": "Cookie 设置",
+      "modalTitle": "Cookie 与存储设置",
+      "essentialTitle": "必要存储",
+      "essentialDesc": "用于保持登录状态、安全校验及保存此项设置。",
+      "alwaysActive": "始终启用",
+      "functionalTitle": "功能偏好",
+      "functionalDesc": "记住主题、语言、阅读设置与互动偏好。",
+      "localOnlyBadge": "仅存本地",
+      "analyticsTitle": "匿名访问统计",
+      "analyticsDesc": "仅统计访问与阅读量，不关联个人账号。",
+      "viewStorageList": "查看具体存储项",
+      "items": {
+        "session": "站点登录会话",
+        "center": "跨站登录会话",
+        "oauthFlow": "登录安全校验",
+        "consent": "Cookie 偏好记录",
+        "globalInfo": "主题与界面语言",
+        "reader": "阅读排版与进度",
+        "announcements": "公告已读状态",
+        "interaction": "评论与桌游偏好",
+        "analytics": "匿名统计会话"
+      }
+    },
+    "preferencesSync": {
+      "conflict": "本地与云端偏好不一致",
+      "keepLocal": "保持本地",
+      "useCloud": "改用云端",
+      "keptLocal": "已同步本地偏好至云端",
+      "switchedToCloud": "已改用云端偏好",
+      "syncFailed": "同步至云端失败，请稍后重试"
+    },
+    "moduleUnavailable": "此功能暂未开放或正在维护中。",
+    "moduleMaintenance": {
+      "badge": "维护中",
+      "viewDetails": "查看说明",
+      "modalTitle": "{name} · 维护中",
+      "guestHint": "如需了解详情或恢复进度，可查看站点公告或联系站长；管理员请登录后进入。",
+      "userHint": "如需了解详情或恢复进度，可查看站点公告或联系站长。",
+      "adminLogin": "登录管理员账号",
+      "viewAnnouncements": "查看站点公告",
+      "contactOwner": "联系站长",
+      "manage": "前往模块配置"
+    },
+    "iconPicker": {
+      "label": "图标选择器",
+      "search": "搜索名称或关键词",
+      "searchLabel": "搜索 Remix Icon 名称或关键词",
+      "categories": "Remix Icon 分类",
+      "allCategories": "全部分类",
+      "icons": "Remix Icon 图标",
+      "noMatches": "没有匹配的图标",
+      "groups": {
+        "arrows": "箭头",
+        "buildings": "建筑",
+        "business": "商务",
+        "communication": "沟通",
+        "design": "设计",
+        "development": "开发",
+        "devices": "设备",
+        "editing": "编辑",
+        "finance": "金融",
+        "foodDrink": "餐饮",
+        "gamesSports": "游戏与运动",
+        "healthMedical": "健康与医疗",
+        "brandLogos": "品牌标志",
+        "maps": "地图",
+        "media": "媒体",
+        "system": "系统",
+        "usersEmoji": "用户与表情",
+        "weather": "天气",
+        "other": "其他"
+      }
+    },
     "errors": {
       "rateLimit": "操作过于频繁，请稍后再试！",
       "unknown": "未知错误"
@@ -400,7 +502,92 @@
       "reserved": "文章原创内容的权利由作者保留。",
       "publicDomain": "原创内容采用 CC0 1.0 公共领域贡献声明，具体条件以声明正文为准。",
       "custom": "文章的具体使用条件以作者对该协议的声明为准。",
-      "thirdParty": "第三方素材遵循各自的权利声明。"
+      "thirdParty": "第三方素材遵循各自的权利声明。",
+      "contactCopyright": "版权与授权联系"
+    },
+    "contactMail": {
+      "fields": {
+        "displayName": "账号名称：{value}",
+        "uid": "账号 UID：{value}",
+        "handle": "用户名：{value}",
+        "email": "绑定邮箱：{value}",
+        "disabledType": "禁用类型：{value}",
+        "disabledAt": "处理时间：{value}",
+        "disabledUntil": "解禁时间：{value}",
+        "disabledReason": "禁用理由：{value}",
+        "module": "涉及模块：{value}",
+        "pageUrl": "来源页面：{value}",
+        "locale": "界面语言：{value}",
+        "userAgent": "浏览器环境：{value}",
+        "contentType": "内容类型：{value}",
+        "contentTitle": "内容标题：{value}",
+        "license": "当前协议：{value}"
+      },
+      "disabledTypes": {
+        "temporary": "临时禁用",
+        "permanent": "永久禁用"
+      },
+      "contentTypes": {
+        "blog": "博客文章",
+        "novel": "原创小说"
+      },
+      "accountDisabled": {
+        "subject": "账号禁用申诉",
+        "subjectWithAccount": "账号禁用申诉（{account}）",
+        "intro": "您好，我的账号已被禁用，希望能协助核查：",
+        "details": "补充说明："
+      },
+      "novelAccess": {
+        "subject": "小说阅读权限申请",
+        "subjectWithAccount": "小说阅读权限申请（{account}）",
+        "intro": "您好，希望为当前账号申请开通小说阅读权限：",
+        "details": "申请说明："
+      },
+      "moduleMaintenance": {
+        "subject": "模块维护咨询：{module}",
+        "intro": "您好，我想咨询以下正在维护中的功能模块：",
+        "details": "咨询内容："
+      },
+      "contact": {
+        "subject": "联系站长",
+        "intro": "您好，希望就以下事项与您联系：",
+        "details": "联系事由："
+      },
+      "feedback": {
+        "subject": "站点意见反馈",
+        "intro": "您好，我想就网站使用体验提出以下建议或反馈：",
+        "details": "反馈内容："
+      },
+      "issue": {
+        "subject": "站点问题与 Bug 反馈",
+        "intro": "您好，我在使用网站时遇到了以下问题：",
+        "details": "问题描述：\n\n复现步骤：\n\n预期结果："
+      },
+      "security": {
+        "subject": "安全与隐私报告",
+        "intro": "您好，我想反馈以下与站点安全或隐私相关的问题：",
+        "details": "问题概要：\n\n影响范围或复现说明："
+      },
+      "privacy": {
+        "subject": "隐私与数据咨询",
+        "subjectWithAccount": "隐私与数据咨询（{account}）",
+        "intro": "您好，我想咨询与个人账号隐私或数据相关的事项：",
+        "details": "具体说明："
+      },
+      "copyright": {
+        "subject": "版权与授权联系",
+        "subjectWithTitle": "版权与授权联系：{title}",
+        "intro": "您好，我想就以下内容的版权、转载授权或权利声明事宜与您联系：",
+        "details": "授权或处理说明："
+      }
+    },
+    "duration": {
+      "lessThanMinute": "不足 1 分钟",
+      "minutes": "{minutes} 分钟",
+      "hours": "{hours} 小时",
+      "hoursMinutes": "{hours} 小时 {minutes} 分钟",
+      "days": "{days} 天",
+      "daysHours": "{days} 天 {hours} 小时"
     }
   },
   "markdown": {
@@ -438,12 +625,14 @@
       "code": "代码",
       "previewLabel": "查看 Mermaid 预览",
       "preview": "预览",
-      "loading": "正在加载 Mermaid 图表……",
+      "loading": "正在加载 Mermaid 图表…",
       "invalid": "图表无效或不受支持",
       "diagramLabel": "Mermaid 图表预览",
       "zoom": "图表缩放",
       "zoomInLabel": "放大图表",
       "zoomIn": "放大",
+      "resetLabel": "复位图表",
+      "reset": "复位",
       "zoomOutLabel": "缩小图表",
       "zoomOut": "缩小",
       "invalidSvg": "Mermaid 未返回有效 SVG",
@@ -529,17 +718,17 @@
     "editor": {
       "post": {
         "label": "发表评论",
-        "placeholder": "在此输入您的评论……",
+        "placeholder": "在此输入您的评论…",
         "submit": "发表评论"
       },
       "reply": {
         "label": "回复",
-        "placeholder": "在此输入您的回复……",
+        "placeholder": "在此输入您的回复…",
         "submit": "回复"
       },
       "edit": {
         "label": "编辑评论",
-        "placeholder": "在此编辑您的评论……",
+        "placeholder": "在此编辑您的评论…",
         "submit": "更新评论"
       }
     },
@@ -587,9 +776,29 @@
     "reaction": "添加或移除 {emoji} 反应",
     "failed": "评论加载或更新失败。",
     "reauthorize": "请重新授权 GitHub 后继续评论。",
+    "githubBindTitle": "请绑定 GitHub 账号",
+    "githubBindDesc": "本站评论依托 GitHub Discussions，绑定 GitHub 账号后即可发表、回复评论和互动。当前输入内容已为你暂存。",
+    "githubBindAction": "前往绑定 GitHub",
+    "githubReauthorizeTitle": "请重新授权 GitHub",
+    "githubReauthorizeDesc": "当前 GitHub 授权已失效，重新授权后即可继续发表评论和互动。当前输入内容已为你暂存。",
+    "githubReauthorizeAction": "前往重新授权",
     "forbidden": "GitHub 拒绝了此操作。",
     "rateLimited": "请求过于频繁，请稍后重试。",
-    "duplicate": "已收到此请求，请刷新讨论查看结果。"
+    "duplicate": "已收到此请求，请刷新讨论查看结果。",
+    "moderation": {
+      "lock": "锁定讨论",
+      "unlock": "解锁讨论",
+      "minimize": "折叠评论",
+      "unminimize": "取消折叠",
+      "confirm": "确认操作",
+      "reason": "原因",
+      "chooseReason": "请选择原因",
+      "noReason": "不填写原因",
+      "tooHeated": "讨论过于激烈",
+      "confirmAction": "确定要执行这项操作吗？"
+    },
+    "emailVerificationTitle": "请先验证登录邮箱",
+    "emailVerificationDescription": "发表评论或参与互动前，请先绑定并验证登录邮箱。当前输入内容已为你暂存。"
   },
   "reader": {
     "contextMenu": {
@@ -606,12 +815,12 @@
       "currentPosition": "已经是当前阅读位置啦！",
       "currentChapter": "已经是当前章啦！",
       "latestChapter": "已经是最新章啦！",
-      "chaptersLoading": "章节目录加载中……",
+      "chaptersLoading": "章节目录加载中…",
       "chaptersRefreshed": "章节目录已刷新！",
       "chaptersLoaded": "章节目录加载完成！",
       "chaptersFailed": "章节目录加载失败！",
       "historyCleared": "已清空阅读记录！",
-      "chapterLoading": "章节内容加载中……",
+      "chapterLoading": "章节内容加载中…",
       "chapterRefreshed": "章节内容已刷新！",
       "chapterLoaded": "章节内容加载完成！",
       "chapterFailed": "章节内容加载失败！",
@@ -627,20 +836,28 @@
     "description": "选择一款桌游，创建房间，邀请朋友一起玩。"
   },
   "auth": {
-    "login": "使用 GitHub 登录",
+    "login": "登录",
     "logout": "退出",
+    "switchAccount": "切换账号",
+    "providerLinked": "已成功绑定 {provider} 账号",
+    "providers": {
+      "github": "GitHub",
+      "google": "Google",
+      "discord": "Discord",
+      "apple": "Apple",
+      "microsoft": "Microsoft",
+      "qq": "QQ",
+      "wechat": "微信"
+    },
     "retry": "重新确认",
     "guest": "游客",
-    "loadingProfile": "正在读取 GitHub 资料",
-    "checking": "正在确认 GitHub 登录状态…",
+    "loadingProfile": "正在读取账号资料",
+    "checking": "正在确认登录状态…",
     "novelGate": "登录后可阅读章节和搜索小说正文。",
-    "novelForbidden": "当前账户没有小说阅读权限。",
+    "novelForbiddenTitle": "暂未开通阅读权限",
+    "novelForbidden": "当前账号暂未开通小说阅读权限，如需开通请联系站长。",
     "close": "关闭",
-    "githubProfile": "使用 GitHub 头像",
-    "customProfile": "自定义昵称和默认头像",
     "saveProfile": "保存玩家资料",
-    "profileError": "GitHub 资料暂不可用，可重试或使用自定义昵称。",
-    "nickname": "自定义昵称",
     "avatar": "玩家头像",
     "account": "账户与设置",
     "loginTitle": "登录后继续阅读",
@@ -650,15 +867,21 @@
       "token-missing": "未找到登录凭证，请重新登录。",
       "token-invalid": "GitHub 凭证已失效，请重新登录。",
       "token-expired": "Mori 会话已过期，请重新登录。",
-      "oauth-start": "无法发起 GitHub 登录，请重试。",
-      "oauth-denied": "你取消了 GitHub 授权。",
+      "oauth-start": "无法发起第三方登录，请重试。",
+      "oauth-denied": "你取消了第三方账号授权。",
       "oauth-state": "登录请求已过期或无法验证，请重新发起。",
-      "oauth-exchange": "GitHub 未能兑换授权，请重试。",
-      "oauth-profile": "暂时无法读取 GitHub 账号资料。",
+      "oauth-exchange": "未能完成第三方授权校验，请重试。",
+      "oauth-profile": "暂时无法读取第三方账号资料。",
       "oauth-database": "暂时无法保存账号资料。",
       "oauth-session": "暂时无法创建登录会话。",
       "oauth-grant": "一次性登录票据已失效，请重新登录。",
       "oauth-unavailable": "认证服务暂不可用，请稍后重试。",
+      "link-session": "登录已失效，请重新登录后再绑定账号。",
+      "link-unavailable": "当前暂不支持绑定该第三方平台。",
+      "link-rate-limited": "绑定请求过于频繁，请稍后重试。",
+      "account-disabled": "该账号已被禁用，请联系站长或管理员处理。",
+      "provider-taken": "该第三方账号已绑定其他本站账号，请更换后重试。",
+      "email-exists": "该第三方账号的邮箱已注册本站账号，请先使用原方式登录后再绑定。",
       "session-invalid": "登录凭证无法解析，请重新登录。",
       "session-mismatch": "会话与返回的登录状态不一致，请重新确认或登录。",
       "rate-limit": "GitHub 请求受到限流，请稍后重新确认。",
@@ -668,6 +891,78 @@
       "api": "登录确认接口暂不可用，请重新确认。",
       "timeout": "登录确认超时，状态未知，请重新确认。",
       "storage": "无法读取或清理登录缓存，请允许浏览器存储后重试。"
+    },
+    "administrator": "管理员",
+    "currentBadge": "当前",
+    "roles": {
+      "owner": "站长",
+      "admin": "管理员",
+      "member": "受邀成员",
+      "user": "普通用户"
+    },
+    "devSwitcher": {
+      "title": "本地测试账号",
+      "current": "当前",
+      "disabled": "已禁用",
+      "tempDisabled": "临时禁用",
+      "switchTab": "切换账号",
+      "createTab": "新建账号",
+      "presetsGroup": "预设账号",
+      "customGroup": "已创建测试账号",
+      "noCustom": "暂无已创建的测试账号",
+      "goCreate": "去新建",
+      "deleteAccount": "删除测试账号",
+      "nameLabel": "账号名称（可选）",
+      "namePlaceholder": "留空自动生成，如：测试读者 A",
+      "roleLabel": "初始角色",
+      "followDefault": "跟随默认策略（当前：{role}）",
+      "createAndLogin": "创建并登录",
+      "createOnly": "仅创建",
+      "createdToast": "已创建测试账号「{name}」",
+      "deletedToast": "已删除测试账号「{name}」",
+      "loadFailed": "无法读取本地账号列表，仅显示内置预设",
+      "actionFailed": "操作失败，请稍后重试"
+    },
+    "accountSettings": "账户设置",
+    "sessions": {
+      "oauthStatus": "GitHub OAuth 凭证",
+      "oauthConnected": "已授权",
+      "oauthDisconnected": "未授权",
+      "unknownDevice": "未知设备",
+      "currentSession": "当前设备",
+      "sessionDates": "登录于 {created} · 到期于 {expires}",
+      "revokeDevice": "下线此设备",
+      "empty": "暂无活跃会话"
+    },
+    "adminPanel": "站点管理",
+    "editSiteConfig": "编辑站点配置",
+    "newAnnouncement": "新建公告",
+    "manageAnnouncements": "管理公告",
+    "editAnnouncement": "编辑公告",
+    "expireAnnouncement": "下线公告",
+    "verifyEmailAction": "前往验证邮箱",
+    "disabledNotice": {
+      "title": "账号已被禁用",
+      "loginSummary": "该账号无法登录。",
+      "temporaryLoginSummary": "暂不可执行此操作，到期后自动恢复。",
+      "sessionSummary": "当前登录会话已失效。",
+      "temporarySessionSummary": "部分功能暂不可用，到期后自动恢复。",
+      "disabledAt": "处理时间：",
+      "disabledUntil": "解禁时间：",
+      "remainingBadge": "{duration}后解禁",
+      "compactRemaining": "账号已被禁用（{duration}后解禁）",
+      "unbannedToast": "账号已恢复正常使用。",
+      "reason": "禁用理由：",
+      "appeal": "如有疑问，请联系站长或管理员。",
+      "contactAction": "发送申诉邮件",
+      "useAnotherAccount": "使用其他账号登录",
+      "acknowledge": "我知道了",
+      "scopes": {
+        "comments": "账号已被禁用，暂不可发表评论或互动。",
+        "novel": "暂不可阅读或搜索小说，到期后自动恢复。",
+        "admin": "账号已被禁用，暂不可访问管理后台。",
+        "account": "账号已被禁用，资料与安全设置暂不可修改。"
+      }
     }
   }
 }

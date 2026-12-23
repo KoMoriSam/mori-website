@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
-import { SINHALA_CONJUNCT_CATEGORIES } from "../../src/utils/sinhala/conjuncts.js";
-import { hasEnglishWordForm } from "../../src/utils/sinhala/lexicon.js";
+import { SINHALA_CONJUNCT_CATEGORIES } from "../../src/features/tools/sinhala/utils/conjuncts.js";
+import { hasEnglishWordForm } from "../../src/features/tools/sinhala/utils/lexicon.js";
 import {
-  detectSinhalaEncoding,
   FM_ABHAYA_DERIVED_MAPPINGS,
   FM_ABHAYA_MAPPINGS,
   fmToUnicode,
@@ -11,7 +10,61 @@ import {
   unicodeToFm,
   unicodeToFmPreservingNonSinhala,
   unicodeToFmSegments,
-} from "../../src/utils/sinhala/converter.js";
+} from "../../src/features/tools/sinhala/utils/converter.js";
+import {
+  analyzeSinhalaTextEncoding,
+  detectSinhalaEncoding,
+} from "../../src/features/tools/sinhala/utils/detect-encoding.js";
+import {
+  applyCompositionOverlay,
+  convertFmWithImeComposition,
+  segmentFmWithImeComposition,
+} from "../../src/features/tools/sinhala/utils/ime-shared.js";
+import { searchSinhalaUnicodeFuzzyMatches } from "../../src/features/tools/sinhala/utils/sinhala-fuzzy.js";
+import {
+  buildNextWordState,
+  extractPrecedingSinhalaContext,
+  moveNextWordCandidate,
+  resolveNextWordInsertion,
+} from "../../src/features/tools/sinhala/utils/sinhala-next-word.js";
+import {
+  getSinhalaWordRank,
+  hasSinhalaPrefix,
+  predictNextSinhalaWords,
+  predictSinhalaWords,
+} from "../../src/features/tools/sinhala/utils/sinhala-predictions.js";
+import { searchSinglishFuzzyMatches } from "../../src/features/tools/sinhala/utils/singlish-fuzzy.js";
+import {
+  applySinglishBackspace,
+  applySinglishChar,
+  applySinglishEscape,
+  buildSinglishCandidates,
+  createSinglishState,
+  describeSinglishPending,
+  getSinglishCompositionView,
+  isSinglishComposingChar,
+  resetSinglishState,
+  resolveSinglishCommit,
+  setSinglishCandidateIndex,
+  transliterateSinglish,
+} from "../../src/features/tools/sinhala/utils/singlish-ime.js";
+import {
+  applyWijesekaraAction,
+  applyWijesekaraBackspace,
+  createWijesekaraState,
+  describeWijesekaraPending,
+  getWijesekaraCandidates,
+  getWijesekaraCompositionView,
+  resetWijesekaraState,
+  resolveMobileCharToKeyEvent,
+  resolveWijesekaraCommit,
+  resolveWijesekaraKey,
+  setWijesekaraCandidateIndex,
+} from "../../src/features/tools/sinhala/utils/wijesekara-ime.js";
+import {
+  WIJESEKARA_KEYBOARD_ROWS,
+  WIJESEKARA_KEYMAP,
+} from "../../src/features/tools/sinhala/utils/wijesekara-keymap.js";
 
 const explicitFmForms = new Map(
   FM_ABHAYA_MAPPINGS.map(({ unicode, legacy }) => [unicode, legacy]),
@@ -1347,6 +1400,92 @@ assert.equal(detectSinhalaEncoding("WoEiklaæ"), "legacy");
 assert.equal(detectSinhalaEncoding("iïnkaOfhkao"), "legacy");
 assert.equal(detectSinhalaEncoding("hello 中文"), null);
 
+// CJK-adjacent Legacy Sinhala must be both detected and converted accurately.
+assert.equal(detectSinhalaEncoding("中文isxy,中文bkaÈhka"), "legacy");
+assert.equal(
+  fmToUnicodePreservingNonSinhala("中文isxy,中文bkaÈhka"),
+  "中文සිංහල中文ඉන්දියන්",
+);
+assert.equal(detectSinhalaEncoding("标题：isxy,（bkaÈhka）"), "legacy");
+assert.equal(
+  fmToUnicodePreservingNonSinhala("标题：isxy,（bkaÈhka）"),
+  "标题：සිංහල（ඉන්දියන්）",
+);
+assert.equal(detectSinhalaEncoding("“你好”isxy,"), "legacy");
+assert.equal(fmToUnicodePreservingNonSinhala("“你好”isxy,"), "“你好”සිංහල");
+assert.equal(fmToUnicodePreservingNonSinhala("“කරණීයං”"), "“කරණීයං”");
+
+// Mixed Unicode + Legacy passages must follow dominant Sinhala character share.
+const mostlyLegacyWithUnicodeLead =
+  "ශ්‍රී ලංකාව\n› ,xldj bkaÈhka id.rfha msysá ¥m;ls' wo ^19& kj l%Svd /lshdjla Ndr .;af;ah'";
+assert.equal(detectSinhalaEncoding(mostlyLegacyWithUnicodeLead), "legacy");
+const mostlyLegacyAnalysis = analyzeSinhalaTextEncoding(
+  mostlyLegacyWithUnicodeLead,
+);
+assert.equal(mostlyLegacyAnalysis.encoding, "legacy");
+assert.equal(mostlyLegacyAnalysis.dominant, "legacy");
+assert.equal(mostlyLegacyAnalysis.isMixed, true);
+assert.equal(mostlyLegacyAnalysis.ambiguous, false);
+
+const cjkLegacyWithUnicodeLead =
+  "සිංහල\n中文 isxy, bkaÈhka ,xldj id.rfha msysá ¥m;ls'";
+assert.equal(detectSinhalaEncoding(cjkLegacyWithUnicodeLead), "legacy");
+
+const mostlyUnicodeWithLegacyWord =
+  "ශ්‍රී ලංකාව ඉන්දියන් සාගරයේ පිහිටි දූපතකි. bkaÈhka";
+assert.equal(detectSinhalaEncoding(mostlyUnicodeWithLegacyWord), "unicode");
+const mostlyUnicodeAnalysis = analyzeSinhalaTextEncoding(
+  mostlyUnicodeWithLegacyWord,
+);
+assert.equal(mostlyUnicodeAnalysis.encoding, "unicode");
+assert.equal(mostlyUnicodeAnalysis.isMixed, true);
+assert.equal(mostlyUnicodeAnalysis.ambiguous, false);
+
+const balancedMixed = analyzeSinhalaTextEncoding("සිංහල = isxy,");
+assert.equal(balancedMixed.encoding, null);
+assert.equal(balancedMixed.dominant, null);
+assert.equal(balancedMixed.isMixed, true);
+assert.equal(balancedMixed.ambiguous, true);
+
+const closeMixed = analyzeSinhalaTextEncoding("ශ්‍රී ලංකාව\n,xldj bkaÈhka");
+assert.equal(closeMixed.encoding, null);
+assert.equal(closeMixed.dominant, "legacy");
+assert.equal(closeMixed.isMixed, true);
+assert.equal(closeMixed.ambiguous, true);
+
+// Non-Sinhala text (CJK, digits, punctuation, English abbreviations, URLs,
+// breadcrumbs, Pinyin, Romaji and accented European prose) must not be mistaken
+// for Legacy Sinhala.
+for (const nonSinhala of [
+  "你好世界",
+  "第 1 课 2026 年 — “你好世界” —— …… 简介",
+  "Hello - World (2026) v1.2.3",
+  "The distance is 10 km and weight is 5 kg (id: 123, fig 1, ch 2).",
+  "Visit https://komori.cc/tools or mail@example.com",
+  "Home › Tools › Sinhala © 2026 § 12",
+  "前端开发指南：本文介绍 ui、ux、msg 和 cjk 字体渲染 (user_name, foo_bar)",
+  "nihao shijie zhongguo laoshi xuesheng sumimasen wakarimasu",
+  "Bonjour, ceci est un problème général à l'école en été, vraiment parler français.",
+  "München Zürich Köln sprechen machen haben Arbeit Sprache",
+  "Buenos días amigos, hablar español gracias siempre",
+]) {
+  const analysis = analyzeSinhalaTextEncoding(nonSinhala);
+  assert.equal(
+    analysis.encoding,
+    null,
+    `non-Sinhala text must not trigger encoding detection: ${nonSinhala}`,
+  );
+  assert.equal(analysis.unicodeCount, 0);
+  assert.equal(analysis.legacyCount, 0);
+}
+
+const unicodeWithNoise = analyzeSinhalaTextEncoding(
+  "ශ්‍රී ලංකාව 2026 - 10 km 中文 (id: 1, ui/cjk)",
+);
+assert.equal(unicodeWithNoise.encoding, "unicode");
+assert.equal(unicodeWithNoise.isMixed, false);
+assert.equal(unicodeWithNoise.legacyCount, 0);
+
 const sentence = "(‘ගු’ සහ “තු”)";
 assert.equal(fmToUnicode(unicodeToFm(sentence)), sentence);
 
@@ -1432,6 +1571,66 @@ assert.deepEqual(
     ["සුණි", true],
     [" urns?", false],
   ],
+);
+
+// Orthographic gate: dependent-sign-initial words, standalone bare signs,
+// malformed FM encoding sequences, URLs, code, units and paired punctuation
+// must remain non-Sinhala while explicit `◌` typographic signs & valid FM
+// compounds/syllables convert accurately.
+for (const preserved of [
+  "a d e E s S q Q D DD f ff x # H % ! = + _ –",
+  "da de se si su sa ad ed es ef ex eq dd aa ee ss qq fa fd fe fs fq fx f_ Ca Fa Ja",
+  "deepseek antigravity docker eslint svelte shijie src sql svg qwen xiaomi ayubowan stuti",
+  "Huawei Hongqi Hormuz Cloudflare FMAbhaya Claude csrf utf8 pdf gif nuxt tailwind",
+  "github notion mongodb http https prettier jwt webp webpack chatgpt gitlab vite",
+  "crazy lazy cozy quiz jazz buzz fizz baz organize realize optimize normalize",
+  "https://komori.cc/tools user@example.com foo_bar user_name item_1 MAX_RETRY key=value id=123",
+  "UTF-8 SHA-256 gpt-4o claude-3.5 Vue.js Next.js Node.js example.com index.html",
+  "hello/world Power/lock UI/UX a/b 3.14 100% 10km 5kg 100px 500mb 60hz 1st 2nd 3rd 4th 4K 5G 3D",
+  "mp3 mp4 h264 x86 arm64 v1.2.3 C++ C# A+ S+ B- #1 #heading `code`",
+  "Hello – World 2020 – 2026 Hello — World Hello … World",
+  "“Hello” ‘Hello’ “English phrase” ‘English phrase’ (hello world) (2026)",
+  "Vitamin D Vitamin B Plan B Option A, B, C, D, E, F a, b, c, d, e, f",
+  "x = 1 + 2 a + b = c 1 + 2 = 3 Hello ! 50 %",
+  "Hello komori world",
+  "Please check pnpm and nginx",
+  "nihao shijie zhongguo laoshi xuesheng",
+  "Using vercel and supabase with docker",
+]) {
+  assert.equal(
+    fmToUnicodePreservingNonSinhala(preserved),
+    preserved,
+    `non-Sinhala or orthographically invalid Legacy text must stay untouched: ${preserved}`,
+  );
+}
+for (const [legacy, unicode] of [
+  [
+    "◌d ◌e ◌E ◌s ◌S ◌q ◌Q ◌D ◌DD ◌f ◌ff ◌a ◌x ◌# ◌H ◌% ◌_ ◌! ◌fa ◌fd ◌fda ◌f!",
+    "◌ා ◌ැ ◌ෑ ◌ි ◌ී ◌ු ◌ූ ◌ෘ ◌ෲ ◌ෙ ◌ෛ ◌් ◌ං ◌ඃ ◌්‍ය ◌්‍ර ◌ර්‍ ◌ෟ ◌ේ ◌ො ◌ෝ ◌ෞ",
+  ],
+  ["œ", "්‍යර්‍"],
+  ["isxy, + English = Sinhala 100% _test_", "සිංහල + English = Sinhala 100% _test_"],
+  [
+    "w;awvx.=jg tlatla wkawfhla uyweu;s u,aWhk rkawdNrK fjk;awh",
+    "අත්අඩංගුවට එක්එක් අන්අයෙක් මහඇමති මල්උයන රන්ආභරණ වෙනත්අය",
+  ],
+  ["f, f: f; f. f? m. k; l:", "ලෙ ථෙ තෙ ගෙ රෙෑ පග නත කථ"],
+  ["rE uS wE mE hE", "රූ මී ඈ පෑ යෑ"],
+  ["24lg 22'5la 2'7]lska 1990§ 10jeks 3la 100] 1¬2}3", "24කට 22.5ක් 2.7%කින් 1990දී 10වැනි 3ක් 100% 1+2=3"],
+  ["f‡ f‡a fˆ fˆa", "න්‍දෙ න්‍දේ න්‍දො න්‍දෝ"],
+]) {
+  assert.equal(
+    fmToUnicodePreservingNonSinhala(legacy),
+    unicode,
+    `valid FM spelling or dotted-circle sign must convert accurately: ${legacy}`,
+  );
+}
+assert.equal(detectSinhalaEncoding("w;awvx.=jg"), "legacy");
+assert.equal(
+  detectSinhalaEncoding(
+    "Cloudflare FMAbhaya deepseek antigravity crazy quiz 3.14 10km UTF-8 Vue.js foo_bar",
+  ),
+  null,
 );
 for (const [legacy, unicode] of [
   ["fm%a", "ප්‍රේ"],
@@ -1551,4 +1750,2044 @@ for (const options of [
   );
 }
 
-console.log(`检查通过：僧伽罗语编码转换，覆盖 ${FM_ABHAYA_MAPPINGS.length} 项基础映射与 ${FM_ABHAYA_DERIVED_MAPPINGS.length} 项补充映射。`);
+// Dual-target Wijesekara (SLS 1134 / KBDSW09) & Singlish IME unit tests
+{
+  assert.equal(
+    WIJESEKARA_KEYBOARD_ROWS.flat().length,
+    Object.keys(WIJESEKARA_KEYMAP).length,
+    "keyboard layout rows must cover every mapped physical key",
+  );
+
+  function simulateWijesekara(
+    steps,
+    {
+      target = "legacy",
+      fuzzyEnabled = false,
+      initialText = "",
+      initialSelection = null,
+    } = {},
+  ) {
+    let text = initialText;
+    let selection = initialSelection ?? {
+      start: initialText.length,
+      end: initialText.length,
+    };
+    const state = createWijesekaraState();
+
+    const commitActive = (suffix = "", candidateIndex = null) => {
+      const comp = state.composition;
+      if (!comp) return false;
+      const committed = resolveWijesekaraCommit(comp, text, target, {}, {
+        fuzzyEnabled,
+        candidateIndex,
+      });
+      resetWijesekaraState(state);
+      const replacement = `${committed}${suffix}`;
+      text = text.slice(0, comp.anchor) + replacement + text.slice(comp.anchor);
+      const caret = comp.anchor + replacement.length;
+      selection = { start: caret, end: caret };
+      return true;
+    };
+
+    for (const step of steps) {
+      if (typeof step === "object" && step.moveCandidate !== undefined) {
+        const res = setWijesekaraCandidateIndex(state, step.moveCandidate);
+        if (res.handled && res.mode === "compose") {
+          selection = { start: res.caret, end: res.caret };
+        }
+        continue;
+      }
+      if (typeof step === "object" && step.selectCandidate !== undefined) {
+        commitActive("", step.selectCandidate);
+        continue;
+      }
+      if (step === "Enter") {
+        commitActive("");
+        continue;
+      }
+      if (step === "Backspace") {
+        const res = applyWijesekaraBackspace(text, selection, state, {
+          target,
+          fuzzyEnabled,
+        });
+        if (res.handled && res.mode === "compose") {
+          selection = { start: res.caret, end: res.caret };
+        } else if (res.handled && res.mode === "edit") {
+          text =
+            text.slice(0, res.edit.start) +
+            res.edit.replacement +
+            text.slice(res.edit.end);
+          selection = { start: res.edit.nextCaret, end: res.edit.nextCaret };
+        } else if (!res.handled) {
+          if (selection.start !== selection.end) {
+            text = text.slice(0, selection.start) + text.slice(selection.end);
+            selection = { start: selection.start, end: selection.start };
+          } else if (selection.start > 0) {
+            text =
+              text.slice(0, selection.start - 1) + text.slice(selection.start);
+            selection = {
+              start: selection.start - 1,
+              end: selection.start - 1,
+            };
+          }
+        }
+        continue;
+      }
+      if (typeof step === "object" && step.moveCaret !== undefined) {
+        commitActive("");
+        selection = { start: step.moveCaret, end: step.moveCaret };
+        continue;
+      }
+      if (typeof step === "object" && step.select) {
+        commitActive("");
+        selection = step.select;
+        continue;
+      }
+      if (step === " " && !state.pendingAltGr) {
+        if (!commitActive(" ")) {
+          text = text.slice(0, selection.start) + " " + text.slice(selection.end);
+          selection = { start: selection.start + 1, end: selection.start + 1 };
+        }
+        continue;
+      }
+      const keyEvent =
+        typeof step === "string"
+          ? step === " "
+            ? { code: "Space" }
+            : step === "Escape"
+              ? { code: "Escape" }
+              : resolveMobileCharToKeyEvent(step)
+          : step;
+      assert.ok(keyEvent, `unmapped test key: ${JSON.stringify(step)}`);
+      const action = resolveWijesekaraKey(keyEvent, state, target);
+      if (
+        !state.composition &&
+        selection.start !== selection.end &&
+        action.type !== "passthrough" &&
+        action.type !== "noop" &&
+        action.type !== "cancel-pending" &&
+        action.type !== "altgr-prefix" &&
+        !(action.type === "literal" && action.boundary) &&
+        !(action.type === "reduced" && action.kind === "repaya")
+      ) {
+        text = text.slice(0, selection.start) + text.slice(selection.end);
+        selection = { start: selection.start, end: selection.start };
+      }
+      const rawChar = typeof step === "string" && step.length === 1 ? step : "";
+      const res = applyWijesekaraAction(text, selection, action, state, {
+        target,
+        rawChar,
+        fuzzyEnabled,
+      });
+      if (res.handled && res.mode === "compose") {
+        selection = { start: res.caret, end: res.caret };
+      } else if (res.handled && res.mode === "commit") {
+        const replacement = `${res.committedText}${res.suffix}`;
+        text =
+          text.slice(0, res.anchor) + replacement + text.slice(res.anchor);
+        const caret = res.anchor + replacement.length;
+        selection = { start: caret, end: caret };
+      } else if (res.handled && res.mode === "edit") {
+        text =
+          text.slice(0, res.edit.start) +
+          res.edit.replacement +
+          text.slice(res.edit.end);
+        selection = { start: res.edit.nextCaret, end: res.edit.nextCaret };
+      } else if (!res.handled && keyEvent.code === "Space") {
+        text = text.slice(0, selection.start) + " " + text.slice(selection.end);
+        selection = { start: selection.start + 1, end: selection.start + 1 };
+      }
+    }
+    const comp = getWijesekaraCompositionView(state, text.length);
+    const previewText = applyCompositionOverlay(text, comp);
+    return {
+      text: previewText,
+      committedText: text,
+      composition: comp,
+      selection,
+      state,
+    };
+  }
+
+  const simulateIme = (steps, initialText = "", initialSelection = null) =>
+    simulateWijesekara(steps, { target: "legacy", initialText, initialSelection });
+  const simulateUnicodeWij = (
+    steps,
+    initialText = "",
+    initialSelection = null,
+  ) =>
+    simulateWijesekara(steps, { target: "unicode", initialText, initialSelection });
+
+  const type = (sequence) => simulateIme([...sequence]).text;
+  const typeCommitted = (sequence, initialText = "") =>
+    simulateIme([...sequence, "Enter"], initialText).committedText;
+  const typeUnicodeWij = (sequence) => simulateUnicodeWij([...sequence]).text;
+  const typeUnicodeWijCommitted = (sequence, initialText = "") =>
+    simulateUnicodeWij([...sequence, "Enter"], initialText).committedText;
+
+  // 1. Direct visual typing & full real sentence round trip
+  assert.equal(type("isxy,"), "isxy,");
+  const sampleSentenceFm = type(
+    "Y`S ,xldj bkaoshka id.rfha msysgs oQm;ls'",
+  );
+  assert.equal(sampleSentenceFm, "› ,xldj bkaÈhka id.rfha msysá ¥m;ls'");
+  assert.equal(
+    fmToUnicode(sampleSentenceFm),
+    "ශ්‍රී ලංකාව ඉන්දියන් සාගරයේ පිහිටි දූපතකි.",
+  );
+
+  // 2. Shaped non-ASCII / special vowel & virama combinations
+  for (const [keys, expectedFm, expectedUnicode] of [
+    ["os", "È", "දි"],
+    ["oS", "§", "දී"],
+    ["oq", "ÿ", "දු"],
+    ["oQ", "¥", "දූ"],
+    ["lq", "l=", "කු"],
+    ["lQ", "l+", "කූ"],
+    [".q", ".=", "ගු"],
+    [";q", ";=", "තු"],
+    ["Nq", "N=", "භු"],
+    ["Yq", "Y=", "ශු"],
+    [",q", "¨", "ලු"],
+    [",Q", "Æ", "ලූ"],
+    ["<q", "¿", "ළු"],
+    ["<Q", "¿E", "ළූ"],
+    ["J", "¿", "ළු"],
+    ["[q", "û", "ඤු"],
+    ["[Q", "ü", "ඤූ"],
+    ["rq", "re", "රු"],
+    ["rQ", "rE", "රූ"],
+    ["re", "/", "රැ"],
+    ["rE", "?", "රෑ"],
+    ["ra", "¾", "ර්"],
+    ["rs", "ß", "රි"],
+    ["rS", "Í", "රී"],
+    ["ua", "ï", "ම්"],
+    ["fua", "fï", "මේ"],
+    ["na", "í", "බ්"],
+    ["fna", "fí", "බේ"],
+    ["ga", "Ü", "ට්"],
+    ["fga", "fÜ", "ටේ"],
+    ["va", "â", "ඩ්"],
+    ["ja", "õ", "ව්"],
+    ["js", "ú", "වි"],
+    ["jS", "ù", "වී"],
+    ["fja", "fõ", "වේ"],
+    ["Ta", "´", "ඕ"],
+    ["wd", "wd", "ආ"],
+    ["we", "we", "ඇ"],
+    ["wE", "wE", "ඈ"],
+    ["WA", "W!", "ඌ"],
+    ["RD", "RD", "ඎ"],
+    ["ta", "ta", "ඒ"],
+    ["ft", "ft", "ඓ"],
+    ["TA", "T!", "ඖ"],
+    ["flA", "fl!", "කෞ"],
+    ["ffl", "ffl", "කෛ"],
+    ["flda", "flda", "කෝ"],
+    ["lDD", "lDD", "කෲ"],
+    ["F", "*", "ෆ"],
+    ["X", "#", "ඃ"],
+    ["C", "CO", "ඣ"],
+    ["Ca", "Cè", "ඣ්"],
+    ["Cs", "ˉ", "ඣි"],
+  ]) {
+    const actual = type(keys);
+    assert.equal(actual, expectedFm, `IME ${JSON.stringify(keys)} -> FM`);
+    assert.equal(
+      fmToUnicode(actual),
+      expectedUnicode,
+      `IME ${JSON.stringify(keys)} -> Unicode`,
+    );
+  }
+
+  // 3. ZWJ conjuncts (both KBDSW09 `C+\+C` and KBDSN1 `C+a+\+C`, plus AltGr+J)
+  for (const [keys, expectedFm, expectedUnicode] of [
+    ["l\\I", "CI", "ක්‍ෂ"],
+    ["la\\I", "CI", "ක්‍ෂ"],
+    ["fl\\I", "fCI", "ක්‍ෂෙ"],
+    ["fl\\Ia", "fCIa", "ක්‍ෂේ"],
+    ["fl\\IHda", "fCIHda", "ක්‍ෂ්‍යෝ"],
+    ["l\\j", "Cj", "ක්‍ව"],
+    [";\\:", "F:", "ත්‍ථ"],
+    [";\\j", "Fj", "ත්‍ව"],
+    ["k\\:", "J:", "න්‍ථ"],
+    ["k\\o", "Jo", "න්‍ද"],
+    ["k\\oq", "Jÿ", "න්‍දු"],
+    ["k\\oQ", "J¥", "න්‍දූ"],
+    ["k\\O", "JO", "න්‍ධ"],
+    ["k\\j", "Jj", "න්‍ව"],
+    ["k\\js", "Jú", "න්‍වි"],
+    ["o\\j", "„", "ද්‍ව"],
+    ["o\\js", "‰", "ද්‍වි"],
+    ["o\\O", "Š", "ද්‍ධ"],
+    ["o\\Os", "‹", "ද්‍ධි"],
+    ["[\\p", "`p", "ඤ්‍ච"],
+    ["[\\P", "`P", "ඤ්‍ඡ"],
+    ["g\\G", "`G", "ට්‍ඨ"],
+    ["u\\n", "U", "ඹ"],
+    ["ua\\n", "U", "ඹ"],
+    ["o\\r", "ø", "ද්‍ර"],
+    ["o`", "ø", "ද්‍ර"],
+    ["fo`", "fø", "ද්‍රෙ"],
+    ["fo`a", "føa", "ද්‍රේ"],
+    ["fo`da", "føda", "ද්‍රෝ"],
+    ["fo`A", "fø!", "ද්‍රෞ"],
+    ["fg`a", "fÜ%", "ට්‍රේ"],
+    ["fv`a", "fâ%", "ඩ්‍රේ"],
+    ["fO`a", "fè%", "ධ්‍රේ"],
+    ["fn`a", "fí%", "බ්‍රේ"],
+    ["g`s", "á%", "ට්‍රි"],
+    ["g`S", "à%", "ට්‍රී"],
+    ["gs`", "á%", "ට්‍රි"],
+    ["Y\\rS", "›", "ශ්‍රී"],
+    ["l\\h", "lH", "ක්‍ය"],
+    ["flHda", "flHda", "ක්‍යෝ"],
+  ]) {
+    const actual = type(keys);
+    assert.equal(actual, expectedFm, `IME ZWJ ${JSON.stringify(keys)} -> FM`);
+    assert.equal(fmToUnicode(actual), expectedUnicode);
+  }
+  assert.equal(
+    simulateIme([
+      { code: "KeyL" },
+      { code: "KeyA" },
+      { code: "KeyJ", altGrKey: true },
+      { code: "KeyI", shiftKey: true },
+    ]).text,
+    "CI",
+    "AltGr+J pure ZWJ must join virama consonant cluster",
+  );
+
+  // 4. Repaya (~ prefix and r+\+C, including tall bases & prebase Kombuwa)
+  for (const [keys, expectedFm, expectedUnicode] of [
+    ["~l", "l_", "ර්‍ක"],
+    ["r\\l", "l_", "ර්‍ක"],
+    ["ra\\l", "l_", "ර්‍ක"],
+    ["l~uh", "lu–h", "කර්‍මය"],
+    ["~fu", "fu–", "ර්‍මෙ"],
+    ["f~u", "fu–", "ර්‍මෙ"],
+    ["~fua", "fï–", "ර්‍මේ"],
+    ["f~ua", "fï–", "ර්‍මේ"],
+    ["~K", "“", "ර්‍ණ"],
+    ["~h", "©", "ර්‍ය"],
+    ["~lH", "lœ", "ර්‍ක්‍ය"],
+    ["~hH", "hœ", "ර්‍ය්‍ය"],
+  ]) {
+    const actual = type(keys);
+    assert.equal(actual, expectedFm, `IME Repaya ${JSON.stringify(keys)}`);
+    assert.equal(fmToUnicode(actual), expectedUnicode);
+  }
+
+  // 5. Prenasalized consonants & AltGr layer (both Right Alt/AltGr and | prefix)
+  assert.equal(type("|o|.|v|c|,|b"), "|Õ~`cÌÏ");
+  assert.equal(fmToUnicode(type("|o|.|v|c|,|b")), "ඳඟඬඦඏඐ");
+  assert.equal(type("|os|oq|.q|vaf|va"), "¢÷Õ=åfå");
+  assert.equal(fmToUnicode(type("|os|oq|.q|vaf|va")), "ඳිඳුඟුඬ්ඬේ");
+  assert.equal(type("||"), "|", "pressing | twice must emit literal pipe");
+  assert.equal(
+    simulateIme([
+      { code: "KeyO", altGrKey: true },
+      { code: "Period", altGrKey: true },
+      { code: "KeyV", altGrKey: true },
+      { code: "KeyC", altGrKey: true },
+      { code: "KeyL", altGrKey: true },
+      { code: "KeyF", altGrKey: true },
+      { code: "Equal", altGrKey: true },
+      { code: "Equal", altGrKey: true, shiftKey: true },
+    ]).text,
+    "|Õ~`c´wd«\u00ad",
+  );
+  assert.equal(
+    simulateIme([
+      { code: "KeyU" },
+      { code: "KeyR", altGrKey: true },
+    ]).text,
+    "fï",
+    "AltGr compound vowel ේ must place prebase Kombuwa automatically",
+  );
+  assert.equal(
+    simulateIme([
+      { code: "KeyA", altGrKey: true },
+      { code: "Quote", altGrKey: true },
+    ]).text,
+    "",
+    "unsupported FM slots ෳ and ෴ must not emit bare Unicode Sinhala",
+  );
+
+  // 6. Punctuation, smart curly quotes & assumeLegacySinhala mode (IME active vs normal mixed mode)
+  assert.equal(type("Zisxy,Z zisxy,z"), "—isxy,˜ zisxy,Z");
+  assert.equal(fmToUnicode(type("Zisxy,Z zisxy,z")), "“සිංහල” ‘සිංහල’");
+  assert.equal(type("']}\"/?! =+-*()"), "'¦(\"$@æ }¬-)^&");
+  assert.equal(fmToUnicode(type("']}\"/?! =+-*()")), ".;:,/?! =+-*()");
+  for (const [fmWord, expectedUnicode] of [
+    ["is", "සි"],
+    ["we", "ඇ"],
+    ["re", "රු"],
+    ["my", "පහ"],
+    ["he", "යැ"],
+    ["me", "පැ"],
+    ["or", "දර"],
+    ["no", "බද"],
+    ["hi", "යස"],
+  ]) {
+    assert.equal(
+      fmToUnicodePreservingNonSinhala(fmWord, { assumeLegacySinhala: true }),
+      expectedUnicode,
+      `IME active mode must decode ${JSON.stringify(fmWord)} as Sinhala without English heuristic`,
+    );
+    const segments = fmToUnicodeSegments(fmWord, { assumeLegacySinhala: true });
+    assert.equal(segments.length, 1);
+    assert.equal(segments[0].useLegacyFont, true);
+  }
+  assert.equal(
+    fmToUnicodePreservingNonSinhala("中文 is we 2026", {
+      assumeLegacySinhala: true,
+    }),
+    "中文 සි ඇ 2026",
+    "IME active mode must still preserve non-Latin scripts such as CJK",
+  );
+  assert.equal(
+    fmToUnicodePreservingNonSinhala("Zoom Link tl fï Group", {
+      assumeLegacySinhala: false,
+    }),
+    "Zoom Link එක මේ Group",
+    "normal mode (IME off) must continue preserving recognized English words",
+  );
+
+  // 7. Pending state badges, Escape cancel, caret movement & phonetic Backspace
+  {
+    const pendingState = createWijesekaraState();
+    let res = applyWijesekaraAction(
+      "",
+      { start: 0, end: 0 },
+      resolveWijesekaraKey({ code: "KeyL" }, pendingState, "legacy"),
+      pendingState,
+      { target: "legacy", rawChar: "l" },
+    );
+    assert.equal(res.mode, "compose");
+    res = applyWijesekaraAction(
+      "",
+      { start: 1, end: 1 },
+      resolveWijesekaraKey({ code: "Backslash" }, pendingState, "legacy"),
+      pendingState,
+      { target: "legacy", rawChar: "\\" },
+    );
+    assert.equal(res.mode, "compose");
+    assert.equal(pendingState.composition.composedText, "la");
+    assert.equal(describeWijesekaraPending(pendingState, 2)?.kind, "join");
+    assert.equal(describeWijesekaraPending(pendingState, 1), null);
+    applyWijesekaraAction(
+      "",
+      { start: 2, end: 2 },
+      resolveWijesekaraKey({ code: "Escape" }, pendingState, "legacy"),
+      pendingState,
+      { target: "legacy" },
+    );
+    assert.equal(describeWijesekaraPending(pendingState), null);
+    resetWijesekaraState(pendingState);
+  }
+  assert.equal(simulateIme(["o", "s", "Backspace"]).text, "o");
+  assert.equal(simulateIme(["o", "q", "Backspace"]).text, "o");
+  assert.equal(simulateIme(["l", "q", "Backspace"]).text, "l");
+  assert.equal(simulateIme(["r", "q", "Backspace"]).text, "r");
+  assert.equal(simulateIme(["Y", "`", "S", "Backspace"]).text, "Y%");
+  assert.equal(simulateIme(["Y", "`", "S", "Backspace", "Backspace"]).text, "Y");
+  assert.equal(simulateIme(["f", "u", "a", "Backspace"]).text, "fu");
+  assert.equal(simulateIme(["f", "u", "a", "Backspace", "Backspace"]).text, "f");
+  assert.equal(simulateIme(["f", "o", "`", "Backspace"]).text, "fo");
+  assert.equal(simulateIme(["f", "l", "\\", "I", "Backspace"]).text, "fl");
+  assert.equal(simulateIme(["l", "\\", "I", "Backspace"]).text, "la");
+  assert.equal(simulateIme(["l", "\\", "Backspace"]).text, "l");
+  assert.equal(simulateIme(["l", "a", "\\", "Backspace"]).text, "la");
+  assert.equal(
+    simulateIme(["|", "Backspace", "o"]).text,
+    "o",
+    "Backspace during pending AltGr must cancel prefix without eating text",
+  );
+  assert.equal(
+    simulateIme(["~", "Backspace", "l"]).text,
+    "l",
+    "Backspace during pending Repaya must cancel prefix without eating text",
+  );
+  assert.equal(
+    simulateIme(["l", "\\", { moveCaret: 0 }, "I"]).text,
+    "Ila",
+    "moving caret must commit active word and invalidate stale pending ZWJ state",
+  );
+  assert.equal(
+    simulateIme([{ select: { start: 1, end: 3 } }, "o", "s"], "wxyz").text,
+    "wÈz",
+    "typing with a selection must replace the selected span cleanly",
+  );
+  assert.equal(
+    simulateIme(["Backspace"], "È").committedText,
+    "o",
+    "phonetic Backspace must still strip one step on already-committed FM syllables",
+  );
+
+  // 8. Word-level preedit buffer: source untouched before commit, non-Sinhala preserved on commit
+  {
+    // Source remains untouched while composing; left preview shows shaped Sinhala glyphs with isComposing
+    const midWord = simulateIme(["i", "s"], "Zoom Link ");
+    assert.equal(
+      midWord.committedText,
+      "Zoom Link ",
+      "underlying FM source must not change before commit",
+    );
+    assert.equal(midWord.text, "Zoom Link is");
+    assert.deepEqual(midWord.composition, {
+      anchor: 10,
+      rawText: "is",
+      composedText: "is",
+      isLatin: false,
+      explicitSinhala: false,
+    });
+    assert.equal(
+      convertFmWithImeComposition(midWord.committedText, midWord.composition),
+      "Zoom Link සි",
+      "composing span must default to Sinhala while committed prefix keeps normal English judgment",
+    );
+    const midSegments = segmentFmWithImeComposition(
+      midWord.committedText,
+      midWord.composition,
+    );
+    assert.deepEqual(
+      midSegments.map(({ source, useLegacyFont, isComposing }) => ({
+        source,
+        useLegacyFont,
+        isComposing,
+      })),
+      [
+        { source: "Zoom Link ", useLegacyFont: false, isComposing: false },
+        { source: "is", useLegacyFont: true, isComposing: true },
+      ],
+      "only the active composing segment may be marked isComposing",
+    );
+
+    // Mid-word English that produces shaped FM glyphs during typing (`host` -> preview `hÈt`, source untouched!)
+    const typingHost = simulateIme(["h", "o", "s", "t"], "isxy, ");
+    assert.equal(
+      typingHost.committedText,
+      "isxy, ",
+      "typing `host` must not mutate source before commit",
+    );
+    assert.equal(typingHost.composition.rawText, "host");
+    assert.equal(typingHost.composition.composedText, "hÈt");
+    assert.equal(
+      typeCommitted("host", "isxy, "),
+      "isxy, host",
+      "committing `host` must preserve raw English instead of mutated `hÈt`",
+    );
+
+    // Comprehensive non-Sinhala words that would otherwise be corrupted by eager FM conversion
+    for (const nonSinhalaWord of [
+      "name",
+      "game",
+      "post",
+      "host",
+      "cost",
+      "lost",
+      "most",
+      "first",
+      "read",
+      "react",
+      "java",
+      "Zoom",
+      "zero",
+      "size",
+      "Facebook",
+      "PDF",
+      "DOCX",
+      "ChatGPT",
+      "don't",
+      "hello.",
+      "hello,",
+      "what?",
+      "first!",
+      "e-mail",
+      "v2.0",
+      "https://example.com/a-b",
+      "user@mail.com",
+      "deepseek",
+      "antigravity",
+      "docker",
+      "eslint",
+      "crazy",
+      "lazy",
+      "quiz",
+      "jazz",
+      "UTF-8",
+      "Vue.js",
+      "foo_bar",
+      "3.14",
+    ]) {
+      const committed = typeCommitted(nonSinhalaWord);
+      assert.equal(
+        committed,
+        nonSinhalaWord,
+        `word-level commit must preserve non-Sinhala word ${JSON.stringify(nonSinhalaWord)}`,
+      );
+      assert.equal(
+        fmToUnicodePreservingNonSinhala(committed),
+        nonSinhalaWord,
+        `committed ${JSON.stringify(nonSinhalaWord)} must decode intact`,
+      );
+    }
+
+    // Backspace typo recovery inside English word (`namr` -> Backspace -> `e` -> `name`)
+    assert.equal(
+      simulateIme(["n", "a", "m", "r", "Backspace", "e", "Enter"]).committedText,
+      "name",
+      "Backspace inside composing buffer must restore raw English spelling cleanly",
+    );
+
+    // Context-aware proper noun preservation after committed English (`Hello Gana`)
+    assert.equal(
+      typeCommitted("Gana", "Hello "),
+      "Hello Gana",
+      "proper noun following English word must not be mangled into FM glyphs",
+    );
+
+    // Parenthesized words commit cleanly for both English and Sinhala
+    assert.equal(typeCommitted("(Zoom)"), "^Zoom&");
+    assert.equal(fmToUnicodePreservingNonSinhala(typeCommitted("(Zoom)")), "(Zoom)");
+    assert.equal(typeCommitted("(first)"), "^first&");
+    assert.equal(fmToUnicodePreservingNonSinhala(typeCommitted("(first)")), "(first)");
+    assert.equal(typeCommitted("(isxy,)"), "^isxy,&");
+    assert.equal(
+      fmToUnicodePreservingNonSinhala(typeCommitted("(isxy,)")),
+      "(සිංහල)",
+    );
+    assert.equal(
+      fmToUnicodePreservingNonSinhala(typeCommitted("Zoom(isxy,)")),
+      "Zoom(සිංහල)",
+    );
+
+    // Real Sinhala words (including shaped forms, ZWJ, Repaya, AltGr, quotes, math, punctuation) commit proper FM
+    for (const [rawKeys, expectedFm, expectedUnicode] of [
+      ["isxy,", "isxy,", "සිංහල"],
+      ["msysgs", "msysá", "පිහිටි"],
+      ["bkaoshka", "bkaÈhka", "ඉන්දියන්"],
+      ["oQm;ls'", "¥m;ls'", "දූපතකි."],
+      ["Y`S", "›", "ශ්‍රී"],
+      ["l\\I", "CI", "ක්‍ෂ"],
+      ["fua", "fï", "මේ"],
+      ["os", "È", "දි"],
+      ["oq", "ÿ", "දු"],
+      ["rE", "?", "රෑ"],
+      ["uS", "ó", "මී"],
+      ["reia", "/ia", "රැස්"],
+      ["~l", "l_", "ර්‍ක"],
+      ["|o", "|", "ඳ"],
+      ["|os", "¢", "ඳි"],
+      ["Zisxy,Z", "—isxy,˜", "“සිංහල”"],
+      ["l;d?", "l;d@", "කතා?"],
+      ["100%", "100]", "100%"],
+      ["1+2=3", "1¬2}3", "1+2=3"],
+    ]) {
+      const committed = typeCommitted(rawKeys);
+      assert.equal(
+        committed,
+        expectedFm,
+        `Sinhala word ${JSON.stringify(rawKeys)} must commit FM ${JSON.stringify(expectedFm)}`,
+      );
+      assert.equal(
+        fmToUnicodePreservingNonSinhala(committed),
+        expectedUnicode,
+        `committed ${JSON.stringify(rawKeys)} must decode to ${expectedUnicode}`,
+      );
+    }
+
+    // Continuous mixed-language sentence typed with IME ON throughout
+    const mixedSentence = typeCommitted(
+      "Zoom Link isxy, name oQm;ls' first! (Zoom) (isxy,)",
+    );
+    assert.equal(
+      mixedSentence,
+      "Zoom Link isxy, name ¥m;ls' first! ^Zoom& ^isxy,&",
+    );
+    assert.equal(
+      fmToUnicodePreservingNonSinhala(mixedSentence),
+      "Zoom Link සිංහල name දූපතකි. first! (Zoom) (සිංහල)",
+    );
+
+    // Mid-sentence composing overlay between two committed English spans
+    assert.equal(
+      convertFmWithImeComposition("Zoom Link  Group", {
+        anchor: 10,
+        rawText: "we",
+        composedText: "we",
+        explicitSinhala: false,
+      }),
+      "Zoom Link ඇ Group",
+      "surrounding committed English spans must remain unaffected during mid-sentence composition",
+    );
+    assert.equal(
+      getWijesekaraCompositionView(
+        { composition: { anchor: 9, rawText: "a", composedText: "a" } },
+        5,
+      ),
+      null,
+      "out-of-bounds composition anchor must be ignored safely",
+    );
+
+    // Backspace empties composition cleanly without touching committed prefix
+    const backspacedOnce = simulateIme(["i", "s", "Backspace"], "Zoom Link ");
+    assert.equal(backspacedOnce.committedText, "Zoom Link ");
+    assert.equal(backspacedOnce.text, "Zoom Link i");
+    assert.equal(backspacedOnce.composition?.composedText, "i");
+    const backspacedAll = simulateIme(
+      ["i", "s", "Backspace", "Backspace"],
+      "Zoom Link ",
+    );
+    assert.equal(backspacedAll.committedText, "Zoom Link ");
+    assert.equal(backspacedAll.text, "Zoom Link ");
+    assert.equal(
+      backspacedAll.composition,
+      null,
+      "backspacing the entire composing span must exit composition state",
+    );
+
+    // Shaped single-char cluster (`o` + `s` -> `È`) rolls back cleanly inside composition
+    const shaped = simulateIme(["o", "s"], "Zoom ");
+    assert.equal(shaped.committedText, "Zoom ");
+    assert.equal(shaped.text, "Zoom È");
+    const shapedBack = simulateIme(["o", "s", "Backspace"], "Zoom ");
+    assert.equal(shapedBack.text, "Zoom o");
+    assert.equal(shapedBack.composition?.rawText, "o");
+    const shapedCleared = simulateIme(
+      ["o", "s", "Backspace", "Backspace"],
+      "Zoom ",
+    );
+    assert.equal(shapedCleared.text, "Zoom ");
+    assert.equal(shapedCleared.composition, null);
+
+    // First Escape cancels pending join while preserving composition; second Escape commits composition
+    const escState = createWijesekaraState();
+    applyWijesekaraAction(
+      "",
+      { start: 0, end: 0 },
+      resolveWijesekaraKey({ code: "KeyL" }, escState, "legacy"),
+      escState,
+      { target: "legacy", rawChar: "l" },
+    );
+    applyWijesekaraAction(
+      "",
+      { start: 1, end: 1 },
+      resolveWijesekaraKey({ code: "Backslash" }, escState, "legacy"),
+      escState,
+      { target: "legacy", rawChar: "\\" },
+    );
+    assert.equal(escState.composition?.composedText, "la");
+    assert.equal(describeWijesekaraPending(escState, 2)?.kind, "join");
+    const firstEsc = applyWijesekaraAction(
+      "",
+      { start: 2, end: 2 },
+      resolveWijesekaraKey({ code: "Escape" }, escState, "legacy"),
+      escState,
+      { target: "legacy" },
+    );
+    assert.equal(firstEsc.handled, true);
+    assert.equal(firstEsc.mode, "pending");
+    assert.equal(describeWijesekaraPending(escState, 2), null);
+    assert.equal(
+      escState.composition?.composedText,
+      "la",
+      "first Escape must only cancel pending join state",
+    );
+    const secondEsc = applyWijesekaraAction(
+      "",
+      { start: 2, end: 2 },
+      resolveWijesekaraKey({ code: "Escape" }, escState, "legacy"),
+      escState,
+      { target: "legacy" },
+    );
+    assert.equal(secondEsc.handled, true);
+    assert.equal(secondEsc.mode, "commit");
+    assert.equal(secondEsc.committedText, "la");
+    assert.equal(escState.composition, null);
+
+    // resetWijesekaraState reports whether composition was active
+    const resetState = createWijesekaraState();
+    assert.equal(resetWijesekaraState(resetState), false);
+    applyWijesekaraAction(
+      "",
+      { start: 0, end: 0 },
+      resolveWijesekaraKey({ code: "KeyI" }, resetState, "legacy"),
+      resetState,
+      { target: "legacy", rawChar: "i" },
+    );
+    assert.equal(resetWijesekaraState(resetState), true);
+    assert.equal(resetState.composition, null);
+  }
+
+  // 9. Unicode Wijesekara (SLS 1134 / Wij 9) unit tests
+  {
+    assert.equal(
+      typeUnicodeWij("Y`S ,xldj bkaoshka id.rfha msysgs oQm;ls'"),
+      "ශ්‍රී ලංකාව ඉන්දියන් සාගරයේ පිහිටි දූපතකි.",
+    );
+    assert.equal(
+      typeUnicodeWij("uf.a"),
+      "මගේ",
+      "mid-word prebase Kombuwa must attach to the following consonant, not the preceding one",
+    );
+    assert.equal(typeUnicodeWij("uff."), "මගෛ");
+    assert.equal(typeUnicodeWij("fua"), "මේ");
+    assert.equal(typeUnicodeWij("flda"), "කෝ");
+    assert.equal(typeUnicodeWij("flA"), "කෞ");
+    assert.equal(typeUnicodeWij("ft"), "ඓ");
+    assert.equal(typeUnicodeWij("l\\I"), "ක්‍ෂ");
+    assert.equal(typeUnicodeWij("fl\\IHda"), "ක්‍ෂ්‍යෝ");
+    assert.equal(typeUnicodeWij("f~ua"), "ර්‍මේ");
+    assert.equal(typeUnicodeWij("~fua"), "ර්‍මේ");
+    assert.equal(typeUnicodeWij("fg`a"), "ට්‍රේ");
+    assert.equal(typeUnicodeWij("fo`da"), "ද්‍රෝ");
+    assert.equal(typeUnicodeWij("gs`"), "ට්‍රි");
+    assert.equal(typeUnicodeWij("|o|.|v|c|,|b"), "ඳඟඬඦඏඐ");
+    assert.equal(typeUnicodeWij("Zisxy,Z zisxy,z"), "“සිංහල” ‘සිංහල’");
+    assert.equal(typeUnicodeWij("']}\"/?! =+-*()"), ".;:,/?! =+-*()");
+    // Unicode-only SLS 1134 keys: ZWNJ (AltGr+N), ෳ (AltGr+A), ෴ (AltGr+')
+    assert.equal(
+      simulateUnicodeWij([
+        { code: "KeyL" },
+        { code: "KeyA" },
+        { code: "KeyN", altGrKey: true },
+        { code: "KeyI", shiftKey: true },
+      ]).text,
+      "ක්\u200cෂ",
+      "Unicode Wij 9 AltGr+N must emit ZWNJ after virama",
+    );
+    assert.equal(
+      simulateUnicodeWij([
+        { code: "KeyL" },
+        { code: "KeyA", altGrKey: true },
+        { code: "Quote", altGrKey: true },
+      ]).text,
+      "කෳ෴",
+      "Unicode Wij 9 must support SLS 1134 ෳ and ෴",
+    );
+    // Mid-word prebase Backspace rolls back cleanly
+    assert.equal(simulateUnicodeWij(["u", "f", ".", "a", "Backspace"]).text, "මගෙ");
+    assert.equal(
+      simulateUnicodeWij(["u", "f", ".", "a", "Backspace", "Backspace", "Backspace"]).text,
+      "ම",
+    );
+    assert.equal(
+      simulateUnicodeWij(["Backspace"], "දි").committedText,
+      "ද",
+      "phonetic Backspace on committed Unicode syllable",
+    );
+    // Unified word-level English preservation matches Legacy Wij 9 identically
+    assert.equal(
+      typeUnicodeWijCommitted(
+        "Zoom Link isxy, name oQm;ls' first! (Zoom) (isxy,)",
+      ),
+      "Zoom Link සිංහල name දූපතකි. first! (Zoom) (සිංහල)",
+    );
+    assert.equal(
+      typeUnicodeWijCommitted("Gana", "Hello "),
+      "Hello Gana",
+    );
+  }
+
+  // 10. Dual-target Singlish (Modern Standard Phonetic) IME unit tests
+  {
+    function simulateSinglish(
+      steps,
+      {
+        target = "unicode",
+        fuzzyEnabled = false,
+        initialText = "",
+        initialSelection = null,
+      } = {},
+    ) {
+      let text = initialText;
+      let selection = initialSelection ?? {
+        start: initialText.length,
+        end: initialText.length,
+      };
+      const state = createSinglishState();
+
+      const commitActive = (suffix = "", candidateIndex = null) => {
+        const comp = state.composition;
+        if (!comp) return false;
+        const committed = resolveSinglishCommit(comp, text, target, {}, {
+          fuzzyEnabled,
+          candidateIndex,
+        });
+        resetSinglishState(state);
+        const replacement = `${committed}${suffix}`;
+        text = text.slice(0, comp.anchor) + replacement + text.slice(comp.anchor);
+        const caret = comp.anchor + replacement.length;
+        selection = { start: caret, end: caret };
+        return true;
+      };
+
+      for (const step of steps) {
+        if (step && typeof step === "object" && step.type === "move") {
+          const res = setSinglishCandidateIndex(state, step.index);
+          if (res.handled && res.mode === "compose") {
+            selection = { start: res.caret, end: res.caret };
+          }
+          continue;
+        }
+        if (step && typeof step === "object" && step.type === "select") {
+          commitActive("", step.index);
+          continue;
+        }
+        if (step === "Enter") {
+          commitActive("");
+          continue;
+        }
+        if (step === "Escape") {
+          const res = applySinglishEscape(text, state, {
+            target,
+            fuzzyEnabled,
+          });
+          if (res.handled && res.mode === "compose") {
+            selection = { start: res.caret, end: res.caret };
+          } else if (res.handled && res.mode === "commit") {
+            const replacement = `${res.committedText}${res.suffix}`;
+            text =
+              text.slice(0, res.anchor) + replacement + text.slice(res.anchor);
+            const caret = res.anchor + replacement.length;
+            selection = { start: caret, end: caret };
+          }
+          continue;
+        }
+        if (step === "Backspace") {
+          const res = applySinglishBackspace(text, selection, state, {
+            target,
+            fuzzyEnabled,
+          });
+          if (res.handled && res.mode === "compose") {
+            selection = { start: res.caret, end: res.caret };
+          } else if (res.handled && res.mode === "edit") {
+            text =
+              text.slice(0, res.edit.start) +
+              res.edit.replacement +
+              text.slice(res.edit.end);
+            selection = { start: res.edit.nextCaret, end: res.edit.nextCaret };
+          } else if (!res.handled && selection.start > 0) {
+            text =
+              text.slice(0, selection.start - 1) + text.slice(selection.start);
+            selection = {
+              start: selection.start - 1,
+              end: selection.start - 1,
+            };
+          }
+          continue;
+        }
+        if (step === " ") {
+          if (!commitActive(" ")) {
+            text =
+              text.slice(0, selection.start) + " " + text.slice(selection.end);
+            selection = { start: selection.start + 1, end: selection.start + 1 };
+          }
+          continue;
+        }
+        if (
+          !state.composition &&
+          selection.start !== selection.end &&
+          isSinglishComposingChar(step)
+        ) {
+          text = text.slice(0, selection.start) + text.slice(selection.end);
+          selection = { start: selection.start, end: selection.start };
+        }
+        const res = applySinglishChar(text, selection, step, state, {
+          target,
+          fuzzyEnabled,
+        });
+        if (res.handled && res.mode === "compose") {
+          selection = { start: res.caret, end: res.caret };
+        } else if (res.handled && res.mode === "commit") {
+          const replacement = `${res.committedText}${res.suffix}`;
+          text =
+            text.slice(0, res.anchor) + replacement + text.slice(res.anchor);
+          const caret = res.anchor + replacement.length;
+          selection = { start: caret, end: caret };
+        } else if (res.handled && res.mode === "edit") {
+          text =
+            text.slice(0, res.edit.start) +
+            res.edit.replacement +
+            text.slice(res.edit.end);
+          selection = { start: res.edit.nextCaret, end: res.edit.nextCaret };
+        }
+      }
+
+      const comp = getSinglishCompositionView(state, text.length);
+      return {
+        text: applyCompositionOverlay(text, comp),
+        committedText: text,
+        composition: comp,
+        pending: describeSinglishPending(state),
+        state,
+      };
+    }
+
+    const typeSinglish = (seq, target = "unicode", initialText = "") =>
+      simulateSinglish([...seq, "Enter"], { target, initialText }).committedText;
+
+    // 10a. Vowels, doubled long vowels & compatible aliases
+    for (const [input, expected] of [
+      ["a", "අ"],
+      ["aa", "ආ"],
+      ["ae", "ඇ"],
+      ["A", "ඇ"],
+      ["aae", "ඈ"],
+      ["AA", "ඈ"],
+      ["Aa", "ඈ"],
+      ["i", "ඉ"],
+      ["ii", "ඊ"],
+      ["I", "ඊ"],
+      ["ie", "ඊ"],
+      ["u", "උ"],
+      ["uu", "ඌ"],
+      ["U", "ඌ"],
+      ["e", "එ"],
+      ["ee", "ඒ"],
+      ["E", "ඒ"],
+      ["ea", "ඒ"],
+      ["ai", "ඓ"],
+      ["o", "ඔ"],
+      ["oo", "ඕ"],
+      ["O", "ඕ"],
+      ["oe", "ඕ"],
+      ["au", "ඖ"],
+      ["ou", "ඖ"],
+      ["Ru", "ඍ"],
+      ["Ruu", "ඎ"],
+      ["\\L", "ඏ"],
+      ["\\LL", "ඐ"],
+      ["ka", "ක"],
+      ["kaa", "කා"],
+      ["kae", "කැ"],
+      ["kA", "කැ"],
+      ["kaae", "කෑ"],
+      ["ki", "කි"],
+      ["kii", "කී"],
+      ["ku", "කු"],
+      ["kuu", "කූ"],
+      ["ke", "කෙ"],
+      ["kee", "කේ"],
+      ["kea", "කේ"],
+      ["kai", "කෛ"],
+      ["ko", "කො"],
+      ["koo", "කෝ"],
+      ["koe", "කෝ"],
+      ["kau", "කෞ"],
+      ["kru", "කෘ"],
+      ["kruu", "කෲ"],
+      ["k\\ru", "ක්‍රු"],
+      ["guru", "ගුරු"],
+      ["rupiyal", "රුපියල්"],
+    ]) {
+      assert.equal(
+        transliterateSinglish(input, { finalize: true }).unicode,
+        expected,
+        `Singlish vowel ${JSON.stringify(input)} -> ${expected}`,
+      );
+    }
+
+    // 10b. Consonants, prenasalized (Sanyaka), reduced forms & ZWJ conjuncts
+    for (const [input, expected] of [
+      ["sixhala", "සිංහල"],
+      ["si\\nhala", "සිංහල"],
+      ["dhuHkha", "දුඃඛ"],
+      ["dhu\\hkha", "දුඃඛ"],
+      ["shrii", "ශ්‍රී"],
+      ["prashnaya", "ප්‍රශ්නය"],
+      ["sathya", "සත්‍ය"],
+      ["widhyaawa", "විද්‍යාව"],
+      ["nyaaya", "න්‍යාය"],
+      ["kaRma", "කර්‍ම"],
+      ["ka\\rma", "කර්‍ම"],
+      ["DhaRma", "ධර්‍ම"],
+      ["Dharma", "ධර්ම"],
+      ["aaRyYa", "ආර්‍ය්‍ය"],
+      ["ayya", "අය්ය"],
+      ["k\\Sha", "ක්‍ෂ"],
+      ["k\\Shyoo", "ක්‍ෂ්‍යෝ"],
+      ["dh\\wi", "ද්‍වි"],
+      ["dh\\Dhi", "ද්‍ධි"],
+      ["n\\dhu", "න්‍දු"],
+      ["k\\\\ra", "ක්ර"],
+      ["k\\\\ya", "ක්ය"],
+      ["gannga", "ගඟ"],
+      ["gazga", "ගඟ"],
+      ["hanndha", "හඳ"],
+      ["hannda", "හඬ"],
+      ["koLammba", "කොළඹ"],
+      ["nnja", "ඦ"],
+      ["ammaa", "අම්මා"],
+      ["inna", "ඉන්න"],
+      ["indhiyan", "ඉන්දියන්"],
+      ["sambanDha", "සම්බන්ධ"],
+      ["wiGNaana", "විඥාන"],
+      ["saKNaa", "සඤා"],
+      ["kruShi", "කෘෂි"],
+      ["kaLu", "කළු"],
+      ["tree", "ට්‍රේ"],
+      ["dhroo", "ද්‍රෝ"],
+    ]) {
+      assert.equal(
+        typeSinglish(input, "unicode"),
+        expected,
+        `Unicode Singlish ${JSON.stringify(input)} -> ${expected}`,
+      );
+    }
+
+    // 10c. Full Sinhala & Pali sentences on BOTH Unicode and Legacy Singlish
+    const singlishSentence =
+      "shrii laxkaawa indhiyan saagarayee pihiti dhuupathaki.";
+    assert.equal(
+      typeSinglish(singlishSentence, "unicode"),
+      "ශ්‍රී ලංකාව ඉන්දියන් සාගරයේ පිහිටි දූපතකි.",
+    );
+    const legacySinglishSentence = typeSinglish(singlishSentence, "legacy");
+    assert.equal(
+      legacySinglishSentence,
+      "› ,xldj bkaÈhka id.rfha msysá ¥m;ls'",
+    );
+    assert.equal(
+      fmToUnicode(legacySinglishSentence),
+      "ශ්‍රී ලංකාව ඉන්දියන් සාගරයේ පිහිටි දූපතකි.",
+    );
+    assert.equal(
+      typeSinglish(
+        "namoo thassa bhagawathoo arahathoo sammaa sambudhDhassa",
+        "unicode",
+      ),
+      "නමෝ තස්ස භගවතෝ අරහතෝ සම්මා සම්බුද්ධස්ස",
+    );
+
+    // 10d. Legacy Singlish shaped FM forms & smart quotes
+    for (const [input, expectedFm, expectedUnicode] of [
+      ["dhu", "ÿ", "දු"],
+      ["dhuu", "¥", "දූ"],
+      ["tree", "fÜ%", "ට්‍රේ"],
+      ["k\\Sha", "CI", "ක්‍ෂ"],
+      ["dh\\wi", "‰", "ද්‍වි"],
+      ["kaRma", "lu–", "කර්‍ම"],
+      ['"sixhala"', "—isxy,˜", "“සිංහල”"],
+      ["100%", "100]", "100%"],
+      ["1+2=3", "1¬2}3", "1+2=3"],
+      ["3.14", "3'14", "3.14"],
+    ]) {
+      const actualFm = typeSinglish(input, "legacy");
+      assert.equal(
+        actualFm,
+        expectedFm,
+        `Legacy Singlish ${JSON.stringify(input)} -> FM ${JSON.stringify(expectedFm)}`,
+      );
+      assert.equal(fmToUnicode(actualFm), expectedUnicode);
+    }
+
+    // 10e. Character-by-character composing Backspace, Escape & pending badge
+    const composingShrii = simulateSinglish([..."shrii"], { target: "unicode" });
+    assert.equal(composingShrii.committedText, "");
+    assert.equal(composingShrii.text, "ශ්‍රී");
+    assert.equal(composingShrii.pending?.label, "shrii");
+    assert.equal(
+      simulateSinglish([..."shrii", "Backspace"], { target: "unicode" }).text,
+      "ශ්‍රි",
+    );
+    assert.equal(
+      simulateSinglish([..."shrii", "Backspace", "Backspace"], {
+        target: "unicode",
+      }).text,
+      "ශ්‍ර්",
+    );
+    assert.equal(
+      simulateSinglish([..."kru", "Backspace", "a"], { target: "unicode" }).text,
+      "ක්‍ර",
+    );
+    assert.equal(
+      simulateSinglish([..."k\\", "Escape"], { target: "unicode" }).text,
+      "ක්",
+      "first Escape cancels dangling backslash joiner while preserving composing word",
+    );
+    assert.equal(
+      simulateSinglish(["Backspace"], {
+        target: "legacy",
+        initialText: "¥",
+      }).committedText,
+      "o",
+      "phonetic Backspace on already-committed Legacy Singlish text",
+    );
+
+    // 10f. Unified word-level English preservation & bilingual overlap disambiguation
+    for (const target of ["unicode", "legacy"]) {
+      for (const nonSinhalaWord of [
+        "Zoom",
+        "Link",
+        "Facebook",
+        "PDF",
+        "DOCX",
+        "ChatGPT",
+        "DeepSeek",
+        "GitHub",
+        "URL",
+        "RGB",
+        "hello",
+        "hello.",
+        "hello,",
+        "what?",
+        "first!",
+        "name",
+        "game",
+        "post",
+        "host",
+        "text",
+        "example",
+        "read",
+        "react",
+        "docker",
+        "antigravity",
+        "crazy",
+        "lazy",
+        "quiz",
+        "jazz",
+        "zero",
+        "size",
+        "don't",
+        "e-mail",
+        "v2.0",
+        "UTF-8",
+        "Vue.js",
+        "foo_bar",
+        "https://example.com/a-b",
+        "user@mail.com",
+      ]) {
+        const actual = typeSinglish(nonSinhalaWord, target);
+        assert.equal(
+          actual,
+          nonSinhalaWord,
+          `${target} Singlish must preserve non-Sinhala ${JSON.stringify(nonSinhalaWord)}`,
+        );
+      }
+
+      // Sinhala words that overlap English lexicon stay Sinhala standalone / in Sinhala context
+      assert.equal(
+        typeSinglish("mama gama yanawaa", target),
+        target === "unicode" ? "මම ගම යනවා" : unicodeToFm("මම ගම යනවා"),
+      );
+      assert.equal(
+        typeSinglish("api sixhala", target),
+        target === "unicode" ? "අපි සිංහල" : unicodeToFm("අපි සිංහල"),
+      );
+      // Overlap words in English context (before or after English) stay English
+      assert.equal(
+        typeSinglish("copy link", target),
+        "copy link",
+        `${target} Singlish must keep overlap words as English after English prose`,
+      );
+      assert.equal(
+        typeSinglish("tell his", target),
+        "tell his",
+        `${target} Singlish must keep overlap words as English after English prose`,
+      );
+      assert.equal(
+        simulateSinglish([..."his", "Enter"], {
+          target,
+          initialText: " name",
+          initialSelection: { start: 0, end: 0 },
+        }).committedText,
+        "his name",
+        `${target} Singlish must keep overlap words as English before English prose`,
+      );
+      assert.equal(typeSinglish("Hello mama", target), "Hello mama");
+      assert.equal(typeSinglish("Hello Gana", target), "Hello Gana");
+    }
+
+    // Continuous mixed sentence produces identical decoded text across Unicode & Legacy Singlish
+    const mixedInput =
+      "Zoom Link sixhala name dhuupathaki. first! (Zoom) (sixhala)";
+    const unicodeMixed = typeSinglish(mixedInput, "unicode");
+    const legacyMixed = typeSinglish(mixedInput, "legacy");
+    assert.equal(
+      unicodeMixed,
+      "Zoom Link සිංහල name දූපතකි. first! (Zoom) (සිංහල)",
+    );
+    assert.equal(
+      legacyMixed,
+      "Zoom Link isxy, name ¥m;ls' first! ^Zoom& ^isxy,&",
+    );
+    assert.equal(fmToUnicodePreservingNonSinhala(legacyMixed), unicodeMixed);
+
+    // 11. Singlish 3-phase fuzzy matching & unified candidate selection
+    const typeFuzzySinglish = (seq, target = "unicode", initialText = "") =>
+      simulateSinglish([...seq, "Enter"], {
+        target,
+        fuzzyEnabled: true,
+        initialText,
+      }).committedText;
+
+    // 11a. Phase 1 whole-word fuzzy hits
+    for (const [input, expected] of [
+      ["kohomada", "කොහොමද"],
+      ["sinhala", "සිංහල"],
+      ["lanka", "ලංකා"],
+      ["lankawa", "ලංකාව"],
+      ["gedara", "ගෙදර"],
+      ["kolamba", "කොළඹ"],
+      ["ayubowan", "ආයුබෝවන්"],
+      ["sagaraye", "සාගරයේ"],
+      ["krushi", "කෘෂි"],
+      ["buddha", "බුද්ධ"],
+      ["sri", "ශ්‍රී"],
+      ["doopatha", "දූපත"],
+      ["honda", "හොඳ"],
+    ]) {
+      assert.equal(
+        typeFuzzySinglish(input, "unicode"),
+        expected,
+        `Fuzzy Phase 1 ${JSON.stringify(input)} -> ${expected}`,
+      );
+    }
+
+    // Multi-candidate phonetic ambiguities
+    const handaCandidates = searchSinglishFuzzyMatches("handa").map(
+      (item) => item.unicode,
+    );
+    for (const expected of ["හන්ද", "හඳ", "හඬ"]) {
+      assert.equal(
+        handaCandidates.includes(expected),
+        true,
+        `Fuzzy "handa" candidates must include ${expected}`,
+      );
+    }
+    const ammaCandidates = searchSinglishFuzzyMatches("amma").map(
+      (item) => item.unicode,
+    );
+    assert.equal(ammaCandidates.includes("අම්ම"), true);
+    assert.equal(ammaCandidates.includes("අම්මා"), true);
+    const shreeCandidates = searchSinglishFuzzyMatches("shree").map(
+      (item) => item.unicode,
+    );
+    assert.equal(shreeCandidates.includes("ශ්‍රේ"), true);
+    assert.equal(shreeCandidates.includes("ශ්‍රී"), true);
+
+    // 11b. Phase 2 universal 2-layer morphological inflections & clitics
+    for (const [input, expected] of [
+      ["dupathaki", "දූපතකි"],
+      ["dupathakata", "දූපතකට"],
+      ["dupathakin", "දූපතකින්"],
+      ["kolambin", "කොළඹින්"],
+      ["kolambada", "කොළඹද"],
+      ["gedarada", "ගෙදරද"],
+      ["lankaweda", "ලංකාවේද"],
+      ["lankawath", "ලංකාවත්"],
+      ["hondaineda", "හොඳයිනේද"],
+      ["vishwavidyalayaki", "විශ්වවිද්‍යාලයකි"],
+    ]) {
+      assert.equal(
+        typeFuzzySinglish(input, "unicode"),
+        expected,
+        `Fuzzy Phase 2 morphology ${JSON.stringify(input)} -> ${expected}`,
+      );
+    }
+    assert.equal(
+      searchSinglishFuzzyMatches("pasalwalin").some(
+        (item) => item.unicode === "පාසල්වලින්",
+      ),
+      true,
+      'Fuzzy Phase 2 "pasalwalin" must include පාසල්වලින්',
+    );
+    assert.equal(
+      searchSinglishFuzzyMatches("yanawaneda").some(
+        (item) => item.unicode === "යනවානේද",
+      ),
+      true,
+      'Fuzzy Phase 2 "yanawaneda" must include යනවානේද',
+    );
+
+    // 11c. Phase 3 2-part compound word segmentation
+    assert.equal(
+      typeFuzzySinglish("sinhalabhashawa", "unicode"),
+      "සිංහලභාෂාව",
+      'Fuzzy Phase 3 compound "sinhalabhashawa" -> සිංහලභාෂාව',
+    );
+
+    // 11d. Full casual Singlish sentence across BOTH Unicode and Legacy targets
+    const casualSentence =
+      "sri lankawa indiyan sagaraye pihiti dupathaki.";
+    assert.equal(
+      typeFuzzySinglish(casualSentence, "unicode"),
+      "ශ්‍රී ලංකාව ඉන්දියන් සාගරයේ පිහිටි දූපතකි.",
+    );
+    const casualLegacy = typeFuzzySinglish(casualSentence, "legacy");
+    assert.equal(casualLegacy, "› ,xldj bkaÈhka id.rfha msysá ¥m;ls'");
+    assert.equal(
+      fmToUnicode(casualLegacy),
+      "ශ්‍රී ලංකාව ඉන්දියන් සාගරයේ පිහිටි දූපතකි.",
+    );
+
+    // 11e. Explicit Shift / backslash markers stay exact & English tokens stay protected
+    for (const [input, expected] of [
+      ["kaRma", "කර්‍ම"],
+      ["DhaRma", "ධර්‍ම"],
+      ["koLammba", "කොළඹ"],
+      ["k\\Sha", "ක්‍ෂ"],
+      ["kruShi", "කෘෂි"],
+      ["kaLu", "කළු"],
+    ]) {
+      assert.equal(
+        typeFuzzySinglish(input, "unicode"),
+        expected,
+        `Fuzzy mode must respect explicit markers in ${JSON.stringify(input)}`,
+      );
+    }
+
+    for (const target of ["unicode", "legacy"]) {
+      for (const nonSinhala of [
+        "Zoom",
+        "hello.",
+        "v2.0",
+        "UTF-8",
+        "https://example.com/a-b",
+        "my name",
+        "copy link",
+      ]) {
+        assert.equal(
+          typeFuzzySinglish(nonSinhala, target),
+          nonSinhala,
+          `${target} fuzzy Singlish must preserve ${JSON.stringify(nonSinhala)}`,
+        );
+      }
+    }
+
+    // Legacy Latin composition preview must not decode Latin letters as FM Sinhala
+    const legacyZoomComposing = simulateSinglish([..."Zoom"], {
+      target: "legacy",
+      fuzzyEnabled: true,
+    });
+    assert.equal(legacyZoomComposing.composition?.isLatin, true);
+    assert.equal(
+      convertFmWithImeComposition("", legacyZoomComposing.composition),
+      "Zoom",
+    );
+    assert.deepEqual(
+      segmentFmWithImeComposition("", legacyZoomComposing.composition).map(
+        ({ source, useLegacyFont, isComposing }) => ({
+          source,
+          useLegacyFont,
+          isComposing,
+        }),
+      ),
+      [{ source: "Zoom", useLegacyFont: false, isComposing: true }],
+    );
+
+    // 11f. Candidate selection & ArrowUp/ArrowDown override on both Unicode and Legacy
+    const handaBuilt = buildSinglishCandidates("handa", {
+      target: "unicode",
+      fuzzyEnabled: true,
+    });
+    const handaIdx = handaBuilt.candidates.findIndex(
+      (item) => item.display === "හඳ",
+    );
+    assert.equal(handaIdx > 0, true);
+    assert.equal(
+      simulateSinglish(
+        [..."handa", { type: "move", index: handaIdx }, "Enter"],
+        { target: "unicode", fuzzyEnabled: true },
+      ).committedText,
+      "හඳ",
+      "moving highlight to හඳ and committing must output හඳ",
+    );
+    assert.equal(
+      simulateSinglish([..."handa", { type: "select", index: handaIdx }], {
+        target: "legacy",
+        fuzzyEnabled: true,
+      }).committedText,
+      unicodeToFm("හඳ"),
+      "selecting candidate directly on Legacy side must output FM-encoded Sinhala",
+    );
+    const mamaBuilt = buildSinglishCandidates("mama", {
+      target: "unicode",
+      fuzzyEnabled: true,
+    });
+    const mamaLatinIdx = mamaBuilt.candidates.findIndex(
+      (item) => item.kind === "latin",
+    );
+    assert.equal(mamaLatinIdx > 0, true);
+    assert.equal(
+      simulateSinglish([..."mama", { type: "select", index: mamaLatinIdx }], {
+        target: "unicode",
+        fuzzyEnabled: true,
+      }).committedText,
+      "mama",
+      "bilingual overlap must allow overriding to Latin via candidate selection",
+    );
+
+    // 11g. Unified Wij 9 ambiguity candidates & user override
+    {
+      const unicodeHostState = createWijesekaraState();
+      let uText = "";
+      let uSel = { start: 0, end: 0 };
+      for (const ch of "host") {
+        const keyEvent = resolveMobileCharToKeyEvent(ch);
+        const action = resolveWijesekaraKey(keyEvent, unicodeHostState, "unicode");
+        const res = applyWijesekaraAction(uText, uSel, action, unicodeHostState, {
+          target: "unicode",
+          rawChar: ch,
+        });
+        if (res.mode === "compose") uSel = { start: res.caret, end: res.caret };
+      }
+      const uHostCandidates = getWijesekaraCandidates(
+        unicodeHostState,
+        uText,
+        "unicode",
+      );
+      assert.equal(uHostCandidates.length, 2);
+      assert.equal(uHostCandidates[0].kind, "latin");
+      assert.equal(uHostCandidates[0].display, "host");
+      assert.equal(uHostCandidates[1].kind, "sinhala");
+      // Override from English default to Sinhala via unified candidate index
+      setWijesekaraCandidateIndex(unicodeHostState, 1);
+      assert.equal(
+        resolveWijesekaraCommit(unicodeHostState.composition, uText, "unicode"),
+        uHostCandidates[1].value,
+      );
+
+      // Strict Wij 9 provides default prefix predictions with exact word #1
+      // (zero English fallback), while exact words with no completions (`කොහොමද`) stay silent.
+      const normalWijState = createWijesekaraState();
+      let nSel = { start: 0, end: 0 };
+      for (const ch of "isxy,") {
+        const keyEvent = resolveMobileCharToKeyEvent(ch);
+        const action = resolveWijesekaraKey(keyEvent, normalWijState, "legacy");
+        const res = applyWijesekaraAction("", nSel, action, normalWijState, {
+          target: "legacy",
+          rawChar: ch,
+          fuzzyEnabled: false,
+        });
+        if (res.mode === "compose") nSel = { start: res.caret, end: res.caret };
+      }
+      const strictSinhalaCandidates = getWijesekaraCandidates(
+        normalWijState,
+        "",
+        "legacy",
+        {},
+        { fuzzyEnabled: false },
+      );
+      assert.equal(strictSinhalaCandidates[0]?.display, "සිංහල");
+      assert.equal(strictSinhalaCandidates[0]?.value, "isxy,");
+      assert.equal(
+        strictSinhalaCandidates.some((item) => item.display === "සිංහලෙන්"),
+        true,
+        "strict Wij 9 must offer always-on Sinhala prefix predictions",
+      );
+      assert.equal(
+        strictSinhalaCandidates.every((item) => item.kind === "sinhala"),
+        true,
+        "ordinary Wij 9 Sinhala word must not add an English fallback candidate",
+      );
+
+      // 11h. Wij 9 3-phase fuzzy matching (reusing shared morphology & lattice engine)
+      for (const [input, expected] of [
+        ["සින්හල", "සිංහල"],
+        ["ලන්කාව", "ලංකාව"],
+        ["ලන්කව", "ලංකාව"],
+        ["කොලඹ", "කොළඹ"],
+        ["කොලම්බ", "කොළඹ"],
+        ["බුද්ද", "බුද්ධ"],
+        ["භාශාව", "භාෂාව"],
+        ["දර්ම", "ධර්ම"],
+        ["ස්‍රි", "ශ්‍රී"],
+        ["ශ්‍රි", "ශ්‍රී"],
+        ["ප්‍රස්නය", "ප්‍රශ්නය"],
+        ["සම්බන්ද", "සම්බන්ධ"],
+        ["අර්ත", "අර්ථ"],
+        ["කෘශි", "කෘෂි"],
+        ["සාගරයෙ", "සාගරයේ"],
+        ["දුපත", "දූපත"],
+        ["දුපතකි", "දූපතකි"],
+        ["දුපතකට", "දූපතකට"],
+        ["දුපතකින්", "දූපතකින්"],
+        ["කොලඹින්", "කොළඹින්"],
+        ["කොලඹද", "කොළඹද"],
+        ["ලන්කාවෙද", "ලංකාවේද"],
+        ["ලන්කාවත්", "ලංකාවත්"],
+        ["හොන්දයිනෙද", "හොඳයිනේද"],
+        ["විස්වවිද්‍යාලයකි", "විශ්වවිද්‍යාලයකි"],
+        ["සින්හලභාශාව", "සිංහලභාෂාව"],
+      ]) {
+        const hits = searchSinhalaUnicodeFuzzyMatches(input);
+        assert.equal(
+          hits[0]?.unicode,
+          expected,
+          `Wij 9 Unicode fuzzy ${JSON.stringify(input)} -> ${expected}`,
+        );
+      }
+
+      // Multi-candidate Wij 9 suggestions preserve exact word #1 while offering alternatives
+      assert.equal(
+        searchSinhalaUnicodeFuzzyMatches("හන්ද").some((x) => x.unicode === "හඳ"),
+        true,
+      );
+      assert.equal(
+        searchSinhalaUnicodeFuzzyMatches("මගෙ").some((x) => x.unicode === "මගේ"),
+        true,
+      );
+      assert.equal(
+        searchSinhalaUnicodeFuzzyMatches("හොද").some((x) => x.unicode === "හොඳ"),
+        true,
+      );
+
+      // End-to-end lazy Wij 9 sentence across BOTH Unicode and Legacy
+      const lazyWijKeys = "i`s ,kaldj bkaoshka id.rfh msysgs oqm;ls'";
+      assert.equal(
+        simulateWijesekara([...lazyWijKeys, "Enter"], {
+          target: "unicode",
+          fuzzyEnabled: true,
+        }).committedText,
+        "ශ්‍රී ලංකාව ඉන්දියන් සාගරයේ පිහිටි දූපතකි.",
+        "Unicode Wij 9 fuzzy must recover lazy unshifted/short-vowel sentence",
+      );
+      const lazyWijLegacy = simulateWijesekara([...lazyWijKeys, "Enter"], {
+        target: "legacy",
+        fuzzyEnabled: true,
+      }).committedText;
+      assert.equal(lazyWijLegacy, "› ,xldj bkaÈhka id.rfha msysá ¥m;ls'");
+      assert.equal(
+        fmToUnicode(lazyWijLegacy),
+        "ශ්‍රී ලංකාව ඉන්දියන් සාගරයේ පිහිටි දූපතකි.",
+      );
+
+      // Muscle-memory exact typing (`uf.a` -> `මගේ`) stays lossless under fuzzy mode
+      assert.equal(
+        simulateWijesekara([..."uf.a", "Enter"], {
+          target: "unicode",
+          fuzzyEnabled: true,
+        }).committedText,
+        "මගේ",
+      );
+      assert.equal(
+        simulateWijesekara([..."uf.a", "Enter"], {
+          target: "legacy",
+          fuzzyEnabled: true,
+        }).committedText,
+        "uf.a",
+      );
+
+      // Exact word with zero extra alternatives (`කොහොමද`) still yields 1 stable
+      // candidate matching Singlish's uniform 2-row layout (no mid-word flicker).
+      const kohomadaWij = simulateWijesekara([..."fldfyduo"], {
+        target: "unicode",
+        fuzzyEnabled: true,
+      });
+      assert.deepEqual(
+        getWijesekaraCandidates(kohomadaWij.state, "", "unicode", {}, {
+          fuzzyEnabled: true,
+        }).map((x) => x.display),
+        ["කොහොමද"],
+      );
+
+      // Wij 9 fuzzy candidate cycling & direct selection (Unicode & Legacy)
+      const handaWij = simulateWijesekara([..."ykao"], {
+        target: "unicode",
+        fuzzyEnabled: true,
+      });
+      const handaWijCandidates = getWijesekaraCandidates(
+        handaWij.state,
+        "",
+        "unicode",
+        {},
+        { fuzzyEnabled: true },
+      );
+      const handaWijIdx = handaWijCandidates.findIndex(
+        (item) => item.display === "හඳ",
+      );
+      assert.equal(handaWijIdx > 0, true);
+      assert.equal(
+        simulateWijesekara(
+          [..."ykao", { moveCandidate: handaWijIdx }, "Enter"],
+          { target: "unicode", fuzzyEnabled: true },
+        ).committedText,
+        "හඳ",
+      );
+      assert.equal(
+        simulateWijesekara(
+          [..."ykao", { selectCandidate: handaWijIdx }],
+          { target: "legacy", fuzzyEnabled: true },
+        ).committedText,
+        unicodeToFm("හඳ"),
+      );
+      // Literal fallback stays selectable when user actually wants un-corrected spelling
+      assert.equal(
+        simulateWijesekara([..."fld,U", { selectCandidate: 1 }], {
+          target: "unicode",
+          fuzzyEnabled: true,
+        }).committedText,
+        "කොලඹ",
+      );
+
+      // English preservation stays intact in Wij 9 fuzzy mode
+      for (const target of ["unicode", "legacy"]) {
+        for (const enWord of ["Zoom", "host", "hello.", "v2.0"]) {
+          assert.equal(
+            simulateWijesekara([...enWord, "Enter"], {
+              target,
+              fuzzyEnabled: true,
+            }).committedText,
+            enWord,
+            `${target} fuzzy Wij 9 must preserve ${JSON.stringify(enWord)}`,
+          );
+        }
+      }
+
+      // 12. Always-on Sinhala prefix predictions (active even when fuzzyEnabled = false)
+      assert.equal(hasSinhalaPrefix("සිංහ"), true);
+      assert.equal(hasSinhalaPrefix("ලංක"), true);
+      assert.equal(getSinhalaWordRank("සිංහල") < 128, true);
+      assert.equal(
+        predictSinhalaWords("සිංහ", { limit: 4 })[0],
+        "සිංහල",
+        "top frequency completion for සිංහ must be සිංහල",
+      );
+      assert.equal(
+        predictSinhalaWords("සිංහ්", {
+          limit: 4,
+          allowViramaFallback: true,
+        })[0],
+        "සිංහල",
+        "Singlish trailing virama fallback must predict සිංහල from සිංහ්",
+      );
+      assert.equal(
+        predictSinhalaWords("කොළ", { limit: 4 })[0],
+        "කොළඹ",
+      );
+      assert.equal(
+        predictSinhalaWords("විශ්වවි", { limit: 4 }).includes("විශ්වවිද්‍යාලය"),
+        true,
+      );
+      assert.equal(
+        predictSinhalaWords("ප්‍රශ්", { limit: 4 }).includes("ප්‍රශ්නය"),
+        true,
+      );
+      assert.equal(
+        predictSinhalaWords("දූප", { limit: 4 }).includes("දූපත"),
+        true,
+      );
+
+      // 12a. Strict Singlish (`fuzzyEnabled: false`): exact #1 protected + frequency completions #2-#5
+      const strictSixh = buildSinglishCandidates("sixh", {
+        target: "unicode",
+        fuzzyEnabled: false,
+      }).candidates;
+      assert.equal(strictSixh[0]?.display, "සිංහ්");
+      assert.equal(strictSixh[1]?.display, "සිංහල");
+      assert.equal(
+        simulateSinglish([..."sixh", "Enter"], {
+          target: "unicode",
+          fuzzyEnabled: false,
+        }).committedText,
+        "සිංහ්",
+        "strict Singlish Enter must keep exact #1 without hijacking to prediction",
+      );
+      assert.equal(
+        simulateSinglish([..."sixh", { type: "select", index: 1 }], {
+          target: "unicode",
+          fuzzyEnabled: false,
+        }).committedText,
+        "සිංහල",
+      );
+      assert.equal(
+        simulateSinglish([..."sixh", { type: "select", index: 1 }], {
+          target: "legacy",
+          fuzzyEnabled: false,
+        }).committedText,
+        "isxy,",
+      );
+
+      // 12b. Strict Wij 9 (`fuzzyEnabled: false`): exact #1 protected + frequency completions #2-#5
+      const strictWijPrash = simulateWijesekara([..."m`Ya"], {
+        target: "unicode",
+        fuzzyEnabled: false,
+      });
+      const prashCandidates = getWijesekaraCandidates(
+        strictWijPrash.state,
+        "",
+        "unicode",
+        {},
+        { fuzzyEnabled: false },
+      );
+      assert.equal(prashCandidates[0]?.display, "ප්‍රශ්");
+      assert.equal(
+        prashCandidates.some((item) => item.display === "ප්‍රශ්නය"),
+        true,
+      );
+      const strictWijKola = simulateWijesekara([..."fld<"], {
+        target: "legacy",
+        fuzzyEnabled: false,
+      });
+      const kolaCandidates = getWijesekaraCandidates(
+        strictWijKola.state,
+        "",
+        "legacy",
+        {},
+        { fuzzyEnabled: false },
+      );
+      assert.equal(kolaCandidates[0]?.display, "කොළ");
+      assert.equal(kolaCandidates[1]?.display, "කොළඹ");
+      assert.equal(
+        simulateWijesekara([..."fld<", { selectCandidate: 1 }], {
+          target: "legacy",
+          fuzzyEnabled: false,
+        }).committedText,
+        unicodeToFm("කොළඹ"),
+      );
+
+      // 12c. Fuzzy + prediction synergy on mid-word prefixes (Singlish & Wij 9)
+      const fuzzySinh = buildSinglishCandidates("sinh", {
+        target: "unicode",
+        fuzzyEnabled: true,
+      }).candidates;
+      assert.equal(
+        fuzzySinh.some((item) => item.display === "සිංහල"),
+        true,
+      );
+      const fuzzyKolamb = buildSinglishCandidates("kolamb", {
+        target: "unicode",
+        fuzzyEnabled: true,
+      }).candidates;
+      assert.equal(fuzzyKolamb[1]?.display, "කොළඹ");
+      const fuzzyWijLank = simulateWijesekara([...",kal"], {
+        target: "unicode",
+        fuzzyEnabled: true,
+      });
+      const wijLankCandidates = getWijesekaraCandidates(
+        fuzzyWijLank.state,
+        "",
+        "unicode",
+        {},
+        { fuzzyEnabled: true },
+      );
+      assert.equal(
+        wijLankCandidates.some((item) => item.display === "ලංකාව"),
+        true,
+      );
+
+      // 12d. Punctuated word-end & English words do not trigger Sinhala prefix predictions
+      assert.equal(
+        buildSinglishCandidates("sixhala.", {
+          target: "unicode",
+          fuzzyEnabled: false,
+        }).candidates.length,
+        1,
+      );
+      assert.deepEqual(
+        buildSinglishCandidates("Zoom", {
+          target: "unicode",
+          fuzzyEnabled: false,
+        }).candidates.map((x) => x.display),
+        ["Zoom"],
+      );
+      const wijPunctEnd = simulateWijesekara([..."isxy,'"], {
+        target: "legacy",
+        fuzzyEnabled: false,
+      });
+      assert.deepEqual(
+        getWijesekaraCandidates(wijPunctEnd.state, "", "legacy", {}, {
+          fuzzyEnabled: false,
+        }).map((x) => x.display),
+        ["සිංහල."],
+      );
+      // Pure numeric Wij 9 tokens stay silent (0 candidates)
+      const wijNumeric = simulateWijesekara([..."123"], {
+        target: "unicode",
+        fuzzyEnabled: true,
+      });
+      assert.deepEqual(
+        getWijesekaraCandidates(wijNumeric.state, "", "unicode", {}, {
+          fuzzyEnabled: true,
+        }),
+        [],
+      );
+
+      // 13. Continuous next-word prediction (Bigram + Trigram chaining & context reranking)
+      assert.equal(
+        predictNextSinhalaWords(["ශ්‍රී"]).includes("ලංකා"),
+        true,
+        "Bigram next-word lookup must recommend ලංකා after ශ්‍රී",
+      );
+      assert.equal(
+        predictNextSinhalaWords(["ඒ"]).length > 0,
+        true,
+        "Standalone 1-character Sinhala word ඒ must support next-word prediction",
+      );
+      assert.equal(
+        predictNextSinhalaWords(["මේ", "වන"])[0],
+        "විට",
+        "Trigram next-word lookup must prioritize විට after මේ වන",
+      );
+      assert.equal(
+        predictNextSinhalaWords(["සිදු", "වී"]).some((w) =>
+          ["ඇත", "ඇති", "ඇත්තේ", "තිබේ"].includes(w),
+        ),
+        true,
+        "Trigram next-word lookup must recommend auxiliary verb after සිදු වී",
+      );
+      assert.equal(
+        predictNextSinhalaWords(["ටික", "ටික"]).includes("ටික"),
+        false,
+        "Anti-repeat guard must block A -> A -> A loops",
+      );
+
+      for (const seed of [["ශ්‍රී"], ["මේ"]]) {
+        const chain = [...seed];
+        for (let step = 0; step < 5; step += 1) {
+          const next = predictNextSinhalaWords(chain.slice(-2), { limit: 1 })[0];
+          if (!next) break;
+          chain.push(next);
+        }
+        assert.equal(
+          chain.length >= 4,
+          true,
+          `Continuous chaining from ${seed[0]} must chain multiple steps`,
+        );
+        for (let i = 1; i < chain.length; i += 1) {
+          assert.notEqual(
+            chain[i],
+            chain[i - 1],
+            "Greedy chain must not self-loop consecutively",
+          );
+          if (i >= 3) {
+            assert.equal(
+              chain[i] === chain[i - 2] && chain[i - 1] === chain[i - 3],
+              false,
+              "Greedy chain must not ping-pong in a 2-word cycle",
+            );
+          }
+        }
+      }
+
+      // 13a. Preceding context extraction across Unicode & Legacy (punctuation/English/spacing boundaries)
+      assert.deepEqual(
+        extractPrecedingSinhalaContext("ශ්‍රී", 5, "unicode"),
+        { words: ["ශ්‍රී"], hasTrailingSpace: false, precededBySpace: false },
+      );
+      assert.deepEqual(
+        extractPrecedingSinhalaContext("ශ්‍රී ලංකා ", 11, "unicode"),
+        { words: ["ශ්‍රී", "ලංකා"], hasTrailingSpace: true, precededBySpace: true },
+      );
+      assert.deepEqual(
+        extractPrecedingSinhalaContext("ශ්‍රී  ", 7, "unicode").words,
+        [],
+      );
+      assert.deepEqual(
+        extractPrecedingSinhalaContext("සිංහල. ", 7, "unicode").words,
+        [],
+      );
+      assert.deepEqual(
+        extractPrecedingSinhalaContext("Zoom ", 5, "unicode").words,
+        [],
+      );
+      assert.deepEqual(
+        extractPrecedingSinhalaContext("Y%S ", 4, "legacy"),
+        { words: ["ශ්‍රී"], hasTrailingSpace: true, precededBySpace: true },
+      );
+      assert.deepEqual(
+        extractPrecedingSinhalaContext("isxy,' ", 7, "legacy").words,
+        [],
+        "Legacy FM period `'` must break Sinhala next-word context",
+      );
+      assert.deepEqual(
+        extractPrecedingSinhalaContext("Zoom ", 5, "legacy").words,
+        [],
+      );
+
+      // 13b. Next-word state lifecycle, focus movement, spacing safety & Legacy encoding
+      const nwNoSpace = buildNextWordState("ශ්‍රී", 5, "unicode");
+      assert.ok(nwNoSpace && nwNoSpace.candidates.length > 0);
+      assert.equal(nwNoSpace.activeIndex, -1);
+      assert.equal(nwNoSpace.hasTrailingSpace, false);
+      assert.equal(moveNextWordCandidate(nwNoSpace, 1), true);
+      assert.equal(nwNoSpace.activeIndex, 0);
+      assert.equal(moveNextWordCandidate(nwNoSpace, -1), true);
+      assert.equal(nwNoSpace.activeIndex, nwNoSpace.candidates.length - 1);
+
+      const lankaIdx = nwNoSpace.candidates.findIndex((c) => c.display === "ලංකා");
+      assert.equal(lankaIdx >= 0, true);
+      const insertedFromNoSpace = resolveNextWordInsertion(nwNoSpace, lankaIdx);
+      assert.equal(insertedFromNoSpace.replacement, " ලංකා");
+      assert.equal(insertedFromNoSpace.nextCaret, 10);
+
+      const chainedText = `ශ්‍රී${insertedFromNoSpace.replacement}`;
+      const nwChained = buildNextWordState(
+        chainedText,
+        chainedText.length,
+        "unicode",
+      );
+      assert.ok(nwChained && nwChained.candidates.length > 0);
+      assert.equal(nwChained.label, "ශ්‍රී ලංකා");
+
+      const nwWithSpace = buildNextWordState("ශ්‍රී ", 6, "unicode");
+      assert.ok(nwWithSpace && nwWithSpace.hasTrailingSpace);
+      const lankaSpaceIdx = nwWithSpace.candidates.findIndex(
+        (c) => c.display === "ලංකා",
+      );
+      assert.equal(
+        resolveNextWordInsertion(nwWithSpace, lankaSpaceIdx).replacement,
+        "ලංකා",
+        "Next-word insertion after trailing space must not insert double space",
+      );
+
+      const nwLegacy = buildNextWordState("Y%S ", 4, "legacy");
+      assert.ok(nwLegacy && nwLegacy.candidates.length > 0);
+      const legacyLanka = nwLegacy.candidates.find((c) => c.display === "ලංකා");
+      assert.equal(legacyLanka?.value, unicodeToFm("ලංකා"));
+
+      // 13c. Context-aware prefix reranking in both Singlish and Wij 9 (strict #1 protected)
+      const ctxPrefix = "ශ්‍රී ";
+      const singlishCtxStrict = buildSinglishCandidates("la", {
+        committedText: ctxPrefix,
+        anchor: ctxPrefix.length,
+        target: "unicode",
+        fuzzyEnabled: false,
+      }).candidates;
+      assert.equal(singlishCtxStrict[0]?.display, "ල");
+      assert.equal(singlishCtxStrict[1]?.display, "ලංකා");
+
+      const singlishCtxFuzzy = buildSinglishCandidates("la", {
+        committedText: ctxPrefix,
+        anchor: ctxPrefix.length,
+        target: "unicode",
+        fuzzyEnabled: true,
+      }).candidates;
+      assert.equal(
+        singlishCtxFuzzy.slice(0, 3).some((c) => c.display === "ලංකා"),
+        true,
+        "Fuzzy Singlish must promote context-matching ලංකා after ශ්‍රී ",
+      );
+
+      const wijCtxState = createWijesekaraState();
+      const wijLaAction = resolveWijesekaraKey(
+        { code: "Comma", shiftKey: false },
+        wijCtxState,
+        "unicode",
+      );
+      applyWijesekaraAction(
+        ctxPrefix,
+        { start: ctxPrefix.length, end: ctxPrefix.length },
+        wijLaAction,
+        wijCtxState,
+        { target: "unicode", rawChar: ",", fuzzyEnabled: false },
+      );
+      const wijCtxCandidates = getWijesekaraCandidates(
+        wijCtxState,
+        ctxPrefix,
+        "unicode",
+        {},
+        { fuzzyEnabled: false },
+      );
+      assert.equal(wijCtxCandidates[0]?.display, "ල");
+      assert.equal(wijCtxCandidates[1]?.display, "ලංකා");
+    }
+  }
+}
+
+console.log(`检查通过：僧伽罗语编码转换与双边 Wij 9 / Singlish（含三阶段模糊匹配与统一候选）输入法，覆盖 ${FM_ABHAYA_MAPPINGS.length} 项基础映射与 ${FM_ABHAYA_DERIVED_MAPPINGS.length} 项补充映射。`);

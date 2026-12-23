@@ -7,7 +7,7 @@ import test from "node:test";
 import { deployWebsiteVersion } from "../build/website-deployment.mjs";
 import { publishReleaseChangelog } from "../release/changelog.mjs";
 import { createChangelogPayload, readReleaseFiles } from "../release/changelog-content.mjs";
-import website from "../../workers/website.js";
+import website from "../../workers/website/index.js";
 
 const oldId = "11111111-1111-4111-8111-111111111111";
 const candidateId = "22222222-2222-4222-8222-222222222222";
@@ -149,7 +149,7 @@ test("Git history keeps a failed release pending but skips an untouched old draf
   git("init", "-q", "-b", "main");
   for (const file of ["scripts/lib/commands.mjs", "scripts/lib/build-environment.mjs", "scripts/lib/worker-config.mjs",
     "scripts/lib/release-utils.mjs", "scripts/build/snapshot-store.mjs", "scripts/release/changelog-content.mjs",
-    "scripts/release/changelog.mjs", "scripts/release/verify-published.mjs", "scripts/release/cli.mjs", "shared/changelog.js"])
+    "scripts/release/changelog.mjs", "scripts/release/verify-published.mjs", "scripts/release/cli.mjs", "shared/changelog.js", "shared/auth-providers.js", "shared/password.js"])
     await copy(file);
   await put(".gitignore", "node_modules\n");
   await put("package.json", '{"type":"module","version":"1.0.0"}');

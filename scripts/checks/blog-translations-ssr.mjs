@@ -7,7 +7,7 @@ import { createPinia } from "pinia";
 import { renderToString } from "@vue/server-renderer";
 import { createRouter, createMemoryHistory } from "vue-router";
 import { createHead, renderSSRHead } from "@unhead/vue/server";
-import { resolveArticleVersion } from "../../src/utils/blog/article-versions.js";
+import { resolveArticleVersion } from "../../src/features/blog/utils/article-versions.js";
 import fs from "node:fs";
 import fm from "front-matter";
 
@@ -25,7 +25,7 @@ const server = await createServer({
 });
 try {
   const { default: App } = await server.ssrLoadModule("/src/App.vue");
-  const { default: Blog } = await server.ssrLoadModule("/src/views/Blog.vue");
+  const { default: Blog } = await server.ssrLoadModule("/src/features/blog/views/Blog.vue");
   const { routes } = await server.ssrLoadModule("/src/router/index.js");
   const { createLocaleService } = await server.ssrLoadModule("/src/i18n/index.js");
   const sluggedSource = { ...source, slug: "reader-guide" };
@@ -66,7 +66,7 @@ try {
   assert.deepEqual(paragraphIds[0], paragraphIds[1], "translations share paragraph discussions");
   assert.deepEqual(paragraphIds[0], paragraphIds[2]);
   {
-    const { default: Reader } = await server.ssrLoadModule('/src/views/blog/ArticleReader.vue');
+    const { default: Reader } = await server.ssrLoadModule('/src/features/blog/views/ArticleReader.vue');
     const router = createRouter({history:createMemoryHistory(), routes});
     await router.push('/blog/sample/zh-CN');
     const names = {
@@ -125,7 +125,7 @@ try {
   }
   {
     const fixtureId = 'blog-demo-locales';
-    const { default: Renderer } = await server.ssrLoadModule('/src/components/markdown/Renderer.vue');
+    const { default: Renderer } = await server.ssrLoadModule('/src/features/markdown/components/Renderer.vue');
     const router = createRouter({ history: createMemoryHistory(), routes: [{path:'/reader',component:Renderer}] });
     await router.push('/reader');
     const service = createLocaleService(); await service.loadRoute({meta:{localeGroups:['blog','reader']}});

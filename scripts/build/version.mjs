@@ -60,9 +60,11 @@ const install = () => new Promise((done, reject) => {
 let lockEtag;
 try {
   await writeFile(marker, randomUUID());
-  await observeBuild("version", "acquire build lock", async () => {
+  await observeBuild("version", "acquire build lock", async (update) => {
     const deadline = Date.now() + 120_000;
+    let attempt = 0;
     while (!lockEtag) {
+      update({ attempt: ++attempt });
       const current = await cache.getLock(lock, existingLock);
       // Workers Builds kills builds after 20 minutes. A longer lease lets a
       // cancelled build's lock expire without letting two builds publish at once.
@@ -74,11 +76,11 @@ try {
       if (Date.now() > deadline) throw new Error("Another build holds publish.lock; it expires if that build was interrupted");
       await new Promise((done) => setTimeout(done, 3000));
     }
-  });
-  const { inputs, fingerprint } = await observeBuild("version", "resolve pinned inputs", versionInputs);
+  }, {}, { mode: "silent" });
+  const { inputs, fingerprint } = await observeBuild("version", "resolve pinned inputs", versionInputs, {}, { mode: "silent" });
   if (deploy) await assertCurrentProduction(inputs.websiteCommit);
   const previous = await readPointer();
-  await observeBuild("version", "install locked dependencies", install);
+  await observeBuild("version", "install locked dependencies", install, {}, { mode: "passthrough" });
   let changelog, digest, needsSync;
   if (deploy) {
     const { createChangelogPayload, readReleaseFiles } = await import("../release/changelog-content.mjs");
@@ -90,7 +92,7 @@ try {
     if (needsSync) await assertReleaseTag(changelog.items[0].version, inputs.websiteCommit);
   }
   const versions = JSON.parse(await observeBuild("version", "check existing Worker versions", () =>
-    run(["wrangler", "versions", "list", "--config", "wrangler.jsonc", "--json"], { env: wranglerEnv, capture: true })));
+    run(["wrangler", "versions", "list", "--config", "wrangler.jsonc", "--json"], { env: wranglerEnv, capture: true }), {}, { mode: "silent" }));
   const reuse = !full && previous?.fingerprint === fingerprint &&
     versionIdPattern.test(previous.versionId) && versions.some(({ id }) => id === previous.versionId);
   const record = reuse ? previous : await prepareVersion(inputs, fingerprint, previous, versions);
@@ -144,7 +146,7 @@ async function syncWebsiteRelease(versionId, digest) {
     await run(["node", "scripts/release/cli.mjs", "sync", versionId], { env });
     await writeFile(releaseReceipt, JSON.stringify({ digest, versionId, verifiedAt: new Date().toISOString() }));
     await cache.put("release.json", releaseReceipt);
-  }, { versionId });
+  }, { versionId }, { mode: "passthrough" });
 }
 
 async function prepareVersion(inputs, fingerprint, previous, versions) {
@@ -181,12 +183,12 @@ async function prepareVersion(inputs, fingerprint, previous, versions) {
   }
 
   const { includePublicContent, publishNovelRelease } = await import("./novel-release.mjs");
-  const novelVersion = await observeBuild("version", "include sealed public content", () => includePublicContent());
-  await observeBuild("version", "sync private novel objects", () => publishNovelRelease(novelVersion, { store: novel }));
+  const novelVersion = await observeBuild("version", "include sealed public content", () => includePublicContent(), {}, { mode: "silent" });
+  await observeBuild("version", "sync private novel objects", () => publishNovelRelease(novelVersion, { store: novel }), {}, { mode: "group", header: true });
   const outputFile = resolve(scratch, "wrangler.ndjson");
   await observeBuild("version", "upload Worker version", () =>
     run(["wrangler", "versions", "upload", "--config", "wrangler.jsonc", "--tag", tag, "--message", message],
-      { env: { ...wranglerEnv, WRANGLER_OUTPUT_FILE_PATH: outputFile } }));
+      { env: { ...wranglerEnv, WRANGLER_OUTPUT_FILE_PATH: outputFile } }), {}, { mode: "passthrough" });
   const output = (await readFile(outputFile, "utf8")).trim().split("\n").map((line) => JSON.parse(line));
   const version = output.find(({ type }) => type === "version-upload");
   if (version?.worker_name !== config.name || !versionIdPattern.test(version.version_id))

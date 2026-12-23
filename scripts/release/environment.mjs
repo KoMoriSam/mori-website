@@ -4,10 +4,11 @@ import { readWorkerConfig } from "../lib/worker-config.mjs";
 import { testOrigin } from "../../shared/test-preview.js";
 import { testDiscussionRepository } from "../../shared/discussions.js";
 
-export const authTestOrigin = "https://auth-test.komori.cc";
+const authTestOrigin = "https://auth-test.komori.cc";
 const apiTestOrigin = "https://api-test.komori.cc";
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 export const testNovelBucket = "novel-vault-test";
+export const testMediaBucket = "mori-media-test";
 const testResources = {
   AUTH_D1_ID: "d42a6198-4726-4b65-aeac-5e8de457f1b4",
   ANALYTICS_D1_ID: "16fce172-6856-4ba9-84e6-119e8c44364c",
@@ -25,19 +26,26 @@ async function configuration(root, target) {
   return config;
 }
 
-export async function deploymentConfigs(root) {
-  const configs = {};
-  for (const name of Object.keys(files)) configs[name] = await configuration(root, name);
-  const { auth, api } = configs;
+export function testWorkerVars() {
   const vars = {
     MORI_ENV: "test",
     MORI_SITE_ORIGIN: testOrigin,
     MORI_AUTH_ORIGIN: authTestOrigin,
-    MORI_TEST_DISCUSSION_REPO: process.env.MORI_TEST_DISCUSSION_REPO || "KoMoriSam/mori-test-discussions",
+    MORI_TEST_DISCUSSION_REPO: process.env.MORI_TEST_DISCUSSION_REPO || "Mori-Miao/mori-test-discussions",
   };
   testDiscussionRepository(vars);
+  return vars;
+}
+
+export async function deploymentConfigs(root) {
+  const configs = {};
+  for (const name of Object.keys(files)) configs[name] = await configuration(root, name);
+  const { auth, api } = configs;
+  const vars = testWorkerVars();
   const readers = process.env.MORI_TEST_READER_IDS || "58881688";
   if (!/^\d+(?:,\d+)*$/.test(readers)) throw new Error("Configure MORI_TEST_READER_IDS");
+  const admins = process.env.MORI_TEST_ADMIN_IDS || readers;
+  if (!/^[1-9]\d*(?:,[1-9]\d*)*$/.test(admins)) throw new Error("Configure MORI_TEST_ADMIN_IDS");
   const unique = new Set([...auth.d1_databases, ...api.d1_databases, ...api.kv_namespaces]
     .map((entry) => entry.database_id || entry.id));
   const bind = (key, pattern) => {
@@ -49,10 +57,18 @@ export async function deploymentConfigs(root) {
   const authId = bind("AUTH_D1_ID", uuid);
   const analyticsId = bind("ANALYTICS_D1_ID", uuid);
   auth.d1_databases = auth.d1_databases.map((entry) => ({ ...entry, database_name: "mori-auth-test", database_id: authId }));
+  auth.r2_buckets = [{ binding: "MEDIA_BUCKET", bucket_name: testMediaBucket }];
   api.d1_databases = api.d1_databases.map(({ remote, ...entry }) =>
     ({ ...entry, database_name: "mori-analytics-test", database_id: analyticsId }));
   api.kv_namespaces = api.kv_namespaces.map(({ remote, ...entry }) =>
     ({ ...entry, id: bind(entry.binding + "_ID", /^[0-9a-f]{32}$/i) }));
+  api.r2_buckets = [{ binding: "MEDIA_BUCKET", bucket_name: testMediaBucket }];
+  const siteConfigId = process.env.MORI_TEST_SITE_CONFIG_KV_ID;
+  if (siteConfigId) {
+    if (!/^[0-9a-f]{32}$/i.test(siteConfigId) || unique.has(siteConfigId))
+      throw new Error("Missing or shared test binding: MORI_TEST_SITE_CONFIG_KV_ID");
+    api.kv_namespaces.push({ binding: "SITE_CONFIG_KV", id: siteConfigId });
+  }
   for (const config of Object.values(configs)) {
     config.name += "-test";
     config.services?.forEach((service) => { service.service += "-test"; });
@@ -65,10 +81,10 @@ export async function deploymentConfigs(root) {
   auth.routes = [{ pattern: new URL(authTestOrigin).hostname, custom_domain: true }];
   api.routes = [{ pattern: new URL(apiTestOrigin).hostname, custom_domain: true }];
   api.vars = {
-    ...vars, GAMES_ALLOWED_ORIGINS: testOrigin, GITHUB_APP_ID: "5721939", GITHUB_INSTALLATION_ID: "181096518",
+    ...vars, GAMES_ALLOWED_ORIGINS: testOrigin, GITHUB_APP_ID: "5721939", GITHUB_INSTALLATION_ID: "189267491",
     MORI_ATTACHMENT_PAID_VIDEO_REPOS: api.vars?.MORI_ATTACHMENT_PAID_VIDEO_REPOS || "",
   };
-  auth.vars = { ...vars, MORI_TEST_READER_IDS: readers };
+  auth.vars = { ...vars, MORI_TEST_READER_IDS: readers, MORI_ADMIN_GITHUB_IDS: admins };
   auth.secrets = { required: ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "TOKEN_ENCRYPTION_KEY"] };
   api.secrets = { required: ["GITHUB_APP_PRIVATE_KEY"] };
   const results = {};

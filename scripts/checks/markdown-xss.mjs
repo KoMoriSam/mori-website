@@ -6,38 +6,38 @@ import MarkdownItAttrs from "markdown-it-attrs";
 import MarkdownItBracketedSpans from "markdown-it-bracketed-spans";
 import { createSSRApp, h } from "vue";
 
-import { projectMarkdownComponentProps } from "../../src/utils/markdown/markdown-component-props.js";
-import { alertPlugin } from "../../src/utils/markdown/markdown-it-alert.js";
+import { projectMarkdownComponentProps } from "../../src/features/markdown/utils/markdown-component-props.js";
+import { alertPlugin } from "../../src/features/markdown/plugins/markdown-it-alert.js";
 import {
   chatContainerPlugin,
   chatHeaderPlugin,
   momentsPlugin,
-} from "../../src/utils/markdown/markdown-it-chat.js";
+} from "../../src/features/markdown/plugins/markdown-it-chat.js";
 import {
   codePlugin,
   parseCodeFenceInfo,
-} from "../../src/utils/markdown/markdown-it-code.js";
-import { footnotePlugin } from "../../src/utils/markdown/markdown-it-footnote.js";
-import { rubyPlugin } from "../../src/utils/markdown/markdown-it-ruby.js";
-import { linkIconPlugin } from "../../src/utils/markdown/markdown-it-link-icon.js";
-import { mermaidPlugin } from "../../src/utils/markdown/markdown-it-mermaid.js";
-import { taskStatusPlugin } from "../../src/utils/markdown/markdown-it-task-status.js";
-import { collectFenceLanguages } from "../../src/utils/markdown/load-markdown-features.js";
-import { loadMathJaxPlugin } from "../../src/utils/markdown/mathjax-svg.js";
+} from "../../src/features/markdown/plugins/markdown-it-code.js";
+import { footnotePlugin } from "../../src/features/markdown/plugins/markdown-it-footnote.js";
+import { rubyPlugin } from "../../src/features/markdown/plugins/markdown-it-ruby.js";
+import { linkIconPlugin } from "../../src/features/markdown/plugins/markdown-it-link-icon.js";
+import { mermaidPlugin } from "../../src/features/markdown/plugins/markdown-it-mermaid.js";
+import { taskStatusPlugin } from "../../src/features/markdown/plugins/markdown-it-task-status.js";
+import { collectFenceLanguages } from "../../src/features/markdown/utils/load-markdown-features.js";
+import { loadMathJaxPlugin } from "../../src/features/markdown/utils/mathjax-svg.js";
 import {
   parseHtmlFragment,
   renderHtmlFragment,
-} from "../../src/utils/markdown/render-html-vnodes.js";
-import { sanitizeMarkdownHtml } from "../../src/utils/markdown/sanitize-html.js";
+} from "../../src/features/markdown/utils/render-html-vnodes.js";
+import { sanitizeMarkdownHtml } from "../../src/features/markdown/utils/sanitize-html.js";
 
-import { COMMENT_MARKDOWN } from "../../src/utils/comments/comment-markdown.js";
-import { resolveMarkdownExtensions } from "../../src/utils/markdown/markdown-extensions.js";
+import { COMMENT_MARKDOWN } from "../../src/features/comments/utils/comment-markdown.js";
+import { resolveMarkdownExtensions } from "../../src/features/markdown/utils/markdown-extensions.js";
 import {
   MARKDOWN_MODE_CUSTOM,
   MARKDOWN_MODE_READER,
   MARKDOWN_MODE_STANDARD,
   createMarkdownRenderer,
-} from "../../src/utils/markdown/render-markdown.js";
+} from "../../src/features/markdown/utils/render-markdown.js";
 
 const custom = createMarkdownRenderer({ mode: MARKDOWN_MODE_CUSTOM });
 const standard = createMarkdownRenderer({ mode: MARKDOWN_MODE_STANDARD });

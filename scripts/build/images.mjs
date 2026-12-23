@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import dotenv from "dotenv";
 import { generateImageVariants } from "../lib/generate-image-variants.mjs";
-import { buildEvent } from "../lib/build-report.mjs";
+import { buildEvent, buildWarn } from "../lib/build-report.mjs";
 import { fetchContent } from "../lib/content-source.mjs";
 
 const mode = process.argv.includes("--production")
@@ -53,16 +53,16 @@ await Promise.all(
         throw new Error(`Invalid build image manifest for ${base}`, {
           cause: error,
         });
-      console.warn(
+      buildWarn(
         `图片将使用原图：无法读取 ${base} 的尺寸信息（${error.message}）。`,
       );
     }
   }),
 );
 sources.sort((a, b) => a.base.localeCompare(b.base));
-await mkdir("src/utils/images", { recursive: true });
+await mkdir("src/core/media", { recursive: true });
 await writeFile(
-  path.resolve("src/utils/images/image-manifests.generated.json"),
+  path.resolve("src/core/media/image-manifests.generated.json"),
   `${JSON.stringify(sources)}\n`,
 );
 console.log(

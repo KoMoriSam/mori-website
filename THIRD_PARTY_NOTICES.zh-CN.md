@@ -10,7 +10,9 @@
 
 ## 语言数据
 
-僧伽罗语转换器包含由 [`kasunw22/sinhala-para-dict`](https://github.com/kasunw22/sinhala-para-dict) 中的英—僧伽罗语筛选词典生成的紧凑概率查询索引；项目不打包原始词典。Copyright (c) 2023 kasunw22；MIT License。许可证全文见 [`licenses/SINHALA-PARA-DICT-MIT.txt`](./licenses/SINHALA-PARA-DICT-MIT.txt)。
+- 僧伽罗语转换器包含由 [`kasunw22/sinhala-para-dict`](https://github.com/kasunw22/sinhala-para-dict) 中的英—僧伽罗语筛选词典生成的紧凑概率查询索引；项目不打包原始词典。Copyright (c) 2023 kasunw22；MIT License。许可证全文见 [`licenses/SINHALA-PARA-DICT-MIT.txt`](./licenses/SINHALA-PARA-DICT-MIT.txt)。
+- 僧伽罗语内置输入法包含由 [`nlpcuom/Word-Frequency-List-for-Sinhala`](https://github.com/nlpcuom/Word-Frequency-List-for-Sinhala)（Aloka Fernando & Gihan Dias, ICON 2021）中的校验词频表衍生生成的紧凑词头联想词库（筛选并前缀差分编码前 20,000 高频校验词用于本地联想）。Copyright (c) National Languages Processing Centre, University of Moratuwa；适用 CC BY 4.0 许可。许可证全文见 [`licenses/CC-BY-4.0.txt`](./licenses/CC-BY-4.0.txt)。
+- 僧伽罗语内置输入法同时包含由 [`Navanjana/sinhala-articles`](https://huggingface.co/datasets/Navanjana/sinhala-articles) 离线提取的紧凑统计二元／三元词序转移索引（仅存储指向上述校验词表的整数词 ID，不打包任何原始语料文本），该数据集适用 Apache License 2.0。许可证全文见 [`licenses/APACHE-2.0.txt`](./licenses/APACHE-2.0.txt)。
 
 ## 字体
 

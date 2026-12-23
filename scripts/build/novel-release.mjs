@@ -1,5 +1,5 @@
 import { discussionRegistry } from "../../shared/discussions.js";
-import { getChapterContextTitle } from "../../src/utils/novel/format-label.js";
+import { getChapterContextTitle } from "../../src/features/novel/utils/format-label.js";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -235,9 +235,9 @@ export async function publishNovelRelease(version, {
         update({ completed: uploaded + reused, uploaded, reused });
       }));
     }
-  }, { completed: 0, total: objects.length, uploaded: 0, reused: 0 });
+  }, { completed: 0, total: objects.length, uploaded: 0, reused: 0 }, { mode: "milestone" });
   if (!manifestExists) await observeBuild("deploy", "store novel release manifest", () =>
     store.put(versionKey, privateManifest, true),
-    { version },
+    { version }, { mode: "silent" },
   );
 }

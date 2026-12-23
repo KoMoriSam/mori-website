@@ -30,7 +30,7 @@ import { prepareKaiming } from "../lib/kaiming-assets.mjs";
 import { includePublicContent, sealNovelRelease, sourceDirectory } from "./novel-release.mjs";
 
 export const CONTENT_DIRECTORY = sourceDirectory;
-export const BUILD_DIRECTORY = path.join(PROJECT_ROOT, ".tmp/content-build");
+const BUILD_DIRECTORY = path.join(PROJECT_ROOT, ".tmp/content-build");
 export const MANIFEST_PATH = path.join(BUILD_DIRECTORY, "manifest.json");
 export const SITE_RECEIPT_PATH = path.join(BUILD_DIRECTORY, "site.json");
 
@@ -62,7 +62,7 @@ async function checkoutSource(source, scratch, previous) {
     if (pinned && !/^[a-f0-9]{40}$/.test(pinned)) throw new Error(`Invalid pinned ${source.name} commit`);
     const head = pinned || (previous?.ref === ref
       ? await observeBuild("content", `${source.name} check source commit`, () =>
-          readSourceHead(source.repository, ref),
+          readSourceHead(source.repository, ref), {}, { mode: "silent" },
         )
       : null);
     if (head && previous?.ref === ref && previous.commit === head) {
@@ -92,7 +92,7 @@ async function checkoutSource(source, scratch, previous) {
         directory,
       ],
       { env: remoteEnv },
-    ));
+    ), {}, { mode: "passthrough" });
     await observeBuild("content", `${source.name} checkout`, async () => {
       await run(["git", "sparse-checkout", "set", "--cone", ...source.folders], {
         cwd: directory,
@@ -101,7 +101,7 @@ async function checkoutSource(source, scratch, previous) {
         await run(["git", "fetch", "--depth", "1", "origin", pinned], { cwd: directory, env: remoteEnv });
       // Checking out a blobless clone can fetch missing files from the private remote.
       await run(["git", "checkout", "--force", "--detach", pinned || ref], { cwd: directory, env: remoteEnv });
-    });
+    }, {}, { mode: "passthrough" });
     commit = await run(["git", "rev-parse", "HEAD"], {
       cwd: directory,
       capture: true,
@@ -156,7 +156,7 @@ export async function prepareContent(previous) {
   });
   const scratch = await mkdtemp(path.join(BUILD_DIRECTORY, "sources-"));
   const staged = path.join(scratch, "published");
-  const env = buildEnvironment();
+  const env = { ...buildEnvironment(), WORKERS_CI: process.env.WORKERS_CI };
   env.SSG_IMAGE_CACHE ||= path.join(PROJECT_ROOT, ".tmp/site-image-cache");
   try {
     const checkedOut = [];
@@ -165,7 +165,7 @@ export async function prepareContent(previous) {
         ({ repository }) => repository === source.repository,
       );
       const checkout = await observeBuild("content", `${source.name} prepare source`, () =>
-        checkoutSource(source, scratch, prior),
+        checkoutSource(source, scratch, prior), {}, { mode: "group", header: false },
       );
       checkedOut.push(checkout);
       buildEvent("content", source.name, "decision", {
@@ -181,7 +181,7 @@ export async function prepareContent(previous) {
       await observeBuild("content", "copy reused blog export", () => copyTree(
         path.join(CONTENT_DIRECTORY, "post"),
         path.join(staged, "post"),
-      ));
+      ), {}, { mode: "silent" });
     } else {
       for (const script of ["generate-image-variants.mjs", "build-cache.mjs", "build-report.mjs"]) {
         await copyFile(
@@ -190,25 +190,25 @@ export async function prepareContent(previous) {
         );
       }
       await observeBuild("content", "export blog", () =>
-        run(["node", "scripts/export-public-notes.mjs"], { cwd: blog.directory, env }),
+        run(["node", "scripts/export-public-notes.mjs"], { cwd: blog.directory, env }), {}, { mode: "passthrough" },
       );
       await observeBuild("content", "copy blog export", () => copyBlogExport(
         path.join(blog.directory, "public"),
         path.join(staged, "post"),
-      ));
+      ), {}, { mode: "silent" });
     }
 
     const novelDestination = path.join(staged, "novel");
     if (novel.reused) {
       await observeBuild("content", "copy reused novel export", () =>
-        copyTree(path.join(CONTENT_DIRECTORY, "novel"), novelDestination),
+        copyTree(path.join(CONTENT_DIRECTORY, "novel"), novelDestination), {}, { mode: "silent" },
       );
     } else {
       const novelPublic = path.join(novel.directory, "public");
       const before = await novelMetadataFingerprint(novelPublic);
       await validateNovelSourceIdentities(novelPublic);
       await observeBuild("content", "generate novel catalog", () =>
-        run(["node", "scripts/generate-index.mjs"], { cwd: novel.directory, env }),
+        run(["node", "scripts/generate-index.mjs"], { cwd: novel.directory, env }), {}, { mode: "passthrough" },
       );
       if (before !== (await novelMetadataFingerprint(novelPublic))) {
         throw new Error(
@@ -217,14 +217,14 @@ export async function prepareContent(previous) {
       }
       await validateNovelExport(novelPublic);
       await observeBuild("content", "copy novel export", () =>
-        copyTree(novelPublic, novelDestination),
+        copyTree(novelPublic, novelDestination), {}, { mode: "silent" },
       );
       await generateImageVariants({
         root: path.join(novelDestination, "images"),
       });
     }
     const kaiming = await observeBuild("content", "prepare Kaiming release", () =>
-      prepareKaiming(path.join(staged, "kaiming")),
+      prepareKaiming(path.join(staged, "kaiming")), {}, { mode: "milestone" },
     );
     await writeFile(path.join(staged, "404.html"), "Not found\n");
     await writeFile(
@@ -252,10 +252,10 @@ export async function prepareContent(previous) {
       ],
     };
     await observeBuild("content", "remove previous content tree", () =>
-      removeBuildDirectory(CONTENT_DIRECTORY, path.dirname(CONTENT_DIRECTORY)),
+      removeBuildDirectory(CONTENT_DIRECTORY, path.dirname(CONTENT_DIRECTORY)), {}, { mode: "silent" },
     );
     await observeBuild("content", "copy prepared content tree", () =>
-      copyTree(staged, CONTENT_DIRECTORY, { hidden: true }),
+      copyTree(staged, CONTENT_DIRECTORY, { hidden: true }), {}, { mode: "silent" },
     );
     await writeFile(MANIFEST_PATH, `${JSON.stringify(manifest, null, 2)}\n`);
     console.log(
@@ -263,7 +263,7 @@ export async function prepareContent(previous) {
     );
   } finally {
     await observeBuild("content", "remove disposable source checkouts", () =>
-      removeBuildDirectory(scratch, BUILD_DIRECTORY),
+      removeBuildDirectory(scratch, BUILD_DIRECTORY), {}, { mode: "silent" },
     );
   }
 }

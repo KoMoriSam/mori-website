@@ -9,7 +9,7 @@ import {
   normalizeConfig,
   roleList,
   avalon,
-} from "../../workers/avalon/rules.js";
+} from "../../workers/api/games/avalon/rules.js";
 import {
   advanceRoomTime,
   applyRoomAction as applyAction,
@@ -18,14 +18,14 @@ import {
   HOST_GRACE,
   roomView as playerView,
   transferHost,
-} from "../../workers/games/state.js";
+} from "../../workers/api/games/state.js";
 import {
   knownPlayer,
   possibleRoles,
   playerAlignment,
   currentRoleAlignment,
-} from "../../src/games/avalon/presentation.js";
-import { possibleMarks } from "../../src/games/avalon/notes.js";
+} from "../../src/features/games/avalon/utils/presentation.js";
+import { possibleMarks } from "../../src/features/games/avalon/utils/notes.js";
 import { QUICK_PHRASES } from "../../shared/games/avalon/phrases.js";
 import { MESSAGE_COOLDOWN, MESSAGE_LIMIT } from "../../shared/games/messages.js";
 import fs from "node:fs";
@@ -38,7 +38,7 @@ import {
   ROLE_RECOMMENDATIONS,
   roleRecommendations,
 } from "../../shared/games/avalon/recommendations.js";
-import { roleImage, ROLE_ICONS } from "../../src/games/avalon/presentation.js";
+import { roleImage, ROLE_ICONS } from "../../src/features/games/avalon/utils/presentation.js";
 
 const ORIGINAL_SPECIAL_ROLES = ["percival", "morgana", "mordred", "oberon"];
 
@@ -66,12 +66,20 @@ function fixture(
   specialRoles = [],
   lancelotMode = "fixed",
 ) {
-  const players = Array.from({ length: count }, (_, i) => ({
-    ...createPlayer(`P${i + 1}`, `secret-${i}`),
-    online: true,
-    ready: true,
-    disconnectedAt: null,
-  }));
+  const players = [];
+  for (let i = 0; i < count; i++) {
+    players.push({
+      ...createPlayer(
+        { profileSource: "anonymous" },
+        `secret-${i}`,
+        Date.now(),
+        { existingPlayers: players },
+      ),
+      online: true,
+      ready: true,
+      disconnectedAt: null,
+    });
+  }
   const room = createRoom("ABCDEFGH", "avalon", players[0]);
   room.players = players;
   room.gameConfig = {
@@ -463,7 +471,7 @@ check(room.hostId !== originalHost, true);
 const activeLeave = act(room, room.players[2].id, "leave");
 check(activeLeave.players.length, 5);
 check(activeLeave.players[2].online, false);
-rejects(() => createPlayer("\n", "hash"), "NICKNAME");
+rejects(() => createPlayer({ profileSource: "anonymous", avatarPreset: "unknown" }, "hash"), "PROFILE");
 // Every original-role combination respects faction counts and private night information.
 check(normalizeConfig(), { specialRoles: ["percival", "morgana"] });
 for (const bad of [

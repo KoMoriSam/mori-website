@@ -1,0 +1,155 @@
+/** @type {import('dependency-cruiser').IConfiguration} */
+module.exports = {
+  forbidden: [
+    {
+      name: "no-circular",
+      severity: "error",
+      comment: "禁止任何循环依赖",
+      from: {},
+      to: {
+        circular: true,
+      },
+    },
+    {
+      name: "shared-no-upward-deps",
+      severity: "error",
+      comment: "shared/ 严禁反向依赖 src/、workers/ 或 scripts/",
+      from: { path: "^shared/" },
+      to: { path: "^(src|workers|scripts)/" },
+    },
+    {
+      name: "workers-lib-isolation",
+      severity: "error",
+      comment: "workers/lib/ 只能依赖 workers/lib/ 或 shared/",
+      from: { path: "^workers/lib/" },
+      to: { path: "^workers/(?!lib/)" },
+    },
+    {
+      name: "workers-website-isolation",
+      severity: "error",
+      comment: "workers/website/ 严禁横向引用其他 Worker",
+      from: { path: "^workers/website/" },
+      to: { path: "^workers/(?!website/|lib/)" },
+    },
+    {
+      name: "workers-api-isolation",
+      severity: "error",
+      comment: "workers/api/ 严禁横向引用其他 Worker",
+      from: { path: "^workers/api/" },
+      to: { path: "^workers/(?!api/|lib/)" },
+    },
+    {
+      name: "workers-auth-isolation",
+      severity: "error",
+      comment: "workers/auth/ 严禁横向引用其他 Worker",
+      from: { path: "^workers/auth/" },
+      to: { path: "^workers/(?!auth/|lib/)" },
+    },
+    {
+      name: "workers-content-isolation",
+      severity: "error",
+      comment: "workers/content/ 严禁横向引用其他 Worker",
+      from: { path: "^workers/content/" },
+      to: { path: "^workers/(?!content/|lib/)" },
+    },
+    {
+      name: "workers-dev-website-isolation",
+      severity: "error",
+      comment: "workers/dev/website.js 只能依赖 workers/website/ 与 workers/lib/",
+      from: { path: "^workers/dev/website\\.js$" },
+      to: { path: "^workers/(?!website/|lib/|dev/website\\.js$)" },
+    },
+    {
+      name: "workers-dev-api-isolation",
+      severity: "error",
+      comment: "workers/dev/api.js 只能依赖 workers/api/ 与 workers/lib/",
+      from: { path: "^workers/dev/(api|comment-attachments)\\.js$" },
+      to: { path: "^workers/(?!api/|lib/|dev/(?:api|comment-attachments)\\.js$)" },
+    },
+    {
+      name: "workers-dev-auth-isolation",
+      severity: "error",
+      comment: "workers/dev/auth.js 只能依赖 workers/auth/ 与 workers/lib/",
+      from: { path: "^workers/dev/auth\\.js$" },
+      to: { path: "^workers/(?!auth/|lib/|dev/auth\\.js$)" },
+    },
+    {
+      name: "workers-no-frontend-or-scripts",
+      severity: "error",
+      comment: "workers/ 严禁依赖 src/ 或 scripts/",
+      from: { path: "^workers/" },
+      to: { path: "^(src|scripts)/" },
+    },
+    {
+      name: "src-no-workers-or-scripts",
+      severity: "error",
+      comment: "src/ 严禁依赖 workers/ 或 scripts/",
+      from: { path: "^src/" },
+      to: { path: "^(workers|scripts)/" },
+    },
+    {
+      name: "core-utils-no-upward-deps",
+      severity: "error",
+      comment: "src/core/utils/ 严禁依赖 ui/、features/、stores/、composables/ 或 api/",
+      from: { path: "^src/core/utils/" },
+      to: { path: "^src/(ui/|features/|auth-center/|core/(stores|composables|api)/)" },
+    },
+    {
+      name: "core-api-no-ui-or-composables",
+      severity: "error",
+      comment: "src/core/api/ 严禁反向依赖 composables/、stores/、ui/ 或 features/",
+      from: { path: "^src/core/api/" },
+      to: { path: "^src/(ui/|features/|auth-center/|core/(composables|stores)/)" },
+    },
+    {
+      name: "ui-no-features",
+      severity: "error",
+      comment: "src/ui/ 通用组件库严禁依赖业务域 features/",
+      from: { path: "^src/ui/" },
+      to: { path: "^src/features/" },
+    },
+    {
+      name: "feature-utils-no-ui-or-views",
+      severity: "error",
+      comment: "业务域内 utils/ 严禁反向依赖本域或他域的 views/、components/、stores/",
+      from: { path: "^src/features/.+/utils/" },
+      to: { path: "^src/(ui/|core/stores/|features/.+/(views|components|store)/)" },
+    },
+    {
+      name: "no-downward-to-shell",
+      severity: "error",
+      comment: "src/core/、src/ui/、src/features/ 严禁反向依赖顶层应用外壳 src/shell/",
+      from: { path: "^src/(core|ui|features)/" },
+      to: { path: "^src/shell/" },
+    },
+    {
+      name: "auth-center-no-main-features",
+      severity: "error",
+      comment: "src/auth-center/ 严禁依赖主站非 auth 业务域、shell/ 或 router/",
+      from: { path: "^src/auth-center/" },
+      to: { path: "^src/(features/(?!auth/)|shell/|router/)" },
+    },
+  ],
+  options: {
+    doNotFollow: {
+      path: "node_modules",
+    },
+    exclude: {
+      path: "^(node_modules|dist|\\.output|\\.tmp|\\.wrangler|\\.venv|\\.git)/",
+    },
+    tsConfig: {
+      fileName: "jsconfig.json",
+    },
+    enhancedResolveOptions: {
+      exportsFields: ["exports"],
+      conditionNames: ["import", "require", "node", "default"],
+      mainFields: ["module", "main", "types", "typings"],
+      extensions: [".js", ".mjs", ".cjs", ".vue", ".json"],
+    },
+    reporterOptions: {
+      text: {
+        highlightFocused: true,
+      },
+    },
+  },
+};

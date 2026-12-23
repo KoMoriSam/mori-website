@@ -7,8 +7,8 @@ import dotenv from "dotenv";
 import { createRssFeed } from "../lib/rss-content.mjs";
 import { digest } from "../lib/build-cache.mjs";
 import { observeBuild } from "../lib/build-report.mjs";
-import { hasMathSyntax } from "../../src/utils/markdown/load-markdown-features.js";
-import { loadMathJaxPlugin } from "../../src/utils/markdown/mathjax-svg.js";
+import { hasMathSyntax } from "../../src/features/markdown/utils/load-markdown-features.js";
+import { loadMathJaxPlugin } from "../../src/features/markdown/utils/mathjax-svg.js";
 
 dotenv.config({ path: ".env.production", quiet: true });
 
@@ -55,7 +55,7 @@ if (hasMath && version) {
   });
 }
 const mathPlugin = needsMath
-  ? await observeBuild("rss", "load MathJax renderer", loadMathJaxPlugin)
+  ? await observeBuild("rss", "load MathJax renderer", loadMathJaxPlugin, {}, { mode: "silent" })
   : undefined;
 const { xml, items } = await observeBuild("rss", "render feed entries", (update) => {
   let hits = 0;
@@ -64,23 +64,27 @@ const { xml, items } = await observeBuild("rss", "render feed entries", (update)
     contentBaseUrl,
     mathPlugin,
     renderContent(input, render) {
+      let html;
       if (!version) {
         misses++;
-        return render();
+        html = render();
+      } else {
+        const key = cacheKey(input);
+        if (Object.hasOwn(previous, key)) hits++;
+        else misses++;
+        html = current[key] = previous[key] ?? render();
       }
-      const key = cacheKey(input);
-      if (Object.hasOwn(previous, key)) hits++;
-      else misses++;
-      return (current[key] = previous[key] ?? render());
+      update({ completed: hits + misses, hits, misses });
+      return html;
     },
   });
   update({ documents: feed.items.length, hits, misses });
   return feed;
-});
+}, {}, { mode: "milestone" });
 await observeBuild("rss", "write feed and cache", async () => {
   if (version) await writeFile(cacheFile, JSON.stringify(current));
   await mkdir(dirname(outputPath), { recursive: true });
   await writeFile(outputPath, xml, "utf8");
-}, { bytes: Buffer.byteLength(xml) });
+}, { bytes: Buffer.byteLength(xml) }, { mode: "silent" });
 
 console.log(`博客订阅源已生成：${items.length} 篇文章。文件：${outputPath}`);

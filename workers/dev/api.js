@@ -1,15 +1,17 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
-import api from "../api.js";
-import { hash } from "../auth/crypto.js";
-import { json } from "../auth/http.js";
+import api from "../api/router.js";
+import { hash } from "../lib/crypto.js";
+import { json } from "../lib/auth-http.js";
 import { buildCorsHeaders, resolveCorsOrigin } from "../lib/cors.js";
-import { commentPageSize, editPageSize, handleComments, replyPageSize } from "../github/comments.js";
-import { handleDiscussionCounts } from "../github/discussions.js";
+import { commentPageSize, editPageSize, handleComments, replyPageSize } from "../api/comments/comments.js";
+import { handleDiscussionCounts } from "../api/comments/discussions.js";
 import { discussionScopes } from "../../shared/discussions.js";
-import { handleCommentAttachment } from "../github/comment-attachments.js";
+import { handleCommentAttachment } from "../api/comments/attachments.js";
 import { localAttachment, storeLocalAttachment } from "./comment-attachments.js";
 
-export { GameRoom } from "../api.js";
+export { AdminInternal } from "../api/admin/internal.js";
+export { AdminContent } from "../api/admin/content.js";
+export { GameRoom } from "../api/router.js";
 
 const threadKey = (id) => "thread:" + id;
 const threadPrefix = (categoryId) => `local_${categoryId}_`;
@@ -51,7 +53,9 @@ function commentFields(comment, viewer) {
   const owns = Boolean(viewer && (author.id ? viewer.id === author.id : viewer.name === author.login));
   return {
     id, author, body, createdAt, lastEditedAt, isMinimized, minimizedReason,
-    viewerCanUpdate: owns, viewerCanDelete: owns, ...reactionFields(comment, viewer),
+    viewerCanUpdate: owns, viewerCanDelete: owns,
+    viewerCanMinimize: Boolean(viewer?.isAdmin && !isMinimized),
+    viewerCanUnminimize: Boolean(viewer?.isAdmin && isMinimized), ...reactionFields(comment, viewer),
   };
 }
 
@@ -113,6 +117,9 @@ function localGithub(env, repository, target, viewer) {
       switch (operation) {
         case "DiscussionRepository":
           return { repository: { id: repo.id, hasDiscussionsEnabled: true } };
+
+        case "DiscussionModerationPermission":
+          return { repository: { id: repo.id, viewerPermission: viewer?.isAdmin ? "ADMIN" : "READ" } };
 
         case "SearchDiscussion": {
           const thread = await targetThread();
@@ -303,6 +310,26 @@ function localGithub(env, repository, target, viewer) {
           siblings.splice(siblings.indexOf(comment), 1);
           await save(thread);
           return {};
+        }
+
+        case "lockLockable":
+        case "unlockLockable": {
+          const thread = await targetThread();
+          if (!viewer?.isAdmin || input.lockableId !== thread?.id) throw new Error("Discussion moderation forbidden");
+          thread.locked = operation === "lockLockable";
+          await save(thread);
+          return { [operation]: { clientMutationId: input.clientMutationId } };
+        }
+
+        case "minimizeComment":
+        case "unminimizeComment": {
+          const thread = await targetThread();
+          const { comment } = findComment(thread, input.subjectId);
+          if (!viewer?.isAdmin || !comment) throw new Error("Comment moderation forbidden");
+          comment.isMinimized = operation === "minimizeComment";
+          comment.minimizedReason = comment.isMinimized ? input.classifier.toLowerCase().replaceAll("_", "-") : null;
+          await save(thread);
+          return { [operation]: { clientMutationId: input.clientMutationId } };
         }
 
         case "addReaction":

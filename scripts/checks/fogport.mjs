@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { reactive, ref, createRenderer } from 'vue';
-import { useActionMode } from '../../src/composables/games/fogport/useActionMode.js';
-import { usePointerDrag } from '../../src/composables/games/fogport/usePointerDrag.js';
-import { useBoardViewport } from '../../src/composables/games/fogport/useBoardViewport.js';
+import { useActionMode } from '../../src/features/games/fogport/composables/useActionMode.js';
+import { usePointerDrag } from '../../src/features/games/fogport/composables/usePointerDrag.js';
+import { useBoardViewport } from '../../src/features/games/fogport/composables/useBoardViewport.js';
 import { legalActions,completeAction,extensions,resourceSteps,bonusChoices,unavailableReason,liquidationOptions } from '../../shared/games/fogport/options.js';
-import { MAP_POINTS,routeBranches,routePath,routeSegments,routeMark,routeHitIds,displayedLinks,displayEra } from '../../src/games/fogport/map-layout.js';
+import { MAP_POINTS,routeBranches,routePath,routeSegments,routeMark,routeHitIds,displayedLinks,displayEra } from '../../src/features/games/fogport/utils/map-layout.js';
 import { TILES, TILE_BY_ID, LINKS, LINK_BY_ID, CITIES, PLACES, INCOME, deckFor, merchantMix,MARKET_PRICES,BOARD_VERSION,linkKind } from '../../shared/games/fogport/data.js';
 import { createGame, applyGameAction, previewAction, publicView, actorId, network, distances, resourceOptions, normalizeConfig, abortGame,buildingTargets } from '../../shared/games/fogport/engine.js';
-import { createRoom, createPlayer, applyRoomAction, roomView } from '../../workers/games/state.js';
+import { createRoom, createPlayer, applyRoomAction, roomView } from '../../workers/api/games/state.js';
 let checks=0;
 const eq=(a,b)=>{assert.deepEqual(a,b);checks++;};
 const rng=seed=>n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n;};
@@ -222,7 +222,7 @@ for(const n of [2,3,4]) for(const mode of ['full','introductory']) {
 }
 // Actual room adapter: ready-reset, stage expiry, hidden information and restart.
 {
- const seats=people(2).map(p=>({...createPlayer(p.nickname,`hash-${p.id}`),online:true}));let room=createRoom('ABCDEFGH','fogport',seats[0],0);room.players.push({...seats[1],seat:1});
+ const seats=[];for(const p of people(2)){seats.push({...createPlayer({profileSource:'anonymous'},`hash-${p.id}`,0,{existingPlayers:seats}),online:true});}let room=createRoom('ABCDEFGH','fogport',seats[0],0);room.players.push({...seats[1],seat:1});
  const run=(id,type,payload={})=>{room=applyRoomAction(room,id,{id:crypto.randomUUID(),stage:room.stage,type,...payload},10).room;};
  eq(room.gameConfig,{mode:'full'});run(seats[0].id,'configure',{config:{mode:'introductory'}});eq(room.players.every(p=>!p.ready),true);room.players.forEach(p=>{p.ready=true;});run(seats[0].id,'start');
  const stage=room.stage;const id=actorId(room.gameState);run(id,'fogport_pass',{card:player(room.gameState,id).hand[0].id});eq(room.stage,stage+1);
@@ -464,7 +464,7 @@ for(const era of ['canal','rail']) for(const link of LINKS.filter(l=>l[era])) {
  eq(done.phase,'turn');eq(done.settlement,null);eq(player(done).money,2);eq(ui.activeKind.value,'');eq(ui.targets.value,[]);eq(ui.selectedTargets.value,[]);eq(ui.commands.value,[]);
  const reconnect=useActionMode(ref(publicView(JSON.parse(JSON.stringify(next)),'a')),ref('a'));eq(reconnect.activeKind.value,'liquidate');eq(reconnect.targets.value,['building:'+second.id]);
  ui.reset();eq(ui.activeKind.value,'');
- const room=createRoom('ABCDEFGH','fogport',{...createPlayer('A','hash-a',0),id:'a'},0);room.players.push({...createPlayer('B','hash-b',0),id:'b',seat:1});room.gameState=s;room.status='playing';
+ const room=createRoom('ABCDEFGH','fogport',{...createPlayer({profileSource:'anonymous',avatarPreset:'leaf'},'hash-a',0),id:'a'},0);room.players.push({...createPlayer({profileSource:'anonymous',avatarPreset:'moon'},'hash-b',0),id:'b',seat:1});room.gameState=s;room.status='playing';
  eq(roomView(room,'b').game.settlement,{playerId:'a'});eq(roomView(room,'a').game.settlement.debt,10);
 }
 // End private liquidation checks.

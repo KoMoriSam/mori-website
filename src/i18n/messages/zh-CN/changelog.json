@@ -8,7 +8,6 @@
     "emptyHint": "新的变化会在这里留下痕迹。",
     "latest": "最新",
     "retryHint": "请稍后重试。",
-    "date": "{p0} 年 {p1} 月 {p2} 日",
     "beforeUpgrading": "升级前请注意",
     "releaseNotes": "版本说明",
     "releasesCount": "{count} 个版本",

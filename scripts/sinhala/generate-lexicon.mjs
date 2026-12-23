@@ -7,8 +7,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const OUTPUT = resolve(
   ROOT,
   "src",
-  "utils",
+  "features",
+  "tools",
   "sinhala",
+  "utils",
   "lexicon.generated.js",
 );
 const SOURCE_URL =

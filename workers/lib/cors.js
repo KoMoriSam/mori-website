@@ -1,10 +1,10 @@
-export function normalizeOrigin(value = "") {
+function normalizeOrigin(value = "") {
   return String(value || "")
     .trim()
     .replace(/\/$/, "");
 }
 
-export function parseAllowedOrigins(configured = "") {
+function parseAllowedOrigins(configured = "") {
   return String(configured || "")
     .split(",")
     .map((item) => normalizeOrigin(item))

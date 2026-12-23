@@ -1,254 +1,37 @@
-import { readdir } from "node:fs/promises";
-import { descriptions } from "./lib/task-descriptions.mjs";
-import { run } from "./lib/commands.mjs";
+import { cliText, findTask, registry, taskPlan } from "./lib/task-registry.mjs";
+import { commandText, executeTask } from "./lib/task-runner.mjs";
 
-const script = (file, ...args) => ["node", `scripts/${file}`, ...args];
-const changelog = (...args) => script("release/changelog.mjs", ...args);
-const assets = script("build/static-assets.mjs");
-const routes = script("build/routes.mjs");
-const seedDev = script("dev/start.mjs", "seed");
-const generators = {
-  mock: [script("build/mock-articles.mjs")],
-  assets: [assets],
-  images: [script("build/images.mjs")],
-  changelog: [changelog("generate")],
-  routes: [routes],
-  rss: [routes, script("build/rss.mjs")],
-  licenses: [script("build/licenses.mjs")],
-  pagefind: [script("build/pagefind.mjs")],
-  sitemap: [script("build/sitemap.mjs")],
-  fonts: [["python", "scripts/sinhala/generate-fonts.py"]],
-  lexicon: [script("sinhala/generate-lexicon.mjs")],
-  "pdf-glyphs": [["python", "scripts/sinhala/generate-pdf-glyphs.py"]],
-};
-const deployments = {
-  "test-all": [
-    script("release/bootstrap-test.mjs", "--apply"),
-    seedDev,
-    script("preview/build.mjs"),
-    script("preview/deploy-test.mjs"),
-  ],
-  test: [
-    seedDev,
-    script("preview/build.mjs"),
-    script("preview/deploy-test.mjs"),
-  ],
-  "test-api": [script("release/bootstrap-test.mjs", "--apply", "--api-only")],
-  "test-auth": [script("release/bootstrap-test.mjs", "--apply", "--auth-only")],
-  website: [script("build/deploy.mjs", "website")],
-  api: [
-    ["wrangler", "deploy", "--config", "wrangler.api.jsonc", "--keep-vars"],
-  ],
-  content: [script("build/deploy.mjs", "content")],
-  auth: [["wrangler", "deploy", "--config", "wrangler.auth.jsonc"]],
-};
-
-async function sequence(steps, args = []) {
-  for (const [index, step] of steps.entries()) {
-    await run(index === steps.length - 1 ? [...step, ...args] : [...step]);
+const helpFlags = new Set(["--help", "-h"]);
+const helpCommands = new Set(["help", "check help", "generate help", "deploy help", "dev help", "release help", "release changelog help", "release announcement help"]);
+function help(args) {
+  const prefix = (helpCommands.has(args.join(" ")) ? args.slice(0, -1) : args).filter(arg => !helpFlags.has(arg));
+  let entries = registry.filter(task => prefix.every((arg, index) => task.command[index] === arg) && (["interactive", "advanced"].includes(task.visibility) || prefix.length >= task.command.length));
+  if (!entries.length && prefix.length) {
+    const task = findTask(prefix);
+    if (!task) throw new Error("找不到此命令。");
+    entries = [task];
   }
+  console.log("pnpm menu · 项目控制台\n" + entries.map(task => "  " + cliText(task) + (task.usage ? " " + task.usage : "") + "  " + task.label).join("\n"));
 }
-
-const isHelp = (name) => !name || ["help", "--help", "-h"].includes(name);
-function select(tasks, name, command, args = []) {
-  if (isHelp(name) || args.some((arg) => ["--help", "-h"].includes(arg))) {
-    if (!isHelp(name) && !Object.hasOwn(tasks, name))
-      throw new Error(
-        `找不到目标“${name}”。运行 pnpm ${command} 查看可用操作。`,
-      );
-    const names = isHelp(name) ? Object.keys(tasks).sort() : [name];
-    console.log(
-      `用法：pnpm ${command} ${isHelp(name) ? "<目标>" : name} [参数]\n\n${names.map((target) => `  ${target.padEnd(28)} ${descriptions[command][target]}`).join("\n")}`,
-    );
-    return null;
-  }
-  if (!Object.hasOwn(tasks, name))
-    throw new Error(`找不到目标“${name}”。运行 pnpm ${command} 查看可用操作。`);
-  return tasks[name];
-}
-
 async function main() {
-  const [command, ...args] = process.argv.slice(2);
-  if (command === "dev") {
-    const target = args[0] && !args[0].startsWith("-") ? args.shift() : "site";
-    if (
-      args.some((arg) => ["--help", "-h"].includes(arg)) ||
-      target === "help"
-    ) {
-      console.log(
-        "启动本地开发环境。\n\n  pnpm dev          预览并实时更新网站\n  pnpm dev:seed      刷新隔离的本地测试数据\n  pnpm dev games    启动本地多人游戏服务",
-      );
-      return;
-    }
-    if (target === "games") {
-      console.log("正在启动本地多人游戏服务…");
-      await run([
-        "wrangler",
-        "dev",
-        "--config",
-        "wrangler.games-dev.jsonc",
-        "--port",
-        "8787",
-        ...args,
-      ]);
-    } else if (target === "seed") {
-      await run([...seedDev, ...args]);
-    } else if (target === "site") {
-      console.log("正在准备本地网站…");
-      await run(script("dev/start.mjs", "site", ...args));
-    } else
-      throw new Error(
-        `无法启动“${target}”。运行 pnpm dev --help 选择网站或游戏服务。`,
-      );
-  } else if (command === "build" || command === "build:smart") {
-    const smart = command === "build:smart";
-    if (args.some((arg) => ["--help", "-h"].includes(arg))) {
-      const options = smart
-        ? "[--full] [--profile] [--dry-run | --explain | --upload | --deploy]"
-        : "[--profile] [--dry-run | --explain]";
-      console.log([
-        `用法：pnpm ${command} ${options}`,
-        "",
-        smart ? "根据快照选择构建范围。" : "全量构建网站、搜索索引与内容资源。",
-        "构建需要访问内容源，产物位于 dist/ 和 .output/content/，完成后可运行 pnpm preview。",
-        "可从 pnpm menu 选择本地构建操作。正式部署由 Cloudflare Workers Builds 执行。",
-      ].join("\n"));
-      return;
-    }
-    if (!smart && args.some((arg) => !["--full", "--profile", "--dry-run", "--explain"].includes(arg)))
-      throw new Error("用法：pnpm build [--profile] [--dry-run | --explain]");
-    await run(script("build/smart.mjs", ...(smart ? [] : ["--full"]), ...args));
-    if (!smart && !args.some((arg) => ["--dry-run", "--explain"].includes(arg)))
-      console.log("构建完成。\n网站：dist/\n内容资源：.output/content/\n预览：pnpm preview");
-  } else if (command === "preview") {
-    if (args.some((arg) => ["--help", "-h"].includes(arg))) {
-      console.log(
-        "预览已构建的网站。\n\n用法：pnpm preview [参数]\n\n请先运行 pnpm build，再打开终端显示的地址。",
-      );
-      return;
-    }
-    console.log("正在打开网站构建预览…");
-    await run(["vite", "preview", "--host", "0.0.0.0", ...args]);
-  } else if (command === "release") {
-    const target = ["changelog", "announcement"].includes(args[0]) ? args.shift() : "cli";
-    await run(script(`release/${target}.mjs`, ...args));
-  } else if (command === "check") {
-    const names = (await readdir(new URL("./checks/", import.meta.url)))
-      .filter((name) => name.endsWith(".mjs"))
-      .map((name) => name.slice(0, -4));
-    const tasks = Object.fromEntries(
-      names.map((name) => [name, [script(`checks/${name}.mjs`)]]),
-    );
-    tasks.changelog = [changelog("check")];
-    tasks.images = tasks["responsive-images"];
-    tasks.avalon = ["avalon", "avalon-extensions", "avalon-knowledge"].map(
-      (name) => script(`checks/${name}.mjs`),
-    );
-    tasks.blog = [
-      "blog-translations",
-      "blog-translations-runtime",
-      "blog-translations-ssr",
-    ].map((name) => script(`checks/${name}.mjs`));
-    tasks.markdown = [
-      "markdown-xss",
-      "markdown-styles",
-      "markdown-avatars",
-    ].map((name) => script(`checks/${name}.mjs`));
-    tasks.github = ["github-access", "github-profile"].map((name) =>
-      script(`checks/${name}.mjs`),
-    );
-    tasks.games.push(script("checks/room-dissolution.mjs"));
-    tasks["site-perf"].unshift(assets);
-    tasks["auth-dev"] = ["env", "dev", "github-access", "github-profile"].map(
-      (name) => script(`checks/${name}.mjs`),
-    );
-    tasks.content = [
-      "blog-translations",
-      "blog-translations-runtime",
-      "blog-translations-ssr",
-      "blog-build",
-      "markdown-xss",
-      "markdown-styles",
-      "markdown-avatars",
-      "content-licenses",
-      "rss",
-    ].map((name) => script(`checks/${name}.mjs`));
-    tasks["i18n-all"] = [
-      "i18n",
-      "i18n-loading",
-      "i18n-quantities",
-      "i18n-runtime",
-    ].map((name) => script(`checks/${name}.mjs`));
-    tasks["games-all"] = [
-      "games",
-      "game-room-client",
-      "room-dissolution",
-      "avalon",
-      "avalon-extensions",
-      "avalon-knowledge",
-      "fogport",
-    ].map((name) => script(`checks/${name}.mjs`));
-    tasks.tools = [
-      "responsive-images",
-      "image-converter",
-      "sinhala",
-      "sinhala-documents",
-    ].map((name) => script(`checks/${name}.mjs`));
-    tasks.release = [
-      changelog("check"),
-      assets,
-      ...[
-        "announcements",
-        "release-deploy",
-        "build-assets",
-        "content-build",
-        "site-perf",
-      ].map((name) => script(`checks/${name}.mjs`)),
-    ];
-    const target = args.shift();
-    const steps = select(tasks, target, "check", args);
-    if (steps) console.log(`正在检查：${descriptions.check[target]}…`);
-    if (steps) for (const step of steps) await run([...step, ...args]);
-  } else if (command === "generate" || command === "deploy") {
-    const target = args.shift();
-    const name = command === "deploy" ? "run deploy" : command;
-    const steps = select(
-      command === "generate" ? generators : deployments,
-      target,
-      name,
-      args,
-    );
-    if (
-      steps &&
-      command === "deploy" &&
-      ["test", "test-all"].includes(target) &&
-      args.length
-    )
-      throw new Error(`用法：pnpm run deploy ${target}。`);
-    if (steps) console.log(`正在${descriptions[name][target]}…`);
-    if (steps) await sequence(steps, args);
-    if (steps && command === "deploy")
-      console.log(`${descriptions[name][target]}完成。`);
-  } else if (isHelp(command)) {
-    console.log(
-      "运行 pnpm menu 可用方向键选择项目操作。以下命令也可直接运行：\n\n  pnpm dev                  本地开发网站\n  pnpm build                构建可部署的网站与内容\n  pnpm preview              预览网站构建\n  pnpm check                查看可检查的功能\n  pnpm generate             查看可生成的资源\n  pnpm release              准备和管理网站版本\n  pnpm run deploy           查看发布目标\n\n在命令后添加 --help 查看用法。",
-    );
-  } else
-    throw new Error(`无法识别命令“${command}”。运行 pnpm run 查看项目命令。`);
+  let args = process.argv.slice(2);
+  if (args[0] === "dev" && args[1] === "site") args = [args[0], ...args.slice(2)];
+  if (!args.length || args.some(arg => helpFlags.has(arg)) || helpCommands.has(args.join(" "))) { help(args); return; }
+  const task = findTask(args);
+  if (!task || task.id === "dev" && args[1] && !args[1].startsWith("-")) {
+    if (registry.some(item => args.every((arg, index) => item.command[index] === arg))) { help(args); return; }
+    throw new Error("无法识别命令：" + args.join(" ") + "。运行 pnpm menu 或 --help 查看操作。");
+  }
+  const taskArgs = args.slice(task.command.length);
+  const steps = await taskPlan(task, taskArgs);
+  if (task.id === "release:next" && !taskArgs.includes("--yes")) {
+    console.log("发布计划：\n" + steps.map(phase => phase.label).join("\n") + "\n请从 pnpm menu 确认，或明确使用 --yes。");
+    return;
+  }
+  if (!steps.length) return;
+  if (task.risk === "write") console.log(task.environment.toUpperCase() + " · " + steps.map(phase => phase.command ? commandText(phase.command) : phase.label).join("\n"));
+  const result = await executeTask(task, steps, { continueOnError: task.continueOnError });
+  if (result.status === "cancelled") process.exitCode = 130;
+  else if (result.status !== "passed") process.exitCode = result.results.find(phase => phase.exitCode)?.exitCode || 1;
 }
-
-main().catch((error) => {
-  const operation =
-    {
-      dev: "本地开发",
-      build: "网站构建",
-      "build:smart": "网站构建",
-      preview: "网站预览",
-      check: "功能检查",
-      generate: "资源生成",
-      release: "版本发布",
-      deploy: "资源发布",
-    }[process.argv[2]] || "操作";
-  console.error(`${operation}未完成：${error.message}`);
-  process.exitCode = error.exitCode || 1;
-});
+main().catch(error => { console.error("操作未完成：" + error.message); process.exitCode = error.exitCode || 1; });
