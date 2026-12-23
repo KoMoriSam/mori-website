@@ -39,6 +39,11 @@
 		{
 			"binding": "NOVEL_VAULT",
 			"bucket_name": "novel-vault"
+		},
+		{
+			"bucket_name": "mori-media",
+			"binding": "mori_media",
+			"remote": true
 		}
 	],
 	"assets": {
