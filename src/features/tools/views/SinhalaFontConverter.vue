@@ -88,7 +88,10 @@
             side="unicode"
             :is-input="!isDirectionReversed"
             :font="unicodeFont"
-            :character-count="unicodeText.length"
+            :character-count="
+              unicodeText.length +
+              (unicodeImeComposition?.composedText.length ?? 0)
+            "
             :has-text="hasText"
             :clipboard-status="clipboardStatusFor('unicode')"
             :downloading="downloadingField === 'unicode'"
@@ -131,10 +134,20 @@
               "
               lang="si"
               spellcheck="false"
-              @input="handleUnicodeEditableInput"
-              @compositionstart="isUnicodeComposing = true"
-              @compositionend="handleUnicodeCompositionEnd"
+              v-html="renderedUnicodeHtml"
+              v-on="unicodeCombinedHandlers"
             ></div>
+
+            <template #toolbar-extra>
+              <ImeToolMenu
+                v-if="!isDirectionReversed"
+                :mode="unicodeImeMode"
+                :fuzzy-enabled="imeFuzzyEnabled"
+                @select-mode="handleUnicodeImeModeSelect"
+                @toggle-fuzzy="toggleImeFuzzy"
+                @open-help="openImeHelp('unicode', $event)"
+              />
+            </template>
           </ConversionPane>
 
           <Tooltip
@@ -144,7 +157,6 @@
             content-class="max-w-[calc(100vw-3rem)]"
             for="swap-direction"
             class="order-2 justify-self-center self-start md:mt-1.5"
-            :text="translate('sinhala.swapShortcut')"
           >
             <button
               id="swap-direction"
@@ -160,6 +172,14 @@
                 aria-hidden="true"
               ></i>
             </button>
+            <template #tooltip-content>
+              <p>{{ translate("sinhala.swapShortcut") }}</p>
+              <p class="inline-flex items-center gap-0.5">
+                <kbd class="kbd kbd-xs">{{ keys.mod }}</kbd>
+                <kbd class="kbd kbd-xs">{{ keys.shift }}</kbd>
+                <kbd class="kbd kbd-xs">S</kbd>
+              </p>
+            </template>
           </Tooltip>
 
           <ConversionPane
@@ -169,7 +189,7 @@
             :font="legacyFont"
             :controls-disabled="showLegacySource"
             :character-count="
-              fmText.length + (legacyImeComposition?.composedFm.length ?? 0)
+              fmText.length + (legacyImeComposition?.composedText.length ?? 0)
             "
             :has-text="hasText"
             :clipboard-status="clipboardStatusFor('fm')"
@@ -226,17 +246,16 @@
               v-on="fmCombinedHandlers"
             ></div>
 
-            <template #viewport-overlay>
-              <span
-                v-if="legacyImePendingBadge"
-                class="badge badge-sm badge-primary pointer-events-none absolute right-2 bottom-2 z-1 font-mono"
-                aria-live="polite"
-              >
-                {{ legacyImePendingBadge.label }}
-              </span>
-            </template>
-
             <template #toolbar-extra>
+              <ImeToolMenu
+                v-if="isDirectionReversed"
+                :mode="legacyImeMode"
+                :disabled="showLegacySource"
+                :fuzzy-enabled="imeFuzzyEnabled"
+                @select-mode="handleLegacyImeModeSelect"
+                @toggle-fuzzy="toggleImeFuzzy"
+                @open-help="openImeHelp('legacy', $event)"
+              />
               <label
                 class="label min-w-0 max-w-full whitespace-normal cursor-pointer gap-1 p-0"
               >
@@ -251,37 +270,6 @@
                   translate("sinhala.showSource")
                 }}</span>
               </label>
-
-              <template v-if="isDirectionReversed">
-                <label
-                  class="label min-w-0 max-w-full whitespace-normal cursor-pointer gap-1 p-0"
-                >
-                  <input
-                    v-model="legacyImeEnabled"
-                    type="checkbox"
-                    class="toggle toggle-primary toggle-sm"
-                    :disabled="showLegacySource"
-                    aria-controls="sinhala-fm-text-preview"
-                    @change="handleLegacyImeChange"
-                  />
-                  <span class="text-xs">{{
-                    translate("sinhala.ime.label")
-                  }}</span>
-                  <Tooltip :text="translate('sinhala.ime.helpButton')">
-                    <button
-                      type="button"
-                      class="cursor-pointer mb-0.5"
-                      :aria-label="translate('sinhala.ime.helpButton')"
-                      @click="showImeHelpModal = true"
-                    >
-                      <i
-                        class="ri-question-line text-xs"
-                        aria-hidden="true"
-                      ></i>
-                    </button>
-                  </Tooltip>
-                </label>
-              </template>
             </template>
           </ConversionPane>
         </div>
@@ -337,8 +325,17 @@
       :description="translate('sinhala.documentHint')"
     />
 
-    <LegacyImeHelpModal
+    <ImeCandidatePopover
+      :overlay="activeImeOverlay"
+      :editor-el="activeImeEditorEl"
+      :viewport-el="activeImeViewportEl"
+      @select="handleImeCandidateSelect"
+    />
+
+    <ImeHelpModal
       :visible="showImeHelpModal"
+      :mode="imeHelpMode"
+      :side="imeHelpSide"
       @close="showImeHelpModal = false"
     />
 
@@ -365,15 +362,22 @@ import ConversionOptions from "@/features/tools/sinhala/components/ConversionOpt
 import ConversionPane from "@/features/tools/sinhala/components/ConversionPane.vue";
 import DocumentDropOverlay from "@/features/tools/sinhala/components/DocumentDropOverlay.vue";
 import DocumentDropzone from "@/features/tools/sinhala/components/DocumentDropzone.vue";
+import ImeCandidatePopover from "@/features/tools/sinhala/components/ImeCandidatePopover.vue";
+import ImeHelpModal from "@/features/tools/sinhala/components/ImeHelpModal.vue";
+import ImeToolMenu from "@/features/tools/sinhala/components/ImeToolMenu.vue";
 import Info from "@/features/tools/sinhala/components/Info.vue";
-import LegacyImeHelpModal from "@/features/tools/sinhala/components/LegacyImeHelpModal.vue";
 import Notes from "@/features/tools/sinhala/components/Notes.vue";
+import {
+  hasPrimaryModifier,
+  usePlatformKeys,
+} from "@/core/composables/usePlatformKeys";
+import { useHydratedStorage } from "@/core/composables/storage/useHydratedStorage";
 import { useClipboardActions } from "@/features/tools/sinhala/composables/useClipboardActions";
 import { useContentEditableHistory } from "@/features/tools/sinhala/composables/useContentEditableHistory";
 import { useDocumentConversion } from "@/features/tools/sinhala/composables/useDocumentConversion";
 import { useFileDrop } from "@/features/tools/sinhala/composables/useFileDrop";
-import { useLegacyIme } from "@/features/tools/sinhala/composables/useLegacyIme";
 import { useSinhalaFonts } from "@/features/tools/sinhala/composables/useSinhalaFonts";
+import { useSinhalaIme } from "@/features/tools/sinhala/composables/useSinhalaIme";
 import { useTextPaneLayout } from "@/features/tools/sinhala/composables/useTextPaneLayout";
 import { useLocale } from "@/i18n";
 import { useSiteConfigStore } from "@/core/stores/site-config";
@@ -388,25 +392,37 @@ import {
 } from "@/features/tools/sinhala/utils/converter";
 import { detectSinhalaEncoding } from "@/features/tools/sinhala/utils/detect-encoding";
 import {
-  convertFmWithImeComposition,
-  segmentFmWithImeComposition,
-} from "@/features/tools/sinhala/utils/legacy-ime";
-import {
-  editablePlainText,
+  escapePreviewHtml,
   restoreEditableSelection,
 } from "@/features/tools/sinhala/utils/editor";
+import {
+  applyCompositionOverlay,
+  convertFmWithImeComposition,
+  segmentFmWithImeComposition,
+} from "@/features/tools/sinhala/utils/ime-shared";
 
 const LONG_TEXT_THRESHOLD = 5000;
+const UNICODE_IME_STORAGE_KEY = "mori:sinhala-unicode-ime";
+const LEGACY_IME_STORAGE_KEY = "mori:sinhala-legacy-ime";
+const IME_FUZZY_STORAGE_KEY = "mori:sinhala-ime-fuzzy";
 
 const { t: translate } = useLocale();
+const { keys } = usePlatformKeys();
 const siteConfig = useSiteConfigStore();
 const route = useRoute();
 const router = useRouter();
+const { storage: rawImeFuzzy } = useHydratedStorage(
+  IME_FUZZY_STORAGE_KEY,
+  true,
+);
+const imeFuzzyEnabled = computed(() => rawImeFuzzy.value !== false);
 
 const unicodeText = ref("");
 const fmText = ref("");
 const showLegacySource = ref(false);
 const showImeHelpModal = ref(false);
+const imeHelpMode = ref("wijesekara");
+const imeHelpSide = ref("legacy");
 // Retain source-script provenance while a generated Unicode/Legacy pair only
 // changes position, so sequences such as `ys` remain associated with `හි`.
 const fmTextDerivedFromUnicode = ref(false);
@@ -421,7 +437,6 @@ const unicodePaneRef = ref(null);
 const legacyPaneRef = ref(null);
 const unicodeInput = ref(null);
 const fmPreviewInput = ref(null);
-let isUnicodeComposing = false;
 
 const announce = (message) => {
   liveMessage.value = message;
@@ -536,13 +551,27 @@ const isDirectionReversed = computed({
   },
 });
 
+const isUnicodeEditable = computed(() => !isDirectionReversed.value);
+
 const hasText = computed(() =>
-  Boolean(unicodeText.value || fmText.value || legacyImeComposition.value),
+  Boolean(
+    unicodeText.value ||
+    fmText.value ||
+    unicodeImeComposition.value ||
+    legacyImeComposition.value,
+  ),
 );
+
 const sourceTextLength = computed(() =>
   isDirectionReversed.value
-    ? fmText.value.length + (legacyImeComposition.value?.composedFm.length ?? 0)
-    : unicodeText.value.length,
+    ? fmText.value.length +
+      (legacyImeComposition.value?.composedText.length ?? 0)
+    : unicodeText.value.length +
+      (unicodeImeComposition.value?.composedText.length ?? 0),
+);
+
+const effectiveUnicodeText = computed(() =>
+  applyCompositionOverlay(unicodeText.value, unicodeImeComposition.value),
 );
 
 const fmPreviewSegments = computed(() => {
@@ -559,7 +588,7 @@ const fmPreviewSegments = computed(() => {
   }
 
   return unicodeToFmSegments(
-    unicodeText.value,
+    effectiveUnicodeText.value,
     buildUnicodeToFmOptions(conversionOptions),
   );
 });
@@ -587,12 +616,39 @@ const {
   pasteFromClipboard,
 } = useClipboardActions({ announce });
 
+function renderUnicodeHtml() {
+  const text = unicodeText.value;
+  const comp = unicodeImeComposition.value;
+  if (
+    !comp ||
+    !comp.composedText ||
+    comp.anchor < 0 ||
+    comp.anchor > text.length
+  ) {
+    return escapePreviewHtml(text);
+  }
+  const before = text.slice(0, comp.anchor);
+  const after = text.slice(comp.anchor);
+  return `${escapePreviewHtml(before)}<span data-ime-composing class="underline decoration-dashed decoration-1 underline-offset-4 decoration-primary/70 [text-decoration-skip-ink:none]">${escapePreviewHtml(comp.composedText)}</span>${escapePreviewHtml(after)}`;
+}
+
+function renderFmHtml() {
+  if (showLegacySource.value) return escapePreviewHtml(fmText.value);
+  return fmPreviewSegments.value
+    .map(
+      ({ text, useLegacyFont, isComposing }) =>
+        `<span${isComposing ? " data-ime-composing" : ""} class="leading-none${isComposing ? " underline decoration-dashed decoration-1 underline-offset-4 decoration-primary/70 [text-decoration-skip-ink:none]" : ""}" style="${useLegacyFont ? "font-family:var(--legacy-preview-font);font-size:var(--legacy-preview-size);font-weight:var(--legacy-preview-weight)" : "font-family:var(--legacy-preview-non-sinhala-font);font-weight:var(--legacy-preview-non-sinhala-weight)"}">${escapePreviewHtml(text)}</span>`,
+    )
+    .join("");
+}
+
 function convertUnicodeToFm() {
   fmText.value = unicodeToFmPreservingNonSinhala(
-    unicodeText.value,
+    effectiveUnicodeText.value,
     buildUnicodeToFmOptions(conversionOptions),
   );
   fmTextDerivedFromUnicode.value = true;
+  refreshFmPreview();
 }
 
 function convertFmToUnicode() {
@@ -601,10 +657,100 @@ function convertFmToUnicode() {
     legacyImeComposition.value,
     buildConjunctOptions(conversionOptions),
   );
+  refreshUnicodePreview();
 }
 
-let handleExternalImeMutation = () => false;
-let handleBeforeDomEdit = (selection) => ({
+let handleUnicodeExternalImeMutation = () => false;
+let handleUnicodeBeforeDomEdit = (selection) => ({
+  committed: false,
+  selection,
+});
+
+const {
+  isEditing: isUnicodeEditing,
+  renderedHtml: renderedUnicodeHtml,
+  getSelection: getUnicodeSelection,
+  applyTextEdit: applyUnicodeTextEdit,
+  refreshPreview: refreshUnicodePreview,
+  resetHistory: resetUnicodeHistory,
+  cancelPendingConversion: cancelPendingUnicodeConversion,
+  clearTransientState: clearUnicodeTransientState,
+  flushConversion: flushUnicodeConversion,
+  handlers: unicodeEditorHandlers,
+} = useContentEditableHistory({
+  elementRef: unicodeInput,
+  text: unicodeText,
+  isEditable: isUnicodeEditable,
+  renderHtml: renderUnicodeHtml,
+  onConvert: convertUnicodeToFm,
+  onResetCopyStatus: resetCopyStatus,
+  onLayoutChange: scheduleTextareaResize,
+  onExternalMutation: (reason) => handleUnicodeExternalImeMutation(reason),
+  onBeforeDomEdit: (selection) => handleUnicodeBeforeDomEdit(selection),
+});
+
+const {
+  mode: unicodeImeMode,
+  setMode: setUnicodeImeMode,
+  overlay: unicodeImeOverlay,
+  composition: unicodeImeComposition,
+  clearPending: clearUnicodeImePending,
+  commitComposition: commitUnicodeImeComposition,
+  selectCandidate: selectUnicodeImeCandidate,
+  handleShortcutKeydown: handleUnicodeImeShortcut,
+  handlers: unicodeImeHandlers,
+} = useSinhalaIme({
+  target: "unicode",
+  storageKey: UNICODE_IME_STORAGE_KEY,
+  defaultMode: "off",
+  text: unicodeText,
+  isEditable: isUnicodeEditable,
+  fuzzyEnabled: imeFuzzyEnabled,
+  getSelection: getUnicodeSelection,
+  getConversionOptions: () => buildConjunctOptions(conversionOptions),
+  applyTextEdit: applyUnicodeTextEdit,
+  onCompositionUpdate: (caret) => {
+    cancelPendingUnicodeConversion();
+    resetCopyStatus();
+    refreshUnicodePreview({ selection: { start: caret, end: caret } });
+    convertUnicodeToFm();
+    scheduleTextareaResize();
+  },
+  onCompositionCancel: (anchor) => {
+    cancelPendingUnicodeConversion();
+    refreshUnicodePreview({ selection: { start: anchor, end: anchor } });
+    convertUnicodeToFm();
+    scheduleTextareaResize();
+  },
+  announce,
+});
+handleUnicodeExternalImeMutation = (reason) =>
+  reason === "commit"
+    ? commitUnicodeImeComposition({ force: true }).committed
+    : clearUnicodeImePending();
+handleUnicodeBeforeDomEdit = (selection) =>
+  commitUnicodeImeComposition({ mapSelection: selection });
+
+const unicodeCombinedHandlers = {
+  ...unicodeEditorHandlers,
+  keydown(event) {
+    unicodeImeHandlers.keydown(event);
+    if (!event.defaultPrevented) {
+      unicodeEditorHandlers.keydown(event);
+    }
+  },
+  keyup: unicodeImeHandlers.keyup,
+  beforeinput(event) {
+    unicodeImeHandlers.beforeinput(event);
+    if (!event.defaultPrevented) {
+      unicodeEditorHandlers.beforeinput(event);
+    }
+  },
+  pointerdown: unicodeImeHandlers.pointerdown,
+};
+
+let handleLegacyExternalImeMutation = () => false;
+let handleLegacyBeforeDomEdit = (selection) => ({
   committed: false,
   selection,
 });
@@ -622,32 +768,37 @@ const {
   handlers: fmEditorHandlers,
 } = useContentEditableHistory({
   elementRef: fmPreviewInput,
-  fmText,
+  text: fmText,
   isEditable: isDirectionReversed,
-  showSource: showLegacySource,
-  segments: fmPreviewSegments,
+  renderHtml: renderFmHtml,
   onConvert: convertFmToUnicode,
   onResetCopyStatus: resetCopyStatus,
-  onMarkLegacySource: () => {
+  onBeforeSync: () => {
     fmTextDerivedFromUnicode.value = false;
   },
   onLayoutChange: scheduleTextareaResize,
-  onExternalMutation: (reason) => handleExternalImeMutation(reason),
-  onBeforeDomEdit: (selection) => handleBeforeDomEdit(selection),
+  onExternalMutation: (reason) => handleLegacyExternalImeMutation(reason),
+  onBeforeDomEdit: (selection) => handleLegacyBeforeDomEdit(selection),
 });
 
 const {
-  enabled: legacyImeEnabled,
-  pendingBadge: legacyImePendingBadge,
+  mode: legacyImeMode,
+  setMode: setLegacyImeMode,
+  overlay: legacyImeOverlay,
   composition: legacyImeComposition,
   clearPending: clearLegacyImePending,
   commitComposition: commitLegacyImeComposition,
+  selectCandidate: selectLegacyImeCandidate,
   handleShortcutKeydown: handleLegacyImeShortcut,
   handlers: legacyImeHandlers,
-} = useLegacyIme({
-  fmText,
+} = useSinhalaIme({
+  target: "legacy",
+  storageKey: LEGACY_IME_STORAGE_KEY,
+  defaultMode: "wijesekara",
+  text: fmText,
   isEditable: isDirectionReversed,
-  showSource: showLegacySource,
+  disabled: showLegacySource,
+  fuzzyEnabled: imeFuzzyEnabled,
   getSelection: getFmSelection,
   getConversionOptions: () => buildConjunctOptions(conversionOptions),
   applyTextEdit: applyFmTextEdit,
@@ -667,11 +818,11 @@ const {
   },
   announce,
 });
-handleExternalImeMutation = (reason) =>
+handleLegacyExternalImeMutation = (reason) =>
   reason === "commit"
     ? commitLegacyImeComposition({ force: true }).committed
     : clearLegacyImePending();
-handleBeforeDomEdit = (selection) =>
+handleLegacyBeforeDomEdit = (selection) =>
   commitLegacyImeComposition({ mapSelection: selection });
 
 const fmCombinedHandlers = {
@@ -692,6 +843,79 @@ const fmCombinedHandlers = {
   pointerdown: legacyImeHandlers.pointerdown,
 };
 
+function commitActiveImeComposition(options) {
+  if (isDirectionReversed.value) {
+    commitLegacyImeComposition(options);
+  } else {
+    commitUnicodeImeComposition(options);
+  }
+}
+
+function flushActiveEditorConversion() {
+  if (isDirectionReversed.value) {
+    flushFmPreviewConversion();
+  } else {
+    flushUnicodeConversion();
+  }
+}
+
+const activeImeOverlay = computed(() => {
+  if (inputMode.value !== "text") return null;
+  return isDirectionReversed.value
+    ? legacyImeOverlay.value
+    : unicodeImeOverlay.value;
+});
+
+const activeImeEditorEl = computed(() =>
+  isDirectionReversed.value ? fmPreviewInput.value : unicodeInput.value,
+);
+
+const activeImeViewportEl = computed(() =>
+  isDirectionReversed.value
+    ? (legacyPaneRef.value?.viewportEl ?? null)
+    : (unicodePaneRef.value?.viewportEl ?? null),
+);
+
+function handleImeCandidateSelect(index) {
+  if (isDirectionReversed.value) {
+    selectLegacyImeCandidate(index);
+  } else {
+    selectUnicodeImeCandidate(index);
+  }
+}
+
+function toggleImeFuzzy() {
+  const next = !imeFuzzyEnabled.value;
+  rawImeFuzzy.value = next;
+  announce(
+    translate(
+      next
+        ? "sinhala.ime.fuzzyEnabledAnnouncement"
+        : "sinhala.ime.fuzzyDisabledAnnouncement",
+    ),
+  );
+  (isDirectionReversed.value
+    ? fmPreviewInput.value
+    : unicodeInput.value
+  )?.focus({ preventScroll: true });
+}
+
+function openImeHelp(side, mode) {
+  imeHelpSide.value = side;
+  imeHelpMode.value = mode === "singlish" ? "singlish" : "wijesekara";
+  showImeHelpModal.value = true;
+}
+
+function handleUnicodeImeModeSelect(nextMode) {
+  setUnicodeImeMode(nextMode);
+  unicodeInput.value?.focus({ preventScroll: true });
+}
+
+function handleLegacyImeModeSelect(nextMode) {
+  setLegacyImeMode(nextMode);
+  fmPreviewInput.value?.focus({ preventScroll: true });
+}
+
 watch(inputMode, (mode) => {
   if (mode === "text") {
     handleConversionOptionsChange();
@@ -701,38 +925,14 @@ watch(inputMode, (mode) => {
   }
 });
 
-watch(
-  unicodeText,
-  () => {
-    const element = unicodeInput.value;
-    if (
-      element &&
-      !isUnicodeComposing &&
-      editablePlainText(element) !== unicodeText.value
-    ) {
-      element.textContent = unicodeText.value;
-    }
-  },
-  { flush: "post" },
-);
-
-function handleUnicodeEditableInput(event) {
-  if (isDirectionReversed.value || isUnicodeComposing || event?.isComposing)
-    return;
-  unicodeText.value = editablePlainText(unicodeInput.value);
-  handleUnicodeInput();
-}
-
-function handleUnicodeCompositionEnd() {
-  isUnicodeComposing = false;
-  handleUnicodeEditableInput();
-}
-
 function handleUnicodeInput() {
+  cancelPendingUnicodeConversion();
+  clearUnicodeImePending();
   resetCopyStatus();
+  resetUnicodeHistory();
+  refreshUnicodePreview();
   convertUnicodeToFm();
   resetFmHistory();
-  refreshFmPreview();
   scheduleTextareaResize();
 }
 
@@ -741,16 +941,19 @@ function handleFmInput() {
   clearLegacyImePending();
   resetCopyStatus();
   fmTextDerivedFromUnicode.value = false;
-  convertFmToUnicode();
   resetFmHistory();
   refreshFmPreview();
+  convertFmToUnicode();
+  resetUnicodeHistory();
   scheduleTextareaResize();
 }
 
 function handleLegacySourceChange() {
   commitLegacyImeComposition({ force: true });
   flushFmPreviewConversion();
-  convertFmToUnicode();
+  if (isDirectionReversed.value) {
+    convertFmToUnicode();
+  }
   refreshFmPreview();
   announce(
     showLegacySource.value
@@ -760,15 +963,6 @@ function handleLegacySourceChange() {
   scheduleTextareaResize();
 }
 
-function handleLegacyImeChange() {
-  commitLegacyImeComposition({ force: true });
-  announce(
-    legacyImeEnabled.value
-      ? translate("sinhala.ime.enabledAnnouncement")
-      : translate("sinhala.ime.disabledAnnouncement"),
-  );
-}
-
 function handleConversionOptionsChange(event) {
   if (inputMode.value === "document") {
     announce(translate("sinhala.optionsUpdated"));
@@ -776,16 +970,17 @@ function handleConversionOptionsChange(event) {
     return;
   }
   cancelScheduledTextareaResize();
-  commitLegacyImeComposition({ force: true });
-  flushFmPreviewConversion();
+  commitActiveImeComposition({ force: true });
+  flushActiveEditorConversion();
   resetCopyStatus();
   if (isDirectionReversed.value) {
     fmTextDerivedFromUnicode.value = false;
     convertFmToUnicode();
+    refreshFmPreview({ preserveSelection: isFmPreviewEditing.value });
   } else {
     convertUnicodeToFm();
+    refreshUnicodePreview({ preserveSelection: isUnicodeEditing.value });
   }
-  refreshFmPreview({ preserveSelection: isFmPreviewEditing.value });
   announce(translate("sinhala.optionsUpdated"));
   stabilizeControlViewport(event);
 }
@@ -799,25 +994,29 @@ function swapPanels(event) {
     return;
   }
   cancelScheduledTextareaResize();
-  commitLegacyImeComposition();
-  flushFmPreviewConversion();
+  commitActiveImeComposition({ force: true });
+  flushActiveEditorConversion();
   isDirectionReversed.value = !isDirectionReversed.value;
+  resetUnicodeHistory();
   resetFmHistory();
+  refreshUnicodePreview();
   refreshFmPreview();
   announce(translate("sinhala.encodingsSwapped"));
   stabilizeControlViewport(event);
 }
 
 function handleGlobalKeydown(event) {
-  if (inputMode.value === "text" && handleLegacyImeShortcut(event)) {
-    return;
+  if (inputMode.value === "text") {
+    const handledImeShortcut = isDirectionReversed.value
+      ? handleLegacyImeShortcut(event)
+      : handleUnicodeImeShortcut(event);
+    if (handledImeShortcut) return;
   }
   if (
     event.repeat ||
-    !event.ctrlKey ||
+    !hasPrimaryModifier(event) ||
     !event.shiftKey ||
     event.altKey ||
-    event.metaKey ||
     event.key.toLowerCase() !== "s"
   ) {
     return;
@@ -828,8 +1027,8 @@ function handleGlobalKeydown(event) {
 }
 
 function applyEncodingSuggestion() {
-  commitLegacyImeComposition();
-  flushFmPreviewConversion();
+  commitActiveImeComposition({ force: true });
+  flushActiveEditorConversion();
   resetCopyStatus();
   if (isDirectionReversed.value) {
     const sourceText = fmText.value;
@@ -843,19 +1042,23 @@ function applyEncodingSuggestion() {
     fmTextDerivedFromUnicode.value = false;
     convertFmToUnicode();
   }
+  resetUnicodeHistory();
   resetFmHistory();
+  refreshUnicodePreview();
   refreshFmPreview();
   announce(translate("sinhala.directionSwapped"));
   scheduleTextareaResize();
 }
 
 async function clearText() {
-  isUnicodeComposing = false;
+  clearUnicodeTransientState();
   clearFmTransientState();
   unicodeText.value = "";
   fmText.value = "";
   fmTextDerivedFromUnicode.value = false;
+  resetUnicodeHistory();
   resetFmHistory();
+  refreshUnicodePreview();
   refreshFmPreview();
   resetCopyStatus();
   announce(translate("sinhala.contentCleared"));
@@ -869,10 +1072,8 @@ async function clearText() {
 }
 
 function handleCopy(field) {
-  if (isDirectionReversed.value) {
-    commitLegacyImeComposition();
-    flushFmPreviewConversion();
-  }
+  commitActiveImeComposition({ force: true });
+  flushActiveEditorConversion();
   const text = field === "unicode" ? unicodeText.value : fmText.value;
   void copyToClipboard(field, text);
 }
@@ -905,15 +1106,14 @@ function handleDownload(field) {
     unicodeText,
     fmText,
     beforeDownload: () => {
-      if (isDirectionReversed.value) {
-        commitLegacyImeComposition();
-        flushFmPreviewConversion();
-      }
+      commitActiveImeComposition({ force: true });
+      flushActiveEditorConversion();
     },
   });
 }
 
 onMounted(() => {
+  refreshUnicodePreview();
   refreshFmPreview();
   resizeAllTextareas();
   unicodeInput.value?.focus({ preventScroll: true });

@@ -69,8 +69,6 @@
       >
         <slot />
 
-        <slot name="viewport-overlay" />
-
         <Tooltip
           v-if="hasText && isInput"
           as="label"
@@ -83,7 +81,7 @@
           <button
             :id="config.clearId"
             type="button"
-            class="btn btn-ghost btn-circle btn-sm"
+            class="btn btn-ghost btn-square btn-sm"
             :aria-label="translate('sinhala.clearAll')"
             @click="emit('clear')"
           >
@@ -98,16 +96,13 @@
         <section class="flex min-w-0 flex-wrap gap-2 items-center">
           <Tooltip
             as="label"
-            trigger-class=""
-            activation-class="tooltip"
             :for="config.actionId"
-            class="tooltip-right"
             :text="actionLabel"
           >
             <button
               :id="config.actionId"
               type="button"
-              class="btn btn-ghost btn-circle btn-sm"
+              class="btn btn-ghost btn-square btn-sm"
               :disabled="!isInput && !characterCount"
               :aria-label="actionLabel"
               @click="isInput ? emit('paste') : emit('copy')"
@@ -119,14 +114,11 @@
           <Tooltip
             v-if="!isInput"
             as="div"
-            trigger-class=""
-            activation-class="tooltip"
-            class="tooltip-right"
             :text="translate(config.downloadKey)"
           >
             <button
               type="button"
-              class="btn btn-ghost btn-circle btn-sm"
+              class="btn btn-ghost btn-square btn-sm"
               :disabled="!characterCount || downloading"
               :aria-label="translate(config.downloadKey)"
               @click="emit('download')"

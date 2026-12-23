@@ -136,11 +136,11 @@
       class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-base-content/70"
     >
       <span class="inline-flex items-center gap-1">
-        <kbd class="kbd kbd-xs">Shift</kbd>
+        <kbd class="kbd kbd-xs">{{ keys.shift }}</kbd>
         <span>{{ translate("sinhala.ime.help.legendShift") }}</span>
       </span>
       <span class="inline-flex items-center gap-1">
-        <kbd class="kbd kbd-xs">Right Alt</kbd>
+        <kbd class="kbd kbd-xs">{{ keys.altGr }}</kbd>
         <span class="text-base-content/45">/</span>
         <kbd class="kbd kbd-xs">|</kbd>
         <span>{{ translate("sinhala.ime.help.legendAltGr") }}</span>
@@ -156,11 +156,16 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import ScrollableContainer from "@/ui/display/ScrollableContainer.vue";
+import { usePlatformKeys } from "@/core/composables/usePlatformKeys";
 import { useLocale } from "@/i18n";
 import {
   WIJESEKARA_KEYBOARD_ROWS,
   WIJESEKARA_KEYMAP,
-} from "@/features/tools/sinhala/utils/legacy-ime-keymap";
+} from "@/features/tools/sinhala/utils/wijesekara-keymap";
+
+const props = defineProps({
+  showUnicodeOnly: { type: Boolean, default: false },
+});
 
 // 5 rows * 56px (h-14) + 4 gaps * 6px (space-y-1.5) + 12px (p-1.5) + 2px (border) = 318px.
 const KEYBOARD_PIXEL_HEIGHT = 318;
@@ -172,6 +177,7 @@ const ROW_GRID_STYLE = Object.freeze({
 const SPECIAL_ACTION_TYPES = new Set(["join", "altgr-prefix"]);
 
 const { t: translate } = useLocale();
+const { isMac, keys } = usePlatformKeys();
 const shiftActive = ref(false);
 const altGrActive = ref(false);
 const isPortraitPhone = ref(false);
@@ -236,6 +242,12 @@ function handleKeyClick(keyItem) {
   }
 }
 
+function visibleDisplay(action) {
+  if (!action || action.type === "noop") return "";
+  if (action.unicodeOnly && !props.showUnicodeOnly) return "";
+  return action.display;
+}
+
 function buildCharKey(code, span = 4) {
   const entry = WIJESEKARA_KEYMAP[code];
   const layer = activeLayer.value;
@@ -276,14 +288,11 @@ function buildCharKey(code, span = 4) {
     span,
     interactive: false,
     keyLabel: entry.keyLabel,
-    primary:
-      activeAction && activeAction.type !== "noop" ? activeAction.display : "",
-    secondary:
-      secondaryAction && secondaryAction.type !== "noop"
-        ? secondaryAction.display
-        : "",
+    primary: visibleDisplay(activeAction),
+    secondary: visibleDisplay(secondaryAction),
     isSpecial: Boolean(
       activeAction &&
+        (!activeAction.unicodeOnly || props.showUnicodeOnly) &&
         (SPECIAL_ACTION_TYPES.has(activeAction.type) ||
           activeAction.type === "reduced"),
     ),
@@ -347,8 +356,8 @@ const keyboardRows = computed(() => {
       },
     ],
     [
-      buildDecorativeKey("ControlLeft", "Ctrl", 6),
-      buildDecorativeKey("AltLeft", "Alt", 6),
+      buildDecorativeKey("ControlLeft", keys.value.ctrl, 6),
+      buildDecorativeKey("AltLeft", keys.value.alt, 6),
       {
         id: "Space",
         span: 25,
@@ -367,13 +376,13 @@ const keyboardRows = computed(() => {
         span: 13,
         interactive: true,
         role: "altgr",
-        keyLabel: "⌥ / AltGr",
+        keyLabel: isMac.value ? "⌥" : "AltGr",
         cornerHint: "|",
-        primary: "Right Alt / AltGr",
+        primary: isMac.value ? "Option" : "Right Alt / AltGr",
         pressed: altGrActive.value,
         emphasized: true,
       },
-      buildDecorativeKey("ControlRight", "Ctrl", 10),
+      buildDecorativeKey("ControlRight", keys.value.ctrl, 10),
     ],
   ];
 });

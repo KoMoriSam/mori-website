@@ -14,15 +14,6 @@ const GROUPABLE_INPUT_TYPES = new Set([
   "deleteContentForward",
 ]);
 
-function escapePreviewHtml(text) {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
-
 function setClipboardText(event, text) {
   if (!event.clipboardData) return false;
   try {
@@ -36,13 +27,12 @@ function setClipboardText(event, text) {
 
 export function useContentEditableHistory({
   elementRef,
-  fmText,
+  text,
   isEditable,
-  showSource,
-  segments,
+  renderHtml,
   onConvert,
   onResetCopyStatus,
-  onMarkLegacySource,
+  onBeforeSync,
   onLayoutChange,
   onExternalMutation,
   onBeforeDomEdit,
@@ -64,17 +54,6 @@ export function useContentEditableHistory({
   const undoStack = [];
   const redoStack = [];
 
-  function previewHtml() {
-    if (showSource.value) return escapePreviewHtml(fmText.value);
-
-    return segments.value
-      .map(
-        ({ text, useLegacyFont, isComposing }) =>
-          `<span class="leading-none${isComposing ? " underline decoration-dashed decoration-1 underline-offset-4 decoration-primary/70 [text-decoration-skip-ink:none]" : ""}" style="${useLegacyFont ? "font-family:var(--legacy-preview-font);font-size:var(--legacy-preview-size);font-weight:var(--legacy-preview-weight)" : "font-family:var(--legacy-preview-non-sinhala-font);font-weight:var(--legacy-preview-non-sinhala-weight)"}">${escapePreviewHtml(text)}</span>`,
-      )
-      .join("");
-  }
-
   function getSelection() {
     if (pendingSelection) return { ...pendingSelection };
     const element = elementRef.value;
@@ -86,9 +65,8 @@ export function useContentEditableHistory({
 
     const element = elementRef.value;
     const savedSelection =
-      selection ??
-      (preserveSelection ? getSelection() : null);
-    const html = previewHtml();
+      selection ?? (preserveSelection ? getSelection() : null);
+    const html = renderHtml();
     const htmlChanged = renderedHtml.value !== html;
     const token = ++renderToken;
     renderedHtml.value = html;
@@ -160,7 +138,7 @@ export function useContentEditableHistory({
   function scheduleConversion() {
     window.clearTimeout(conversionTimer);
     onResetCopyStatus();
-    onMarkLegacySource();
+    onBeforeSync?.();
     if (isComposing.value || compositionCommitTimer !== null) {
       onConvert();
       return;
@@ -197,8 +175,8 @@ export function useContentEditableHistory({
       redoStack.length = 0;
     }
     compositionHistoryEntry = null;
-    fmText.value = nextText;
-    onMarkLegacySource();
+    text.value = nextText;
+    onBeforeSync?.();
     onConvert();
     refreshPreview({ preserveSelection: true });
     onLayoutChange();
@@ -221,15 +199,15 @@ export function useContentEditableHistory({
     if (!element || !entry) return;
 
     pushHistory(targetStack, {
-      text: pendingSelection ? fmText.value : editablePlainText(element),
+      text: pendingSelection ? text.value : editablePlainText(element),
       selection: getSelection(),
     });
     pendingHistoryEntry = null;
     pendingHistoryInputType = "";
     historyGroup = null;
     clearTransientState();
-    fmText.value = entry.text;
-    onMarkLegacySource();
+    text.value = entry.text;
+    onBeforeSync?.();
     onConvert();
     refreshPreview({ selection: entry.selection });
     onLayoutChange();
@@ -249,7 +227,7 @@ export function useContentEditableHistory({
     const element = elementRef.value;
     if (!element || (!isEditable.value && !force)) return;
 
-    const currentText = fmText.value;
+    const currentText = text.value;
     const nextText = `${currentText.slice(0, start)}${replacement}${currentText.slice(end)}`;
     const activeSelection = getSelection() ?? { start, end };
     const resolvedSelection = nextSelection ?? {
@@ -287,9 +265,9 @@ export function useContentEditableHistory({
           }
         : null;
 
-    fmText.value = nextText;
+    text.value = nextText;
     onResetCopyStatus();
-    onMarkLegacySource();
+    onBeforeSync?.();
     refreshPreview({ selection: resolvedSelection });
     if (immediateConvert) {
       cancelPendingConversion();
@@ -305,7 +283,7 @@ export function useContentEditableHistory({
     if (!selection || selection.start === selection.end) return null;
     return {
       selection,
-      text: fmText.value.slice(selection.start, selection.end),
+      text: text.value.slice(selection.start, selection.end),
     };
   }
 
@@ -315,7 +293,7 @@ export function useContentEditableHistory({
     replacement,
     { forceRefresh = false } = {},
   ) {
-    const currentText = fmText.value;
+    const currentText = text.value;
     const nextText = `${currentText.slice(0, selection.start)}${replacement}${currentText.slice(selection.end)}`;
     const nextCaret = selection.start + replacement.length;
 
@@ -332,8 +310,8 @@ export function useContentEditableHistory({
     window.clearTimeout(compositionCommitTimer);
     compositionCommitTimer = null;
     isComposing.value = false;
-    fmText.value = nextText;
-    onMarkLegacySource();
+    text.value = nextText;
+    onBeforeSync?.();
     const hadExternalComposition =
       forceRefresh || Boolean(onExternalMutation?.("reset"));
 
@@ -429,7 +407,7 @@ export function useContentEditableHistory({
       return;
     }
     const nextText = editablePlainText(element);
-    if (nextText === fmText.value) {
+    if (nextText === text.value) {
       pendingHistoryEntry = null;
       pendingHistoryInputType = "";
       return;
@@ -441,8 +419,8 @@ export function useContentEditableHistory({
       compositionCommitTimer !== null
     ) {
       onResetCopyStatus();
-      onMarkLegacySource();
-      fmText.value = nextText;
+      onBeforeSync?.();
+      text.value = nextText;
       onConvert();
       return;
     }
@@ -460,7 +438,7 @@ export function useContentEditableHistory({
       : null;
     pendingHistoryEntry = null;
     pendingHistoryInputType = "";
-    fmText.value = nextText;
+    text.value = nextText;
     scheduleConversion();
   }
 
@@ -500,8 +478,8 @@ export function useContentEditableHistory({
     const beforeEdit = onBeforeDomEdit?.(rawSelection);
     const selection = beforeEdit?.selection ?? rawSelection;
     if (selection.start === selection.end) return;
-    const text = fmText.value.slice(selection.start, selection.end);
-    if (!setClipboardText(event, text)) return;
+    const cutText = text.value.slice(selection.start, selection.end);
+    if (!setClipboardText(event, cutText)) return;
     expectClipboardInput("deleteByCut");
     replaceSelection(event.currentTarget, selection, "", {
       forceRefresh: Boolean(beforeEdit?.committed),
@@ -514,12 +492,12 @@ export function useContentEditableHistory({
     if (!rawSelection) return;
     const beforeEdit = onBeforeDomEdit?.(rawSelection);
     const selection = beforeEdit?.selection ?? rawSelection;
-    const text = event.clipboardData
+    const pastedText = event.clipboardData
       .getData("text/plain")
       .replace(/\r\n?/gu, "\n");
     event.preventDefault();
     expectClipboardInput("insertFromPaste");
-    replaceSelection(event.currentTarget, selection, text, {
+    replaceSelection(event.currentTarget, selection, pastedText, {
       forceRefresh: Boolean(beforeEdit?.committed),
     });
   }

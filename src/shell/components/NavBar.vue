@@ -40,8 +40,9 @@
           translate("common.nav.search")
         }}</span>
         <kbd class="kbd kbd-sm hidden xl:inline-flex">
-          {{ searchShortcutLabel }} K
+          {{ keys.mod }}
         </kbd>
+        <kbd class="kbd kbd-sm hidden xl:inline-flex">K</kbd>
       </button>
       <component
         :is="searchComponent"
@@ -53,9 +54,7 @@
     <nav class="navbar-center h-full max-lg:min-w-0 max-lg:shrink">
       <SiteLogo class="lg:hidden" />
       <div class="hidden h-full items-center lg:flex [&>.tabs>.tab]:gap-2">
-        <div
-          class="tabs tabs-border h-full flex-nowrap"
-        >
+        <div class="tabs tabs-border h-full flex-nowrap">
           <NavLinks />
         </div>
         <ProjectMenu />
@@ -69,7 +68,10 @@
 
 <script setup>
 import { useLocale } from "@/i18n";
-import { gameNavbarMode, useMobileNavbar } from "@/core/composables/useMobileNavbar";
+import {
+  gameNavbarMode,
+  useMobileNavbar,
+} from "@/core/composables/useMobileNavbar";
 import { useScrollHideNavbar } from "@/core/composables/layout/useScrollHideNavbar";
 import { closePopoversOwnedBy } from "@/core/utils/layout/popover-registry";
 import { moriSession } from "@/features/auth/composables/useMoriAuth";
@@ -93,6 +95,10 @@ import {
   watch,
 } from "vue";
 import { useRoute } from "vue-router";
+import {
+  hasPrimaryModifier,
+  usePlatformKeys,
+} from "@/core/composables/usePlatformKeys";
 import { onMobileReaderNavbarVisibility } from "@/features/reader/utils/mobile-reader-events";
 
 const route = useRoute();
@@ -146,7 +152,7 @@ const showReaderNavbar = () => {
 const searchTriggerButton = ref(null);
 const searchRef = ref(null);
 const searchComponent = shallowRef(null);
-const searchShortcutLabel = ref("Ctrl");
+const { keys } = usePlatformKeys();
 let searchPromise;
 
 const ensureSearch = async () => {
@@ -180,7 +186,7 @@ const restoreSearchTriggerFocus = () => {
 };
 
 const handleSearchShortcut = (event) => {
-  if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "k") {
+  if (!hasPrimaryModifier(event) || event.key.toLowerCase() !== "k") {
     return;
   }
 
@@ -208,9 +214,6 @@ watch(
 let stopReaderNavbarListener;
 
 onMounted(() => {
-  searchShortcutLabel.value = /Mac|iPhone|iPad/i.test(navigator.platform)
-    ? "⌘"
-    : "Ctrl";
   window.addEventListener("keydown", handleSearchShortcut);
   stopReaderNavbarListener = onMobileReaderNavbarVisibility({
     onShow: showReaderNavbar,

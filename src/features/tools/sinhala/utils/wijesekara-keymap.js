@@ -1,5 +1,5 @@
 // Canonical Windows/macOS Sinhala Wijesekara (SLS 1134 / KBDSW09 Wij 9)
-// keymap shared by the Legacy FM IME engine and the keyboard help modal.
+// keymap shared by the dual-target Wijesekara IME engine and the keyboard help modal.
 
 const consonant = (unicode) =>
   Object.freeze({ type: "consonant", unicode, display: unicode });
@@ -7,8 +7,13 @@ const vowel = (unicode) =>
   Object.freeze({ type: "independent-vowel", unicode, display: unicode });
 const syllable = (unicode) =>
   Object.freeze({ type: "syllable", unicode, display: unicode });
-const sign = (unicode, display = `◌${unicode}`) =>
-  Object.freeze({ type: "dependent-sign", unicode, display });
+const sign = (unicode, display = `◌${unicode}`, unicodeOnly = false) =>
+  Object.freeze({
+    type: "dependent-sign",
+    unicode,
+    display,
+    ...(unicodeOnly ? { unicodeOnly: true } : {}),
+  });
 const prebase = () =>
   Object.freeze({ type: "prebase", char: "f", unicode: "ෙ", display: "ෙ" });
 const reduced = (kind, unicode, display) =>
@@ -18,14 +23,20 @@ const altGrPrefix = () =>
   Object.freeze({ type: "altgr-prefix", display: "AltGr" });
 const quote = (quoteType, display) =>
   Object.freeze({ type: "quote", quoteType, display });
-const literal = (text, display = text, boundary = false) =>
+const literal = (
+  fm,
+  unicode = fm,
+  boundary = false,
+  unicodeOnly = false,
+) =>
   Object.freeze({
     type: "literal",
-    text,
-    display,
+    fm,
+    unicode,
+    display: unicode,
     ...(boundary ? { boundary: true } : {}),
+    ...(unicodeOnly ? { unicodeOnly: true } : {}),
   });
-const unsupported = () => Object.freeze({ type: "noop", display: "" });
 
 export const WIJESEKARA_KEYMAP = Object.freeze({
   // Row 1: Number row
@@ -186,7 +197,7 @@ export const WIJESEKARA_KEYMAP = Object.freeze({
     keyLabel: "A",
     normal: sign("්"),
     shift: sign("ෟ"),
-    altGr: unsupported(),
+    altGr: sign("ෳ", "◌ෳ", true),
   }),
   KeyS: Object.freeze({
     keyLabel: "S",
@@ -246,7 +257,7 @@ export const WIJESEKARA_KEYMAP = Object.freeze({
     keyLabel: "'",
     normal: literal("'", "."),
     shift: literal('"', ","),
-    altGr: unsupported(),
+    altGr: literal("", "෴", false, true),
   }),
 
   // Row 4: ZXCV row

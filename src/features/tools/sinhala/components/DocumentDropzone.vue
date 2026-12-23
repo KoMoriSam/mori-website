@@ -9,12 +9,7 @@
           {{ translate("sinhala.sourceEncoding") }}
         </p>
       </hgroup>
-      <Tooltip
-        as="div"
-        trigger-class=""
-        activation-class="tooltip"
-        :text="translate('sinhala.swapShortcut')"
-      >
+      <Tooltip as="div" trigger-class="" activation-class="tooltip">
         <button
           type="button"
           class="btn btn-ghost btn-circle"
@@ -27,6 +22,14 @@
             aria-hidden="true"
           ></i>
         </button>
+        <template #tooltip-content>
+          <p>{{ translate("sinhala.swapShortcut") }}</p>
+          <p class="inline-flex items-center gap-0.5">
+            <kbd class="kbd kbd-xs">{{ keys.mod }}</kbd>
+            <kbd class="kbd kbd-xs">{{ keys.shift }}</kbd>
+            <kbd class="kbd kbd-xs">S</kbd>
+          </p>
+        </template>
       </Tooltip>
       <hgroup class="min-w-0 flex flex-col items-start justify-between">
         <h2 class="block font-serif text-lg font-bold">
@@ -148,9 +151,7 @@
           </div>
           <div v-else class="min-w-0 space-y-1">
             <h3 class="font-serif text-base font-bold lg:text-lg">
-              {{
-                translate(dragging ? "common.dropHint" : "sinhala.dropHint")
-              }}
+              {{ translate(dragging ? "common.dropHint" : "sinhala.dropHint") }}
             </h3>
             <p class="text-xs text-base-content/60 sm:text-sm">
               {{ translate("sinhala.documentHint") }}
@@ -294,6 +295,7 @@
 <script setup>
 import { ref } from "vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
+import { usePlatformKeys } from "@/core/composables/usePlatformKeys";
 import { useLocale } from "@/i18n";
 
 const pdfAutomatic = defineModel("pdfAutomatic", {
@@ -314,6 +316,7 @@ const props = defineProps({
 const emit = defineEmits(["swap", "select-file", "convert"]);
 
 const { t: translate, text: localizeText } = useLocale();
+const { keys } = usePlatformKeys();
 const dropzoneEl = ref(null);
 const uploadInput = ref(null);
 

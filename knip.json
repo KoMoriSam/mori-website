@@ -35,6 +35,7 @@
     "scripts/release/cli.mjs",
     "scripts/release/sync-media.mjs",
     "scripts/sinhala/generate-lexicon.mjs",
+    "scripts/sinhala/generate-predictions.mjs",
     // Invoked via subprocess by scripts/sinhala/generate-fonts.py
     "scripts/sinhala/get-abhaya-map.mjs"
   ],

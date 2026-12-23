@@ -17,6 +17,7 @@ const descriptions = {
     sitemap: "生成搜索引擎站点地图",
     fonts: "生成兼容传统编码的僧伽罗字体",
     lexicon: "生成英文与僧语识别词库",
+    predictions: "生成僧语输入法高频联想词库",
     "pdf-glyphs": "生成 PDF 文字识别映射",
   },
   "run deploy": {
@@ -101,6 +102,7 @@ const generators = {
   sitemap: [script("build/sitemap.mjs")],
   fonts: [["python", "scripts/sinhala/generate-fonts.py"]],
   lexicon: [script("sinhala/generate-lexicon.mjs")],
+  predictions: [script("sinhala/generate-predictions.mjs")],
   "pdf-glyphs": [["python", "scripts/sinhala/generate-pdf-glyphs.py"]],
 };
 const deployments = {
@@ -394,7 +396,7 @@ releaseTask(["announcement", "publish", "--dry-run"], "预览公告发布差异"
 
 group(["check", "env", "--remote"], "maintenance", "环境与凭证诊断", checks.env.map(cmd => [...cmd, "--remote"]), { priority: 1, environment: "production", risk: "read" });
 for (const [name, commands] of Object.entries(generators)) group(["generate", name], "maintenance", descriptions.generate[name], commands, {
-  section: ["fonts", "lexicon", "pdf-glyphs"].includes(name) ? "字体与词库" : "内部资源单步生成", priority: ["fonts", "lexicon", "pdf-glyphs"].includes(name) ? 4 : 5,
+  section: ["fonts", "lexicon", "predictions", "pdf-glyphs"].includes(name) ? "字体与词库" : "内部资源单步生成", priority: ["fonts", "lexicon", "predictions", "pdf-glyphs"].includes(name) ? 4 : 5,
   visibility: "advanced", input: name === "lexicon" ? "tsv-file" : name === "pdf-glyphs" ? "font-file" : undefined });
 for (const target of ["upload", "deploy"]) group(["build:smart", "--" + target], "build", "Workers Builds " + target, [script("build/smart.mjs", "--" + target)], { visibility: "ci-only", environment: "production", risk: "write" });
 // Retain the package validation command's existing CLI error for missing flags.

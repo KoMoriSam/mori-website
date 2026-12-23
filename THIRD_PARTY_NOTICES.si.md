@@ -10,7 +10,9 @@
 
 ## භාෂා දත්ත
 
-සිංහල පරිවර්තකයට [`kasunw22/sinhala-para-dict`](https://github.com/kasunw22/sinhala-para-dict) හි පෙරහන් කළ ඉංග්‍රීසි–සිංහල ශබ්දකෝෂයෙන් ජනනය කළ සංයුක්ත සම්භාවිතා සෙවුම් දර්ශක ඇතුළත් වේ. මුල් ශබ්දකෝෂය ඇතුළත් කර නැත. Copyright (c) 2023 kasunw22; MIT License. [`licenses/SINHALA-PARA-DICT-MIT.txt`](./licenses/SINHALA-PARA-DICT-MIT.txt) බලන්න.
+- සිංහල පරිවර්තකයට [`kasunw22/sinhala-para-dict`](https://github.com/kasunw22/sinhala-para-dict) හි පෙරහන් කළ ඉංග්‍රීසි–සිංහල ශබ්දකෝෂයෙන් ජනනය කළ සංයුක්ත සම්භාවිතා සෙවුම් දර්ශක ඇතුළත් වේ. මුල් ශබ්දකෝෂය ඇතුළත් කර නැත. Copyright (c) 2023 kasunw22; MIT License. [`licenses/SINHALA-PARA-DICT-MIT.txt`](./licenses/SINHALA-PARA-DICT-MIT.txt) බලන්න.
+- සිංහල ආදාන මෙවලම්වලට [`nlpcuom/Word-Frequency-List-for-Sinhala`](https://github.com/nlpcuom/Word-Frequency-List-for-Sinhala) (Aloka Fernando සහ Gihan Dias, ICON 2021) හි තහවුරු කළ සිංහල වචන සංඛ්‍යාත ලැයිස්තුවෙන් ව්‍යුත්පන්න කළ සංයුක්ත වචන පුරෝකථන ශබ්දකෝෂයක් ඇතුළත් වේ (පෙරහන් කර සම්පීඩනය කළ ඉහළ සංඛ්‍යාත වචන 20,000ක්). Copyright (c) National Languages Processing Centre, University of Moratuwa; CC BY 4.0 බලපත්‍රය යටතේය. [`licenses/CC-BY-4.0.txt`](./licenses/CC-BY-4.0.txt) බලන්න.
+- සිංහල ආදාන මෙවලම්වලට [`Navanjana/sinhala-articles`](https://huggingface.co/datasets/Navanjana/sinhala-articles) වෙතින් ව්‍යුත්පන්න කළ සංයුක්ත සංඛ්‍යානමය ද්වි-පද සහ ත්‍රි-පද වචන-අංක මාරු දර්ශක ද ඇතුළත් වේ (ඉහත තහවුරු කළ වචන මාලාවට පමණක් යොමු වේ; මුල් පෙළ ඇතුළත් කර නැත). එය Apache License 2.0 යටතේ බෙදාහරිනු ලැබේ. [`licenses/APACHE-2.0.txt`](./licenses/APACHE-2.0.txt) බලන්න.
 
 ## අකුරු
 

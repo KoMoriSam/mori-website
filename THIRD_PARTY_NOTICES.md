@@ -22,11 +22,24 @@ site's `/licenses` page.
 
 ## Language data
 
-The Sinhala converter includes compact probabilistic lookup indexes generated
-from the English-Sinhala filtered dictionary in
-[`kasunw22/sinhala-para-dict`](https://github.com/kasunw22/sinhala-para-dict).
-The source dictionary is not bundled. Copyright (c) 2023 kasunw22; MIT License.
-See [`licenses/SINHALA-PARA-DICT-MIT.txt`](./licenses/SINHALA-PARA-DICT-MIT.txt).
+- The Sinhala converter includes compact probabilistic lookup indexes generated
+  from the English-Sinhala filtered dictionary in
+  [`kasunw22/sinhala-para-dict`](https://github.com/kasunw22/sinhala-para-dict).
+  The source dictionary is not bundled. Copyright (c) 2023 kasunw22; MIT License.
+  See [`licenses/SINHALA-PARA-DICT-MIT.txt`](./licenses/SINHALA-PARA-DICT-MIT.txt).
+- The Sinhala input methods include a compact frequency-ranked prefix prediction
+  lexicon derived from the verified Sinhala word frequency list in
+  [`nlpcuom/Word-Frequency-List-for-Sinhala`](https://github.com/nlpcuom/Word-Frequency-List-for-Sinhala)
+  (Aloka Fernando and Gihan Dias, ICON 2021; top 20,000 verified words filtered
+  and front-coded for client-side prefix lookup). Copyright (c) National
+  Languages Processing Centre, University of Moratuwa; licensed under CC BY 4.0.
+  See [`licenses/CC-BY-4.0.txt`](./licenses/CC-BY-4.0.txt).
+- The Sinhala input methods also include compact statistical bigram and trigram
+  word-ID transition indexes (referencing only the verified vocabulary above; no
+  source corpus text is bundled) derived from
+  [`Navanjana/sinhala-articles`](https://huggingface.co/datasets/Navanjana/sinhala-articles),
+  distributed under the Apache License 2.0. See
+  [`licenses/APACHE-2.0.txt`](./licenses/APACHE-2.0.txt).
 
 ## Fonts
 

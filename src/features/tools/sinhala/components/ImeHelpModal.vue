@@ -1,23 +1,42 @@
 <template>
   <Modal
     :visible="visible"
-    :title="translate('sinhala.ime.helpTitle')"
+    :title="modalTitle"
     button-mode="close"
     scroll-content
     panel-class="w-11/12 max-w-4xl"
     @close="emit('close')"
   >
     <template #header-details>
-      <div role="tablist" class="tabs tabs-box tabs-sm mt-3 w-fit">
+      <div
+        v-if="mode === 'singlish'"
+        role="tablist"
+        class="tabs tabs-box tabs-sm mt-3 w-fit"
+      >
         <button
-          v-for="tab in TABS"
+          v-for="tab in SINGLISH_TABS"
           :key="tab.id"
           type="button"
           role="tab"
           class="tab"
-          :class="{ 'tab-active': activeTab === tab.id }"
-          :aria-selected="activeTab === tab.id"
-          @click="activeTab = tab.id"
+          :class="{ 'tab-active': singlishTab === tab.id }"
+          :aria-selected="singlishTab === tab.id"
+          @click="singlishTab = tab.id"
+        >
+          {{ translate(tab.labelKey) }}
+        </button>
+      </div>
+
+      <div v-else role="tablist" class="tabs tabs-box tabs-sm mt-3 w-fit">
+        <button
+          v-for="tab in WIJ_TABS"
+          :key="tab.id"
+          type="button"
+          role="tab"
+          class="tab"
+          :class="{ 'tab-active': wijTab === tab.id }"
+          :aria-selected="wijTab === tab.id"
+          @click="wijTab = tab.id"
         >
           {{ translate(tab.labelKey) }}
         </button>
@@ -25,9 +44,18 @@
     </template>
 
     <template #description>
-      <LegacyImeKeyboard v-if="activeTab === 'layout'" />
+      <SinglishReference
+        v-if="mode === 'singlish'"
+        :active-tab="singlishTab"
+        :show-fm-code="showFmCode"
+      />
 
-      <div v-else-if="activeTab === 'combinations'" class="space-y-6">
+      <WijesekaraKeyboard
+        v-else-if="wijTab === 'layout'"
+        :show-unicode-only="!showFmCode"
+      />
+
+      <div v-else-if="wijTab === 'combinations'" class="space-y-6">
         <section class="space-y-2">
           <h4 class="font-serif text-base font-bold">
             {{ translate("sinhala.ime.help.zwjSection") }}
@@ -39,7 +67,9 @@
                   <tr>
                     <th>{{ translate("sinhala.ime.help.keys") }}</th>
                     <th>{{ translate("sinhala.ime.help.result") }}</th>
-                    <th>{{ translate("sinhala.ime.help.fmCode") }}</th>
+                    <th v-if="showFmCode">
+                      {{ translate("sinhala.ime.help.fmCode") }}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -66,8 +96,13 @@
                         </template>
                       </span>
                     </td>
-                    <td class="font-abhaya text-lg" lang="si">{{ row.result }}</td>
-                    <td class="font-mono text-xs text-base-content/75">
+                    <td class="font-abhaya text-lg" lang="si">
+                      {{ row.result }}
+                    </td>
+                    <td
+                      v-if="showFmCode"
+                      class="font-mono text-xs text-base-content/75"
+                    >
                       {{ row.fm }}
                     </td>
                   </tr>
@@ -88,14 +123,16 @@
                   <tr>
                     <th>{{ translate("sinhala.ime.help.keys") }}</th>
                     <th>{{ translate("sinhala.ime.help.result") }}</th>
-                    <th>{{ translate("sinhala.ime.help.fmCode") }}</th>
+                    <th v-if="showFmCode">
+                      {{ translate("sinhala.ime.help.fmCode") }}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr v-for="row in SANYAKA_EXAMPLES" :key="row.result">
                     <td class="whitespace-nowrap">
                       <span class="inline-flex flex-wrap items-center gap-1">
-                        <kbd class="kbd kbd-xs">Right Alt</kbd>
+                        <kbd class="kbd kbd-xs">{{ keys.altGr }}</kbd>
                         <span class="text-xs text-base-content/50">+</span>
                         <kbd class="kbd kbd-xs">{{ row.key }}</kbd>
                         <span class="text-xs text-base-content/50">/</span>
@@ -103,8 +140,13 @@
                         <kbd class="kbd kbd-xs">{{ row.key }}</kbd>
                       </span>
                     </td>
-                    <td class="font-abhaya text-lg" lang="si">{{ row.result }}</td>
-                    <td class="font-mono text-xs text-base-content/75">
+                    <td class="font-abhaya text-lg" lang="si">
+                      {{ row.result }}
+                    </td>
+                    <td
+                      v-if="showFmCode"
+                      class="font-mono text-xs text-base-content/75"
+                    >
                       {{ row.fm }}
                     </td>
                   </tr>
@@ -125,7 +167,9 @@
                   <tr>
                     <th>{{ translate("sinhala.ime.help.keys") }}</th>
                     <th>{{ translate("sinhala.ime.help.result") }}</th>
-                    <th>{{ translate("sinhala.ime.help.fmCode") }}</th>
+                    <th v-if="showFmCode">
+                      {{ translate("sinhala.ime.help.fmCode") }}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -141,8 +185,13 @@
                         </kbd>
                       </span>
                     </td>
-                    <td class="font-abhaya text-lg" lang="si">{{ row.result }}</td>
-                    <td class="font-mono text-xs text-base-content/75">
+                    <td class="font-abhaya text-lg" lang="si">
+                      {{ row.result }}
+                    </td>
+                    <td
+                      v-if="showFmCode"
+                      class="font-mono text-xs text-base-content/75"
+                    >
                       {{ row.fm }}
                     </td>
                   </tr>
@@ -159,25 +208,25 @@
           <ul class="space-y-2 text-sm text-base-content/80">
             <li class="flex flex-wrap items-center gap-2">
               <span class="inline-flex items-center gap-1">
-                <kbd class="kbd kbd-xs">Ctrl</kbd>
-                <kbd class="kbd kbd-xs">Shift</kbd>
-                <kbd class="kbd kbd-xs">Space</kbd>
+                <kbd class="kbd kbd-xs">{{ keys.mod }}</kbd>
+                <kbd class="kbd kbd-xs">{{ keys.shift }}</kbd>
+                <kbd class="kbd kbd-xs">{{ keys.space }}</kbd>
               </span>
               <span>{{ translate("sinhala.ime.help.toggleShortcutDesc") }}</span>
             </li>
             <li class="flex flex-wrap items-center gap-2">
-              <kbd class="kbd kbd-xs">Enter</kbd>
+              <kbd class="kbd kbd-xs">{{ keys.enter }}</kbd>
               <span>{{ translate("sinhala.ime.help.commitCompositionDesc") }}</span>
             </li>
             <li class="flex flex-wrap items-center gap-2">
               <span class="inline-flex items-center gap-1">
-                <kbd class="kbd kbd-xs">Shift</kbd>
+                <kbd class="kbd kbd-xs">{{ keys.shift }}</kbd>
                 <kbd class="kbd kbd-xs">\</kbd>
               </span>
               <span>{{ translate("sinhala.ime.help.altGrPrefixDesc") }}</span>
             </li>
             <li class="flex flex-wrap items-center gap-2">
-              <kbd class="kbd kbd-xs">Esc</kbd>
+              <kbd class="kbd kbd-xs">{{ keys.esc }}</kbd>
               <span>{{ translate("sinhala.ime.help.cancelPendingDesc") }}</span>
             </li>
           </ul>
@@ -196,7 +245,9 @@
                   <tr>
                     <th>{{ translate("sinhala.ime.help.keys") }}</th>
                     <th>{{ translate("sinhala.ime.help.result") }}</th>
-                    <th>{{ translate("sinhala.ime.help.fmCode") }}</th>
+                    <th v-if="showFmCode">
+                      {{ translate("sinhala.ime.help.fmCode") }}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -215,7 +266,10 @@
                     <td class="font-abhaya text-lg" lang="si">
                       {{ row.unicode }}
                     </td>
-                    <td class="font-mono text-xs text-base-content/75">
+                    <td
+                      v-if="showFmCode"
+                      class="font-mono text-xs text-base-content/75"
+                    >
                       {{ row.fm }}
                     </td>
                   </tr>
@@ -236,7 +290,9 @@
                   <tr>
                     <th>{{ translate("sinhala.ime.help.keys") }}</th>
                     <th>{{ translate("sinhala.ime.help.result") }}</th>
-                    <th>{{ translate("sinhala.ime.help.fmCode") }}</th>
+                    <th v-if="showFmCode">
+                      {{ translate("sinhala.ime.help.fmCode") }}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -255,7 +311,10 @@
                     <td class="font-abhaya text-lg" lang="si">
                       {{ row.unicode }}
                     </td>
-                    <td class="font-mono text-xs text-base-content/75">
+                    <td
+                      v-if="showFmCode"
+                      class="font-mono text-xs text-base-content/75"
+                    >
                       {{ row.fm }}
                     </td>
                   </tr>
@@ -270,25 +329,50 @@
 </template>
 
 <script setup>
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import Modal from "@/ui/overlay/Modal.vue";
 import ScrollableContainer from "@/ui/display/ScrollableContainer.vue";
-import LegacyImeKeyboard from "@/features/tools/sinhala/components/LegacyImeKeyboard.vue";
+import SinglishReference from "@/features/tools/sinhala/components/SinglishReference.vue";
+import WijesekaraKeyboard from "@/features/tools/sinhala/components/WijesekaraKeyboard.vue";
+import { usePlatformKeys } from "@/core/composables/usePlatformKeys";
 import { useLocale } from "@/i18n";
 import { SINHALA_CONJUNCT_CATEGORIES } from "@/features/tools/sinhala/utils/conjuncts";
 import { unicodeToFm } from "@/features/tools/sinhala/utils/converter";
-import { CONSONANT_KEY_LABELS } from "@/features/tools/sinhala/utils/legacy-ime-keymap";
+import { CONSONANT_KEY_LABELS } from "@/features/tools/sinhala/utils/wijesekara-keymap";
 
-defineProps({
+const props = defineProps({
   visible: { type: Boolean, default: false },
+  mode: {
+    type: String,
+    default: "wijesekara",
+    validator: (value) => value === "wijesekara" || value === "singlish",
+  },
+  side: {
+    type: String,
+    default: "legacy",
+    validator: (value) => value === "unicode" || value === "legacy",
+  },
 });
 
 const emit = defineEmits(["close"]);
 
 const { t: translate } = useLocale();
-const activeTab = ref("layout");
+const { keys } = usePlatformKeys();
+const wijTab = ref("layout");
+const singlishTab = ref("basics");
+const showFmCode = computed(() => props.side === "legacy");
+const modalTitle = computed(() =>
+  props.mode === "singlish"
+    ? translate("sinhala.ime.singlishHelpTitle")
+    : translate("sinhala.ime.wijesekaraHelpTitle"),
+);
 
-const TABS = [
+const SINGLISH_TABS = [
+  { id: "basics", labelKey: "sinhala.ime.help.tabSinglishBasics" },
+  { id: "combinations", labelKey: "sinhala.ime.help.tabSinglishCombinations" },
+];
+
+const WIJ_TABS = [
   { id: "layout", labelKey: "sinhala.ime.help.tabLayout" },
   { id: "combinations", labelKey: "sinhala.ime.help.tabCombinations" },
   { id: "conjuncts", labelKey: "sinhala.ime.help.tabConjuncts" },
