@@ -178,6 +178,8 @@ export const useReaderTextContext = ({ getRoot, emit }) => {
 
     activeRoot = root;
     event.preventDefault();
+    window.clearTimeout(longPressTimer);
+    longPressTimer = 0;
     if (
       event.pointerType !== "touch" &&
       (event.button === 2 || event.pointerType === "mouse" || !isTouchContext)
@@ -207,9 +209,17 @@ export const useReaderTextContext = ({ getRoot, emit }) => {
       }
       return;
     }
+    if (isTouchContext && pointTargetContextActive) return;
+    const useTouchCoords =
+      event.clientX === 0 && event.clientY === 0 && touchPointer.id !== null;
+    const pointEvent = {
+      target: event.target,
+      clientX: useTouchCoords ? touchPointer.x : event.clientX,
+      clientY: useTouchCoords ? touchPointer.y : event.clientY,
+    };
     window.requestAnimationFrame(() => {
       if (explicitContextMenu) return;
-      if ((isLink || isTouchContext) && emitPointTargetContext(event, root)) {
+      if ((isLink || isTouchContext) && emitPointTargetContext(pointEvent, root)) {
         releasePointTargetContext();
         return;
       }
@@ -218,14 +228,14 @@ export const useReaderTextContext = ({ getRoot, emit }) => {
         isTouchContext &&
         selectTextAndOpen({
           root,
-          target: event.target,
-          clientX: event.clientX,
-          clientY: event.clientY,
+          target: pointEvent.target,
+          clientX: pointEvent.clientX,
+          clientY: pointEvent.clientY,
         })
       ) {
         return;
       }
-      emitPointContext(event, root);
+      emitPointContext(pointEvent, root);
     });
   };
 

@@ -177,6 +177,25 @@ function restoreScrollPositions(positions) {
   }
 }
 
+function resolveHorizontalPosition(rect, width, left, right, rtl, full) {
+  const alignLeft = (props.align === "start") !== rtl;
+  let x = alignLeft ? rect.left : rect.right - width;
+  if (props.align === "center") x = (rect.left + rect.right - width) / 2;
+  if (full) x = left;
+  const placedX = Math.max(left, Math.min(right - width, x));
+  const originX = full
+    ? (left + right) / 2
+    : props.align === "center"
+      ? (rect.left + rect.right) / 2
+      : alignLeft
+        ? rect.left
+        : rect.right;
+  return {
+    x: placedX,
+    originX: Math.max(0, Math.min(width, originX - placedX)),
+  };
+}
+
 function positionPanel() {
   const target = anchor ?? trigger.value;
   const content = panel.value;
@@ -197,28 +216,84 @@ function positionPanel() {
     (viewport?.offsetTop || 0) +
     (viewport?.height || document.documentElement.clientHeight) -
     gutter;
+  const viewportWidth = Math.max(0, right - left);
+  const viewportHeight = Math.max(0, bottom - top);
   const rect = target instanceof Element ? target.getBoundingClientRect() : target;
-  content.style.setProperty("--popover-anchor-width", `${rect.width}px`);
-  content.style.maxWidth = `${Math.max(0, right - left)}px`;
-  if (full) content.style.width = `${Math.max(0, right - left)}px`;
+  const anchorWidth = rect.width ?? Math.max(0, rect.right - rect.left);
+  content.style.setProperty("--popover-anchor-width", `${anchorWidth}px`);
+  content.style.maxWidth = `${viewportWidth}px`;
+  if (full) content.style.width = `${viewportWidth}px`;
   else content.style.removeProperty("width");
   const rtl = getComputedStyle(source ?? trigger.value ?? content).direction === "rtl";
 
   if (props.placement === "side") {
-    content.style.maxHeight = `${Math.max(0, bottom - top)}px`;
-    const { width } = getFloatingSize(content);
+    const savedScrolls = captureScrollPositions(content);
+    content.style.maxHeight = `${viewportHeight}px`;
+    const { width, height } = getFloatingSize(content);
     const rightX = Math.max(left, rect.right + gap);
     const leftEdge = Math.min(right, rect.left - gap);
     const rightSpace = Math.max(0, right - rightX);
     const leftSpace = Math.max(0, leftEdge - left);
-    const placeRight = rtl
-      ? leftSpace < width && rightSpace > leftSpace
-      : rightSpace >= width || rightSpace >= leftSpace;
-    content.style.maxWidth = `${placeRight ? rightSpace : leftSpace}px`;
-    const size = getFloatingSize(content);
-    const x = placeRight ? rightX : leftEdge - size.width;
-    const y = Math.max(top, Math.min(bottom - size.height, rect.top));
-    placePanel(content, x, y, `${placeRight ? 0 : size.width}px ${Math.max(0, Math.min(size.height, rect.top - y))}px`);
+
+    if (rightSpace >= width || leftSpace >= width) {
+      const placeRight = rtl ? leftSpace < width : rightSpace >= width;
+      content.style.maxWidth = `${placeRight ? rightSpace : leftSpace}px`;
+      const size = getFloatingSize(content);
+      restoreScrollPositions(savedScrolls);
+      const rawX = placeRight ? rightX : leftEdge - size.width;
+      const x = Math.max(left, Math.min(right - size.width, rawX));
+      const y = Math.max(top, Math.min(bottom - size.height, rect.top));
+      placePanel(
+        content,
+        x,
+        y,
+        `${placeRight ? 0 : size.width}px ${Math.max(0, Math.min(size.height, rect.top - y))}px`,
+      );
+      return;
+    }
+
+    const below = Math.max(0, bottom - Math.max(top, rect.bottom + gap));
+    const above = Math.max(0, Math.min(bottom, rect.top - gap) - top);
+    if (below >= height || above >= height) {
+      const placeAbove = below < height;
+      content.style.maxHeight = `${placeAbove ? above : below}px`;
+      const size = getFloatingSize(content);
+      restoreScrollPositions(savedScrolls);
+      const { x, originX } = resolveHorizontalPosition(
+        rect,
+        size.width,
+        left,
+        right,
+        rtl,
+        full,
+      );
+      const rawY = placeAbove ? rect.top - gap - size.height : rect.bottom + gap;
+      const y = Math.max(top, Math.min(bottom - size.height, rawY));
+      placePanel(
+        content,
+        x,
+        y,
+        `${originX}px ${placeAbove ? size.height : 0}px`,
+      );
+      return;
+    }
+
+    restoreScrollPositions(savedScrolls);
+    const { x, originX } = resolveHorizontalPosition(
+      rect,
+      width,
+      left,
+      right,
+      rtl,
+      full,
+    );
+    const y = Math.max(top, Math.min(bottom - height, rect.top));
+    placePanel(
+      content,
+      x,
+      y,
+      `${originX}px ${Math.max(0, Math.min(height, rect.top - y))}px`,
+    );
     return;
   }
 
@@ -227,34 +302,41 @@ function positionPanel() {
   const preferAbove = props.placement === "top";
   const preferredSpace = preferAbove ? above : below;
   const oppositeSpace = preferAbove ? below : above;
+  const maxVerticalSpace = Math.max(above, below);
+  const minVerticalSpace = Math.min(120, viewportHeight / 3);
   let placeAbove = preferAbove;
-  if (preferredSpace < oppositeSpace) {
+  let maxHeight = preferredSpace;
+  if (preferredSpace < oppositeSpace || maxVerticalSpace < minVerticalSpace) {
     const savedScrolls = captureScrollPositions(content);
     content.style.maxHeight = "none";
     const naturalHeight = getFloatingSize(content).height;
-    placeAbove = naturalHeight <= preferredSpace ? preferAbove : !preferAbove;
-    content.style.maxHeight = `${placeAbove ? above : below}px`;
+    placeAbove =
+      preferredSpace < oppositeSpace && naturalHeight > preferredSpace
+        ? !preferAbove
+        : preferAbove;
+    const chosenSpace = placeAbove ? above : below;
+    maxHeight =
+      chosenSpace < Math.min(naturalHeight, minVerticalSpace)
+        ? viewportHeight
+        : chosenSpace;
+    content.style.maxHeight = `${maxHeight}px`;
     restoreScrollPositions(savedScrolls);
   } else {
-    content.style.maxHeight = `${placeAbove ? above : below}px`;
+    content.style.maxHeight = `${maxHeight}px`;
   }
 
   const { width, height } = getFloatingSize(content);
-  const alignLeft = (props.align === "start") !== rtl;
-  let x = alignLeft ? rect.left : rect.right - width;
-  if (props.align === "center") x = (rect.left + rect.right - width) / 2;
-  if (full) x = left;
+  const { x: placedX, originX } = resolveHorizontalPosition(
+    rect,
+    width,
+    left,
+    right,
+    rtl,
+    full,
+  );
   const y = placeAbove ? rect.top - gap - height : rect.bottom + gap;
-  const placedX = Math.max(left, Math.min(right - width, x));
   const placedY = Math.max(top, Math.min(bottom - height, y));
-  const originX = full
-    ? (left + right) / 2
-    : props.align === "center"
-      ? (rect.left + rect.right) / 2
-      : alignLeft
-        ? rect.left
-        : rect.right;
-  placePanel(content, placedX, placedY, `${Math.max(0, Math.min(width, originX - placedX))}px ${placeAbove ? height : 0}px`);
+  placePanel(content, placedX, placedY, `${originX}px ${placeAbove ? height : 0}px`);
 }
 
 function placePanel(content, x, y, origin) {

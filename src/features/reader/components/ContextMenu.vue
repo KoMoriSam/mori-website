@@ -275,11 +275,24 @@ function syncMenu() {
     menu.value?.close();
     return;
   }
-  const { anchorRect, clientX, clientY, explicitContextMenu } = menuContext.value;
-  const x = clientX ?? (window.visualViewport?.offsetLeft ?? 0) + 8;
-  const y = clientY ?? (window.visualViewport?.offsetTop ?? 0) + 8;
-  const point = { left: x, right: x, top: y, bottom: y };
-  void menu.value?.show(explicitContextMenu ? point : anchorRect ?? point);
+  const { anchorRect, clientX, clientY } = menuContext.value;
+  const hasPoint =
+    Number.isFinite(clientX) &&
+    Number.isFinite(clientY) &&
+    (clientX !== 0 || clientY !== 0 || !anchorRect);
+  const x = Number.isFinite(clientX)
+    ? clientX
+    : (window.visualViewport?.offsetLeft ?? 0) + 8;
+  const y = Number.isFinite(clientY)
+    ? clientY
+    : (window.visualViewport?.offsetTop ?? 0) + 8;
+  const point = { left: x, right: x, top: y, bottom: y, width: 0, height: 0 };
+  const target = selectionMenu.value
+    ? (anchorRect ?? point)
+    : hasPoint
+      ? point
+      : (anchorRect ?? point);
+  void menu.value?.show(target);
 }
 
 watch(
