@@ -39,11 +39,6 @@
 		{
 			"binding": "NOVEL_VAULT",
 			"bucket_name": "novel-vault"
-		},
-		{
-			"bucket_name": "mori-media-test",
-			"binding": "mori_media_test",
-			"remote": true
 		}
 	],
 	"assets": {
@@ -52,6 +47,9 @@
 			"/admin",
 			"/admin/*",
 			"/admin.html",
+			"/account",
+			"/account/*",
+			"/account.html",
 			"/content",
 			"/content/*",
 			"/api",
