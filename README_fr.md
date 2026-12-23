@@ -27,7 +27,7 @@
 </p>
 
 <p align="center">
-  Version actuelle : <strong>3.0.0</strong>
+  Version actuelle : <strong>3.0.1</strong>
 </p>
 
 ## À propos de 远方之森
