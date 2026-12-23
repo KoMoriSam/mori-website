@@ -1,4 +1,5 @@
-const PREFIX = import.meta.env.DEV ? "/auth-center" : "";
+const basePath = import.meta.env.BASE_URL.replace(/\/+$/, "");
+const PREFIX = basePath || (import.meta.env.DEV ? "/auth-center" : "");
 
 const API_BASE = `${PREFIX}/api`;
 const OAUTH_BASE = PREFIX;

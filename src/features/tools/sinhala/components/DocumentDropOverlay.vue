@@ -1,5 +1,5 @@
 <template>
-  <Teleport to="body" :disabled="!fullscreen">
+  <Teleport v-if="mounted" to="body" :disabled="!fullscreen">
     <Transition
       enter-active-class="transition duration-150 ease-out motion-reduce:transition-none"
       enter-from-class="opacity-0"
@@ -57,10 +57,17 @@
 </template>
 
 <script setup>
+import { onMounted, ref } from "vue";
+
 defineProps({
   visible: { type: Boolean, required: true },
   title: { type: String, required: true },
   description: { type: String, default: "" },
   fullscreen: { type: Boolean, default: false },
+});
+
+const mounted = ref(false);
+onMounted(() => {
+  mounted.value = true;
 });
 </script>

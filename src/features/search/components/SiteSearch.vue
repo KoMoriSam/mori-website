@@ -1,5 +1,5 @@
 <template>
-  <Teleport to="body">
+  <Teleport v-if="mounted" to="body">
     <Transition name="global-search">
       <div
         v-if="isOpen"
@@ -239,6 +239,10 @@ const dialogPanel = ref(null);
 const searchBox = ref(null);
 const searchInput = ref(null);
 const isOpen = ref(false);
+const mounted = ref(false);
+onMounted(() => {
+  mounted.value = true;
+});
 const keyword = ref("");
 const selectedTypes = ref([]);
 const selectedTags = ref([]);
@@ -543,6 +547,7 @@ const openResult = (result) => {
 
 const handleDialogKeydown = (event) => {
   if (event.key === "Escape") {
+    if (event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
     closeSearch();
     return;

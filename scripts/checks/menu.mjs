@@ -32,7 +32,7 @@ const plan = await taskPlan(findTask(["check", "all"]), []);
 assert.equal(new Set(plan.map(phase => JSON.stringify(phase.command))).size, plan.length);
 const build = await taskPlan(findTask(["build:smart", "preview"]), ["--full", "--profile"]);
 assert.deepEqual(build[0].command.slice(-2), ["--full", "--profile"]);
-assert.deepEqual(build[1].command, ["vite", "preview", "--host", "0.0.0.0"]);
+assert.deepEqual(build[1].command, ["node", "scripts/preview/start.mjs"]);
 const test = await taskPlan(findTask(["deploy", "test-custom"]), ["auth", "api", "site", "api"]);
 assert.equal(test.filter(phase => phase.command?.includes("scripts/release/bootstrap-test.mjs")).length, 1);
 assert.equal(test.filter(phase => phase.command?.includes("scripts/preview/build.mjs")).length, 1);

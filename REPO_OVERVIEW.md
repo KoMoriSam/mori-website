@@ -39,7 +39,7 @@ pnpm dev:seed                 # 刷新隔离的本地 D1/KV/Mock/小说测试数
 pnpm dev games                # 单独启动本地游戏 DO 服务（8787）
 pnpm build:smart              # 智能增量/全量构建（支持 --dry-run / --profile / --full）
 pnpm build                    # 全量构建站点（dist/）与内容包（.output/content/）
-pnpm preview                  # 预览构建产物
+pnpm preview                  # 本地多 Worker 预览构建产物（dist/ + 完整认证与 API）
 pnpm check:structure          # 静态架构门禁（eslint 目录白名单/模块边界 + dependency-cruiser + knip）
 pnpm check <target>           # 运行专项自动化校验（位于 scripts/checks/ 及 structure/changelog）
 pnpm generate <target>        # 生成路由/索引/RSS/Sitemap/许可证/字体/词库
@@ -80,7 +80,7 @@ mori-website/
 ├── scripts/                    # 工程化脚本体系
 │   ├── menu.mjs / run.mjs      # 交互菜单与统一命令分发器
 │   ├── build/                  # 智能构建、内容拉取、图片变体、SSG 预渲染、Pagefind、RSS/Sitemap、部署校验
-│   ├── dev/ & preview/         # 本地多 Worker 配置生成、种子数据与测试环境部署
+│   ├── dev/ & preview/         # 本地多 Worker 配置生成、种子数据、构建预览与测试环境部署
 │   ├── release/                # 更新日志/公告 CLI、正式发版与测试环境初始化
 │   ├── checks/                 # 专项端到端/单元/性能/安全校验脚本
 │   └── lib/ & sinhala/         # 公共脚本库与僧伽罗字体/词库生成工具

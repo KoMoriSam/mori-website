@@ -29,6 +29,7 @@
     "scripts/dev/start.mjs",
     "scripts/preview/build.mjs",
     "scripts/preview/deploy-test.mjs",
+    "scripts/preview/start.mjs",
     "scripts/release/announcement.mjs",
     "scripts/release/bootstrap-test.mjs",
     "scripts/release/changelog.mjs",

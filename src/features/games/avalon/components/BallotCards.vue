@@ -109,7 +109,7 @@
         }}</span>
       </button>
     </div>
-    <Teleport to="body">
+    <Teleport v-if="mounted" to="body">
       <div
         v-if="drag?.moved"
         class="pointer-events-none fixed inset-0 z-overlay overflow-clip"
@@ -140,7 +140,7 @@
   </details>
 </template>
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useLocale } from "@/i18n";
 import RoleInfo from "@/features/games/avalon/components/RoleInfo.vue";
 const props = defineProps({
@@ -164,6 +164,10 @@ const canPlay = computed(
   () => props.active && props.canSubmit && !props.submitted,
 );
 const expanded = ref(false);
+const mounted = ref(false);
+onMounted(() => {
+  mounted.value = true;
+});
 const requiresAction = computed(() => props.active && !props.submitted);
 const showCards = computed(() => requiresAction.value || expanded.value);
 function onToggle(event) {

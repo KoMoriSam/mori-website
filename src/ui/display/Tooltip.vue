@@ -713,7 +713,12 @@ onMounted(() => {
   document.addEventListener(
     "keydown",
     (event) => {
-      if (event.key === "Escape" && layerActive.value) {
+      if (
+        event.key === "Escape" &&
+        !event.isComposing &&
+        event.keyCode !== 229 &&
+        layerActive.value
+      ) {
         if (open.value) {
           open.value = false;
           void nextTick(() => {

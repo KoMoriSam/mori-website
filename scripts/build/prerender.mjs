@@ -308,6 +308,21 @@ if (!dryRun) {
         throw new Error(`Unexpected hydration payload for novel chapter: ${route}`);
       const context = {};
       const html = await renderToString(app, context);
+      const unhandledTeleports = Object.entries(context.teleports || {})
+        .filter(
+          ([target, content]) =>
+            target === "body" ||
+            content.replaceAll(
+              "<!--teleport start anchor--><!--teleport anchor-->",
+              "",
+            ).length > 0,
+        )
+        .map(([target]) => target);
+      if (unhandledTeleports.length) {
+        throw new Error(
+          `Unhandled SSR teleport targets on ${route}: ${unhandledTeleports.join(", ")}`,
+        );
+      }
       await triggerOnSSRAppRendered();
       stopTrackingImageReads();
       pages[route].images = [...imageReads].sort();

@@ -47,6 +47,8 @@ import {
 import { findSession } from "../../workers/auth/session.js";
 import { handleComments } from "../../workers/api/comments/comments.js";
 import { handleCommentAttachment } from "../../workers/api/comments/attachments.js";
+import { handleAnalyticsStats } from "../../workers/api/analytics/analytics.js";
+import { useMoriAuth } from "../../src/features/auth/composables/useMoriAuth.js";
 import website from "../../workers/website/index.js";
 import { database, registerWorkerHooks } from "../lib/check-workers.mjs";
 
@@ -4849,5 +4851,153 @@ test("temporary disable keeps session in restricted mode, gates mutations, allow
   } finally {
     globalThis.fetch = originalFetch;
     db.sqlite.close();
+  }
+});
+
+test("website proxy forwards site origin for same-origin public API GET/HEAD without relaxing cross-site or upgrade checks", async () => {
+  const analyticsDb = database();
+  analyticsDb.sqlite.exec(
+    await readFile("migrations/analytics/0001_create_analytics.sql", "utf8"),
+  );
+  const observed = [];
+  const apiEnv = {
+    ALLOWED_ORIGIN: SITE,
+    ANALYTICS_DB: analyticsDb,
+  };
+  const env = {
+    MORI_SITE_ORIGIN: SITE,
+    PUBLIC_API: {
+      async fetch(req) {
+        observed.push({
+          path: new URL(req.url).pathname,
+          origin: req.headers.get("Origin"),
+        });
+        if (new URL(req.url).pathname === "/analytics/stats") {
+          return handleAnalyticsStats(req, apiEnv, SITE);
+        }
+        return Response.json({ ok: true });
+      },
+    },
+  };
+
+  try {
+    const sameOriginRes = await website.fetch(
+      new Request(`${SITE}/api/analytics/stats`, {
+        headers: { "Sec-Fetch-Site": "same-origin" },
+      }),
+      env,
+    );
+    assert.equal(sameOriginRes.status, 200);
+    assert.equal(observed.at(-1)?.origin, SITE);
+
+    const noFetchSiteRes = await website.fetch(
+      new Request(`${SITE}/api/analytics/stats`),
+      env,
+    );
+    assert.equal(noFetchSiteRes.status, 200);
+    assert.equal(observed.at(-1)?.origin, SITE);
+
+    const foreignOriginRes = await website.fetch(
+      new Request(`${SITE}/api/analytics/stats`, {
+        headers: { Origin: "https://evil.example" },
+      }),
+      env,
+    );
+    assert.equal(foreignOriginRes.status, 403);
+    assert.equal((await foreignOriginRes.json()).error, "ORIGIN_NOT_ALLOWED");
+    assert.equal(observed.at(-1)?.origin, "https://evil.example");
+
+    const crossSiteRes = await website.fetch(
+      new Request(`${SITE}/api/analytics/stats`, {
+        headers: { "Sec-Fetch-Site": "cross-site" },
+      }),
+      env,
+    );
+    assert.equal(crossSiteRes.status, 403);
+    assert.equal((await crossSiteRes.json()).error, "ORIGIN_NOT_ALLOWED");
+    assert.equal(observed.at(-1)?.origin, null);
+
+    await website.fetch(
+      new Request(`${SITE}/api/games/rooms/ABCD2345/socket`, {
+        headers: { Upgrade: "websocket" },
+      }),
+      env,
+    );
+    assert.equal(observed.at(-1)?.origin, null);
+  } finally {
+    analyticsDb.sqlite.close();
+  }
+});
+
+test("useMoriAuth preserves active session on transient recheck failure while still handling initial error and 401", async () => {
+  const originalWindow = globalThis.window;
+  const originalFetch = globalThis.fetch;
+  globalThis.window = {
+    location: { pathname: "/account" },
+    localStorage: { setItem() {} },
+  };
+  const authClient = useMoriAuth();
+
+  try {
+    // 1. Initial unauthenticated check failing transitions to error
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({ error: "SERVICE_UNAVAILABLE" }), {
+        status: 503,
+        headers: { "Content-Type": "application/json" },
+      });
+    await authClient.retry({ broadcast: false });
+    assert.equal(authClient.state.authenticated, false);
+    assert.equal(authClient.state.status, "error");
+
+    // 2. Subsequent check succeeds -> authenticated
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({
+          profile: { id: "u-1", name: "Mori", username: "mori" },
+          canReadNovel: true,
+          isAdmin: true,
+          role: "owner",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    await authClient.retry({ broadcast: false });
+    assert.equal(authClient.state.authenticated, true);
+    assert.equal(authClient.state.isAdmin, true);
+    assert.equal(authClient.state.status, "authenticated");
+    assert.equal(authClient.state.profile?.id, "u-1");
+
+    // 3. Transient 503 and network failure during background recheck keep session intact
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({ error: "SERVICE_UNAVAILABLE" }), {
+        status: 503,
+        headers: { "Content-Type": "application/json" },
+      });
+    await authClient.retry({ broadcast: false });
+    assert.equal(authClient.state.authenticated, true);
+    assert.equal(authClient.state.isAdmin, true);
+    assert.equal(authClient.state.status, "authenticated");
+    assert.equal(authClient.state.profile?.id, "u-1");
+
+    globalThis.fetch = async () => {
+      throw new TypeError("Failed to fetch");
+    };
+    await authClient.retry({ broadcast: false });
+    assert.equal(authClient.state.authenticated, true);
+    assert.equal(authClient.state.profile?.id, "u-1");
+
+    // 4. Explicit 401 still clears the session immediately
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({ profile: null }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      });
+    await authClient.retry({ broadcast: false });
+    assert.equal(authClient.state.authenticated, false);
+    assert.equal(authClient.state.status, "expired");
+    assert.equal(authClient.state.profile, null);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalWindow === undefined) delete globalThis.window;
+    else globalThis.window = originalWindow;
   }
 });

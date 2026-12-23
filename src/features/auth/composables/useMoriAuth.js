@@ -172,7 +172,14 @@ function createMoriAuth() {
           completeProfile({ replace: true });
         }
       } catch {
-        if (id === request) apply(null, "error", "network");
+        if (id === request) {
+          checkedAt = Date.now();
+          if (state.authenticated) {
+            state.checking = false;
+          } else {
+            apply(null, "error", "network");
+          }
+        }
       } finally {
         if (id === request) pending = null;
       }
@@ -331,6 +338,10 @@ function createMoriAuth() {
       if (state.loggingOut || state.status === "disabled") return;
       if (Date.now() - checkedAt >= maxAge) void retry();
     };
+    const reconnect = () => {
+      if (state.loggingOut || state.status === "disabled") return;
+      void retry();
+    };
     const resume = () => {
       if (state.authenticated) recheckIfStale(focusRecheckAfter);
       else recheckIfStale(periodicRecheckAfter);
@@ -356,7 +367,7 @@ function createMoriAuth() {
       );
     });
     window.addEventListener("focus", resume);
-    window.addEventListener("online", resume);
+    window.addEventListener("online", reconnect);
     window.addEventListener("pageshow", resume);
     window.addEventListener("storage", sync);
     document.addEventListener("visibilitychange", visible);
@@ -369,7 +380,7 @@ function createMoriAuth() {
       clearInterval(timer);
       stopAfterEach?.();
       window.removeEventListener("focus", resume);
-      window.removeEventListener("online", resume);
+      window.removeEventListener("online", reconnect);
       window.removeEventListener("pageshow", resume);
       window.removeEventListener("storage", sync);
       document.removeEventListener("visibilitychange", visible);

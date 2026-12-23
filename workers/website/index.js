@@ -117,6 +117,18 @@ export default {
     }
     if (env.PUBLIC_API && /^\/api\/(?:github|games|analytics|announcements|site-config|random-hero|media)(?:\/|$)/.test(path)) {
       url.pathname = path.slice(4);
+      // Browsers omit `Origin` on same-origin GET/HEAD requests, while `mori-api`
+      // validates `Origin` against `ALLOWED_ORIGIN` (e.g. `/analytics/stats`).
+      if (
+        ["GET", "HEAD"].includes(request.method) &&
+        !request.headers.has("Origin") &&
+        !request.headers.has("Upgrade") &&
+        request.headers.get("Sec-Fetch-Site") !== "cross-site"
+      ) {
+        const headers = new Headers(request.headers);
+        headers.set("Origin", siteOrigin);
+        return env.PUBLIC_API.fetch(new Request(url, { method: request.method, headers }));
+      }
       return env.PUBLIC_API.fetch(new Request(url, request));
     }
     if (!["GET", "HEAD"].includes(request.method) && request.headers.get("Origin") !== siteOrigin) {

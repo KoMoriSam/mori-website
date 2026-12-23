@@ -1,6 +1,9 @@
 import site from "../website/index.js";
-import { COOKIE, json, readCookie } from "../lib/auth-http.js";
+import { COOKIE, json, privateHeaders, readCookie } from "../lib/auth-http.js";
 import fixtures from "../../.tmp/mori-dev/novel.json";
+
+const AUTH_CENTER_UI_RE =
+  /^\/auth-center(?:\/(?:login|register|forgot-password|reset-password|complete|verify-email))?\/?$/;
 
 let seed;
 export default {
@@ -18,6 +21,15 @@ export default {
     if (/^\/auth-center\/(?:api|oauth|callback|logout|dev)(?:\/|$)/.test(url.pathname)) {
       url.pathname = url.pathname.slice("/auth-center".length);
       return env.LOCAL_AUTH.fetch(new Request(url, request));
+    }
+    if (AUTH_CENTER_UI_RE.test(url.pathname) && ["GET", "HEAD"].includes(request.method)) {
+      const response = await env.ASSETS.fetch(
+        new Request(new URL("/auth-center/index.html", url), { method: request.method }),
+      );
+      const headers = new Headers(response.headers);
+      for (const [key, value] of Object.entries(privateHeaders)) headers.set(key, value);
+      headers.set("X-Robots-Tag", "noindex, nofollow");
+      return new Response(response.body, { status: response.status, headers });
     }
     if (url.pathname.startsWith("/api/comments/attachments/local/")) {
       if (!await env.MORI_AUTH.verify(readCookie(request, COOKIE.site))) return json({ error: "LOGIN_REQUIRED" }, 401);

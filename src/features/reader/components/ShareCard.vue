@@ -1,5 +1,5 @@
 <template>
-  <Teleport to="body">
+  <Teleport v-if="mounted" to="body">
     <dialog
       ref="dialogRef"
       class="modal modal-bottom sm:modal-middle"
@@ -120,11 +120,15 @@ import ScrollableContainer from "@/ui/display/ScrollableContainer.vue";
 import { useLocale } from '@/i18n';
 const { t: translate, text: localizeText, locale: uiLocale, message: localeMessage } = useLocale();
 
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useToast } from "@/core/composables/useToast";
 import { createReaderShareCard } from "@/features/reader/utils/create-reader-share-card";
 
 const dialogRef = ref(null);
+const mounted = ref(false);
+onMounted(() => {
+  mounted.value = true;
+});
 const loading = ref(false);
 const errorMessage = ref("");
 const imageBlob = ref(null);

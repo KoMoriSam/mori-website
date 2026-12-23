@@ -1,5 +1,5 @@
 <template>
-  <Teleport to="body"
+  <Teleport v-if="mounted" to="body"
     ><div
       v-if="ghost"
       class="pointer-events-none fixed z-overlay origin-center select-none overflow-hidden rounded-field border-2 shadow-2xl"
@@ -66,7 +66,7 @@
   >
 </template>
 <script setup>
-import { computed } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useWindowSize } from "@vueuse/core";
 import HandFace from "./HandFace.vue";
 import TileFace from "./TileFace.vue";
@@ -78,6 +78,10 @@ const props = defineProps({
   hint: { type: String, default: "" },
 });
 const { width: viewportWidth } = useWindowSize();
+const mounted = ref(false);
+onMounted(() => {
+  mounted.value = true;
+});
 const self = computed(() =>
   props.game.players.find((p) => p.id === props.game.selfId),
 );

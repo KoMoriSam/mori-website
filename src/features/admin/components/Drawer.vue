@@ -102,7 +102,15 @@ function onToggleChange(event) {
 }
 
 function onKeydown(event) {
-  if (!props.visible || props.busy || event.key !== "Escape") return;
+  if (
+    !props.visible ||
+    props.busy ||
+    event.key !== "Escape" ||
+    event.isComposing ||
+    event.keyCode === 229
+  ) {
+    return;
+  }
   if (document.querySelector("dialog[open]")) return;
   emit("close");
 }

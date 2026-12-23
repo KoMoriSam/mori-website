@@ -204,7 +204,7 @@
         </ul>
       </div>
     </Teleport>
-    <Teleport to="body">
+    <Teleport v-if="mounted" to="body">
       <Modal
         ref="editorModal"
         :visible="editorOpen"
@@ -245,7 +245,7 @@
 </template>
 
 <script setup>
-import { computed, inject, nextTick, provide, ref, watch } from "vue";
+import { computed, inject, nextTick, onMounted, provide, ref, watch } from "vue";
 import { useElementSize, useWindowSize } from "@vueuse/core";
 import { mediaAttachmentAccept } from "@/../shared/comment-attachments.js";
 import LoginButton from "@/features/auth/components/LoginButton.vue";
@@ -270,6 +270,10 @@ const props = defineProps({
   loading: Boolean,
 });
 const emit = defineEmits(["submit", "cancel"]);
+const mounted = ref(false);
+onMounted(() => {
+  mounted.value = true;
+});
 
 const threadContext = inject(COMMENT_THREAD_CONTEXT, null);
 const isCompact = computed(

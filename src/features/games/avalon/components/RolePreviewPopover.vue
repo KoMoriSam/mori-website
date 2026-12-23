@@ -1,5 +1,5 @@
 <template>
-  <Teleport :to="teleportTarget">
+  <Teleport v-if="mounted" :to="teleportTarget">
     <component
       :is="persistent ? 'dialog' : 'div'"
       :id="id"
@@ -102,6 +102,7 @@ const { t } = useLocale();
 const popover = ref(null);
 const skillCard = computed(() => SKILL_CARDS[props.skill]);
 const teleportTarget = ref("body");
+const mounted = ref(false);
 const cardSelf = computed(() => {
   if (props.allegianceSwitch) {
     // Only the viewer's own Lancelot can supply a private event face.
@@ -146,6 +147,7 @@ onClickOutside(popover, () => {
 });
 
 onMounted(async () => {
+  mounted.value = true;
   await nextTick();
   if (props.target !== "body" && document.querySelector(props.target)) {
     teleportTarget.value = props.target;
