@@ -49,10 +49,12 @@ const LATIN_NUMERIC_UNITS = new Set([
   "kib",
   "mib",
   "gib",
+  "tib",
   "bps",
   "kbps",
   "mbps",
   "gbps",
+  "tbps",
   "px",
   "em",
   "rem",
@@ -83,11 +85,27 @@ const LATIN_NUMERIC_UNITS = new Set([
   "kw",
   "mw",
   "gw",
+  "wh",
   "kwh",
+  "mwh",
+  "gwh",
   "ma",
   "mv",
   "kv",
   "db",
+  "dbm",
+  "pa",
+  "kpa",
+  "mpa",
+  "gpa",
+  "ev",
+  "kev",
+  "mev",
+  "gev",
+  "tev",
+  "mol",
+  "mmol",
+  "umol",
   "rpm",
   "psi",
   "kcal",
@@ -199,6 +217,42 @@ const COMPOUND_DOTTED_CIRCLE_SIGNS = new Map([
 
 const PURE_SINHALA_MARKS_OR_REDUCED_RE =
   /^(?:[\u0d82\u0d83\u0dca\u0dcf-\u0ddf\u0df2-\u0df3]|්‍ය|්‍ර|ර්‍)+$/u;
+const HAS_SINHALA_VOCALIC_SYLLABLE_RE =
+  /[\u0d85-\u0d96\u0dcf-\u0ddf\u0df2-\u0df3]|[\u0d9a-\u0dc6](?!්)/u;
+const BARE_ASPIRATED_HALANT_CLUSTER_RE =
+  /[ඛඝඡඣඨඪථධඵභ]්[\u0d9a-\u0dc6]/u;
+
+export function splitLatinCamelParts(word) {
+  return word
+    .replace(/(\p{Lu}+)(\p{Lu}\p{Ll})/gu, "$1 $2")
+    .replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2")
+    .split(" ");
+}
+
+export function countSinhalaConsonants(input) {
+  let count = 0;
+  for (const character of Array.from(input)) {
+    if (SINHALA_CONSONANT_RE.test(character)) count += 1;
+  }
+  return count;
+}
+
+export function hasSinhalaVocalicSyllable(input) {
+  return HAS_SINHALA_VOCALIC_SYLLABLE_RE.test(input);
+}
+
+export function hasBareAspiratedHalantCluster(input) {
+  return BARE_ASPIRATED_HALANT_CLUSTER_RE.test(input);
+}
+
+export function hasInvalidReducedFormVirama(
+  input,
+  { allowTrailing = false } = {},
+) {
+  return allowTrailing
+    ? /(?:්‍ය|්‍ර)්(?!\u200d)(?=.)/u.test(input)
+    : /(?:්‍ය|්‍ර)්(?!\u200d)/u.test(input);
+}
 
 export function isUrlOrEmailToken(token) {
   return URL_OR_EMAIL_RE.test(token);

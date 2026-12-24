@@ -354,10 +354,12 @@ assert.equal(pdfUnicodeAnalysis.encoding, "unicode");
 assert.equal(pdfUnicodeAnalysis.isMixed, false);
 
 // Explicit FMAbhaya runs (e.g. linguistics/typography sign tables) must still
-// convert bare dependent vowel signs unconditionally.
+// convert bare dependent vowel signs unconditionally, including braided `M/`ME
+// aliases even when split across formatting runs.
 const docxExplicitFmSigns = await pack({
   "word/document.xml": `<w:document xmlns:w="${W}"><w:body>
     <w:p>${wordRun("d e s f a % _", "FMAbhaya")}</w:p>
+    <w:p>${wordRun("`", "FMAbhaya")}${wordRun("M", "FMAbabld")}${wordRun(" `ME l`M", "FMAbhaya")}</w:p>
   </w:body></w:document>`,
 });
 const convertedExplicitSignsDocx = await unpack(
@@ -365,14 +367,16 @@ const convertedExplicitSignsDocx = await unpack(
 );
 assert.deepEqual(
   textOf(parse(convertedExplicitSignsDocx.get("word/document.xml")), W, "p"),
-  ["ා ැ ි ෙ ් ්‍ර ර්‍"],
+  ["ා ැ ි ෙ ් ්‍ර ර්‍", "ළු ළූ කළු"],
 );
 
 // Fontless mixed Legacy DOCX (no FM font declared) must preserve non-Sinhala
-// tokens while still decoding valid FM compounds and `◌` typographic signs.
+// tokens and mixed-case acronyms while still decoding valid FM compounds,
+// braided `M/`ME aliases, and `◌` typographic signs.
 const docxFontlessMixed = await pack({
   "word/document.xml": `<w:document xmlns:w="${W}"><w:body>
     <w:p>${wordRun("deepseek UTF-8 3.14 10km w;awvx.=jg ◌d ◌fda", "Calibri")}</w:p>
+    <w:p>${wordRun("isxy, BSc MBA MBBS PhD l`M `ME", "Calibri")}</w:p>
   </w:body></w:document>`,
 });
 const convertedFontlessMixedDocx = await unpack(
@@ -380,7 +384,10 @@ const convertedFontlessMixedDocx = await unpack(
 );
 assert.deepEqual(
   textOf(parse(convertedFontlessMixedDocx.get("word/document.xml")), W, "p"),
-  ["deepseek UTF-8 3.14 10km අත්අඩංගුවට ◌ා ◌ෝ"],
+  [
+    "deepseek UTF-8 3.14 10km අත්අඩංගුවට ◌ා ◌ෝ",
+    "සිංහල BSc MBA MBBS PhD කළු ළූ",
+  ],
 );
 
 window.close();
