@@ -169,6 +169,9 @@
       "emailBenefits": "Verify your email to set a password, post comments, and recover your account by email.",
       "skipEmail": "Skip for now",
       "prevStep": "Previous step"
+    },
+    "legal": {
+      "agreeRegister": "By creating an account, you agree to the {terms} and {privacy}."
     }
   }
 }

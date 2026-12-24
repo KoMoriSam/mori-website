@@ -188,6 +188,34 @@
           ></span>
           {{ t("authCenter.complete.saveAndContinue") }}
         </button>
+
+        <i18n-t
+          v-if="pending && !created"
+          keypath="authCenter.legal.agreeRegister"
+          tag="p"
+          class="text-center text-xs leading-relaxed text-base-content/60"
+        >
+          <template #terms>
+            <a
+              :href="legalLinks.terms"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="link link-hover"
+            >
+              {{ t("common.legal.terms") }}
+            </a>
+          </template>
+          <template #privacy>
+            <a
+              :href="legalLinks.privacy"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="link link-hover"
+            >
+              {{ t("common.legal.privacy") }}
+            </a>
+          </template>
+        </i18n-t>
       </form>
       <RouterLink
         v-if="!pending"
@@ -265,6 +293,10 @@ import { useAuthAvatar } from "../composables/useAuthAvatar.js";
 const props = defineProps({
   bootstrap: { type: Object, required: true },
   flow: { type: Object, required: true },
+  legalLinks: {
+    type: Object,
+    default: () => ({ privacy: "/privacy", terms: "/terms" }),
+  },
 });
 const emit = defineEmits(["refresh-outbox", "refresh-bootstrap"]);
 const { t } = useLocale();

@@ -4,6 +4,8 @@
     "description": "KoMori's personal website: technology, essays, reading notes, fiction, and useful browser tools.",
     "keywords": "远方之森,personal blog,technology,independent development,original fiction,向远方",
     "licensesDescription": "Licenses and rights notices for original software, dependencies, fonts, icons, and third-party content.",
+    "privacyDescription": "Learn how komori.cc collects, stores, syncs, and protects your account, preferences, cookies, and optional anonymous analytics.",
+    "termsDescription": "Read the terms of service, account rules, community guidelines, content licenses, and disclaimers for komori.cc.",
     "blogDescription": "Read KoMori's technology explorations, essays, and reading notes.",
     "articleDescription": "Read KoMori's blog articles.",
     "changelogDescription": "Feature updates, fixes, and releases for KoMori's website.",
@@ -171,7 +173,8 @@
       "trackedSince": "Tracked since",
       "unavailable": "Statistics unavailable",
       "source": "Website source repository",
-      "other": "Subscriptions & feedback",
+      "legal": "Legal & privacy",
+      "other": "Feedback & contact",
       "issues": "GitHub Issues",
       "discussions": "GitHub Discussions",
       "issueEmail": "Report a bug by email",
@@ -375,6 +378,10 @@
     },
     "language": "Language",
     "languageLoadFailed": "Language failed to load. Please retry.",
+    "legal": {
+      "privacy": "Privacy Policy",
+      "terms": "Terms of Service"
+    },
     "cookies": {
       "title": "Cookies & storage",
       "bannerText": "This site uses necessary cookies for sign-in and core features. Anonymous visit analytics are enabled only with your consent.",
@@ -385,25 +392,17 @@
       "footerLink": "Cookie settings",
       "modalTitle": "Cookie & storage settings",
       "essentialTitle": "Essential storage",
-      "essentialDesc": "Keeps you signed in, secures sign-in checks, and remembers this choice.",
+      "essentialDesc": "Keeps you signed in, secures sign-in checks, and saves these settings.",
       "alwaysActive": "Always active",
       "functionalTitle": "Functional preferences",
-      "functionalDesc": "Remembers theme, language, reader layout, and interaction preferences.",
-      "localOnlyBadge": "Local only",
+      "functionalDesc": "Saves theme, language, reading, and interaction preferences locally; sign in to enable cloud sync.",
+      "functionalBaseDesc": "Saves theme, language, reading, and interaction preferences locally.",
+      "localOnlyBadge": "This device only",
+      "cloudSyncTitle": "Cloud sync",
+      "cloudSyncDesc": "Syncs preferences, reading progress, read announcements, active game sessions, and your analytics choice; turn off to keep local.",
       "analyticsTitle": "Anonymous analytics",
       "analyticsDesc": "Counts site visits and reads without linking to your account.",
-      "viewStorageList": "View stored keys",
-      "items": {
-        "session": "Site sign-in session",
-        "center": "Cross-site sign-in session",
-        "oauthFlow": "Sign-in security verification",
-        "consent": "Saved cookie preference",
-        "globalInfo": "Theme and language",
-        "reader": "Reader layout and progress",
-        "announcements": "Read announcement state",
-        "interaction": "Comment and game preferences",
-        "analytics": "Anonymous analytics session"
-      }
+      "policyHint": "See our {privacy} and {terms} for full storage details and rules."
     },
     "preferencesSync": {
       "conflict": "Local and cloud preferences differ",
@@ -474,6 +473,8 @@
       "changelog": "Changelog",
       "announcements": "Announcements",
       "licenses": "Licenses",
+      "privacy-policy": "Privacy Policy",
+      "terms": "Terms of Service",
       "kaiming": "Kaiming Punctuation",
       "NotFound": "Page not found"
     },

@@ -70,6 +70,8 @@
       "emailPublic": "在公开资料中显示邮箱"
     },
     "preferences": {
+      "syncLabel": "云同步",
+      "syncDesc": "跨设备同步本设备偏好、阅读进度、公告已读与活跃桌游状态",
       "appearanceAndLanguage": "外观与语言",
       "themeMode": "主题模式",
       "singleTheme": "固定主题",
@@ -83,8 +85,8 @@
       "gameAnonymous": "默认匿名参与"
     },
     "privacy": {
-      "cookiesTitle": "Cookie 与本地存储",
-      "manageCookies": "查看条款与清单",
+      "cookiesTitle": "隐私与同步",
+      "legalTitle": "政策与条款",
       "dataTitle": "数据导出与备份",
       "exportTitle": "导出个人数据",
       "exportDesc": "包含个人资料、社交链接与当前登录设备",

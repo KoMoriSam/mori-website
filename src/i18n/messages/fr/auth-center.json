@@ -169,6 +169,9 @@
       "emailBenefits": "Vérifiez votre e-mail pour définir un mot de passe, publier des commentaires et récupérer votre compte.",
       "skipEmail": "Passer pour l’instant",
       "prevStep": "Étape précédente"
+    },
+    "legal": {
+      "agreeRegister": "En créant un compte, vous acceptez les {terms} et la {privacy}."
     }
   }
 }

@@ -189,10 +189,11 @@ async function deleteAccount(request, env, fixture) {
     db.prepare("DELETE FROM passkeys WHERE user_id = ?").bind(id),
     db.prepare("DELETE FROM oauth_credentials WHERE user_id = ?").bind(id),
     db.prepare("DELETE FROM comment_requests WHERE user_id = ?").bind(id),
+    db.prepare("DELETE FROM user_sync_state WHERE user_id = ?").bind(id),
     db.prepare("DELETE FROM identities WHERE user_id = ?").bind(id),
     db.prepare("DELETE FROM users WHERE id = ?").bind(id),
   ]);
-  if (!results[6].meta?.changes) return json({ error: "NOT_FOUND" }, 404);
+  if (!results[7].meta?.changes) return json({ error: "NOT_FOUND" }, 404);
   return json({ ok: true });
 }
 

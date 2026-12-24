@@ -58,6 +58,7 @@
             v-else
             :bootstrap="bootstrap"
             :flow="flowParams"
+            :legal-links="legalLinks"
             @refresh-bootstrap="loadBootstrap({ silent: true })"
             @clear-disabled-notice="clearDisabledNotice"
             @refresh-outbox="loadDevOutbox"
@@ -65,6 +66,28 @@
           />
         </div>
       </section>
+
+      <footer
+        class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-base-content/60"
+      >
+        <a
+          :href="legalLinks.privacy"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="link link-hover"
+        >
+          {{ t("common.legal.privacy") }}
+        </a>
+        <span aria-hidden="true">·</span>
+        <a
+          :href="legalLinks.terms"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="link link-hover"
+        >
+          {{ t("common.legal.terms") }}
+        </a>
+      </footer>
 
       <details
         v-if="isDev"
@@ -183,14 +206,23 @@ const canReturnToGuarded = computed(() => {
   );
 });
 
-const backHref = computed(() => {
-  const origin =
+const siteOrigin = computed(
+  () =>
     bootstrap.value?.siteOrigin ||
-    (isDev ? window.location.origin : "https://komori.cc");
-  return `${origin}${resolveSafeReturnPath(flowParams.value.returnTo, {
-    allowGuarded: canReturnToGuarded.value,
-  })}`;
-});
+    (isDev ? window.location.origin : "https://komori.cc"),
+);
+
+const legalLinks = computed(() => ({
+  privacy: `${siteOrigin.value}/privacy`,
+  terms: `${siteOrigin.value}/terms`,
+}));
+
+const backHref = computed(
+  () =>
+    `${siteOrigin.value}${resolveSafeReturnPath(flowParams.value.returnTo, {
+      allowGuarded: canReturnToGuarded.value,
+    })}`,
+);
 
 const backLabelKey = computed(() =>
   isAuthGuardedPath(flowParams.value.returnTo) && !canReturnToGuarded.value

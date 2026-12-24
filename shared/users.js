@@ -39,6 +39,7 @@ export const CLOUD_READER_FONTS = Object.freeze([
   "font-fang",
 ]);
 const CLOUD_READING_MODES = Object.freeze(["paged", "scroll"]);
+const CLOUD_SINHALA_IME_MODES = Object.freeze(["off", "singlish", "wijesekara"]);
 const CLOUD_GAME_PROFILE_SOURCES = GAME_PROFILE_SOURCES;
 
 export const SELF_PROFILE_KEYS = Object.freeze([
@@ -306,8 +307,12 @@ const PREFERENCE_KEYS = new Set([
   "commentMonospace",
   "gameAudio",
   "gameProfileSource",
+  "analyticsConsent",
+  "adminSidebarCollapsed",
+  "sinhalaIme",
   "reader",
 ]);
+const SINHALA_IME_PREF_KEYS = new Set(["unicodeMode", "legacyMode", "fuzzy"]);
 const READER_PREF_KEYS = new Set([
   "fontStyle",
   "fontSize",
@@ -373,6 +378,25 @@ function normalizeCloudReaderPrefs(raw) {
   return { ok: true, value: reader };
 }
 
+function normalizeCloudSinhalaImePrefs(raw) {
+  if (!isPlainObject(raw)) return { ok: false, error: "INVALID_PROFILE" };
+  const ime = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (!SINHALA_IME_PREF_KEYS.has(key))
+      return { ok: false, error: "INVALID_PROFILE" };
+    if (key === "unicodeMode" || key === "legacyMode") {
+      if (!CLOUD_SINHALA_IME_MODES.includes(value))
+        return { ok: false, error: "INVALID_PROFILE" };
+      ime[key] = value;
+    } else if (key === "fuzzy") {
+      if (typeof value !== "boolean")
+        return { ok: false, error: "INVALID_PROFILE" };
+      ime.fuzzy = value;
+    }
+  }
+  return { ok: true, value: ime };
+}
+
 function normalizeCloudPreferences(raw, { tolerateLegacy = false } = {}) {
   if (!isPlainObject(raw)) return { ok: false, error: "INVALID_PROFILE" };
   const prefs = {};
@@ -388,7 +412,9 @@ function normalizeCloudPreferences(raw, { tolerateLegacy = false } = {}) {
     } else if (
       key === "followSystem" ||
       key === "commentMonospace" ||
-      key === "gameAudio"
+      key === "gameAudio" ||
+      key === "analyticsConsent" ||
+      key === "adminSidebarCollapsed"
     ) {
       if (typeof value !== "boolean")
         return { ok: false, error: "INVALID_PROFILE" };
@@ -399,6 +425,10 @@ function normalizeCloudPreferences(raw, { tolerateLegacy = false } = {}) {
         return { ok: false, error: "INVALID_PROFILE" };
       }
       prefs.gameProfileSource = normalized;
+    } else if (key === "sinhalaIme") {
+      const checked = normalizeCloudSinhalaImePrefs(value);
+      if (!checked.ok) return checked;
+      prefs.sinhalaIme = checked.value;
     } else if (key === "reader") {
       const checked = normalizeCloudReaderPrefs(value);
       if (!checked.ok) return checked;

@@ -76,7 +76,13 @@ try {
     if (previousNavigator) Object.defineProperty(globalThis, 'navigator', previousNavigator);
     else delete globalThis.navigator;
   }
-  const router = createRouter({ history: createMemoryHistory(), routes: ['home','blog','novel','tools','test','image-converter','server-status','sinhala-font-converter','changelog','licenses','games','avalon','fogport'].map(name => ({ path: name === 'home' ? '/' : '/'+name, name, component: { render: () => null } })) });
+  const router = createRouter({ history: createMemoryHistory(), routes: [
+    ...['home','blog','novel','tools','test','image-converter','server-status','sinhala-font-converter','changelog','announcements','licenses','terms','games','avalon','fogport','account'].map(name => ({ path: name === 'home' ? '/' : '/'+name, name, component: { render: () => null } })),
+    { path: '/account/preferences', name: 'account-preferences', component: { render: () => null } },
+    { path: '/account/privacy', name: 'privacy', component: { render: () => null } },
+    { path: '/account/security', name: 'account-security', component: { render: () => null } },
+    { path: '/privacy', name: 'privacy-policy', component: { render: () => null } },
+  ] });
   await router.push('/');
   await router.isReady();
   const tablePlayers = [];
@@ -172,6 +178,8 @@ try {
     ['/src/features/tools/sinhala/components/Info.vue', {}, 'About Sinhala', 'සිංහල පැරණි'],
     ['/src/features/tools/views/SinhalaFontConverter.vue', {}, 'Standard Unicode Sinhala text', 'සම්මත Unicode සිංහල පෙළ'],
     ['/src/features/tools/views/ImageConverter.vue', {}, 'Image converter', 'රූප පරිවර්තකය'],
+    ['/src/features/legal/views/PrivacyPolicy.vue', {}, 'Cookies &amp; browser storage inventory', 'Cookie සහ බ්‍රවුසර ගබඩා විස්තර ලැයිස්තුව'],
+    ['/src/features/legal/views/TermsOfService.vue', {}, 'Intellectual property &amp; content licenses', 'බුද්ධිමය දේපළ සහ අන්තර්ගත බලපත්‍ර'],
   ];
   for (const [file, props, en, si] of cases) {
     const localeGroups = file.includes('/games/fogport/') ? ['games', 'fogport']
@@ -179,7 +187,8 @@ try {
       : file.endsWith('/Games.vue') ? ['games']
       : file.endsWith('/Tools.vue') ? ['tools']
       : file.includes('/tools/sinhala/') || file.endsWith('/SinhalaFontConverter.vue') ? ['sinhala-font-converter']
-      : file.endsWith('/ImageConverter.vue') ? ['image-converter'] : [];
+      : file.endsWith('/ImageConverter.vue') ? ['image-converter']
+      : file.endsWith('/PrivacyPolicy.vue') || file.endsWith('/TermsOfService.vue') ? ['legal', 'reader'] : [];
     await a.loadRoute({ meta: { localeGroups } });
     const { default: component } = await server.ssrLoadModule(file);
     const renderProps = file.endsWith('/BallotCards.vue')

@@ -163,6 +163,12 @@
       @close="expanded = false"
     >
       <slot />
+      <div
+        v-if="$slots.footer"
+        class="mt-3 shrink-0 border-t border-base-300 pt-2.5"
+      >
+        <slot name="footer" :close="closeMenu" />
+      </div>
     </Popover>
 
     <div
@@ -174,10 +180,19 @@
           ? desktopContentClass
           : mobile
             ? 'fixed inset-x-4 bottom-[calc(3.5rem+env(safe-area-inset-bottom)+0.75rem)] z-drawer mx-auto max-h-[min(70dvh,36rem)] max-w-lg overflow-hidden rounded-box border border-base-300 bg-base-100 p-3 shadow-xl'
-            : desktopContentClass
+            : $slots.footer
+              ? 'flex min-h-0 flex-col overflow-hidden'
+              : desktopContentClass
       "
     >
       <slot />
+    </div>
+
+    <div
+      v-if="$slots.footer && !mobile && !embedded"
+      class="mt-4 shrink-0 border-t border-base-300 pt-3"
+    >
+      <slot name="footer" :close="closeMenu" />
     </div>
   </component>
 </template>

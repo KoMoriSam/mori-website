@@ -13,12 +13,18 @@
     @menu-open-change="emit('menu-open-change', $event)"
     @visibility-change="tocVisible = $event"
   >
-    <ScrollableContainer :class="mobile ? '' : 'h-full'">
+    <ScrollableContainer
+      :class="mobile ? '' : $slots.footer ? 'min-h-0' : 'h-full'"
+    >
       <ol
         ref="listElement"
         :class="[
           'space-y-0.5 overflow-y-auto overscroll-contain pr-1 scrollbar-none',
-          mobile ? 'max-h-[min(55vh,32rem)] min-h-0' : 'h-full min-h-0',
+          mobile
+            ? 'max-h-[min(55vh,32rem)] min-h-0'
+            : $slots.footer
+              ? 'min-h-0'
+              : 'h-full min-h-0',
         ]"
       >
         <li
@@ -56,6 +62,9 @@
         </li>
       </ol>
     </ScrollableContainer>
+    <template v-if="$slots.footer" #footer="slotProps">
+      <slot name="footer" v-bind="slotProps" />
+    </template>
   </TocFrame>
 </template>
 

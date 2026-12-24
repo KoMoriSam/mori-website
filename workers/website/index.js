@@ -305,6 +305,7 @@ export default {
         const requiresJsonBody =
           !read &&
           (path === "/api/account/profile" ||
+            path === "/api/account/sync" ||
             path === "/api/account/password" ||
             (request.method === "POST" && path === "/api/account/email/change") ||
             path === "/api/account/email/verify/confirm" ||
@@ -318,7 +319,10 @@ export default {
           (request.headers.get("Content-Type") || "").toLowerCase().includes("application/json");
         if (requiresJsonBody || optionalJsonBody) {
           try {
-            input = await readJsonObject(request, { maxBytes: 16_384, requireJsonContentType: true });
+            input = await readJsonObject(request, {
+              maxBytes: path === "/api/account/sync" ? 65_536 : 16_384,
+              requireJsonContentType: true,
+            });
           } catch (error) {
             if (error.status && error.status < 500) {
               if (optionalJsonBody && error.code === "INVALID_JSON") input = {};

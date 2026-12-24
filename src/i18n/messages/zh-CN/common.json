@@ -4,6 +4,8 @@
     "description": "远方之森的个人网站，分享技术探索、随笔与读书笔记，平常也写点小说，提供一些实用小工具。",
     "keywords": "远方之森,个人博客,技术博客,独立开发,原创小说,向远方",
     "licensesDescription": "查看远方之森网站原创软件、生产依赖、字体、图标及其他第三方内容的许可证与权利声明。",
+    "privacyDescription": "了解远方之森（komori.cc）如何收集、使用、存储与保护你的账号、偏好云同步、Cookie 及匿名统计数据。",
+    "termsDescription": "查阅远方之森（komori.cc）的使用条款、账号规则、社区规范、内容许可与责任说明。",
     "blogDescription": "阅读远方之森的技术探索、生活随笔与读书笔记。",
     "articleDescription": "阅读远方之森的博客文章。",
     "changelogDescription": "查看远方之森个人网站的功能更新、修复与版本记录。",
@@ -171,7 +173,8 @@
       "trackedSince": "统计自",
       "unavailable": "统计暂不可用",
       "source": "网站源码仓库",
-      "other": "订阅与反馈",
+      "legal": "法律与隐私",
+      "other": "反馈与联系",
       "issues": "GitHub 问题反馈",
       "discussions": "GitHub 讨论",
       "issueEmail": "邮件报告问题",
@@ -375,6 +378,10 @@
     },
     "language": "语言",
     "languageLoadFailed": "语言加载失败，请重试",
+    "legal": {
+      "privacy": "隐私政策",
+      "terms": "用户条款"
+    },
     "cookies": {
       "title": "Cookie 与存储",
       "bannerText": "本站使用必要 Cookie 保障登录与基本功能，匿名访问统计仅在你同意后启用。",
@@ -385,25 +392,17 @@
       "footerLink": "Cookie 设置",
       "modalTitle": "Cookie 与存储设置",
       "essentialTitle": "必要存储",
-      "essentialDesc": "用于保持登录状态、安全校验及保存此项设置。",
+      "essentialDesc": "保持登录会话、安全校验与本页设置。",
       "alwaysActive": "始终启用",
       "functionalTitle": "功能偏好",
-      "functionalDesc": "记住主题、语言、阅读设置与互动偏好。",
-      "localOnlyBadge": "仅存本地",
+      "functionalDesc": "保存主题、语言、阅读与互动偏好；登录后可开启云同步。",
+      "functionalBaseDesc": "保存主题、语言、阅读与互动偏好。",
+      "localOnlyBadge": "仅存本机",
+      "cloudSyncTitle": "云同步",
+      "cloudSyncDesc": "同步偏好设置、阅读进度、公告已读、活跃桌游状态与统计授权；关闭后仅存本机。",
       "analyticsTitle": "匿名访问统计",
       "analyticsDesc": "仅统计访问与阅读量，不关联个人账号。",
-      "viewStorageList": "查看具体存储项",
-      "items": {
-        "session": "站点登录会话",
-        "center": "跨站登录会话",
-        "oauthFlow": "登录安全校验",
-        "consent": "Cookie 偏好记录",
-        "globalInfo": "主题与界面语言",
-        "reader": "阅读排版与进度",
-        "announcements": "公告已读状态",
-        "interaction": "评论与桌游偏好",
-        "analytics": "匿名统计会话"
-      }
+      "policyHint": "完整存储说明与使用规范请参阅{privacy}与{terms}。"
     },
     "preferencesSync": {
       "conflict": "本地与云端偏好不一致",
@@ -474,6 +473,8 @@
       "changelog": "更新日志",
       "announcements": "公告",
       "licenses": "许可",
+      "privacy-policy": "隐私政策",
+      "terms": "用户条款",
       "kaiming": "开明标点",
       "NotFound": "页面不存在"
     },

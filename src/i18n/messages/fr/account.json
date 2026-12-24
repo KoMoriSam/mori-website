@@ -70,6 +70,8 @@
       "emailPublic": "Afficher l’e-mail sur le profil public"
     },
     "preferences": {
+      "syncLabel": "Synchronisation cloud",
+      "syncDesc": "Synchronise préférences, lecture, annonces lues et sessions de jeux actives entre vos appareils",
       "appearanceAndLanguage": "Apparence et langue",
       "themeMode": "Mode du thème",
       "singleTheme": "Thème fixe",
@@ -83,8 +85,8 @@
       "gameAnonymous": "Jouer anonymement par défaut"
     },
     "privacy": {
-      "cookiesTitle": "Cookies et stockage local",
-      "manageCookies": "Conditions et liste",
+      "cookiesTitle": "Confidentialité et synchronisation",
+      "legalTitle": "Politiques et conditions",
       "dataTitle": "Exportation et sauvegarde",
       "exportTitle": "Exporter vos données",
       "exportDesc": "Inclut votre profil, vos liens sociaux et vos appareils connectés",

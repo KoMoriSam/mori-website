@@ -109,6 +109,24 @@ export const routes = [
     },
   },
   {
+    path: "/privacy",
+    name: "privacy-policy",
+    component: () => import("@/features/legal/views/PrivacyPolicy.vue"),
+    meta: {
+      title: "隐私政策 | 远方之森",
+      localeGroups: ["legal", "reader"],
+    },
+  },
+  {
+    path: "/terms",
+    name: "terms",
+    component: () => import("@/features/legal/views/TermsOfService.vue"),
+    meta: {
+      title: "用户条款 | 远方之森",
+      localeGroups: ["legal", "reader"],
+    },
+  },
+  {
     path: "/blog/:articleId/:locale",
     name: "blog-article-locale",
     component: () => import("@/features/blog/views/Blog.vue"),

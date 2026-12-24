@@ -41,6 +41,12 @@ export function useSiteHead() {
     get licenses() {
       return translate("site.licensesDescription");
     },
+    get "privacy-policy"() {
+      return translate("site.privacyDescription");
+    },
+    get terms() {
+      return translate("site.termsDescription");
+    },
     get blog() {
       return translate("site.blogDescription");
     },

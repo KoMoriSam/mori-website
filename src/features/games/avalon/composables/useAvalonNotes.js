@@ -1,4 +1,5 @@
 import { ref, watch } from "vue";
+import { useOptionalActivitySyncStore } from "@/features/account/activity-sync";
 import {
   possibleMarks,
   validNotes,
@@ -8,6 +9,7 @@ import {
 } from "@/features/games/avalon/utils/notes";
 
 export function useAvalonNotes(room) {
+  const activitySync = useOptionalActivitySyncStore();
   const marks = ref({});
   const storage = () => {
     try {
@@ -33,8 +35,12 @@ export function useAvalonNotes(room) {
       const current = room.value;
       const context = `${notesKey(current)}:${current.game}`;
       if (current.phase === "finished") {
+        const hadMarks = Object.keys(marks.value).length > 0;
         marks.value = {};
         writeNotes(storage(), current, {});
+        if (hadMarks) {
+          activitySync?.recordAvalonNotes(current.code, current.selfId, current.game, {});
+        }
       } else if (loadedContext !== context)
         marks.value = readNotes(storage(), current);
       else {
@@ -42,12 +48,23 @@ export function useAvalonNotes(room) {
         if (Object.keys(next).length !== Object.keys(marks.value).length) {
           marks.value = next;
           writeNotes(storage(), current, next);
+          activitySync?.recordAvalonNotes(current.code, current.selfId, current.game, next);
         }
       }
       loadedContext = context;
     },
     { immediate: true, flush: "sync" },
   );
+  if (activitySync) {
+    watch(
+      () => activitySync.gamesRevision,
+      () => {
+        const current = room.value;
+        if (!current?.code || current.phase === "finished") return;
+        marks.value = readNotes(storage(), current);
+      },
+    );
+  }
   function markPlayer(id, mark) {
     const current = room.value;
     if (
@@ -62,6 +79,7 @@ export function useAvalonNotes(room) {
     else delete next[id];
     marks.value = next;
     writeNotes(storage(), current, next);
+    activitySync?.recordAvalonNotes(current.code, current.selfId, current.game, next);
   }
   return { marks, markPlayer };
 }

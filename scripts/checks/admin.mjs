@@ -115,6 +115,7 @@ async function fixture() {
     ["auth/0006_first_party_auth.sql", authDb],
     ["auth/0007_user_disabled_metadata.sql", authDb],
     ["auth/0008_user_disabled_until.sql", authDb],
+    ["auth/0009_user_sync_state.sql", authDb],
     ["analytics/0001_create_analytics.sql", stats],
   ]) {
     db.sqlite.exec(await readFile(new URL("../../migrations/" + file, import.meta.url), "utf8"));

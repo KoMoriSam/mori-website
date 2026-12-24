@@ -14,6 +14,14 @@
             <p class="text-xs leading-relaxed text-base-content/75">
               {{ t("common.cookies.bannerText") }}
             </p>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+              <RouterLink to="/privacy" class="link link-primary link-hover">
+                {{ t("common.legal.privacy") }}
+              </RouterLink>
+              <RouterLink to="/terms" class="link link-primary link-hover">
+                {{ t("common.legal.terms") }}
+              </RouterLink>
+            </div>
           </div>
         </div>
         <div class="flex flex-wrap items-center justify-end gap-2">

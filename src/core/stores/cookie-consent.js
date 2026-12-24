@@ -43,6 +43,14 @@ export const useCookieConsentStore = defineStore("cookie-consent", () => {
     savePreferences({ analytics: false });
   }
 
+  function applyCloudPreference(analytics) {
+    storage.value = {
+      version: COOKIE_CONSENT_VERSION,
+      analytics: Boolean(analytics),
+      updatedAt: Date.now(),
+    };
+  }
+
   function openModal() {
     modalOpen.value = true;
   }
@@ -60,6 +68,7 @@ export const useCookieConsentStore = defineStore("cookie-consent", () => {
     savePreferences,
     acceptAll,
     acceptEssential,
+    applyCloudPreference,
     openModal,
     closeModal,
   };

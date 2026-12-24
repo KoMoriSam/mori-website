@@ -93,7 +93,7 @@ mori-website/
     ├── ui/                     # 纯领域无关通用 UI 组件库（controls/、display/、feedback/、navigation/、overlay/）
     ├── shell/                  # 仅由 App.vue 挂载的顶层应用外壳（NavBar、SiteBanner、AccountControl、CookieConsent*、useSiteHead）
     ├── features/               # 业务自包含目录（含本域 views、components、composables、styles、API、状态、工具与 Web Worker）
-    │   └── {account, admin, announcements, auth, blog, comments, games, home, kaiming, markdown, novel, playground, reader, search, site, tools}/
+    │   └── {account, admin, announcements, auth, blog, comments, games, home, kaiming, legal, markdown, novel, playground, reader, search, site, tools}/
     └── auth-center/            # 独立认证中心 SPA（除 features/auth/ 外与主站隔离）
 ```
 
@@ -141,7 +141,7 @@ flowchart LR
    - `workers/auth/oauth-onboarding.js` 将首次第三方授权暂存于浏览器 Cookie 绑定的 D1 challenge 中。用户可验证已有账号后关联，或在提交用户名时创建账号和分配 UID。第三方邮箱用于预填，须通过本站验证码才能成为已验证的登录邮箱。绑定结果随续跳传给主站或认证中心，复用全站通知。历史账号仅在缺少用户名时进入补齐流程。
    - 评论区（`Thread.vue` / `workers/github/comments.js`）保持原生 GitHub Discussions 架构不侵入；评论写入与附件上传要求已验证登录邮箱并绑定 GitHub，缺少绑定时暂存草稿并弹窗引导，绑定 GitHub 后自动跳回原锚点。
    - `/account`（`preferences` / `privacy` / `security` 共 4 分区，共用 `dist/account.html` 私有 `noindex` 壳子）采用原生 DaisyUI 5 组件架构；`/account` 专注公开资料、头像裁剪上传与同步；`/account/security` 集中管理登录邮箱与验证、登录密码（须先验证邮箱）、Passkey 通行密钥、7 平台第三方关联账号（解绑最后一个第三方身份前须验证邮箱，并保留至少一种可用登录方式）、活跃设备、近期登录记录与自助注销（站长 `is_owner` 持久化受保护）。
-   - 全站 Cookie 与本地存储偏好收口于 `src/stores/cookie-consent.js`（`mori:cookie-consent`），首次访问展示底部轻量确认条、页脚与 `/account/privacy` 共用 `CookieConsentModal`；匿名统计（`src/stores/analytics.js`）严格实行 Opt-in，未同意或关闭时不写 `ANALYTICS_SESSION_V1` 且不上报写入事件。
+   - 全站 Cookie、存储与跨端同步收口于 `src/core/stores/cookie-consent.js`（`mori:cookie-consent`）、`src/features/account/preference-sync.js`（本设备云同步开关 `mori:preference-sync`，同步主题/语言/阅读排版/评论与桌游偏好/僧伽罗输入法/后台侧栏折叠状态与匿名统计授权 `profileMeta.preferences.analyticsConsent`）与 `src/features/account/activity-sync.js`（经 `/api/account/sync` 与 D1 `user_sync_state` 无冲突合并同步文章与小说阅读进度、公告已读状态以及 AES-GCM 加密的 24 小时活跃桌游房间重连凭证与阿瓦隆笔记，共享契约位于 `shared/sync-state.js`）；首次访问展示底部轻量确认条，页脚与 `/privacy` 共用 `CookieConsentModal` 并引导查阅完整公开政策页面 `/privacy`（含全部 Cookie 与存储明细表）与 `/terms`（认证中心亦附对应链接），`/account/privacy` 与 `/account/preferences` 直接提供本设备云同步与匿名统计实时开关；匿名统计（`src/core/stores/analytics.js`）严格实行 Opt-in，未同意或关闭时不写 `ANALYTICS_SESSION_V1` 且不上报写入事件。
    - `/api/novel/*` 经 `mori-website` 校验 `canReadNovel` 后从 R2 `NOVEL_VAULT` 按内容哈希对象分发章节与受保护搜索索引（`pagefind-novel`）。
 3. **站点管理**
    - `/admin` 与 7 个子路由（`announcements` / `site-config` / `comments` / `users` / `analytics` / `system` / `audit`）共用 `dist/admin.html`，各子页面位于 `src/views/admin/`。用户权限按 `shared/roles.js` 分为四级（`user` / `member` / `admin` / `owner`），站点 Worker 经 `workers/admin/gateway.js` 按路由能力矩阵校验同源写入与会话角色（`site-config` / `system` 仅限站长 `owner`，其 GitHub 数字 ID 由 `MORI_ADMIN_GITHUB_IDS` 锁定），并通过专用 RPC 分发 `/api/admin/*`。后台要求已验证登录邮箱，仅未配置邮件服务时豁免主站长。

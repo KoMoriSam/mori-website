@@ -16,6 +16,7 @@ import { json } from "../lib/auth-http.js";
 import { listUserPasskeys } from "./passkey.js";
 import { updateUserProfile } from "./profile.js";
 import { countAuthMethods, findSession, getMissingRequiredFields, listUserIdentities, needsBackupSecurity, resolveUserRole } from "./session.js";
+import { handleAccountSync, loadUserSyncStateExport } from "./sync-state.js";
 
 const SELF_USER_SELECT = `
   u.id, u.uid, u.name, u.nickname, u.username, u.username_updated_at AS usernameUpdatedAt,
@@ -221,6 +222,7 @@ export async function handleAccount(env, request, token, input) {
     if (!userRow) return json({ error: "LOGIN_REQUIRED" }, 401);
     const passkeys = await listUserPasskeys(db, session.id);
     const identities = await listUserIdentities(env, session.id, now);
+    const syncState = await loadUserSyncStateExport(env, session.id, now);
     const serialized = serializeSelfUser(env, userRow, now);
     const slug = (serialized.username || serialized.login || (serialized.uid != null ? `uid-${serialized.uid}` : "account"))
       .replace(/[^a-zA-Z0-9_-]/g, "");
@@ -230,6 +232,7 @@ export async function handleAccount(env, request, token, input) {
       {
         exportedAt: new Date(now).toISOString(),
         account: serialized,
+        syncState,
         oauth: { connected: Boolean(oauth) },
         identities: identities.filter((item) => item.linked).map(({ provider, login }) => ({ provider, login })),
         passkeys: passkeys.map(({ name, deviceType, createdAt, lastUsedAt }) => ({
@@ -293,6 +296,10 @@ export async function handleAccount(env, request, token, input) {
 
   if (session.restriction) {
     return json({ error: "ACCOUNT_DISABLED", ...session.restriction }, 403);
+  }
+
+  if (url.pathname === "/api/account/sync") {
+    return handleAccountSync(env, request, session, input, now);
   }
 
   if (url.pathname === "/api/account/profile") {
@@ -415,6 +422,7 @@ export async function deleteAccount(env, token, input) {
     db.prepare("DELETE FROM passkeys WHERE user_id = ?").bind(session.id),
     db.prepare("DELETE FROM oauth_credentials WHERE user_id = ?").bind(session.id),
     db.prepare("DELETE FROM comment_requests WHERE user_id = ?").bind(session.id),
+    db.prepare("DELETE FROM user_sync_state WHERE user_id = ?").bind(session.id),
     db.prepare("DELETE FROM identities WHERE user_id = ?").bind(session.id),
     db.prepare("DELETE FROM users WHERE id = ?").bind(session.id),
   ]);

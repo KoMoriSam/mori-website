@@ -1,0 +1,316 @@
+{
+  "legal": {
+    "common": {
+      "lastUpdated": "Last updated:",
+      "governingLanguageNotice": "The Simplified Chinese version is the authoritative reference text. Other language versions are provided for convenience; in the event of any discrepancy, the Simplified Chinese version prevails.",
+      "colon": ": ",
+      "privacyEmail": "Privacy & security",
+      "generalEmail": "General contact",
+      "feedbackEmail": "Feedback & appeals",
+      "relatedPages": "Related pages",
+      "accountPrivacy": "Privacy & data",
+      "accountSettings": "Account settings"
+    },
+    "privacy": {
+      "title": "Privacy Policy",
+      "sections": {
+        "overview": {
+          "title": "Scope & principles",
+          "p1": "This Privacy Policy covers the non-commercial personal website 远方之森 (`komori.cc`, `auth.komori.cc`, and `raw.komori.cc`). We follow data minimization and transparency principles: we collect only what is needed to operate requested features, never sell personal data, and do not use third-party advertising trackers. Usage rules are described in our [Terms of Service](/terms).",
+          "p2": "The Simplified Chinese version is the reference version of this policy. Translations are provided for convenience, and if any wording differs, the Simplified Chinese version governs."
+        },
+        "dataCollected": {
+          "title": "Information we collect & process",
+          "intro": "You can read public blog posts, use local browser tools, and browse without registering. Depending on the features you choose to use, we process the following data:",
+          "items": {
+            "account": {
+              "label": "Account & profile details",
+              "text": "When you register or update an account, we store your internal account ID, assigned UID, username, nickname, sign-in email and verification timestamp, `scrypt`-hashed password (never stored in plaintext), Passkey (WebAuthn) public-key metadata, plus optional bio, website, location, social links, public-email preference, and custom avatar (stored in Cloudflare R2). If you link GitHub or another supported OAuth/OIDC provider, we store that provider’s user identifier and handle; only GitHub stores encrypted OAuth access and refresh tokens for posting comments."
+            },
+            "cloudPreferences": {
+              "label": "Cloud-synced preferences & activity",
+              "text": "When you are signed in and cloud sync is enabled on this device, your UI language, theme and system-theme mode, reader typography, monospace comment editor toggle, board game audio and identity preference, Sinhala IME settings, UI sidebar collapse state, and anonymous analytics consent are synced to your account profile. Article and novel reading progress, announcement read status, and active board game room reconnect credentials and Avalon notes are also synced in your personal sync store (game room tokens are encrypted at rest and pruned automatically after 24 hours). You can toggle cloud sync off per device anytime in Cookie Settings or [Account Preferences](/account/preferences)."
+            },
+            "sessionsSecurity": {
+              "label": "Sessions, security & abuse prevention",
+              "text": "While signed in, our servers store hashed session tokens, session family and expiration (up to 30 days), and your browser User-Agent (shown in [Account Security](/account/security) for active devices and your 10 most recent sign-ins). The authentication center supports switching among up to 5 signed-in accounts per browser. Edge IP addresses (`CF-Connecting-IP`) are processed transiently for rate limiting and abuse protection (email codes, sign-in, comments, uploads, and game room creation) and are not stored in user profiles. Administrative actions are logged in an audit trail."
+            },
+            "comments": {
+              "label": "Comments & attachments",
+              "text": "Blog and novel comments run on GitHub Discussions and require a verified sign-in email and a linked GitHub account. Posted comments, replies, reactions, edit history, and uploaded media attachments are hosted by GitHub under GitHub’s own policies. Unsubmitted comment drafts stay temporarily in your browser’s `sessionStorage`."
+            },
+            "games": {
+              "label": "Multiplayer board game rooms",
+              "text": "When you create or join a room, room state, seating, preset messages, and chosen display identity (your account profile or a random anonymous persona) are stored temporarily in Cloudflare Durable Objects. For signed-in players, the server records an internal account link during the room’s lifetime to enforce one seat per account and support moderation; other players only see your chosen display identity. Rooms expire and are purged after 24 hours of inactivity or immediately when dissolved."
+            },
+            "localTools": {
+              "label": "Browser tools & device fonts",
+              "text": "The Image Converter and Sinhala Font & Document Converter (text, DOCX, PPTX, PDF) process files 100% locally in your browser via WebAssembly and Web Workers—files and text are never uploaded to our servers. Local device fonts selected in the reader or tools remain strictly in your browser. When you query a server in the Minecraft Server Status tool, the entered server address is sent to a third-party query API to retrieve status information."
+            },
+            "analytics": {
+              "label": "Anonymous analytics (opt-in only)",
+              "text": "Anonymous visit and read statistics are disabled by default until you opt in. When enabled, your browser stores a random UUIDv4 session ID (rotated after 30 minutes of inactivity) and sends only the event type (visit or read), content type (article or novel), content ID, and date—never linked to your account or IP address. Raw deduplication events are purged automatically after 48 hours, retaining only aggregated counters. Disabling analytics immediately clears the local session ID and stops reporting."
+            }
+          }
+        },
+        "cookiesStorage": {
+          "title": "Cookies & browser storage inventory",
+          "intro": "This site uses only first-party security cookies and browser storage (`localStorage` and `sessionStorage`) to maintain sign-in sessions, save preferences, and—if you opt in—measure anonymous visits and reads. We do not place third-party advertising or cross-site tracking cookies:",
+          "cloudNote": "When signed out, all functional preferences and progress stay on your device. When signed in, items marked as cloud-syncable—including preferences, reading progress, read announcements, and active 24-hour board game sessions—sync across devices whenever cloud sync is enabled on this device, while cached chapter text and tab-level transient state stay local."
+        },
+        "thirdParties": {
+          "title": "Third-party services & international transfers",
+          "intro": "To provide hosting, comments, verification emails, and specific tools reliably, this site integrates with the following third-party providers. Each receives only the data required when the relevant feature is used and applies its own privacy policy:",
+          "crossBorder": "Because this site operates on Cloudflare’s global edge network and integrates services such as GitHub, transactional email delivery, and optional OAuth providers across multiple regions, your requests and account data may be processed outside your country or region of residence. We rely on encrypted transport and established infrastructure providers to safeguard data in transit and at rest."
+        },
+        "retentionSecurity": {
+          "title": "Data retention & security",
+          "intro": "We keep data only for as long as necessary to provide each feature and apply technical safeguards appropriate to an independently operated website:",
+          "items": {
+            "retention": {
+              "label": "Retention periods",
+              "text": "Account profiles, linked identities, Passkeys, synced preferences, reading progress, and announcement read states remain until you update, clear, or delete your account. Synced active board game room credentials and notes are retained for up to 24 hours (or removed when you leave or a room dissolves). Active sign-in sessions last up to 30 days (or until revoked). One-time sign-in grants expire in 60 seconds; email verification codes expire in 10 minutes and are single-use. Raw analytics deduplication rows are automatically deleted after 48 hours while aggregate counts remain. Custom avatars are removed from object storage when replaced or when you delete your account."
+            },
+            "security": {
+              "label": "Security safeguards",
+              "text": "All traffic is encrypted over HTTPS. Authentication cookies use `__Host-` prefixes, `HttpOnly`, `Secure`, and `SameSite` attributes. Passwords are hashed with `scrypt`, session tokens are stored only as cryptographic hashes, GitHub OAuth credentials and synced game room tokens are encrypted at rest with AES-GCM, and write endpoints enforce same-origin checks, rate limits, and role-based access controls."
+            }
+          }
+        },
+        "yourRights": {
+          "title": "Your rights & controls",
+          "intro": "Regardless of where you live, we provide straightforward self-service controls for your data, and you may email us for assistance at any time:",
+          "items": {
+            "accessEdit": {
+              "label": "Access & correction",
+              "text": "View and update your profile, avatar, sign-in email, password, Passkeys, and linked accounts anytime in [Account Settings](/account)."
+            },
+            "exportBackup": {
+              "label": "Data export & local backups",
+              "text": "Export a JSON copy of your account profile, preferences, synced reading progress and announcement reads, linked identities, Passkey metadata, and active sessions in [Privacy & Data](/account/privacy) (excluding ephemeral game room tokens), or export/import local novel reading progress and layout backups."
+            },
+            "syncAnalytics": {
+              "label": "Withdraw consent & manage sync",
+              "text": "Toggle per-device cloud preference sync and anonymous analytics anytime from Cookie Settings in the footer, [Preferences](/account/preferences), or [Privacy & Data](/account/privacy). Withdrawing consent stops future collection without affecting prior lawful processing."
+            },
+            "localClearSessions": {
+              "label": "Clear local data & revoke sessions",
+              "text": "Clear local reading progress, announcement reads, board game cache, or banner state individually or all at once in [Privacy & Data](/account/privacy); sign out other devices or revoke GitHub authorization in [Account Security](/account/security)."
+            },
+            "deleteAccount": {
+              "label": "Permanent account deletion",
+              "text": "Delete your account permanently at any time in [Account Security](/account/security). Your profile, synced state, sessions, Passkeys, OAuth links, and uploaded custom avatars are immediately removed from our storage and cannot be recovered. Public comments and attachments posted to GitHub Discussions remain hosted by GitHub and can be managed or deleted directly on GitHub."
+            }
+          }
+        },
+        "updatesContact": {
+          "title": "Minors, updates & contact",
+          "minors": "This website is intended for a general audience and is not directed to children. If you are under the age required to consent to online services in your jurisdiction, please use account features only with a parent or guardian’s guidance. Guardians may contact us to request removal of data submitted without consent.",
+          "changes": "We may update this Privacy Policy as features evolve and will update the date at the top of this page. Material changes will be highlighted through [site announcements](/announcements) or the [changelog](/changelog).",
+          "contact": "If you have questions about this policy, wish to exercise your privacy rights, or need to report a security concern, please reach out by email:"
+        }
+      },
+      "storageTable": {
+        "headers": {
+          "key": "Storage key",
+          "type": "Mechanism",
+          "category": "Category",
+          "purpose": "Purpose",
+          "sync": "Sync scope",
+          "retention": "Retention"
+        },
+        "types": {
+          "httpOnlyCookie": "HttpOnly cookie",
+          "localStorage": "localStorage",
+          "localAndSession": "localStorage / sessionStorage"
+        },
+        "categories": {
+          "essential": "Essential",
+          "functional": "Functional",
+          "analyticsOptIn": "Analytics (opt-in)"
+        },
+        "sync": {
+          "deviceOnly": "This device only",
+          "cloudSyncable": "Local + optional cloud sync",
+          "analyticsConsentSync": "Local; analytics choice syncable",
+          "idLocalOnly": "Session ID local; toggle syncable"
+        },
+        "retention": {
+          "days30": "Up to 30 days or sign-out",
+          "shortLived": "Cleared once sign-in completes",
+          "untilCleared": "Until cleared by user",
+          "hours24": "Up to 24 hours or until left/dissolved",
+          "browserTabOrCleared": "Current tab session or until cleared",
+          "idle30m": "Rotates after 30 min idle; deleted when off"
+        },
+        "rows": {
+          "session": "Maintains your main-site sign-in session and access checks",
+          "center": "Maintains auth-center session and multi-account switcher pool (up to 5 accounts)",
+          "authFlows": "CSRF protection, PKCE verification, and pending first-time OAuth onboarding checks",
+          "cookieConsent": "Stores whether you have confirmed the notice and opted into anonymous analytics",
+          "preferenceSync": "Stores whether cloud sync is enabled on this device",
+          "syncedPreferences": "Saves theme, language, reader layout, monospace comment editor, board game audio/identity, Sinhala IME, and UI collapse preferences",
+          "syncedActivity": "Saves article and novel reading progress, read chapter records, and announcement read revisions",
+          "syncedGames": "Saves active board game room reconnect credentials, recent room codes, and Avalon notes (encrypted on server)",
+          "sessionTransient": "Caches novel chapter lists/text and tab-level banner dismissal, unsent drafts, return path, and scroll position",
+          "analyticsSession": "Stores a random UUID after opt-in to deduplicate visits and reads within a 30-minute session"
+        }
+      },
+      "thirdPartyTable": {
+        "headers": {
+          "provider": "Provider",
+          "purpose": "Use case",
+          "data": "Data involved"
+        },
+        "rows": {
+          "cloudflare": {
+            "purpose": "Global edge hosting, Workers compute, D1 database, R2 storage, KV, Durable Objects, and optional email sending",
+            "data": "Standard network request metadata, site operational data, and abuse-prevention checks"
+          },
+          "github": {
+            "purpose": "Comments and attachments (GitHub Discussions), optional sign-in, and public repository showcase",
+            "data": "Authorized GitHub identity metadata, posted comments, reactions, and uploaded comment attachments"
+          },
+          "resend": {
+            "purpose": "Delivers 6-digit verification, email-change, and password-reset codes when configured",
+            "data": "Recipient email address and localized verification email content"
+          },
+          "oauthProviders": {
+            "purpose": "Optional authentication only when you actively choose to sign in or link that provider",
+            "data": "Provider user ID, display name, avatar, and optional email for verification or prefill"
+          },
+          "zeoseven": {
+            "purpose": "Serves optional Chinese reader webfonts and italic weights (`fontsapi.zeoseven.com`)",
+            "data": "Standard HTTP headers sent by your browser when loading font files"
+          },
+          "pixabay": {
+            "purpose": "Supplies fallback or random landscape hero images proxied through our server",
+            "data": "Requests are proxied by our edge Worker; no user account data is forwarded to Pixabay"
+          },
+          "mczfw": {
+            "purpose": "Queries Minecraft server status only when you submit an address in the Server Status tool",
+            "data": "The server address you enter and standard browser request headers"
+          },
+          "favicone": {
+            "purpose": "Loads website favicons next to external links in rendered Markdown articles",
+            "data": "Target external hostname and standard browser image request headers"
+          }
+        }
+      }
+    },
+    "terms": {
+      "title": "Terms of Service",
+      "sections": {
+        "acceptance": {
+          "title": "Acceptance & scope",
+          "p1": "Welcome to 远方之森 (`komori.cc`, `auth.komori.cc`, and `raw.komori.cc`). Together with our [Privacy Policy](/privacy) and [Open-Source Licenses & Third-Party Notices](/licenses), these Terms govern your access to and use of this website. By accessing the site, using our tools, or creating an account, you agree to these Terms.",
+          "p2": "The Simplified Chinese version is the governing reference text; other language versions are provided for convenience."
+        },
+        "services": {
+          "title": "Services & changes",
+          "p1": "This website is an independently operated, non-commercial personal project offering blog posts and essays, online reading of the original novel 《向远方》, local browser tools (image conversion, Sinhala font & document conversion, Minecraft server status lookup), multiplayer board games, and optional unified account and comment features.",
+          "p2": "We may update, modify, temporarily place under maintenance, or discontinue any feature at our discretion. Where practical, maintenance notices, [site announcements](/announcements), or [changelog](/changelog) entries will inform you of significant changes."
+        },
+        "accounts": {
+          "title": "Accounts, permissions & security",
+          "intro": "Public articles and most browser tools require no account. If you create an account to use cloud preference sync, comments, or gated reading areas, the following rules apply:",
+          "items": {
+            "registration": {
+              "label": "Registration & verification",
+              "text": "You may sign in with email and password, Passkeys, or enabled third-party providers. A verified sign-in email is required before setting a password, posting comments, or accessing administrative tools."
+            },
+            "usernameUid": {
+              "label": "Usernames & UIDs",
+              "text": "Usernames are unique site-wide and subject to a change cooldown. Do not pick misleading names, impersonate the site owner or others, or infringe third-party rights. Numeric UIDs are managed by the site (UID 1 is reserved for the site owner, 2–50 are reserved for manual assignment, and standard accounts increment automatically)."
+            },
+            "accessControl": {
+              "label": "Roles & restricted content",
+              "text": "Certain private or original fiction areas (including novel chapters and private search indices) require authentication and appropriate account permissions, which we may grant or adjust at our discretion."
+            },
+            "securityResponsibility": {
+              "label": "Account security",
+              "text": "You are responsible for safeguarding your passwords, Passkeys, verified email, and linked third-party accounts, as well as activity under your account. If you suspect unauthorized access, revoke unfamiliar devices in [Account Security](/account/security) and contact us."
+            }
+          }
+        },
+        "conduct": {
+          "title": "Acceptable use & community conduct",
+          "intro": "When interacting on the site, you agree to comply with applicable laws and refrain from harmful or disruptive behavior:",
+          "items": {
+            "comments": {
+              "label": "Comments & discussions",
+              "text": "Do not post unlawful content, hate speech, harassment, spam, malicious links, private personal information of others, or copyright-infringing material. Because comments use GitHub Discussions, GitHub’s Terms of Service also apply. Moderators may minimize inappropriate comments or lock heated discussions."
+            },
+            "games": {
+              "label": "Multiplayer board games",
+              "text": "Play fairly and respectfully. Automated flooding, intentional disruption, or bypassing the one-seat-per-account limit in a room is prohibited. Administrators may kick disruptive players, reset lobbies, or dissolve rooms to maintain order."
+            },
+            "technicalAbuse": {
+              "label": "No technical abuse",
+              "text": "Do not scrape at abusive rates, attempt credential stuffing or denial-of-service attacks, probe or bypass authentication and rate limits, or upload malicious files disguised as avatars or comment attachments."
+            }
+          }
+        },
+        "moderation": {
+          "title": "Moderation, restrictions & termination",
+          "intro": "To protect the community and infrastructure, we apply transparent account moderation:",
+          "items": {
+            "restrictions": {
+              "label": "Temporary & permanent restrictions",
+              "text": "Accounts engaging in violations, abuse, or security threats may be temporarily or permanently disabled. Disabled accounts display the restriction timestamp, reason, and—when temporary—the automatic restoration time."
+            },
+            "appeal": {
+              "label": "Appeals",
+              "text": "If you believe a restriction or moderation action was made in error, you may contact us via the appeal link or feedback email below for manual review."
+            },
+            "selfDeletion": {
+              "label": "Self-service account deletion",
+              "text": "You may permanently delete your account at any time in [Account Security](/account/security). Site profile data and uploaded avatars are deleted immediately and cannot be restored; public GitHub Discussions comments remain managed on GitHub."
+            }
+          }
+        },
+        "intellectualProperty": {
+          "title": "Intellectual property & content licenses",
+          "intro": "Different categories of code, writing, and assets on this site carry distinct licenses—please check the applicable notice before reusing content:",
+          "items": {
+            "sourceCode": {
+              "label": "Original website source code",
+              "text": "Unless noted otherwise, original software source code in this repository is licensed under the MIT License. That license does not extend to articles, fiction, personal photographs, fonts, icons, or third-party assets."
+            },
+            "blogContent": {
+              "label": "Original blog articles",
+              "text": "Unless an article specifies otherwise (such as CC0 1.0 or All Rights Reserved), original blog posts are licensed under CC BY-NC-SA 4.0 (Attribution-NonCommercial-ShareAlike). Please provide attribution and honor the non-commercial and share-alike conditions."
+            },
+            "novelAndMedia": {
+              "label": "Original novel & personal media",
+              "text": "The original novel 《向远方》, personal photographs, avatars, and original artwork are All Rights Reserved. Unauthorized reproduction, bulk scraping, redistribution, commercial use, or dataset scraping without written permission is prohibited."
+            },
+            "thirdParty": {
+              "label": "Third-party libraries, fonts, icons & images",
+              "text": "Third-party dependencies, fonts, icons, language resources, and stock images remain governed by their respective licenses listed in [Open-Source Licenses & Third-Party Notices](/licenses)."
+            },
+            "userContent": {
+              "label": "User-submitted content",
+              "text": "You retain ownership of comments, profile text, and avatars you submit and represent that you have the right to share them without infringing third-party rights. You grant us a non-exclusive, royalty-free license solely to display and transmit that content as needed to operate the site."
+            }
+          }
+        },
+        "toolsThirdParty": {
+          "title": "Online tools & third-party services",
+          "tools": "Browser tools (image conversion, Sinhala font/document conversion, and Minecraft server status lookup) are provided for convenience on an “as is” basis. Always keep backups of important files and verify outputs before relying on them.",
+          "thirdParty": "Links to external websites and integrations with third-party platforms (such as GitHub, OAuth providers, Pixabay, and external lookup APIs) are governed by those third parties’ own terms. We are not responsible for their availability or content."
+        },
+        "disclaimer": {
+          "title": "Disclaimer & limitation of liability",
+          "asIs": "This website and all content, tools, and interactive services are provided “as is” and “as available,” without warranties of any kind—express or implied—including uninterrupted availability, accuracy, or fitness for a particular commercial purpose.",
+          "liability": "To the fullest extent permitted by applicable law, we are not liable for indirect, incidental, or consequential damages arising from network outages, force majeure, third-party service or quota interruptions (such as Cloudflare, GitHub, or email providers), or loss of local browser storage. Nothing in these Terms limits rights that cannot be excluded under applicable law."
+        },
+        "updatesContact": {
+          "title": "Changes & contact",
+          "updates": "We may revise these Terms as the site evolves and will update the date at the top of this page. Significant changes will be communicated via [site announcements](/announcements) or the [changelog](/changelog); continued use after updates take effect indicates acceptance.",
+          "contact": "For questions about these Terms, licensing permissions, copyright notices, or account appeals, please contact us by email:"
+        }
+      }
+    }
+  }
+}

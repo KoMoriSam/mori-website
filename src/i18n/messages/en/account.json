@@ -70,6 +70,8 @@
       "emailPublic": "Show email on public profile"
     },
     "preferences": {
+      "syncLabel": "Cloud sync",
+      "syncDesc": "Sync preferences, reading progress, read announcements, and active game sessions across devices",
       "appearanceAndLanguage": "Appearance & language",
       "themeMode": "Theme mode",
       "singleTheme": "Single theme",
@@ -83,8 +85,8 @@
       "gameAnonymous": "Play anonymously by default"
     },
     "privacy": {
-      "cookiesTitle": "Cookies & local storage",
-      "manageCookies": "Terms & storage list",
+      "cookiesTitle": "Privacy & sync",
+      "legalTitle": "Policies & terms",
       "dataTitle": "Data export & backup",
       "exportTitle": "Export personal data",
       "exportDesc": "Includes your profile, social links, and signed-in devices",

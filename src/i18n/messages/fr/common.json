@@ -4,6 +4,8 @@
     "description": "Le site personnel de KoMori : technologie, essais, notes de lecture, fiction et outils pratiques dans le navigateur.",
     "keywords": "远方之森,blog personnel,technologie,développement indépendant,roman original,向远方",
     "licensesDescription": "Licences et mentions de droits du logiciel original, des dépendances, polices, icônes et contenus tiers.",
+    "privacyDescription": "Découvrez comment komori.cc collecte, stocke, synchronise et protège votre compte, vos préférences, vos cookies et les statistiques anonymes.",
+    "termsDescription": "Consultez les conditions d’utilisation, règles de compte, conduite communautaire, licences de contenu et avertissements de komori.cc.",
     "blogDescription": "Découvrez les explorations techniques, essais et notes de lecture de KoMori.",
     "articleDescription": "Lisez les articles du blog de KoMori.",
     "changelogDescription": "Fonctionnalités, corrections et versions du site de KoMori.",
@@ -171,7 +173,8 @@
       "trackedSince": "Suivi depuis",
       "unavailable": "Statistiques indisponibles",
       "source": "Dépôt du code du site",
-      "other": "Abonnements et retours",
+      "legal": "Mentions légales et confidentialité",
+      "other": "Retours et contact",
       "issues": "GitHub Issues",
       "discussions": "GitHub Discussions",
       "issueEmail": "Signaler un bug par e-mail",
@@ -375,6 +378,10 @@
     },
     "language": "Langue",
     "languageLoadFailed": "Impossible de charger la langue. Réessayez.",
+    "legal": {
+      "privacy": "Politique de confidentialité",
+      "terms": "Conditions d’utilisation"
+    },
     "cookies": {
       "title": "Cookies et stockage",
       "bannerText": "Ce site utilise les cookies nécessaires à la connexion et au fonctionnement ; les statistiques anonymes ne sont activées qu’avec votre accord.",
@@ -385,25 +392,17 @@
       "footerLink": "Paramètres des cookies",
       "modalTitle": "Paramètres des cookies et du stockage",
       "essentialTitle": "Stockage essentiel",
-      "essentialDesc": "Maintient votre connexion, sécurise l’authentification et enregistre ce choix.",
+      "essentialDesc": "Maintient votre connexion, sécurise l’authentification et enregistre ces choix.",
       "alwaysActive": "Toujours actif",
       "functionalTitle": "Préférences fonctionnelles",
-      "functionalDesc": "Mémorise le thème, la langue, la mise en page de lecture et vos préférences d’interaction.",
-      "localOnlyBadge": "Local uniquement",
+      "functionalDesc": "Enregistre le thème, la langue, la lecture et vos préférences ; connectez-vous pour la synchronisation cloud.",
+      "functionalBaseDesc": "Enregistre localement le thème, la langue, la lecture et vos préférences.",
+      "localOnlyBadge": "Sur cet appareil",
+      "cloudSyncTitle": "Synchronisation cloud",
+      "cloudSyncDesc": "Synchronise préférences, progression de lecture, annonces lues, sessions de jeux actives et choix statistique ; désactivez pour rester en local.",
       "analyticsTitle": "Statistiques anonymes",
       "analyticsDesc": "Compte les visites et lectures sans lien avec votre compte.",
-      "viewStorageList": "Voir les clés stockées",
-      "items": {
-        "session": "Session de connexion du site",
-        "center": "Session de connexion inter-sites",
-        "oauthFlow": "Vérification de sécurité de connexion",
-        "consent": "Préférences de cookies",
-        "globalInfo": "Thème et langue",
-        "reader": "Mise en page et progression de lecture",
-        "announcements": "État de lecture des annonces",
-        "interaction": "Préférences de commentaires et de jeux",
-        "analytics": "Session statistique anonyme"
-      }
+      "policyHint": "Consultez notre {privacy} et nos {terms} pour les détails complets."
     },
     "preferencesSync": {
       "conflict": "Préférences locales et cloud différentes",
@@ -474,6 +473,8 @@
       "changelog": "Journal des modifications",
       "announcements": "Annonces",
       "licenses": "Licences",
+      "privacy-policy": "Politique de confidentialité",
+      "terms": "Conditions d’utilisation",
       "kaiming": "Ponctuation Kaiming",
       "NotFound": "Page introuvable"
     },

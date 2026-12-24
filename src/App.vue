@@ -47,6 +47,7 @@ import BackToTop from "./ui/navigation/BackToTop.vue";
 import { useAnalyticsStore } from "@/core/stores/analytics";
 import { useAnnouncementStore } from "@/features/announcements/store";
 import { usePreferenceSyncStore } from "@/features/account/preference-sync";
+import { useActivitySyncStore } from "@/features/account/activity-sync";
 import { useModal } from "@/core/composables/useModal";
 
 import { useSearchResultHighlight } from "@/features/search/composables/useSearchResultHighlight";
@@ -414,10 +415,15 @@ watch(
     if (isAdmin) void siteConfig.load({ force: true });
   },
 );
-onBeforeUnmount(() => stopAuth?.());
+onBeforeUnmount(() => {
+  stopAuth?.();
+  preferenceSync.stop();
+  activitySync.stop();
+});
 const analyticsStore = useAnalyticsStore();
 const announcementStore = useAnnouncementStore();
 const preferenceSync = usePreferenceSyncStore();
+const activitySync = useActivitySyncStore();
 const {
   canReturnToSummary,
   overlayMode,
@@ -450,6 +456,7 @@ onMounted(() => {
     .finally(() => {
       readyForMaintenanceModal.value = true;
       preferenceSync.start();
+      activitySync.start();
     });
 
   void announcementStore.fetchAnnouncements().then((announcements) => {

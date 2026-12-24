@@ -1,5 +1,28 @@
 <template>
   <div class="space-y-4 sm:space-y-6">
+    <ul class="list rounded-box border border-base-300 bg-base-100">
+      <li class="list-row items-center">
+        <div class="list-col-grow min-w-0">
+          <div class="text-sm font-medium">
+            {{ t("account.preferences.syncLabel") }}
+          </div>
+          <div class="mt-0.5 text-xs opacity-60">
+            {{ t("account.preferences.syncDesc") }}
+          </div>
+        </div>
+        <input
+          type="checkbox"
+          class="toggle toggle-primary shrink-0"
+          :checked="preferenceSync.syncEnabled"
+          :disabled="isRestricted"
+          :aria-label="t('account.preferences.syncLabel')"
+          @change="onToggleSync($event.target.checked)"
+        />
+      </li>
+    </ul>
+
+    <div class="divider my-1 sm:my-4"></div>
+
     <section
       class="space-y-2.5 sm:space-y-3"
       :aria-label="t('account.preferences.appearanceAndLanguage')"
@@ -231,14 +254,19 @@ import Modal from "@/ui/overlay/Modal.vue";
 import FormatSetting from "@/features/reader/components/FormatSetting.vue";
 import { FONTS } from "@/features/reader/presets";
 import { LOCALES, useLocale } from "@/i18n";
+import { useToast } from "@/core/composables/useToast";
+import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
 import { usePreferenceSyncStore } from "@/features/account/preference-sync";
 import { useReaderStore } from "@/features/reader/store";
 import { useThemeStore } from "@/core/stores/theme";
 
 const { t, text: localizeText, locale, switchLocale } = useLocale();
+const toast = useToast({ soft: true });
+const auth = useMoriAuth();
 const themes = useThemeStore();
 const readerStore = useReaderStore();
 const preferenceSync = usePreferenceSyncStore();
+const isRestricted = computed(() => Boolean(auth.state.restriction));
 
 const isMobile = useMediaQuery("(max-width: 1023px)");
 const formatModalOpen = ref(false);
@@ -267,6 +295,11 @@ function isSelectedTheme(value) {
   return themes.followSystem
     ? themes.resolvedTheme === value
     : themes.theme === value;
+}
+
+function onToggleSync(enabled) {
+  preferenceSync.setSyncEnabled(enabled);
+  toast.success(t("account.saved"));
 }
 
 async function onSelectLocale(code) {

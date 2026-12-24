@@ -29,12 +29,20 @@
             :compact="compact"
             @toggle-compact="toggle"
             @menu-open-change="setMenuOpen"
-          />
+          >
+            <template v-if="$slots['toc-footer']" #footer="slotProps">
+              <slot name="toc-footer" v-bind="slotProps" />
+            </template>
+          </Toc>
         </slot>
       </template>
       <template #toc>
         <slot name="toc" :progress="readingProgress">
-          <Toc v-if="showToc" />
+          <Toc v-if="showToc">
+            <template v-if="$slots['toc-footer']" #footer="slotProps">
+              <slot name="toc-footer" v-bind="slotProps" />
+            </template>
+          </Toc>
         </slot>
       </template>
       <template #default><slot /></template>

@@ -1,11 +1,12 @@
 import { defineStore } from "pinia";
-import { nextTick, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
 import { useHydratedStorage } from "@/core/composables/storage/useHydratedStorage";
 import { useToast } from "@/core/composables/useToast";
 import { useLocale } from "@/i18n";
 import { fetchJson } from "@/core/api/http";
 import { useReaderStore } from "@/features/reader/store";
+import { useCookieConsentStore } from "@/core/stores/cookie-consent";
 import { useThemeStore } from "@/core/stores/theme";
 import {
   LEGACY_NICKNAME_STORAGE_KEY,
@@ -15,7 +16,19 @@ import { normalizeGameProfileSource } from "../../../shared/games/identity.js";
 import { CLOUD_READER_FONTS } from "../../../shared/users.js";
 
 const GAME_AUDIO_KEY = "games:audio-enabled";
+const SYNC_ENABLED_STORAGE_KEY = "mori:preference-sync";
+const UNICODE_IME_STORAGE_KEY = "mori:sinhala-unicode-ime";
+const LEGACY_IME_STORAGE_KEY = "mori:sinhala-legacy-ime";
+const IME_FUZZY_STORAGE_KEY = "mori:sinhala-ime-fuzzy";
+const ADMIN_SIDEBAR_STORAGE_KEY = "mori:admin:sidebar-collapsed";
+const VALID_IME_MODES = new Set(["off", "singlish", "wijesekara"]);
 const SYNC_DELAY_MS = 700;
+
+function normalizeImeMode(value, fallback) {
+  if (value === true) return "wijesekara";
+  if (value === false) return "off";
+  return VALID_IME_MODES.has(value) ? value : fallback;
+}
 
 function normalizeTheme(theme, followSystem) {
   if (followSystem || theme === "default" || theme === "system") {
@@ -61,6 +74,39 @@ function hasPreferenceDiff(local, cloudPrefs, cloudLocale) {
   ) {
     return true;
   }
+  if (
+    typeof cloudPrefs.analyticsConsent === "boolean" &&
+    typeof local.analyticsConsent === "boolean" &&
+    cloudPrefs.analyticsConsent !== local.analyticsConsent
+  ) {
+    return true;
+  }
+  if (
+    typeof cloudPrefs.adminSidebarCollapsed === "boolean" &&
+    cloudPrefs.adminSidebarCollapsed !== local.adminSidebarCollapsed
+  ) {
+    return true;
+  }
+  if (cloudPrefs.sinhalaIme) {
+    if (
+      cloudPrefs.sinhalaIme.unicodeMode !== undefined &&
+      cloudPrefs.sinhalaIme.unicodeMode !== local.sinhalaIme.unicodeMode
+    ) {
+      return true;
+    }
+    if (
+      cloudPrefs.sinhalaIme.legacyMode !== undefined &&
+      cloudPrefs.sinhalaIme.legacyMode !== local.sinhalaIme.legacyMode
+    ) {
+      return true;
+    }
+    if (
+      typeof cloudPrefs.sinhalaIme.fuzzy === "boolean" &&
+      cloudPrefs.sinhalaIme.fuzzy !== local.sinhalaIme.fuzzy
+    ) {
+      return true;
+    }
+  }
   if (cloudPrefs.reader) {
     if (
       cloudPrefs.reader.fontStyle !== undefined &&
@@ -95,13 +141,35 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
   const auth = useMoriAuth();
   const themes = useThemeStore();
   const readerStore = useReaderStore();
+  const consent = useCookieConsentStore();
   const { t, locale, switchLocale } = useLocale();
   const toast = useToast({ soft: true });
   const { storage: commentMonospace } = useHydratedStorage(
     "mori:comments:monospace",
     false,
   );
+  const { storage: sinhalaUnicodeIme } = useHydratedStorage(
+    UNICODE_IME_STORAGE_KEY,
+    "off",
+  );
+  const { storage: sinhalaLegacyIme } = useHydratedStorage(
+    LEGACY_IME_STORAGE_KEY,
+    "wijesekara",
+  );
+  const { storage: sinhalaImeFuzzy } = useHydratedStorage(
+    IME_FUZZY_STORAGE_KEY,
+    true,
+  );
+  const { storage: adminSidebarCollapsed } = useHydratedStorage(
+    ADMIN_SIDEBAR_STORAGE_KEY,
+    false,
+  );
+  const { storage: syncPreference, ready: syncPrefReady } = useHydratedStorage(
+    SYNC_ENABLED_STORAGE_KEY,
+    { enabled: true },
+  );
 
+  const syncEnabled = computed(() => syncPreference.value?.enabled !== false);
   const gameAudio = ref(true);
   const gameProfileSource = ref("account");
   const started = ref(false);
@@ -113,6 +181,11 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
   let syncTimer = 0;
   let reconciledUserId = "";
   let reconciledSignature = "";
+  let latestCloudUserId = "";
+  let hasLatestCloud = false;
+  let latestCloudPrefs = null;
+  let latestCloudLocale = null;
+  let lastSeenAuthProfile = null;
   let conflictToast = null;
 
   function clearConflictToast() {
@@ -172,6 +245,15 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
       commentMonospace: Boolean(commentMonospace.value),
       gameAudio: Boolean(gameAudio.value),
       gameProfileSource: gameProfileSource.value,
+      analyticsConsent: consent.hasDecided
+        ? Boolean(consent.analyticsAllowed)
+        : null,
+      adminSidebarCollapsed: Boolean(adminSidebarCollapsed.value),
+      sinhalaIme: {
+        unicodeMode: normalizeImeMode(sinhalaUnicodeIme.value, "off"),
+        legacyMode: normalizeImeMode(sinhalaLegacyIme.value, "wijesekara"),
+        fuzzy: sinhalaImeFuzzy.value !== false,
+      },
       reader,
     };
   }
@@ -186,6 +268,11 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
           commentMonospace: snapshot.commentMonospace,
           gameAudio: snapshot.gameAudio,
           gameProfileSource: snapshot.gameProfileSource,
+          ...(typeof snapshot.analyticsConsent === "boolean"
+            ? { analyticsConsent: snapshot.analyticsConsent }
+            : {}),
+          adminSidebarCollapsed: snapshot.adminSidebarCollapsed,
+          sinhalaIme: { ...snapshot.sinhalaIme },
           reader: { ...snapshot.reader },
         },
       },
@@ -221,6 +308,23 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
           if (normalized) gameProfileSource.value = normalized;
         }
         writeGameStorage();
+        if (typeof prefs.analyticsConsent === "boolean") {
+          consent.applyCloudPreference(prefs.analyticsConsent);
+        }
+        if (typeof prefs.adminSidebarCollapsed === "boolean") {
+          adminSidebarCollapsed.value = prefs.adminSidebarCollapsed;
+        }
+        if (prefs.sinhalaIme) {
+          if (prefs.sinhalaIme.unicodeMode !== undefined) {
+            sinhalaUnicodeIme.value = prefs.sinhalaIme.unicodeMode;
+          }
+          if (prefs.sinhalaIme.legacyMode !== undefined) {
+            sinhalaLegacyIme.value = prefs.sinhalaIme.legacyMode;
+          }
+          if (typeof prefs.sinhalaIme.fuzzy === "boolean") {
+            sinhalaImeFuzzy.value = prefs.sinhalaIme.fuzzy;
+          }
+        }
         if (prefs.reader) {
           if (prefs.reader.fontStyle) {
             readerStore.setStyle("fontStyle", prefs.reader.fontStyle);
@@ -266,11 +370,15 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
         body: JSON.stringify(toCloudPayload(snapshot)),
       });
       if (data?.user) {
+        latestCloudUserId = data.user.id;
+        hasLatestCloud = true;
+        latestCloudPrefs = data.user.profileMeta?.preferences ?? null;
+        latestCloudLocale = data.user.locale || null;
         reconciledUserId = data.user.id;
         reconciledSignature = buildSignature(
           data.user.id,
-          data.user.profileMeta?.preferences ?? null,
-          data.user.locale || null,
+          latestCloudPrefs,
+          latestCloudLocale,
         );
       }
       return true;
@@ -350,11 +458,34 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
     conflictToast = handle;
   }
 
-  async function reconcile(profile) {
-    if (!started.value || !profile?.id || auth.state.restriction) return;
+  async function reconcile(profile, { preferCachedCloud = false } = {}) {
+    if (
+      !started.value ||
+      !syncPrefReady.value ||
+      !consent.ready ||
+      !syncEnabled.value ||
+      !profile?.id ||
+      auth.state.restriction
+    ) {
+      return;
+    }
     if (saving.value || syncTimer || applyingRemote) return;
-    const cloudPrefs = profile.preferences ?? null;
-    const cloudLocale = profile.locale || null;
+
+    const useCached =
+      preferCachedCloud && hasLatestCloud && latestCloudUserId === profile.id;
+    const cloudPrefs = useCached
+      ? latestCloudPrefs
+      : (profile.preferences ?? null);
+    const cloudLocale = useCached
+      ? latestCloudLocale
+      : profile.locale || null;
+    if (!useCached) {
+      latestCloudUserId = profile.id;
+      hasLatestCloud = true;
+      latestCloudPrefs = cloudPrefs;
+      latestCloudLocale = cloudLocale;
+    }
+
     const signature = buildSignature(profile.id, cloudPrefs, cloudLocale);
     if (signature === reconciledSignature) return;
     reconciledSignature = signature;
@@ -366,7 +497,32 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
       await persistToCloud(local);
       return;
     }
-    if (!hasPreferenceDiff(local, cloudPrefs, cloudLocale)) return;
+
+    if (
+      local.analyticsConsent === null &&
+      typeof cloudPrefs?.analyticsConsent === "boolean"
+    ) {
+      applyingRemote = true;
+      try {
+        consent.applyCloudPreference(cloudPrefs.analyticsConsent);
+        local.analyticsConsent = cloudPrefs.analyticsConsent;
+      } finally {
+        await nextTick();
+        applyingRemote = false;
+      }
+    }
+
+    if (!hasPreferenceDiff(local, cloudPrefs, cloudLocale)) {
+      const missingBackfill =
+        (cloudPrefs?.analyticsConsent === undefined &&
+          typeof local.analyticsConsent === "boolean") ||
+        cloudPrefs?.adminSidebarCollapsed === undefined ||
+        cloudPrefs?.sinhalaIme === undefined;
+      if (missingBackfill) {
+        await persistToCloud(local);
+      }
+      return;
+    }
 
     showConflictToast(cloudPrefs, cloudLocale);
   }
@@ -374,6 +530,9 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
   function scheduleCloudSync() {
     if (
       !started.value ||
+      !syncPrefReady.value ||
+      !consent.ready ||
+      !syncEnabled.value ||
       applyingRemote ||
       !auth.state.authenticated ||
       auth.state.restriction ||
@@ -387,6 +546,27 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
       syncTimer = 0;
       void persistToCloud(readLocalSnapshot({ refreshGame: false }));
     }, SYNC_DELAY_MS);
+  }
+
+  function setSyncEnabled(enabled) {
+    const next = Boolean(enabled);
+    if (next === syncEnabled.value) return;
+    syncPreference.value = { enabled: next };
+    if (!next) {
+      window.clearTimeout(syncTimer);
+      syncTimer = 0;
+      clearConflictToast();
+      reconciledUserId = "";
+      reconciledSignature = "";
+      return;
+    }
+    if (
+      auth.state.authenticated &&
+      auth.state.profile &&
+      !auth.state.restriction
+    ) {
+      void reconcile(auth.state.profile, { preferCachedCloud: true });
+    }
   }
 
   function refreshGamePreferences() {
@@ -414,13 +594,40 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
   watch(
     () => [
       started.value,
+      syncPrefReady.value,
+      consent.ready,
+      syncEnabled.value,
       auth.state.authenticated,
       auth.state.profile,
       Boolean(auth.state.restriction),
     ],
-    ([isStarted, authenticated, profile, restricted]) => {
-      if (!isStarted) return;
+    ([
+      isStarted,
+      isSyncReady,
+      isConsentReady,
+      isSyncEnabled,
+      authenticated,
+      profile,
+      restricted,
+    ]) => {
+        if (!isStarted) return;
       if (!authenticated || !profile) {
+        window.clearTimeout(syncTimer);
+        syncTimer = 0;
+        clearConflictToast();
+        reconciledUserId = "";
+        reconciledSignature = "";
+        latestCloudUserId = "";
+        hasLatestCloud = false;
+        latestCloudPrefs = null;
+        latestCloudLocale = null;
+        lastSeenAuthProfile = null;
+        return;
+      }
+      const profileUpdated = profile !== lastSeenAuthProfile;
+      if (profileUpdated) lastSeenAuthProfile = profile;
+      if (!isSyncReady || !isConsentReady) return;
+      if (restricted || !isSyncEnabled) {
         window.clearTimeout(syncTimer);
         syncTimer = 0;
         clearConflictToast();
@@ -428,13 +635,7 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
         reconciledSignature = "";
         return;
       }
-      if (restricted) {
-        window.clearTimeout(syncTimer);
-        syncTimer = 0;
-        clearConflictToast();
-        return;
-      }
-      void reconcile(profile);
+      void reconcile(profile, { preferCachedCloud: !profileUpdated });
     },
   );
 
@@ -458,6 +659,12 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
       readerStore.styleConfigs.fontSize,
       readerStore.styleConfigs.lineHeight,
       readerStore.mobileReadingMode,
+      consent.hasDecided,
+      consent.analyticsAllowed,
+      Boolean(adminSidebarCollapsed.value),
+      sinhalaUnicodeIme.value,
+      sinhalaLegacyIme.value,
+      sinhalaImeFuzzy.value !== false,
     ],
     () => {
       scheduleCloudSync();
@@ -468,7 +675,9 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
     commentMonospace,
     gameAudio,
     gameProfileSource,
+    syncEnabled,
     saving,
+    setSyncEnabled,
     start,
     stop,
     refreshGamePreferences,
