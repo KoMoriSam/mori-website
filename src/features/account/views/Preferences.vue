@@ -1,28 +1,5 @@
 <template>
   <div class="space-y-4 sm:space-y-6">
-    <ul class="list rounded-box border border-base-300 bg-base-100">
-      <li class="list-row items-center">
-        <div class="list-col-grow min-w-0">
-          <div class="text-sm font-medium">
-            {{ t("account.preferences.syncLabel") }}
-          </div>
-          <div class="mt-0.5 text-xs opacity-60">
-            {{ t("account.preferences.syncDesc") }}
-          </div>
-        </div>
-        <input
-          type="checkbox"
-          class="toggle toggle-primary shrink-0"
-          :checked="preferenceSync.syncEnabled"
-          :disabled="isRestricted"
-          :aria-label="t('account.preferences.syncLabel')"
-          @change="onToggleSync($event.target.checked)"
-        />
-      </li>
-    </ul>
-
-    <div class="divider my-1 sm:my-4"></div>
-
     <section
       class="space-y-2.5 sm:space-y-3"
       :aria-label="t('account.preferences.appearanceAndLanguage')"
