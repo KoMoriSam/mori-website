@@ -851,6 +851,7 @@
     },
     "retry": "Recheck",
     "guest": "Guest",
+    "guestSubtitle": "Sign in to sync & interact",
     "loadingProfile": "Loading account profile",
     "checking": "Checking sign-in status…",
     "novelGate": "Sign in to read chapters and search the novel text.",

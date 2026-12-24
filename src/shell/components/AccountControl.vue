@@ -67,7 +67,7 @@
             panelHeight === null ? undefined : { height: `${panelHeight}px` }
           "
         >
-          <header class="flex min-w-0 shrink-0 flex-col gap-1.5 px-3 py-2">
+          <header class="shrink-0 px-3 py-2">
             <div
               class="flex min-w-0 items-center gap-3"
               :class="accountAction === 'login' ? 'flex-wrap' : ''"
@@ -82,9 +82,7 @@
                   <Avatar
                     :src="panelState.profile?.avatarUrl"
                     :name="panelState.profile?.name"
-                    :class="
-                      panelState.profile ? 'mt-0.5 self-start' : 'self-center'
-                    "
+                    :class="subtitle ? 'mt-0.5 self-start' : 'self-center'"
                   />
                   <hgroup
                     class="flex min-h-9 min-w-0 flex-1 flex-col justify-center"
@@ -104,7 +102,9 @@
                             ? panelState.profile?.name ||
                               panelState.profile?.login ||
                               t("auth.account")
-                            : panelState.checking || panelState.hasSession
+                            : panelState.checking ||
+                                panelState.hasSession ||
+                                panelState.error
                               ? t("auth.account")
                               : t("auth.guest")
                         }}
@@ -126,54 +126,70 @@
                       </Tooltip>
                     </h2>
                     <p
-                      v-if="panelState.profile"
-                      class="wrap-anywhere text-xs leading-4 text-base-content/55 flex gap-1 items-center"
+                      v-if="subtitle"
+                      class="flex min-w-0 items-center gap-1 text-xs leading-4"
+                      :class="subtitle.toneClass"
+                      :role="subtitle.role"
                     >
-                      <template
-                        v-if="
-                          panelState.profile.username ||
-                          panelState.profile.login ||
-                          panelState.profile.email
-                        "
+                      <span
+                        v-if="subtitle.kind === 'checking'"
+                        class="loading loading-spinner loading-xs scale-60 shrink-0"
+                        aria-hidden="true"
+                      ></span>
+                      <i
+                        v-else-if="subtitle.icon"
+                        :class="subtitle.icon"
+                        class="shrink-0 text-sm leading-none"
+                        aria-hidden="true"
+                      ></i>
+                      <Tooltip
+                        overflow-only
+                        as="span"
+                        trigger-class="block min-w-0 truncate"
+                        placement="bottom"
+                        :text="subtitle.text"
+                        :aria-label="subtitle.text"
                       >
-                        <Tooltip
-                          overflow-only
-                          as="span"
-                          trigger-class="block min-w-0 truncate"
-                          :text="
-                            panelState.profile.username ||
-                            panelState.profile.login
-                              ? `@${panelState.profile.username || panelState.profile.login}`
-                              : panelState.profile.email
-                          "
-                          :aria-label="
-                            panelState.profile.username ||
-                            panelState.profile.login
-                              ? `@${panelState.profile.username || panelState.profile.login}`
-                              : panelState.profile.email
-                          "
-                        >
-                          {{
-                            panelState.profile.username ||
-                            panelState.profile.login
-                              ? `@${panelState.profile.username || panelState.profile.login}`
-                              : panelState.profile.email
-                          }}
-                        </Tooltip>
-                      </template>
+                        {{ subtitle.text }}
+                      </Tooltip>
                     </p>
                   </hgroup>
                 </RouterLink>
               </div>
               <LoginButton
                 v-if="accountAction === 'login'"
-                class="btn-sm ml-auto h-auto min-h-9 min-w-0 max-w-full shrink-0 wrap-anywhere px-3 py-2 leading-relaxed [&>i]:shrink-0"
+                class="btn-sm ml-auto"
               />
+              <button
+                v-else-if="
+                  accountAction === 'retry' &&
+                  !panelState.hasSession &&
+                  !panelState.authenticated
+                "
+                type="button"
+                class="btn btn-sm btn-soft ml-auto shrink-0"
+                @click="retry"
+              >
+                <i class="ri-refresh-line text-base" aria-hidden="true"></i>
+                <span class="whitespace-nowrap">{{ t("auth.retry") }}</span>
+              </button>
               <div
                 v-if="panelState.hasSession || panelState.authenticated"
                 class="flex shrink-0 items-center gap-1"
-                :class="panelState.profile ? 'self-start' : 'self-center'"
               >
+                <Tooltip
+                  v-if="accountAction === 'retry'"
+                  :text="t('auth.retry')"
+                >
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-soft btn-square"
+                    :aria-label="t('auth.retry')"
+                    @click="retry"
+                  >
+                    <i class="ri-refresh-line text-base" aria-hidden="true"></i>
+                  </button>
+                </Tooltip>
                 <Tooltip
                   v-if="panelState.authenticated"
                   :text="t('auth.switchAccount')"
@@ -203,63 +219,6 @@
                 </button>
               </div>
             </div>
-            <RouterLink
-              v-if="panelState.restriction"
-              to="/account"
-              class="alert alert-warning alert-soft text-xs transition-opacity hover:opacity-90"
-              @click="close"
-            >
-              <i class="ri-time-line shrink-0 text-base" aria-hidden="true"></i>
-              <span class="min-w-0 flex-1 tabular-nums">
-                {{
-                  restrictionRemaining
-                    ? t("auth.disabledNotice.compactRemaining", {
-                        duration: restrictionRemaining,
-                      })
-                    : t("auth.disabledNotice.title")
-                }}
-              </span>
-              <i
-                class="ri-arrow-right-s-line shrink-0 text-sm opacity-60"
-                aria-hidden="true"
-              ></i>
-            </RouterLink>
-            <p
-              v-if="panelState.checking"
-              class="flex min-w-0 items-start gap-2 text-xs leading-relaxed text-base-content/60"
-              role="status"
-            >
-              <span
-                class="loading loading-spinner loading-xs scale-60 translate-y-px shrink-0"
-                aria-hidden="true"
-              ></span>
-              <span class="min-w-0 wrap-anywhere">{{
-                t(
-                  panelState.authenticated
-                    ? "auth.loadingProfile"
-                    : "auth.checking",
-                )
-              }}</span>
-            </p>
-            <p
-              v-if="panelState.error"
-              class="flex min-w-0 items-start gap-2 text-xs leading-relaxed text-base-content/65"
-              role="status"
-            >
-              <i class="ri-error-warning-line shrink-0" aria-hidden="true"></i>
-              <span class="min-w-0 wrap-anywhere">{{
-                t(`auth.errors.${panelState.error}`)
-              }}</span>
-            </p>
-            <button
-              v-if="accountAction === 'retry'"
-              type="button"
-              class="btn btn-sm w-full"
-              @click="retry"
-            >
-              <i class="ri-refresh-line shrink-0" aria-hidden="true"></i>
-              <span class="min-w-0 wrap-anywhere">{{ t("auth.retry") }}</span>
-            </button>
           </header>
           <div
             ref="accordion"
@@ -487,6 +446,55 @@ const panelState = shallowRef({ ...state });
 const { label: restrictionRemaining } = useRemainingTime(
   () => panelState.value.restriction?.disabledUntil,
 );
+const subtitle = computed(() => {
+  const { authenticated, hasSession, checking, error, profile, restriction } =
+    panelState.value;
+  if (checking) {
+    return {
+      kind: "checking",
+      text: t(authenticated ? "auth.loadingProfile" : "auth.checking"),
+      toneClass: "text-base-content/55",
+      role: "status",
+    };
+  }
+  if (restriction) {
+    return {
+      kind: "restriction",
+      icon: "ri-time-line",
+      text: restrictionRemaining.value
+        ? t("auth.disabledNotice.compactRemaining", {
+            duration: restrictionRemaining.value,
+          })
+        : t("auth.disabledNotice.title"),
+      toneClass: "text-warning tabular-nums",
+      role: "status",
+    };
+  }
+  if (error) {
+    return {
+      kind: "error",
+      icon: "ri-error-warning-line",
+      text: t(`auth.errors.${error}`),
+      toneClass: "text-error",
+      role: "alert",
+    };
+  }
+  if (profile) {
+    const handle = profile.username || profile.login;
+    const text = handle ? `@${handle}` : profile.email || "";
+    return text
+      ? { kind: "profile", text, toneClass: "text-base-content/55" }
+      : null;
+  }
+  if (!authenticated && !hasSession) {
+    return {
+      kind: "guest",
+      text: t("auth.guestSubtitle"),
+      toneClass: "text-base-content/55",
+    };
+  }
+  return null;
+});
 const accountAction = computed(() => {
   const { authenticated, hasSession, checking, error } = panelState.value;
   if (checking) return null;
@@ -533,6 +541,7 @@ watch(
     state.profile,
     state.checking,
     state.error,
+    state.restriction,
   ],
   () => {
     if (open.value) panelState.value = { ...state };

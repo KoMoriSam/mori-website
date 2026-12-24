@@ -851,6 +851,7 @@
     },
     "retry": "Revérifier",
     "guest": "Invité",
+    "guestSubtitle": "Synchronisez vos préférences",
     "loadingProfile": "Chargement du profil",
     "checking": "Vérification de la session…",
     "novelGate": "Connectez-vous pour lire les chapitres et rechercher dans le roman.",
