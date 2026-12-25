@@ -12,7 +12,12 @@ export const MARKDOWN_COMPONENT_RESOLVER = Symbol(
 );
 
 const SITE_ORIGIN = "https://komori.cc";
-const EXTERNAL_ICON_LAYOUT = "ms-[0.25em] inline-block align-middle leading-none tracking-normal no-underline";
+const EXTERNAL_ICON_LAYOUT = "ms-[0.25em] inline-block align-middle leading-none tracking-normal no-underline indent-0";
+const ATOMIC_LINK_TAGS = new Set(["svg", "img", "br", "input", "button", "kbd"]);
+const WRAPPABLE_ATOMIC_LINK_TAGS = new Set(["code", "q", "samp", "abbr", "ruby", "mjx-container"]);
+const ATOMIC_LINK_CLASS_PATTERN =
+  /\b(?:badge|kbd|btn|tooltip|inline-block|inline-flex|inline-grid|whitespace-nowrap)\b/u;
+const UNDECORATED_LINK_TAGS = new Set(["svg", "img", "rt", "rp", "mjx-container"]);
 const graphemeSegmenter = typeof Intl.Segmenter === "function"
   ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
   : null;
@@ -26,13 +31,29 @@ function hasExternalIcon(node) {
   ) || getChildNodes(node).some(hasExternalIcon);
 }
 
+function isHardAtomicLinkNode(child) {
+  if (typeof child?.type !== "string" || !Array.isArray(child.children)) return true;
+  return ATOMIC_LINK_TAGS.has(child.type) || ATOMIC_LINK_CLASS_PATTERN.test(child.props?.class || "");
+}
+
+function isAtomicLinkNode(child) {
+  if (typeof child === "string") return false;
+  return isHardAtomicLinkNode(child) || WRAPPABLE_ATOMIC_LINK_TAGS.has(child.type);
+}
+
+function hasWrappableAtomicLinkNode(nodes) {
+  return nodes.some((child) => {
+    if (typeof child?.type !== "string" || !Array.isArray(child.children)) return false;
+    if (WRAPPABLE_ATOMIC_LINK_TAGS.has(child.type)) return true;
+    if (isHardAtomicLinkNode(child)) return false;
+    return hasWrappableAtomicLinkNode(child.children);
+  });
+}
+
 function getLinkText(child) {
   if (typeof child === "string") return child;
-  if (typeof child?.type === "string" && Array.isArray(child.children) &&
-      !["svg", "img", "br"].includes(child.type)) {
-    return child.children.map(getLinkText).join("");
-  }
-  return "\uFFFC";
+  if (isAtomicLinkNode(child)) return "\uFFFC";
+  return child.children.map(getLinkText).join("");
 }
 
 function normalizeLinkSpaceNodes(children) {
@@ -52,7 +73,7 @@ function decorateLinkText(children) {
     }
     if (typeof child?.type !== "string" || !Array.isArray(child.children) ||
         child.props?.["aria-hidden"] === "true" ||
-        ["svg", "img"].includes(child.type)) return [child];
+        UNDECORATED_LINK_TAGS.has(child.type)) return [child];
     const decorated = cloneVNode(child);
     decorated.children = decorateLinkText(child.children);
     return [decorated];
@@ -96,17 +117,18 @@ function getLinkBoundary(text, fromEnd) {
     wordIndex += fromEnd ? -1 : 1;
   }
   const word = words[wordIndex];
-  const unitText = word?.isWordLike ? word.segment : text;
+  const unit = word && !/^\s+$/u.test(word.segment) ? word : null;
+  const unitText = unit ? unit.segment : text;
   const graphemes = graphemeSegmenter
     ? [...graphemeSegmenter.segment(unitText)].map(({ segment }) => segment)
     : Array.from(unitText);
   // CJK text breaks by character; alphabetic scripts keep the final word intact.
-  if (word?.isWordLike && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(word.segment)) {
-    return word.index + (fromEnd ? 0 : word.segment.length);
+  if (unit?.isWordLike && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(unit.segment)) {
+    return unit.index + (fromEnd ? 0 : unit.segment.length);
   }
   return fromEnd
-    ? (word?.isWordLike ? word.index + word.segment.length : text.length) - graphemes.at(-1).length
-    : (word?.isWordLike ? word.index : 0) + graphemes[0].length;
+    ? (unit ? unit.index + unit.segment.length : text.length) - graphemes.at(-1).length
+    : (unit ? unit.index : 0) + graphemes[0].length;
 }
 
 function groupLinkIcons(children, favicon, externalIcon) {
@@ -118,7 +140,9 @@ function groupLinkIcons(children, favicon, externalIcon) {
   const trailingLength = rawText.slice(leadingLength).match(/[\t\n\f\r \u00a0\u202f]*$/u)[0].length;
   const text = rawText.slice(leadingLength, rawText.length - trailingLength);
   const group = (nodes) => h("span", {
-    class: "inline-block whitespace-nowrap align-baseline text-start indent-0",
+    class: hasWrappableAtomicLinkNode(nodes)
+      ? "markdown-link-icon-group"
+      : "inline-block whitespace-nowrap align-baseline text-start indent-0",
   }, nodes);
   if (!text) return [...children, ...(externalIcon ? [externalIcon] : [])];
 

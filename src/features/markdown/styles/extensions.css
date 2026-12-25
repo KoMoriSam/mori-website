@@ -101,12 +101,53 @@
   }
 
   /* Atomic icon groups do not inherit the anchor's text decoration. */
-  .markdown.prose a.markdown-inline-link {
+  :is(.markdown.prose, .markdown-fragment) a.markdown-inline-link {
     @apply no-underline hover:no-underline;
   }
 
-  .markdown.prose a.markdown-inline-link:hover .markdown-link-text {
+  :is(.markdown.prose, .markdown-fragment)
+    a.markdown-inline-link:hover
+    .markdown-link-text {
     @apply underline;
+  }
+
+  /* Keep inline backticks attached to code content at line breaks. */
+  .markdown.prose
+    :where(code):not(:where(pre *, .not-prose, .not-prose *))::before {
+    content: "`\2060";
+  }
+
+  .markdown.prose
+    :where(code):not(:where(pre *, .not-prose, .not-prose *))::after {
+    content: "\2060`";
+  }
+
+  /* Keep edge icons attached to wrappable elements without splitting them. */
+  :is(.markdown.prose, .markdown-fragment)
+    a.markdown-inline-link
+    .markdown-link-icon-group {
+    white-space: nowrap;
+  }
+
+  :is(.markdown.prose, .markdown-fragment)
+    a.markdown-inline-link
+    .markdown-link-icon-group
+    :where(code, q, samp, abbr, ruby, mjx-container) {
+    white-space: normal;
+  }
+
+  .markdown.prose
+    a.markdown-inline-link
+    .markdown-link-icon-group:has([data-reader-link-icon])
+    code:not(:where(pre *, .not-prose, .not-prose *))::before {
+    content: "\2060`\2060";
+  }
+
+  .markdown.prose
+    a.markdown-inline-link
+    .markdown-link-icon-group:has(.ri-external-link-line)
+    code:not(:where(pre *, .not-prose, .not-prose *))::after {
+    content: "\2060`\2060";
   }
 
   .markdown.prose .markdown-figure {
