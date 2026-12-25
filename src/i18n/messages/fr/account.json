@@ -244,7 +244,9 @@
       "deleteConfirmPrompt": "Saisissez {handle} pour confirmer",
       "deleteConfirmButton": "Supprimer définitivement",
       "verifyEmailForPassword": "Ajoutez et vérifiez une adresse e-mail de connexion avant de définir un mot de passe.",
-      "enterCode": "Saisir le code"
+      "enterCode": "Saisir le code",
+      "verifyCodeSubtitle": "Un code à 6 chiffres a été envoyé à {email}",
+      "verifyLater": "Vérifier plus tard"
     },
     "errors": {
       "failed": "L’opération a échoué. Réessayez plus tard.",

@@ -794,9 +794,64 @@ test("first-party register (verify-before-create), pending email change, login, 
     // Change back via SQL so rest of Alice test uses alice@example.com
     db.sqlite
       .prepare(
-        "UPDATE users SET email = 'alice@example.com' WHERE lower(email) = 'alice2@example.com'",
+        "UPDATE users SET email = 'alice@example.com', email_verified_at = NULL WHERE lower(email) = 'alice2@example.com'",
       )
       .run();
+
+    // Sending verification for an existing unverified email exposes pendingVerifyExpiresAt until confirmed
+    const sendCurrentRes = await website.fetch(
+      new Request(`${SITE}/api/account/email/verify/send`, {
+        method: "POST",
+        headers: {
+          Origin: SITE,
+          Cookie: siteCookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ target: "current" }),
+      }),
+      env,
+    );
+    assert.equal(sendCurrentRes.status, 200);
+    const sendCurrentPayload = await sendCurrentRes.json();
+    assert.ok(sendCurrentPayload.expiresAt);
+    const acctPendingVerify = await (
+      await website.fetch(
+        new Request(`${SITE}/api/account`, { headers: { Cookie: siteCookie } }),
+        env,
+      )
+    ).json();
+    assert.equal(
+      acctPendingVerify.security.pendingVerifyExpiresAt,
+      sendCurrentPayload.expiresAt,
+    );
+    const verifyOutbox = (
+      await (await auth.fetch(new Request(`${AUTH}/dev/outbox`), env)).json()
+    ).items;
+    const currentCode = verifyOutbox.find(
+      (item) => item.kind === "email_verify" && !item.used,
+    )?.code;
+    assert.ok(currentCode);
+    const confirmCurrentRes = await website.fetch(
+      new Request(`${SITE}/api/account/email/verify/confirm`, {
+        method: "POST",
+        headers: {
+          Origin: SITE,
+          Cookie: siteCookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ code: currentCode, target: "current" }),
+      }),
+      env,
+    );
+    assert.equal(confirmCurrentRes.status, 200);
+    const acctVerifiedAgain = await (
+      await website.fetch(
+        new Request(`${SITE}/api/account`, { headers: { Cookie: siteCookie } }),
+        env,
+      )
+    ).json();
+    assert.ok(acctVerifiedAgain.security.emailVerifiedAt);
+    assert.equal(acctVerifiedAgain.security.pendingVerifyExpiresAt, null);
 
     // Clearing an existing username via /api/account/profile is rejected
     const clearUsernameRes = await website.fetch(

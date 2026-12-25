@@ -244,7 +244,9 @@
       "deleteConfirmPrompt": "Type {handle} to confirm deletion",
       "deleteConfirmButton": "Delete this account",
       "verifyEmailForPassword": "Add and verify a sign-in email before setting a password.",
-      "enterCode": "Enter code"
+      "enterCode": "Enter code",
+      "verifyCodeSubtitle": "A 6-digit code was sent to {email}",
+      "verifyLater": "Verify later"
     },
     "errors": {
       "failed": "Action failed. Please try again later.",

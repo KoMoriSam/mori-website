@@ -244,7 +244,9 @@
       "deleteConfirmPrompt": "තහවුරු කිරීමට {handle} ටයිප් කරන්න",
       "deleteConfirmButton": "ස්ථිරව මකන්න",
       "verifyEmailForPassword": "පිවිසුම් මුරපදයක් සැකසීමට පෙර පිවිසුම් ඊමේල් ලිපිනයක් එක් කර තහවුරු කරන්න.",
-      "enterCode": "කේතය ඇතුළත් කරන්න"
+      "enterCode": "කේතය ඇතුළත් කරන්න",
+      "verifyCodeSubtitle": "අංක 6 ක කේතයක් {email} වෙත යවා ඇත",
+      "verifyLater": "පසුව තහවුරු කරන්න"
     },
     "errors": {
       "failed": "ක්‍රියාව අසාර්ථකයි. කරුණාකර පසුව නැවත උත්සාහ කරන්න.",

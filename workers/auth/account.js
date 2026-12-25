@@ -142,9 +142,12 @@ export async function handleAccount(env, request, token, input) {
     const identities = await listUserIdentities(env, session.id, now);
     const methods = await countAuthMethods(db, session.id);
     const oauth = oauthRes.results[0];
-    const [emailStatus, pendingChange] = await Promise.all([
+    const [emailStatus, pendingChange, pendingVerify] = await Promise.all([
       getEmailDeliveryStatus(env, now),
       findPendingOtpChallenge(env, { kind: "email_change", userId: session.id, now }),
+      userRow.email && !userRow.emailVerifiedAt
+        ? findPendingOtpChallenge(env, { kind: "email_verify", userId: session.id, now })
+        : Promise.resolve(null),
     ]);
     const missingRequiredFields = getMissingRequiredFields(userRow);
     return json({
@@ -157,6 +160,7 @@ export async function handleAccount(env, request, token, input) {
         emailVerifiedAt: userRow.emailVerifiedAt ?? null,
         pendingEmail: pendingChange?.email || null,
         pendingEmailExpiresAt: pendingChange?.expiresAt || null,
+        pendingVerifyExpiresAt: pendingVerify?.expiresAt || null,
         emailDeliveryMode: emailStatus.mode,
         emailDeliveryAvailable: emailStatus.available,
         emailQuotaPaused: emailStatus.quotaPaused,

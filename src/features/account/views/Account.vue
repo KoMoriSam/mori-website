@@ -416,6 +416,8 @@ const accountSecurity = computed(() => ({
     null,
   pendingEmail: account.value?.security?.pendingEmail ?? null,
   pendingEmailExpiresAt: account.value?.security?.pendingEmailExpiresAt ?? null,
+  pendingVerifyExpiresAt:
+    account.value?.security?.pendingVerifyExpiresAt ?? null,
   emailDeliveryMode: account.value?.security?.emailDeliveryMode ?? "none",
   emailDeliveryAvailable: Boolean(
     account.value?.security?.emailDeliveryAvailable,

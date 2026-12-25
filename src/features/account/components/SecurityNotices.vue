@@ -290,11 +290,12 @@ const levelStyles = {
 };
 
 const actionLabels = computed(() => ({
-  email: props.security.pendingEmail
-    ? "account.security.enterCode"
-    : props.security.email
-      ? "account.security.verifyEmail"
-      : "account.security.setEmail",
+  email:
+    props.security.pendingEmail || props.security.pendingVerifyExpiresAt
+      ? "account.security.enterCode"
+      : props.security.email
+        ? "account.security.verifyEmail"
+        : "account.security.setEmail",
   password: "account.security.setPassword",
   passkey: "account.security.addPasskey",
 }));

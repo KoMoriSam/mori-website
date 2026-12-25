@@ -244,7 +244,9 @@
       "deleteConfirmPrompt": "请输入 {handle} 以确认注销",
       "deleteConfirmButton": "确认永久注销",
       "verifyEmailForPassword": "设置登录密码前，请先绑定并验证登录邮箱。",
-      "enterCode": "输入验证码"
+      "enterCode": "输入验证码",
+      "verifyCodeSubtitle": "已向 {email} 发送 6 位验证码",
+      "verifyLater": "暂不验证"
     },
     "errors": {
       "failed": "操作失败，请稍后重试。",
