@@ -109,7 +109,7 @@
       "continueToSite": "Accéder au site"
     },
     "dev": {
-      "outboxTitle": "Codes locaux (DEV)",
+      "outboxTitle": "Codes locaux",
       "refresh": "Actualiser",
       "empty": "Aucun code local",
       "copied": "Copié",

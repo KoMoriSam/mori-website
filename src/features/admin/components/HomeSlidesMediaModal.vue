@@ -149,22 +149,16 @@
                 class="size-full object-cover"
               />
               <span
-                class="badge badge-xs absolute top-1.5 left-1.5 shadow-xs"
-                :class="isItemUsed(item) ? 'badge-success' : 'badge-neutral'"
-              >
-                {{
-                  t(
-                    isItemUsed(item)
-                      ? "admin.homeSlides.inUse"
-                      : "admin.homeSlides.unused",
-                  )
-                }}
-              </span>
-              <span
                 v-if="mode === 'pick' && item.url === currentSrc"
-                class="badge badge-primary badge-xs absolute top-1.5 right-1.5 shadow-xs"
+                class="badge badge-primary badge-xs absolute top-1.5 left-1.5 shadow-xs"
               >
                 {{ t("admin.homeSlides.currentImage") }}
+              </span>
+              <span
+                v-else-if="isItemUsed(item)"
+                class="badge badge-success badge-xs absolute top-1.5 left-1.5 shadow-xs"
+              >
+                {{ t("admin.homeSlides.inUse") }}
               </span>
             </div>
             <div class="flex flex-1 flex-col gap-1.5 p-2.5">
@@ -177,59 +171,45 @@
               <p class="text-xs text-base-content/55 tabular-nums">
                 {{ formatMediaBytes(item.size) }}
               </p>
-              <div class="mt-auto flex items-center justify-between gap-1 pt-1">
-                <template v-if="mode === 'pick'">
+              <div
+                v-if="
+                  mode === 'pick'
+                    ? item.url !== currentSrc
+                    : !isItemUsed(item)
+                "
+                class="mt-auto flex items-center justify-between gap-1 pt-1"
+              >
+                <button
+                  v-if="mode === 'pick'"
+                  type="button"
+                  class="btn btn-primary btn-soft btn-xs flex-1"
+                  @click="emit('pick', item)"
+                >
+                  {{ t("admin.homeSlides.selectImage") }}
+                </button>
+                <template v-else>
                   <button
                     type="button"
-                    class="btn btn-xs flex-1"
-                    :class="
-                      item.url === currentSrc
-                        ? 'btn-ghost btn-disabled'
-                        : 'btn-primary btn-soft'
-                    "
-                    :disabled="item.url === currentSrc"
-                    @click="emit('pick', item)"
+                    class="btn btn-soft btn-primary btn-xs flex-1"
+                    :disabled="disableAdd"
+                    @click="emit('use', item)"
                   >
-                    {{
-                      t(
-                        item.url === currentSrc
-                          ? "admin.homeSlides.currentImage"
-                          : "admin.homeSlides.selectImage",
-                      )
-                    }}
+                    {{ t("admin.homeSlides.useInSlideshow") }}
                   </button>
-                </template>
-                <template v-else>
-                  <span
-                    v-if="isItemUsed(item)"
-                    class="flex-1 truncate text-center text-xs font-medium text-base-content/45"
-                  >
-                    {{ t("admin.homeSlides.alreadyInSlideshow") }}
-                  </span>
-                  <template v-else>
+                  <Tooltip placement="top" :text="t('admin.delete')">
                     <button
                       type="button"
-                      class="btn btn-soft btn-primary btn-xs flex-1"
-                      :disabled="disableAdd"
-                      @click="emit('use', item)"
+                      class="btn btn-ghost btn-square btn-xs text-error"
+                      :disabled="media.deletingFile.value === item.file"
+                      :aria-label="t('admin.delete') + ' · ' + item.file"
+                      @click="media.remove(item.file)"
                     >
-                      {{ t("admin.homeSlides.useInSlideshow") }}
+                      <i
+                        class="ri-delete-bin-line text-sm"
+                        aria-hidden="true"
+                      ></i>
                     </button>
-                    <Tooltip placement="top" :text="t('admin.delete')">
-                      <button
-                        type="button"
-                        class="btn btn-ghost btn-square btn-xs text-error"
-                        :disabled="media.deletingFile.value === item.file"
-                        :aria-label="t('admin.delete') + ' · ' + item.file"
-                        @click="media.remove(item.file)"
-                      >
-                        <i
-                          class="ri-delete-bin-line text-sm"
-                          aria-hidden="true"
-                        ></i>
-                      </button>
-                    </Tooltip>
-                  </template>
+                  </Tooltip>
                 </template>
               </div>
             </div>

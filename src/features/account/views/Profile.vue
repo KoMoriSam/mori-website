@@ -207,7 +207,10 @@
               <div class="text-sm font-medium">
                 {{ t("account.profile.email") }}
               </div>
-              <div class="mt-0.5 truncate font-mono text-xs opacity-65">
+              <div
+                class="mt-0.5 truncate text-xs opacity-65"
+                :class="{ 'font-mono': Boolean(user.email) }"
+              >
                 {{ user.email || t("account.security.emailUnset") }}
               </div>
             </div>

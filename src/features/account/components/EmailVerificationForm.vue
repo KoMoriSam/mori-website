@@ -15,7 +15,10 @@
       >
         <div class="list-col-grow min-w-44 flex-1">
           <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <span class="max-w-full truncate font-mono text-sm font-medium">
+            <span
+              class="max-w-full truncate text-sm"
+              :class="security.email ? 'font-mono font-medium' : 'opacity-65'"
+            >
               {{ security.email || t("account.security.emailUnset") }}
             </span>
             <span

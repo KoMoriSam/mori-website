@@ -57,7 +57,7 @@
             }}
           </p>
           <p
-            v-if="headerUser.email"
+            v-if="headerUser.email && (headerUser.username || headerUser.login)"
             class="mt-0.5 hidden truncate text-xs opacity-60 md:block"
           >
             {{ headerUser.email }}

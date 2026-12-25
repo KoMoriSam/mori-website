@@ -109,7 +109,7 @@
       "continueToSite": "进入远方之森"
     },
     "dev": {
-      "outboxTitle": "本地开发验证码（DEV）",
+      "outboxTitle": "本地开发验证码",
       "refresh": "刷新",
       "empty": "暂无本地验证码记录",
       "copied": "已复制",

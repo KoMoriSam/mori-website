@@ -5,38 +5,20 @@
       class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 pb-4 sm:pb-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start lg:gap-x-8 lg:gap-y-0"
     >
       <div class="space-y-1 lg:row-span-2">
-        <div class="flex items-center gap-2">
-          <h3 class="font-serif text-base font-semibold">
-            {{ t("admin.topBanner") }}
-          </h3>
-          <span
-            class="badge badge-sm"
-            :class="
-              site.topBanner.enabled
-                ? 'badge-soft badge-success'
-                : 'badge-ghost'
-            "
-          >
-            {{
-              t(site.topBanner.enabled ? "admin.statusOn" : "admin.statusOff")
-            }}
-          </span>
-        </div>
+        <h3 class="font-serif text-base font-semibold">
+          {{ t("admin.topBanner") }}
+        </h3>
       </div>
       <div class="min-w-0">
         <div
           class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 sm:min-h-9"
         >
-          <label
-            class="inline-flex cursor-pointer items-center gap-2 text-sm font-medium sm:gap-2.5"
-          >
-            <input
-              v-model="site.topBanner.enabled"
-              type="checkbox"
-              class="toggle toggle-primary"
-            />
-            <span class="sr-only sm:not-sr-only">{{ t("admin.enableFeature") }}</span>
-          </label>
+          <input
+            v-model="site.topBanner.enabled"
+            type="checkbox"
+            class="toggle toggle-primary"
+            :aria-label="t('admin.topBanner')"
+          />
           <label
             v-if="site.topBanner.enabled"
             class="hidden cursor-pointer items-center gap-2 text-xs text-base-content/75 sm:inline-flex"
@@ -172,39 +154,19 @@
       class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-4 sm:py-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start lg:gap-x-8 lg:gap-y-0"
     >
       <div class="space-y-1 lg:row-span-2">
-        <div class="flex items-center gap-2">
-          <h3 class="font-serif text-base font-semibold">
-            {{ t("admin.homeNote") }}
-          </h3>
-          <span
-            class="badge badge-sm"
-            :class="
-              site.homeStatusNote.enabled
-                ? 'badge-soft badge-success'
-                : 'badge-ghost'
-            "
-          >
-            {{
-              t(
-                site.homeStatusNote.enabled
-                  ? "admin.statusOn"
-                  : "admin.statusOff",
-              )
-            }}
-          </span>
-        </div>
+        <h3 class="font-serif text-base font-semibold">
+          {{ t("admin.homeNote") }}
+        </h3>
       </div>
       <div class="min-w-0">
-        <label
-          class="inline-flex cursor-pointer items-center gap-2 text-sm font-medium sm:gap-2.5"
-        >
+        <div class="flex items-center sm:min-h-9">
           <input
             v-model="site.homeStatusNote.enabled"
             type="checkbox"
             class="toggle toggle-primary"
+            :aria-label="t('admin.homeNote')"
           />
-          <span class="hidden sm:inline">{{ t("admin.enableFeature") }}</span>
-        </label>
+        </div>
       </div>
       <div
         v-if="site.homeStatusNote.enabled"

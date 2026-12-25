@@ -109,7 +109,7 @@
       "continueToSite": "Continue to site"
     },
     "dev": {
-      "outboxTitle": "Local verification codes (DEV)",
+      "outboxTitle": "Local verification codes",
       "refresh": "Refresh",
       "empty": "No local codes yet",
       "copied": "Copied",

@@ -29,30 +29,12 @@
               ></i>
             </span>
             <div class="min-w-0 flex-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <span
-                  class="truncate text-sm font-medium"
-                  :class="{ 'text-base-content/55': !socials[key].enabled }"
-                >
-                  {{ labels[key] }}
-                </span>
-                <span
-                  class="badge badge-sm"
-                  :class="
-                    socials[key].enabled
-                      ? 'badge-soft badge-success'
-                      : 'badge-ghost'
-                  "
-                >
-                  {{
-                    t(
-                      socials[key].enabled
-                        ? "admin.statusOn"
-                        : "admin.statusOff",
-                    )
-                  }}
-                </span>
-              </div>
+              <span
+                class="block truncate text-sm font-medium"
+                :class="{ 'text-base-content/55': !socials[key].enabled }"
+              >
+                {{ labels[key] }}
+              </span>
             </div>
             <input
               v-model="socials[key].enabled"
@@ -128,30 +110,12 @@
               ></i>
             </span>
             <div class="min-w-0 flex-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <span
-                  class="truncate text-sm font-medium"
-                  :class="{ 'text-base-content/55': !emails[key].enabled }"
-                >
-                  {{ emailLabels[key] }}
-                </span>
-                <span
-                  class="badge badge-sm"
-                  :class="
-                    emails[key].enabled
-                      ? 'badge-soft badge-success'
-                      : 'badge-ghost'
-                  "
-                >
-                  {{
-                    t(
-                      emails[key].enabled
-                        ? "admin.statusOn"
-                        : "admin.statusOff",
-                    )
-                  }}
-                </span>
-              </div>
+              <span
+                class="block truncate text-sm font-medium"
+                :class="{ 'text-base-content/55': !emails[key].enabled }"
+              >
+                {{ emailLabels[key] }}
+              </span>
             </div>
             <input
               v-model="emails[key].enabled"
@@ -181,46 +145,16 @@
     </div>
 
     <!-- 微信联系 -->
-    <div class="grid gap-2.5 pt-4 sm:gap-4 sm:pt-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-8">
-      <div class="hidden space-y-1 lg:block">
-        <div class="flex items-center gap-2">
-          <h3 class="font-serif text-base font-semibold">
-            {{ t("admin.wechat") }}
-          </h3>
-          <span
-            class="badge badge-sm"
-            :class="wechat.enabled ? 'badge-soft badge-success' : 'badge-ghost'"
-          >
-            {{ t(wechat.enabled ? "admin.statusOn" : "admin.statusOff") }}
-          </span>
-        </div>
+    <div
+      class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 pt-4 sm:pt-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start lg:gap-x-8 lg:gap-y-0"
+    >
+      <div class="space-y-1 lg:row-span-2">
+        <h3 class="font-serif text-base font-semibold">
+          {{ t("admin.wechat") }}
+        </h3>
       </div>
-      <div class="min-w-0 space-y-2.5 sm:space-y-3">
-        <div class="flex items-center gap-3">
-          <span
-            class="grid size-9 shrink-0 place-items-center rounded-field transition-colors"
-            :class="
-              wechat.enabled
-                ? 'bg-base-200/80 text-base-content'
-                : 'bg-base-200/40 text-base-content/40'
-            "
-          >
-            <i
-              class="ri-wechat-line text-lg leading-none"
-              aria-hidden="true"
-            ></i>
-          </span>
-          <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-            <span class="truncate text-sm font-medium">{{
-              t("admin.wechat")
-            }}</span>
-            <span
-              class="badge badge-sm lg:hidden"
-              :class="wechat.enabled ? 'badge-soft badge-success' : 'badge-ghost'"
-            >
-              {{ t(wechat.enabled ? "admin.statusOn" : "admin.statusOff") }}
-            </span>
-          </div>
+      <div class="min-w-0">
+        <div class="flex items-center sm:min-h-9">
           <input
             v-model="wechat.enabled"
             type="checkbox"
@@ -228,17 +162,20 @@
             :aria-label="t('admin.wechat')"
           />
         </div>
-        <div v-if="wechat.enabled" class="sm:ps-12">
-          <label class="input w-full">
-            <span class="label">{{ t("admin.wechatHint") }}</span>
-            <input
-              v-model.trim="wechat.hint"
-              maxlength="200"
-              :aria-label="t('admin.wechatHint')"
-              :placeholder="t('admin.wechatHintPlaceholder')"
-            />
-          </label>
-        </div>
+      </div>
+      <div
+        v-if="wechat.enabled"
+        class="col-span-2 pt-1 sm:pt-3 lg:col-span-1 lg:col-start-2"
+      >
+        <label class="input w-full">
+          <span class="label">{{ t("admin.wechatHint") }}</span>
+          <input
+            v-model.trim="wechat.hint"
+            maxlength="200"
+            :aria-label="t('admin.wechatHint')"
+            :placeholder="t('admin.wechatHintPlaceholder')"
+          />
+        </label>
       </div>
     </div>
   </div>
