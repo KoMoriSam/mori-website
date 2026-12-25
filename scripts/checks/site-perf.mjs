@@ -439,7 +439,7 @@ const components = [
   "src/features/markdown/components/Renderer.vue",
   "src/features/blog/views/Blog.vue",
   "src/features/site/views/Changelog.vue",
-  "src/features/site/views/Licenses.vue",
+  "src/features/legal/views/Licenses.vue",
   "src/features/tools/views/SinhalaFontConverter.vue",
 ];
 for (const file of components) {

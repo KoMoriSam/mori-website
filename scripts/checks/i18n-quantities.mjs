@@ -62,7 +62,7 @@ try {
     ["novel", "features/novel/views/NovelDetail.vue"], ["chapters", "features/novel/components/ChapterList.vue"],
     ["tools", "features/tools/views/Tools.vue"], ["games", "features/games/views/Games.vue"],
     ["images", "features/tools/views/ImageConverter.vue"], ["sinhala", "features/tools/views/SinhalaFontConverter.vue"],
-    ["licenses", "features/site/views/Licenses.vue"],
+    ["licenses", "features/legal/views/Licenses.vue"],
     ["rulebook", "features/games/avalon/components/Rulebook.vue"],
     ["tile", "features/games/fogport/components/TileFace.vue"],
     ["history", "features/games/fogport/components/History.vue"],
@@ -73,7 +73,7 @@ try {
   }));
   for (const { code: lang } of LOCALES) {
     const locale = createLocaleService();
-    await locale.loadRoute({ meta: { localeGroups: ["blog", "reader", "novel", "home", "tools", "games", "avalon", "fogport", "image-converter", "sinhala-font-converter", "licenses"] } });
+    await locale.loadRoute({ meta: { localeGroups: ["blog", "reader", "novel", "home", "tools", "games", "avalon", "fogport", "image-converter", "sinhala-font-converter", "licenses", "legal"] } });
     await locale.switchLocale(lang, { save: false });
     for (const n of [0, 1, 14, 1234]) {
       const rendered = locale.t("common.counts.articles", { count: locale.number(n) }, n);
@@ -86,7 +86,7 @@ try {
       async function render(key, props = {}, route = "/blog", hasFailure = false) {
         const pinia = createPinia();
         const router = createRouter({ history: createMemoryHistory(), routes: [
-          ...["home", "blog", "novel", "tools", "games", "changelog", "announcements", "licenses", "image-converter", "server-status", "sinhala-font-converter", "kaiming", "avalon", "fogport"].map((name) => ({ name, path: `/${name}`, component: { render: () => null } })),
+          ...["home", "blog", "novel", "tools", "games", "changelog", "announcements", "licenses", "privacy", "terms", "image-converter", "server-status", "sinhala-font-converter", "kaiming", "avalon", "fogport"].map((name) => ({ name, path: `/${name}`, component: { render: () => null } })),
           { path: "/:pathMatch(.*)*", component: { render: () => null } },
         ] });
         await router.push(route);

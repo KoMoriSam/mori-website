@@ -180,6 +180,7 @@ try {
     ['/src/features/tools/views/ImageConverter.vue', {}, 'Image converter', 'රූප පරිවර්තකය'],
     ['/src/features/legal/views/PrivacyPolicy.vue', {}, 'Cookies &amp; browser storage inventory', 'Cookie සහ බ්‍රවුසර ගබඩා විස්තර ලැයිස්තුව'],
     ['/src/features/legal/views/TermsOfService.vue', {}, 'Intellectual property &amp; content licenses', 'බුද්ධිමය දේපළ සහ අන්තර්ගත බලපත්‍ර'],
+    ['/src/features/legal/views/Licenses.vue', {}, 'Production dependency licenses', 'නිෂ්පාදන යැපීම් බලපත්‍ර'],
   ];
   for (const [file, props, en, si] of cases) {
     const localeGroups = file.includes('/games/fogport/') ? ['games', 'fogport']
@@ -188,7 +189,8 @@ try {
       : file.endsWith('/Tools.vue') ? ['tools']
       : file.includes('/tools/sinhala/') || file.endsWith('/SinhalaFontConverter.vue') ? ['sinhala-font-converter']
       : file.endsWith('/ImageConverter.vue') ? ['image-converter']
-      : file.endsWith('/PrivacyPolicy.vue') || file.endsWith('/TermsOfService.vue') ? ['legal', 'reader'] : [];
+      : file.endsWith('/PrivacyPolicy.vue') || file.endsWith('/TermsOfService.vue') ? ['legal', 'reader']
+      : file.endsWith('/Licenses.vue') ? ['licenses', 'legal', 'reader'] : [];
     await a.loadRoute({ meta: { localeGroups } });
     const { default: component } = await server.ssrLoadModule(file);
     const renderProps = file.endsWith('/BallotCards.vue')
@@ -197,6 +199,7 @@ try {
     for (const [code, expected] of [['en', en], ['si', si]]) {
       const app = createSSRApp({ render: () => h(component, renderProps) });
       app.use(createPinia()); app.use(router); a.install(app);
+      app.component("ClientOnly", { setup: (_, { slots }) => () => slots.default?.() });
       await a.switchLocale(code, { save: false });
       const html = await renderToString(app);
       assert.ok(html.includes(expected), `${file}: ${code} render missing ${expected}`);

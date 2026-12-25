@@ -102,10 +102,10 @@ export const routes = [
   {
     path: "/licenses",
     name: "licenses",
-    component: () => import("@/features/site/views/Licenses.vue"),
+    component: () => import("@/features/legal/views/Licenses.vue"),
     meta: {
       title: "开源许可与第三方声明 | 远方之森",
-      localeGroups: ["licenses"],
+      localeGroups: ["licenses", "legal", "reader"],
     },
   },
   {

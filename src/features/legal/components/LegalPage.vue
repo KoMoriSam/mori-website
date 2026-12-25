@@ -1,13 +1,15 @@
 <template>
   <ContentPage :eyebrow="eyebrow" :title="t(titleKey)">
     <template #meta>
-      <span class="inline-flex items-center gap-1">
-        <i class="ri-calendar-line" aria-hidden="true"></i>
-        {{ t("legal.common.lastUpdated") }}
-        <time :datetime="LEGAL_UPDATED_AT" class="tabular-nums">
-          {{ formatLocalizedDate(`${LEGAL_UPDATED_AT}T00:00:00`) }}
-        </time>
-      </span>
+      <slot name="meta">
+        <span class="inline-flex items-center gap-1">
+          <i class="ri-calendar-line" aria-hidden="true"></i>
+          {{ t("legal.common.lastUpdated") }}
+          <time :datetime="LEGAL_UPDATED_AT" class="tabular-nums">
+            {{ formatLocalizedDate(`${LEGAL_UPDATED_AT}T00:00:00`) }}
+          </time>
+        </span>
+      </slot>
     </template>
 
     <template v-if="$slots.actions" #actions>
@@ -45,13 +47,15 @@
         </div>
       </template>
 
-      <Renderer
-        :content="content"
-        :lang="locale"
-        :content-id="contentId"
-        mode="standard"
-        class="max-w-none min-w-0 wrap-break-word"
-      />
+      <slot>
+        <Renderer
+          :content="content"
+          :lang="locale"
+          :content-id="contentId"
+          mode="standard"
+          class="max-w-none min-w-0 wrap-break-word"
+        />
+      </slot>
     </ReadingLayout>
   </ContentPage>
 </template>
@@ -66,8 +70,8 @@ import { useLocale } from "@/i18n";
 defineProps({
   eyebrow: { type: String, required: true },
   titleKey: { type: String, required: true },
-  contentId: { type: String, required: true },
-  content: { type: String, required: true },
+  contentId: { type: String, default: "" },
+  content: { type: String, default: "" },
   relatedLinks: { type: Array, default: () => [] },
 });
 
