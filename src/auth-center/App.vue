@@ -144,6 +144,7 @@
       </details>
     </div>
   </main>
+  <Toast />
 </template>
 
 <script setup>
@@ -151,6 +152,7 @@ import { computed, onMounted, ref, watch, watchEffect } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AmbientBackdrop from "@/ui/display/AmbientBackdrop.vue";
 import PreferenceMenus from "@/ui/controls/PreferenceMenus.vue";
+import Toast from "@/ui/feedback/Toast.vue";
 import { useAuthNotice } from "@/features/auth/composables/useAuthNotice";
 import { useGlobalStorage } from "@/core/composables/storage/useGlobalStorage";
 import { useLocale } from "@/i18n";

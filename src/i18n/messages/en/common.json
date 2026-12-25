@@ -384,7 +384,7 @@
     },
     "cookies": {
       "title": "Cookies & storage",
-      "bannerText": "This site uses necessary cookies for sign-in and core features. Anonymous visit analytics are enabled only with your consent.",
+      "bannerText": "This site uses necessary cookies for sign-in and core features. Anonymous visit analytics are enabled only with your consent. See our {privacy} and {terms} for details.",
       "customize": "Preferences",
       "essentialOnly": "Essential only",
       "acceptAll": "Accept all",

@@ -4,9 +4,9 @@
       <div class="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-7">
         <button
           class="btn btn-sm"
-          @click="toast.card('卡片样式通知', { closable: true, duration: 0 })"
+          @click="toast.plain('纯文本中性通知', { closable: true, duration: 0 })"
         >
-          Card
+          Plain
         </button>
         <button
           class="btn btn-sm btn-success"
@@ -68,6 +68,27 @@
           @click="testToastPos(position)"
         >
           {{ position }}
+        </button>
+      </div>
+    </section>
+
+    <section class="mt-8" title="卡片通知（Notice）">
+      <h2 class="mb-2 text-lg font-semibold">卡片通知（Notice）</h2>
+      <p class="mb-4 text-sm text-base-content/60">
+        结构化卡片通知与普通 Toast 共用统一通知栈与 DaisyUI 动效：移动端在底部居中合流堆叠，桌面端落于右下角；常驻卡片锚定底端，新增短提示向上堆叠不重叠。
+      </p>
+      <div class="flex flex-wrap gap-2">
+        <button class="btn btn-sm btn-primary" @click="showActionNotice">
+          弹出操作卡片
+        </button>
+        <button class="btn btn-sm btn-warning btn-soft" @click="showClosableNotice">
+          弹出可关闭提醒卡片
+        </button>
+        <button class="btn btn-sm" @click="stackCornerToast">
+          同位叠加普通 Toast
+        </button>
+        <button class="btn btn-sm btn-ghost" @click="clearDemoNotices">
+          清除演示卡片
         </button>
       </div>
     </section>
@@ -149,8 +170,60 @@ const loadingResults = [
   { type: "error", label: "失败", className: "btn-error", message: "加载失败，请稍后重试。" },
   { type: "warning", label: "警告", className: "btn-warning", message: "部分内容未能加载，请检查后重试。" },
   { type: "info", label: "信息", className: "btn-info", message: "加载已取消。" },
-  { type: "card", label: "卡片", className: "", message: "加载已结束。" },
+  { type: "plain", label: "纯文本", className: "", message: "加载已结束。" },
 ];
+
+const noticeHandles = [];
+
+function showActionNotice() {
+  const handle = toast.notice({
+    key: "playground-action-notice",
+    title: "发现可用更新",
+    message: "新版本已完成构建，刷新页面后即可体验最新改动与性能优化。",
+    icon: "ri-sparkling-line",
+    iconClass: "text-primary",
+    actions: [
+      {
+        label: "稍后再说",
+        variant: "ghost",
+        onClick: () => handle.close(),
+      },
+      {
+        label: "立即了解",
+        variant: "primary",
+        onClick: () => {
+          handle.close();
+          toast.success("已确认更新提示！");
+        },
+      },
+    ],
+  });
+  noticeHandles.push(handle);
+}
+
+function showClosableNotice() {
+  const handle = toast.notice({
+    key: "playground-closable-notice",
+    type: "warning",
+    title: "本地草稿尚未同步",
+    message: "当前处于离线预览状态，网络恢复后将自动同步至云端。",
+    closable: true,
+  });
+  noticeHandles.push(handle);
+}
+
+function stackCornerToast() {
+  toast.info("同槽位普通 Toast：堆叠在卡片上方且互不遮挡", {
+    position: "corner",
+    duration: 3000,
+  });
+}
+
+function clearDemoNotices() {
+  while (noticeHandles.length) {
+    noticeHandles.pop()?.close();
+  }
+}
 
 function startLoading() {
   if (loadingToast.value) return;
@@ -183,6 +256,7 @@ function testToastPos(position) {
 
 onBeforeUnmount(() => {
   clearTimeout(loadingTimer);
+  clearDemoNotices();
   if (!loadingToast.value) return;
   toast.remove(loadingToast.value.id, loadingToast.value.position);
 });

@@ -17,6 +17,7 @@
   <router-view />
   <CookieConsentBar v-if="!route.meta.adminLayout" />
   <CookieConsentModal v-if="!route.meta.adminLayout" />
+  <Toast />
   <BackToTop v-if="!route.meta.hideToTop" />
 </template>
 
@@ -42,6 +43,7 @@ import SiteBanner from "@/shell/components/SiteBanner.vue";
 import CookieConsentBar from "@/shell/components/CookieConsentBar.vue";
 import CookieConsentModal from "@/shell/components/CookieConsentModal.vue";
 import NavigationFeedback from "@/ui/feedback/NavigationFeedback.vue";
+import Toast from "@/ui/feedback/Toast.vue";
 import NoticeDialog from "@/features/announcements/components/NoticeDialog.vue";
 import BackToTop from "./ui/navigation/BackToTop.vue";
 import { useAnalyticsStore } from "@/core/stores/analytics";

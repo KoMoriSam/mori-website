@@ -1,18 +1,21 @@
 // src/core/composables/useToast.js
-import { computed, createApp, h, ref } from "vue";
-import Toast from "@/ui/feedback/Toast.vue";
+import { computed, markRaw, ref } from "vue";
 import { useLocale } from "@/i18n";
 import {
   TOAST_POSITIONS,
   DEFAULT_POSITION,
+  CORNER_POSITION,
   TOAST_ICONS,
 } from "@/core/constants/toast";
 
 const DESKTOP_MEDIA_QUERY = "(min-width: 64rem)";
+const INLINE_TYPES = ["plain", "info", "success", "error", "warning", "loading"];
 
 const POSITION_ALIASES = {
   default: "default",
   [DEFAULT_POSITION]: "default",
+  corner: "corner",
+  [CORNER_POSITION]: "corner",
   start: "start-bottom",
   "toast-start": "start-bottom",
   center: "center-bottom",
@@ -33,7 +36,7 @@ const normalizePosition = (position) => {
   return POSITION_ALIASES[position] || position;
 };
 
-// 响应式断点状态：使默认位置（移动端底部 / 桌面端顶部）与对应显式位置共用同一容器
+// 响应式断点状态：使默认位置与角落位置在各断点下与显式位置共用同一容器
 const isDesktop = ref(true);
 if (!import.meta.env.SSR && window.matchMedia) {
   const mediaQuery = window.matchMedia(DESKTOP_MEDIA_QUERY);
@@ -43,41 +46,66 @@ if (!import.meta.env.SSR && window.matchMedia) {
   });
 }
 
-const resolveSlot = (position) =>
-  position === "default"
-    ? isDesktop.value
-      ? "center-top"
-      : "center-bottom"
-    : position;
+const resolveSlot = (position) => {
+  if (position === "default") {
+    return isDesktop.value ? "center-top" : "center-bottom";
+  }
+  if (position === "corner") {
+    return isDesktop.value ? "end-bottom" : "center-bottom";
+  }
+  return position;
+};
 
-// 统一 Toast 层与状态管理
-let toastLayerMounted = false;
-let toastHost = null;
+const isLocalizedDescriptor = (value) =>
+  Boolean(
+    value &&
+      typeof value === "object" &&
+      typeof value.key === "string" &&
+      !("title" in value) &&
+      !("layout" in value) &&
+      !("body" in value) &&
+      !("actions" in value),
+  );
+
+const rawBody = (body) =>
+  body && (typeof body === "function" || typeof body === "object")
+    ? markRaw(body)
+    : null;
+
+// 统一 Toast 队列与计时器管理（由根应用挂载的 Toast.vue 渲染）
 const allToasts = ref([]);
+const frontSignal = ref(0);
 const dismissTimers = new Map();
 const removalTimers = new Map();
-
-const syncToastPopover = ({ bringToFront = false } = {}) => {
-  if (!toastHost?.showPopover) return;
-  const hasToasts = allToasts.value.length > 0;
-  const isOpen = toastHost.matches(":popover-open");
-  if (!hasToasts) {
-    if (isOpen) toastHost.hidePopover();
-    return;
-  }
-  if (bringToFront && isOpen && document.querySelector("dialog[open]")) {
-    toastHost.hidePopover();
-    toastHost.showPopover();
-    return;
-  }
-  if (!isOpen) toastHost.showPopover();
-};
 
 const clearToastTimers = (id) => {
   clearTimeout(dismissTimers.get(id));
   clearTimeout(removalTimers.get(id));
   dismissTimers.delete(id);
   removalTimers.delete(id);
+};
+
+const removeToast = (id) => {
+  const toast = allToasts.value.find((item) => item.id === id);
+  if (!toast || toast.fading) return;
+
+  clearToastTimers(id);
+  toast.fading = true;
+
+  removalTimers.set(
+    id,
+    setTimeout(() => {
+      allToasts.value = allToasts.value.filter((item) => item.id !== id);
+      removalTimers.delete(id);
+    }, 300),
+  );
+};
+
+const dismissToast = (id) => {
+  const toast = allToasts.value.find((item) => item.id === id);
+  if (!toast || toast.fading) return;
+  removeToast(id);
+  toast.onDismiss?.();
 };
 
 const groupedToasts = computed(() => {
@@ -87,161 +115,219 @@ const groupedToasts = computed(() => {
     if (!groups.has(slot)) groups.set(slot, []);
     groups.get(slot).push(toast);
   }
-  return Array.from(groups, ([slot, items]) => ({
-    slot,
-    className: TOAST_POSITIONS[slot] || slot,
-    toasts: items.sort((a, b) => Number(b.pinned) - Number(a.pinned)),
-  }));
+  return Array.from(groups, ([slot, items]) => {
+    const isBottom = slot.endsWith("-bottom");
+    return {
+      slot,
+      className: TOAST_POSITIONS[slot] || slot,
+      toasts: items.sort((a, b) =>
+        isBottom
+          ? Number(a.pinned) - Number(b.pinned)
+          : Number(b.pinned) - Number(a.pinned),
+      ),
+    };
+  });
 });
+
+export function useToastState() {
+  return {
+    allToasts,
+    groupedToasts,
+    frontSignal,
+    dismissToast,
+  };
+}
 
 export function useToast(defaultOptions = {}) {
   const localeService = useLocale();
 
-  const ensureToastLayer = () => {
-    if (import.meta.env.SSR || toastLayerMounted) return;
-    toastLayerMounted = true;
+  const localizeOptional = (value) =>
+    value ? localeService.text(value) : "";
 
-    const host = document.createElement("div");
-    host.dataset.toastLayer = "";
-    host.setAttribute("popover", "manual");
-    host.className =
-      "pointer-events-none fixed inset-0 m-0 size-full max-h-none max-w-none overflow-visible border-0 bg-transparent p-0";
-    document.body.appendChild(host);
-    toastHost = host;
-
-    const app = createApp({
-      setup() {
-        const onRemove = (id) => {
-          const toast = allToasts.value.find((item) => item.id === id);
-          if (!toast || toast.fading) return;
-          removeToast(id);
-          toast.onDismiss?.();
-        };
-
-        return () =>
-          groupedToasts.value.map(({ slot, className, toasts }) =>
-            h(
-              "div",
-              {
-                key: slot,
-                class: `toast pointer-events-none [&>*]:pointer-events-auto items-end [&.toast-start]:items-start [&.toast-center]:items-center [&.toast-top]:mt-(--toast-top-offset) z-toast mx-0 my-18 ${className}`,
-              },
-              [
-                h(Toast, {
-                  toasts,
-                  position: slot,
-                  onRemove,
-                }),
-              ],
-            ),
-          );
-      },
-    });
-
-    localeService.provide(app);
-    app.mount(host);
-  };
-
-  const resolveDefaultClosable = (type, actions) => {
+  const resolveDefaultClosable = (type, actions, layout) => {
+    if (layout === "card") return actions.length === 0;
     if (type === "loading") return false;
     if (actions.length > 0) return true;
     return defaultOptions.closable ?? false;
   };
 
-  // 添加 Toast
-  const addToast = (message, options = {}) => {
-    const type = options.type ?? defaultOptions.type ?? "info";
-    const actions = options.actions ?? defaultOptions.actions ?? [];
-    // 合并选项优先级：调用时传入的 options > useToast(defaultOptions) > 内部默认值
-    // 无操作默认触摸关闭，带 actions 时默认按钮关闭（仍可通过 options.closable 显式覆盖）
-    const mergedOptions = {
-      type,
-      duration: 1500, // 最低优先级默认值
-      position: DEFAULT_POSITION, // 最低优先级默认值
-      soft: false, // 最低优先级默认值
-      pinned: false, // 最低优先级默认值
-      ...defaultOptions, // 中等优先级（useToast 传入的默认值）
-      ...options, // 最高优先级（调用时传入的 options）
-      actions,
-      closable: options.closable ?? resolveDefaultClosable(type, actions),
-    };
-
-    const {
-      duration,
-      icon,
-      closable,
-      position,
-      soft,
-      pinned,
-      onDismiss = null,
-    } = mergedOptions;
-
-    const normalizedPos = normalizePosition(position);
-
-    ensureToastLayer();
-
-    const id = Date.now() + Math.random().toString(36).slice(2, 9);
-
-    allToasts.value.push({
-      id,
-      message: localeService.text(message),
-      type,
-      icon: icon || TOAST_ICONS[type],
-      closable,
-      soft,
-      pinned: Boolean(pinned),
-      position: normalizedPos,
-      actions,
-      onDismiss,
-      duration,
-      fading: false, // 初始状态为不淡出
-    });
-    syncToastPopover({ bringToFront: true });
-
-    // 自动关闭
-    if (duration > 0) {
-      dismissTimers.set(id, setTimeout(() => removeToast(id), duration));
-    }
-
+  const createHandle = (id, position) => {
     const handle = {
       id,
-      position: normalizedPos,
-      update: (nextMessage, nextOptions) => updateToast(id, normalizedPos, nextMessage, nextOptions),
+      position,
+      close: () => removeToast(id),
+      update: (nextMessage, nextOptions) => {
+        if (
+          nextOptions === undefined &&
+          typeof nextMessage === "object" &&
+          nextMessage !== null &&
+          !isLocalizedDescriptor(nextMessage)
+        ) {
+          return updateToast(id, nextMessage.message, nextMessage);
+        }
+        return updateToast(id, nextMessage, nextOptions);
+      },
     };
-    for (const toastType of ["card", "info", "success", "error", "warning", "loading"]) {
+    for (const toastType of INLINE_TYPES) {
       handle[toastType] = (nextMessage, nextOptions) =>
         handle.update(nextMessage, { ...nextOptions, type: toastType });
     }
     return handle;
   };
 
-  // 保留同一条通知，在加载结束时恢复普通通知的关闭方式和停留时间。
-  const updateToast = (id, _position, message, options = {}) => {
+  const addToast = (message, options = {}) => {
+    if (import.meta.env.SSR) {
+      return createHandle("", normalizePosition(options.position ?? defaultOptions.position));
+    }
+
+    const layout =
+      options.layout ??
+      defaultOptions.layout ??
+      (options.title || options.body ? "card" : "inline");
+    const type = options.type ?? defaultOptions.type ?? "info";
+    const actions = options.actions ?? defaultOptions.actions ?? [];
+    const mergedOptions = {
+      type,
+      layout,
+      duration: layout === "card" ? 0 : 1500,
+      position: layout === "card" ? CORNER_POSITION : DEFAULT_POSITION,
+      soft: false,
+      pinned: layout === "card",
+      promoteOverModal: layout !== "card",
+      role: layout === "card" ? "region" : "alert",
+      ...defaultOptions,
+      ...options,
+      actions,
+      closable:
+        options.closable ?? resolveDefaultClosable(type, actions, layout),
+    };
+
+    const {
+      duration,
+      icon,
+      iconClass = "",
+      title = "",
+      body = null,
+      closable,
+      soft,
+      pinned,
+      position,
+      role,
+      ariaLabel = "",
+      key,
+      promoteOverModal,
+      onDismiss = null,
+    } = mergedOptions;
+
+    const normalizedPos = normalizePosition(position);
+
+    if (key !== undefined) {
+      const existing = allToasts.value.find((item) => item.key === key);
+      if (existing) {
+        updateToast(existing.id, message, {
+          ...mergedOptions,
+          position: normalizedPos,
+        });
+        if (promoteOverModal) frontSignal.value += 1;
+        return createHandle(existing.id, normalizedPos);
+      }
+    }
+
+    const id = Date.now() + Math.random().toString(36).slice(2, 9);
+
+    allToasts.value.push({
+      id,
+      key,
+      layout,
+      title: localizeOptional(title),
+      message: localizeOptional(message),
+      body: rawBody(body),
+      type,
+      icon: icon === false ? "" : icon || TOAST_ICONS[type],
+      iconClass,
+      closable,
+      soft,
+      pinned: Boolean(pinned),
+      position: normalizedPos,
+      actions,
+      role,
+      ariaLabel: localizeOptional(ariaLabel),
+      onDismiss,
+      duration,
+      fading: false,
+    });
+
+    if (promoteOverModal) frontSignal.value += 1;
+
+    if (duration > 0) {
+      dismissTimers.set(id, setTimeout(() => removeToast(id), duration));
+    }
+
+    return createHandle(id, normalizedPos);
+  };
+
+  // 保留同一条通知，在加载结束或卡片内容刷新时原地更新状态与停留时间
+  const updateToast = (id, message, options = {}) => {
     const toast = allToasts.value.find((item) => item.id === id);
     if (!toast) return false;
 
+    const layout = options.layout ?? toast.layout;
     const type = options.type ?? toast.type;
     const actions = options.actions ?? toast.actions;
     const changedType = type !== toast.type;
-    const changedActions = Boolean(actions.length) !== Boolean(toast.actions.length);
-    const defaults = type === "loading"
-      ? { duration: 0, closable: false }
-      : {
-          duration: defaultOptions.duration ?? 1500,
-          closable: resolveDefaultClosable(type, actions),
-        };
+    const changedActions =
+      Boolean(actions.length) !== Boolean(toast.actions.length);
+    const defaults =
+      type === "loading"
+        ? { duration: 0, closable: false }
+        : {
+            duration:
+              layout === "card" ? 0 : (defaultOptions.duration ?? 1500),
+            closable: resolveDefaultClosable(type, actions, layout),
+          };
 
     clearToastTimers(id);
     Object.assign(toast, {
-      message: localeService.text(message),
+      layout,
+      title:
+        Object.hasOwn(options, "title")
+          ? localizeOptional(options.title)
+          : toast.title,
+      message:
+        message !== undefined ? localizeOptional(message) : toast.message,
+      body: Object.hasOwn(options, "body") ? rawBody(options.body) : toast.body,
       type,
-      icon: options.icon ?? (changedType ? defaultOptions.icon || TOAST_ICONS[type] : toast.icon),
-      duration: options.duration ?? (changedType ? defaults.duration : toast.duration),
-      closable: options.closable ?? (changedType || changedActions ? defaults.closable : toast.closable),
+      icon:
+        Object.hasOwn(options, "icon")
+          ? options.icon === false
+            ? ""
+            : options.icon || TOAST_ICONS[type]
+          : changedType
+            ? defaultOptions.icon || TOAST_ICONS[type]
+            : toast.icon,
+      iconClass:
+        Object.hasOwn(options, "iconClass")
+          ? options.iconClass
+          : toast.iconClass,
+      position:
+        options.position !== undefined
+          ? normalizePosition(options.position)
+          : toast.position,
+      duration:
+        options.duration ?? (changedType ? defaults.duration : toast.duration),
+      closable:
+        options.closable ??
+        (changedType || changedActions ? defaults.closable : toast.closable),
       soft: options.soft ?? toast.soft,
       pinned: options.pinned ?? toast.pinned,
+      role: options.role ?? toast.role,
+      ariaLabel: Object.hasOwn(options, "ariaLabel")
+        ? localizeOptional(options.ariaLabel)
+        : toast.ariaLabel,
       actions,
-      onDismiss: Object.hasOwn(options, "onDismiss") ? options.onDismiss : toast.onDismiss,
+      onDismiss: Object.hasOwn(options, "onDismiss")
+        ? options.onDismiss
+        : toast.onDismiss,
       fading: false,
     });
     if (toast.duration > 0) {
@@ -250,29 +336,10 @@ export function useToast(defaultOptions = {}) {
     return true;
   };
 
-  // 移除 Toast
-  const removeToast = (id) => {
-    const toast = allToasts.value.find((item) => item.id === id);
-    if (!toast || toast.fading) return;
-
-    clearToastTimers(id);
-
-    // 淡出动画
-    toast.fading = true;
-
-    // 完全移除
-    removalTimers.set(id, setTimeout(() => {
-      allToasts.value = allToasts.value.filter((item) => item.id !== id);
-      removalTimers.delete(id);
-      syncToastPopover();
-    }, 300));
-  };
-
-  // 快捷方法
   return {
     add: addToast,
     remove: removeToast,
-    card: (message, options) => addToast(message, { type: "card", ...options }),
+    plain: (message, options) => addToast(message, { type: "plain", ...options }),
     info: (message, options) => addToast(message, { type: "info", ...options }),
     success: (message, options) =>
       addToast(message, { type: "success", ...options }),
@@ -284,9 +351,20 @@ export function useToast(defaultOptions = {}) {
       addToast(message, {
         type: "loading",
         icon: TOAST_ICONS.loading,
-        closable: false, // 显式启用关闭按钮后才允许手动关闭
+        closable: false,
         duration: 0,
-        ...options, // 仍然允许覆盖其他选项
+        ...options,
+      }),
+    notice: (options = {}) =>
+      addToast(options.message ?? "", {
+        type: "plain",
+        layout: "card",
+        position: CORNER_POSITION,
+        duration: 0,
+        pinned: true,
+        promoteOverModal: false,
+        role: "region",
+        ...options,
       }),
   };
 }

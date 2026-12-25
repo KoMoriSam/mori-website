@@ -384,7 +384,7 @@
     },
     "cookies": {
       "title": "Cookies et stockage",
-      "bannerText": "Ce site utilise les cookies nécessaires à la connexion et au fonctionnement ; les statistiques anonymes ne sont activées qu’avec votre accord.",
+      "bannerText": "Ce site utilise les cookies nécessaires à la connexion et au fonctionnement ; les statistiques anonymes ne sont activées qu’avec votre accord. Consultez notre {privacy} et nos {terms} pour en savoir plus.",
       "customize": "Préférences",
       "essentialOnly": "Essentiels uniquement",
       "acceptAll": "Tout accepter",

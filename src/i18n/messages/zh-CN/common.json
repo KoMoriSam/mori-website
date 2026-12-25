@@ -384,7 +384,7 @@
     },
     "cookies": {
       "title": "Cookie 与存储",
-      "bannerText": "本站使用必要 Cookie 保障登录与基本功能，匿名访问统计仅在你同意后启用。",
+      "bannerText": "本站使用必要 Cookie 保障登录与基本功能，匿名访问统计仅在你同意后启用。详见{privacy}与{terms}。",
       "customize": "自定义设置",
       "essentialOnly": "仅必要存储",
       "acceptAll": "全部接受",
