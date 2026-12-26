@@ -10,7 +10,7 @@
 
   <Teleport v-if="toolbarTarget" :to="toolbarTarget">
     <div
-      class="preview-layout text-shadow-xs/90"
+      class="preview-layout"
       data-reader-interactive
       @pointerdown.stop
       @click.stop
@@ -39,7 +39,7 @@
           class="flex max-w-xs flex-col items-center gap-3 rounded-box border px-6 py-5 text-center backdrop-blur-md"
           :class="
             mode === 'fullscreen'
-              ? 'border-white/15 bg-black/55 text-gray-200'
+              ? 'border-white/15 bg-black/55 text-white'
               : 'border-base-300 bg-base-200/90 text-base-content'
           "
         >
@@ -57,7 +57,7 @@
             class="btn btn-sm"
             :class="
               mode === 'fullscreen'
-                ? 'btn-ghost border-white/25 bg-white/10 text-gray-100 hover:bg-white/20 disabled:text-gray-400'
+                ? 'btn-ghost border-white/25 bg-white/10 text-white hover:bg-white/20 disabled:text-white/40'
                 : 'btn-ghost border-base-300 bg-base-100'
             "
             :disabled="!slideRetryState.allowed"
@@ -71,7 +71,9 @@
 
       <header v-if="mode === 'fullscreen'" class="preview-header">
         <p
-          class="preview-info ps-2.5 pt-2.5 text-center text-xs tabular-nums leading-relaxed text-gray-300 text-shadow-xs/90"
+          :ref="setContrastZoneRef('info')"
+          class="preview-info preview-text mt-1 rounded-field px-2.5 py-1.5 text-center text-xs tabular-nums leading-relaxed"
+          :data-preview-tone="contrastTones.info"
           :aria-label="
             translate('common.imagePreview.position', {
               p0: currentIndex + 1,
@@ -80,23 +82,27 @@
           "
         >
           <span class="font-bold">{{ currentIndex + 1 }}</span>
-          <span class="text-gray-300/50"> / {{ totalImages }}</span>
+          <span class="opacity-65"> / {{ totalImages }}</span>
         </p>
 
         <p
           v-if="caption"
-          class="preview-caption pt-2.5 text-center text-xs leading-relaxed text-gray-300 text-balance"
+          :ref="setContrastZoneRef('caption')"
+          class="preview-caption preview-text mt-1 rounded-field px-3 py-1.5 text-center text-xs leading-relaxed text-balance"
+          :data-preview-tone="contrastTones.caption"
         >
           {{ caption }}
         </p>
 
         <Tooltip
+          :ref="setContrastZoneRef('close')"
           placement="bottom"
           align="end"
           as="button"
           trigger-class="inline-flex"
           type="button"
-          class="btn btn-circle btn-ghost btn-neutral disabled:text-gray-300/25 text-gray-300 preview-close text-shadow-xs/90"
+          class="btn btn-circle btn-ghost preview-btn preview-close"
+          :data-preview-tone="contrastTones.close"
           data-preview-control
           :aria-label="translate('common.imagePreview.close')"
           :text="translate('common.modal.close')"
@@ -107,12 +113,14 @@
       </header>
 
       <Tooltip
+        :ref="setContrastZoneRef('prev')"
         placement="right"
         align="center"
         as="button"
         trigger-class="inline-flex"
         type="button"
-        class="btn btn-square btn-lg btn-ghost btn-neutral disabled:text-gray-300/25 text-gray-300 preview-prev text-shadow-xs/90"
+        class="btn btn-square btn-lg btn-ghost preview-btn preview-prev"
+        :data-preview-tone="contrastTones.prev"
         data-preview-control
         :disabled="cannotGoPrevious"
         :aria-label="translate('common.imagePreview.previousLabel')"
@@ -123,12 +131,14 @@
       </Tooltip>
 
       <Tooltip
+        :ref="setContrastZoneRef('next')"
         placement="left"
         align="center"
         as="button"
         trigger-class="inline-flex"
         type="button"
-        class="btn btn-square btn-lg btn-ghost btn-neutral disabled:text-gray-300/25 text-gray-300 preview-next text-shadow-xs/90"
+        class="btn btn-square btn-lg btn-ghost preview-btn preview-next"
+        :data-preview-tone="contrastTones.next"
         data-preview-control
         :disabled="cannotGoNext"
         :aria-label="translate('common.imagePreview.nextLabel')"
@@ -139,7 +149,9 @@
       </Tooltip>
 
       <div
-        class="preview-footer"
+        :ref="setContrastZoneRef('footer')"
+        class="preview-footer rounded-box p-1"
+        :data-preview-tone="contrastTones.footer"
         data-preview-control
         :aria-label="translate('common.imagePreview.controls')"
       >
@@ -149,7 +161,8 @@
           as="button"
           trigger-class="inline-flex"
           type="button"
-          class="btn btn-square btn-ghost btn-neutral disabled:text-gray-300/25 text-gray-300 text-shadow-xs/90"
+          class="btn btn-square btn-ghost preview-btn"
+          :data-preview-tone="footerButtonTone"
           :disabled="cannotZoomOut"
           :aria-label="translate('common.imagePreview.zoomOut')"
           :text="translate('markdown.mermaid.zoomOut')"
@@ -163,7 +176,8 @@
           as="button"
           trigger-class="inline-flex"
           type="button"
-          class="btn btn-ghost font-mono btn-neutral disabled:text-gray-300/25 text-gray-300 text-shadow-xs/90"
+          class="btn btn-ghost font-mono preview-btn preview-zoom-value"
+          :data-preview-tone="footerButtonTone"
           :disabled="cannotResetZoom"
           :aria-label="
             translate('common.imagePreview.zoomHint', { p0: zoomPercent })
@@ -174,7 +188,7 @@
           {{ zoomPercent }}%
           <i
             v-if="!cannotResetZoom"
-            class="ri-reset-left-line text-gray-300/50 text-xs"
+            class="ri-reset-left-line text-xs opacity-65"
             aria-hidden="true"
           ></i>
         </Tooltip>
@@ -184,7 +198,8 @@
           as="button"
           trigger-class="inline-flex"
           type="button"
-          class="btn btn-square btn-ghost btn-neutral disabled:text-gray-300/25 text-gray-300 text-shadow-xs/90"
+          class="btn btn-square btn-ghost preview-btn"
+          :data-preview-tone="footerButtonTone"
           :disabled="cannotZoomIn"
           :aria-label="translate('common.imagePreview.zoomIn')"
           :text="translate('markdown.mermaid.zoomIn')"
@@ -226,6 +241,7 @@ import {
   watch,
 } from "vue";
 
+import { useImagePreviewContrast } from "@/core/composables/useImagePreviewContrast";
 import { useModalClose } from "@/core/composables/useModalClose";
 import { useToast } from "@/core/composables/useToast";
 import {
@@ -289,6 +305,23 @@ let pendingInlinePreview = null;
 let unmounted = false;
 let retryTickerId = null;
 let activeRetryUrl = "";
+
+const {
+  tones: contrastTones,
+  setZoneRef: setContrastZoneRef,
+  scheduleMeasure: scheduleContrastMeasure,
+  invalidateSlideCache: invalidateContrastSlideCache,
+  startThemeWatch: startContrastThemeWatch,
+  reset: resetContrast,
+} = useImagePreviewContrast({
+  getMode: () => props.mode,
+  getHostElement: () => inlineHost.value,
+  getCurrentSlide: () => photoSwipe?.currSlide || null,
+});
+
+const footerButtonTone = computed(() =>
+  contrastTones.footer === "dark" ? "dark" : "light",
+);
 
 const unsubscribeRetry = import.meta.env.SSR
   ? () => {}
@@ -579,6 +612,7 @@ const syncOverlayTarget = (instance = photoSwipe) => {
 const resetPreviewState = () => {
   clearPreloader();
   stopRetryTicker();
+  resetContrast();
   if (activeRetryUrl) {
     imageRetryController.cancelRetry(activeRetryUrl);
     activeRetryUrl = "";
@@ -685,12 +719,19 @@ const createPreview = ({ slides, index = 0, pointer = null } = {}) => {
     syncPreloader(instance);
     syncSlideErrorState(instance);
     syncOverlayTarget(instance);
+    scheduleContrastMeasure({ afterTick: true });
     if (inline && currentIndex.value !== props.index) {
       emit("update:index", currentIndex.value);
     }
   });
   instance.on("zoomPanUpdate", ({ slide }) => {
-    if (slide === instance.currSlide) syncZoomState(slide);
+    if (slide === instance.currSlide) {
+      syncZoomState(slide);
+      scheduleContrastMeasure();
+    }
+  });
+  instance.on("resize", () => {
+    scheduleContrastMeasure();
   });
   instance.on("contentLoad", ({ content }) => {
     if (openingFilterTransitionStarted || instance.opener.isOpen) {
@@ -718,6 +759,7 @@ const createPreview = ({ slides, index = 0, pointer = null } = {}) => {
     const host = ensureOverlayHost(content.slide);
     sizeOverlayHost(host, width, height);
     overlayTarget.value = host;
+    scheduleContrastMeasure();
   });
   instance.on("openingAnimationStart", () => {
     openingFilterTransitionStarted = true;
@@ -733,6 +775,7 @@ const createPreview = ({ slides, index = 0, pointer = null } = {}) => {
 
     animateSourceFilter(content.placeholder?.element, content);
     animateSourceFilter(content.element, content);
+    scheduleContrastMeasure();
   });
   instance.on("closingAnimationStart", () => {
     if (instance.currSlide) restoreSourceFilter(instance.currSlide.content);
@@ -763,6 +806,14 @@ const createPreview = ({ slides, index = 0, pointer = null } = {}) => {
     if (slide === instance.currSlide) {
       syncPreloader(instance);
       syncSlideErrorState(instance);
+      if (!isError) {
+        const loadedSrc =
+          (content.element instanceof HTMLImageElement &&
+            (content.element.currentSrc || content.element.src)) ||
+          slide?.data?.src;
+        invalidateContrastSlideCache(loadedSrc);
+      }
+      scheduleContrastMeasure();
     }
   });
   instance.on("afterInit", () => {
@@ -770,6 +821,8 @@ const createPreview = ({ slides, index = 0, pointer = null } = {}) => {
     syncPreloader(instance);
     syncSlideErrorState(instance);
     syncOverlayTarget(instance);
+    startContrastThemeWatch();
+    scheduleContrastMeasure({ afterTick: true });
   });
   instance.on("destroy", () => {
     if (photoSwipe !== instance) return;
@@ -896,13 +949,21 @@ const syncInlineSlides = () => {
     const nextSlide = nextSlides[slideIndex];
     const mountedSlide = getMountedSlide(slideIndex);
     if (canSwapSlideImageInPlace(previousSlide, nextSlide, mountedSlide)) {
+      const imageEl = mountedSlide.content.element;
       mountedSlide.data = nextSlide;
       mountedSlide.content.data = nextSlide;
       if (mountedSlide.content.placeholder) {
         mountedSlide.content.placeholder.destroy();
         mountedSlide.content.placeholder = undefined;
       }
-      mountedSlide.content.element.src = nextSlide.src;
+      invalidateContrastSlideCache(previousSlide.src);
+      imageEl.addEventListener("load", () => scheduleContrastMeasure(), {
+        once: true,
+      });
+      imageEl.src = nextSlide.src;
+      if (imageEl.complete && imageEl.naturalWidth > 0) {
+        scheduleContrastMeasure();
+      }
       return;
     }
     const viewState =
@@ -918,12 +979,21 @@ const syncInlineSlides = () => {
 
 onMounted(() => {
   if (props.mode !== "inline") return;
-  resizeObserver = new ResizeObserver(() => photoSwipe?.updateSize(true));
+  resizeObserver = new ResizeObserver(() => {
+    photoSwipe?.updateSize(true);
+    scheduleContrastMeasure();
+  });
   if (inlineHost.value) resizeObserver.observe(inlineHost.value);
   syncInlineSlides();
 });
 
 watch(inlineSlideKeys, syncInlineSlides);
+
+watch([caption, totalImages], () => {
+  if (toolbarTarget.value) {
+    scheduleContrastMeasure({ afterTick: true });
+  }
+});
 
 watch(
   () => props.index,
@@ -1073,8 +1143,202 @@ defineExpose({ open, close });
 .preview-caption {
   grid-column: 2;
   justify-self: center;
-  width: 100%;
+  width: fit-content;
+  max-width: 100%;
   margin: 0;
+}
+
+.pswp.preview .preview-text {
+  transition:
+    color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease,
+    backdrop-filter 180ms ease;
+}
+
+.pswp.preview .preview-text[data-preview-tone="light"] {
+  color: var(--color-white);
+  background-color: transparent;
+  box-shadow: none;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.8);
+}
+
+.pswp.preview .preview-text[data-preview-tone="dark"] {
+  color: var(--color-black);
+  background-color: transparent;
+  box-shadow: none;
+  text-shadow: 0 1px 2px rgb(255 255 255 / 0.85);
+}
+
+.pswp.preview .preview-text[data-preview-tone="scrim"] {
+  color: var(--color-white);
+  background-color: rgb(0 0 0 / 0.54);
+  backdrop-filter: blur(8px);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.14),
+    0 4px 14px rgb(0 0 0 / 0.24);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.65);
+}
+
+.pswp.preview .preview-btn {
+  --btn-inset: 0 0 0 0 transparent;
+  --btn-shadow: 0 0 0 0 transparent;
+  transition:
+    color 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    backdrop-filter 180ms ease,
+    transform 150ms ease;
+}
+
+.pswp.preview .preview-btn i[class*="ri-"] {
+  transition: filter 180ms ease;
+}
+
+.pswp.preview .preview-btn[data-preview-tone="light"] {
+  --btn-fg: var(--color-white);
+  --btn-rest-fg: var(--color-white);
+  --btn-bg: transparent;
+  --btn-border: transparent;
+  color: var(--color-white);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.8);
+}
+
+.pswp.preview .preview-btn[data-preview-tone="light"] i[class*="ri-"] {
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.72));
+}
+
+@media (hover: hover) {
+  .pswp.preview .preview-btn[data-preview-tone="light"]:not(:disabled):hover {
+    --btn-bg: rgb(255 255 255 / 0.18);
+    --btn-border: transparent;
+    --btn-inset: 0 0 0 0 transparent;
+    --btn-shadow: 0 0 0 0 transparent;
+    color: var(--color-white);
+  }
+}
+
+.pswp.preview .preview-btn[data-preview-tone="light"]:not(:disabled):active {
+  --btn-bg: rgb(255 255 255 / 0.26);
+  --btn-border: transparent;
+  color: var(--color-white);
+}
+
+.pswp.preview .preview-btn[data-preview-tone="light"]:focus-visible {
+  --btn-bg: rgb(255 255 255 / 0.18);
+  --btn-border: transparent;
+  --btn-inset: 0 0 0 0 transparent;
+  --btn-shadow: 0 0 0 0 transparent;
+  color: var(--color-white);
+  outline-color: var(--color-white);
+}
+
+.pswp.preview .preview-btn[data-preview-tone="light"]:disabled {
+  color: rgb(255 255 255 / 0.38);
+  --btn-bg: transparent;
+  --btn-border: transparent;
+}
+
+.pswp.preview
+  .preview-btn.preview-zoom-value[data-preview-tone="light"]:disabled {
+  color: var(--color-white);
+}
+
+.pswp.preview .preview-btn[data-preview-tone="dark"] {
+  --btn-fg: var(--color-black);
+  --btn-rest-fg: var(--color-black);
+  --btn-bg: transparent;
+  --btn-border: transparent;
+  color: var(--color-black);
+  text-shadow: 0 1px 2px rgb(255 255 255 / 0.85);
+}
+
+.pswp.preview .preview-btn[data-preview-tone="dark"] i[class*="ri-"] {
+  filter: drop-shadow(0 1px 2px rgb(255 255 255 / 0.72));
+}
+
+@media (hover: hover) {
+  .pswp.preview .preview-btn[data-preview-tone="dark"]:not(:disabled):hover {
+    --btn-bg: rgb(0 0 0 / 0.12);
+    --btn-border: transparent;
+    --btn-inset: 0 0 0 0 transparent;
+    --btn-shadow: 0 0 0 0 transparent;
+    color: var(--color-black);
+  }
+}
+
+.pswp.preview .preview-btn[data-preview-tone="dark"]:not(:disabled):active {
+  --btn-bg: rgb(0 0 0 / 0.2);
+  --btn-border: transparent;
+  color: var(--color-black);
+}
+
+.pswp.preview .preview-btn[data-preview-tone="dark"]:focus-visible {
+  --btn-bg: rgb(0 0 0 / 0.12);
+  --btn-border: transparent;
+  --btn-inset: 0 0 0 0 transparent;
+  --btn-shadow: 0 0 0 0 transparent;
+  color: var(--color-black);
+  outline-color: var(--color-black);
+}
+
+.pswp.preview .preview-btn[data-preview-tone="dark"]:disabled {
+  color: rgb(0 0 0 / 0.34);
+  --btn-bg: transparent;
+  --btn-border: transparent;
+}
+
+.pswp.preview
+  .preview-btn.preview-zoom-value[data-preview-tone="dark"]:disabled {
+  color: var(--color-black);
+}
+
+.pswp.preview .preview-btn[data-preview-tone="scrim"] {
+  --btn-fg: var(--color-white);
+  --btn-rest-fg: var(--color-white);
+  --btn-bg: rgb(0 0 0 / 0.54);
+  --btn-border: rgb(255 255 255 / 0.16);
+  --btn-inset: 0 0 0 0 transparent;
+  --btn-shadow: 0 4px 14px rgb(0 0 0 / 0.28);
+  color: var(--color-white);
+  backdrop-filter: blur(8px);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.65);
+}
+
+.pswp.preview .preview-btn[data-preview-tone="scrim"] i[class*="ri-"] {
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.55));
+}
+
+@media (hover: hover) {
+  .pswp.preview .preview-btn[data-preview-tone="scrim"]:not(:disabled):hover {
+    --btn-bg: rgb(0 0 0 / 0.72);
+    --btn-border: rgb(255 255 255 / 0.24);
+    --btn-inset: 0 0 0 0 transparent;
+    --btn-shadow: 0 4px 16px rgb(0 0 0 / 0.34);
+    color: var(--color-white);
+  }
+}
+
+.pswp.preview .preview-btn[data-preview-tone="scrim"]:not(:disabled):active {
+  --btn-bg: rgb(0 0 0 / 0.8);
+  --btn-border: rgb(255 255 255 / 0.28);
+  color: var(--color-white);
+}
+
+.pswp.preview .preview-btn[data-preview-tone="scrim"]:focus-visible {
+  --btn-bg: rgb(0 0 0 / 0.72);
+  --btn-border: rgb(255 255 255 / 0.32);
+  --btn-inset: 0 0 0 0 transparent;
+  --btn-shadow: 0 4px 16px rgb(0 0 0 / 0.34);
+  color: var(--color-white);
+  outline-color: var(--color-white);
+}
+
+.pswp.preview .preview-btn[data-preview-tone="scrim"]:disabled {
+  color: rgb(255 255 255 / 0.38);
+  --btn-bg: rgb(0 0 0 / 0.36);
+  --btn-border: rgb(255 255 255 / 0.1);
 }
 
 .preview-close {
@@ -1134,6 +1398,18 @@ defineExpose({ open, close });
   transform: translateX(-50%);
   align-items: center;
   gap: 0.625rem;
+  transition:
+    background-color 180ms ease,
+    box-shadow 180ms ease,
+    backdrop-filter 180ms ease;
+}
+
+.pswp.preview .preview-footer[data-preview-tone="scrim"] {
+  background-color: rgb(0 0 0 / 0.54);
+  backdrop-filter: blur(8px);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.14),
+    0 4px 14px rgb(0 0 0 / 0.28);
 }
 
 @media (prefers-reduced-motion: reduce) {
