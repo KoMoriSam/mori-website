@@ -247,16 +247,37 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, ref, watch } from "vue";
+import { computed, defineAsyncComponent, h, ref, watch } from "vue";
 import Avatar from "@/features/auth/components/Avatar.vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
 import { useLocale } from "@/i18n";
 import { COMMENT_MARKDOWN } from "@/features/comments/utils/comment-markdown";
 import Drawer from "./Drawer.vue";
 
-const Renderer = defineAsyncComponent(
-  () => import("@/features/markdown/components/Renderer.vue"),
-);
+const loadRenderer = () => import("@/features/markdown/components/Renderer.vue");
+const CommentBodyPlaceholder = {
+  name: "CommentBodyPlaceholder",
+  setup() {
+    return () =>
+      h(
+        "div",
+        {
+          class: "space-y-2 py-1 motion-reduce:[&_.skeleton]:animate-none",
+          role: "status",
+          "aria-busy": "true",
+        },
+        [
+          h("div", { class: "skeleton h-3.5 w-11/12" }),
+          h("div", { class: "skeleton h-3.5 w-3/4" }),
+        ],
+      );
+  },
+};
+const Renderer = defineAsyncComponent({
+  loader: loadRenderer,
+  loadingComponent: CommentBodyPlaceholder,
+  delay: 0,
+});
 const ATTACHMENT_PATTERN =
   /!\[[^\]]*\]\([^)]+\)|<(?:img|video|audio)\b|https:\/\/github\.com\/user-attachments\/assets\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|\/api\/comments\/attachments\/local\/[\da-f-]{36}\//iu;
 
@@ -308,6 +329,16 @@ const visibleComments = computed(() => {
   if (filter.value === "attachments") return comments.filter(hasAttachment);
   return comments;
 });
+
+watch(
+  () => props.visible,
+  (visible) => {
+    if (!visible) return;
+    void loadRenderer().catch((error) => {
+      console.warn("评论渲染器预加载失败", error);
+    });
+  },
+);
 
 watch(
   () => props.discussion?.id,

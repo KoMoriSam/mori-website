@@ -62,17 +62,44 @@ const registry = createManifestRegistry({
   },
 });
 
+export function registerImageEntries(records = []) {
+  if (!Array.isArray(records) || !records.length) return;
+  const next = new Map(entries.value);
+  for (const entry of records) {
+    if (
+      !entry?.original ||
+      !Array.isArray(entry.variants) ||
+      !entry.variants.length
+    ) {
+      continue;
+    }
+    next.set(entry.original, entry);
+    entry.variants.forEach(({ src }) => next.set(src, entry));
+  }
+  entries.value = next;
+}
+
 export function registerImageManifest(manifest, base) {
   registry.register(base, manifest);
 }
 
 export const loadImageManifest = registry.load;
 
-export function getImageAttrs(src, sizes = DEFAULT_SIZES) {
+function createResponsiveErrorHandler(onError) {
+  return (event) => {
+    if (restoreOriginalImage(event)) return;
+    onError(event);
+  };
+}
+
+export function getImageAttrs(src, sizes = DEFAULT_SIZES, options = {}) {
+  const { onError } = options;
   const key = canonicalAssetUrl(src);
   imageReads?.add(key);
   const entry = entries.value.get(key);
-  if (!entry) return { src };
+  if (!entry) {
+    return typeof onError === "function" ? { src, onError } : { src };
+  }
   const fallback =
     entry.variants.find((variant) => variant.width >= 640) ||
     entry.variants.at(-1);
@@ -86,18 +113,35 @@ export function getImageAttrs(src, sizes = DEFAULT_SIZES) {
     "data-original-src": entry.original,
     "data-original-width": entry.width,
     "data-original-height": entry.height,
-    onError: restoreOriginalImage,
+    onError:
+      typeof onError === "function"
+        ? createResponsiveErrorHandler(onError)
+        : restoreOriginalImage,
   };
 }
 
 export function restoreOriginalImage(event) {
   const image = event.currentTarget;
   const original = image?.getAttribute("data-original-src");
-  if (!original || image.getAttribute("src") === original) return;
+  if (!original || image.getAttribute("src") === original) return false;
   event.stopImmediatePropagation?.();
   image.removeAttribute("srcset");
   image.removeAttribute("sizes");
   image.src = original;
+  return true;
+}
+
+export function syncImageElementState(image, { onLoad, onError } = {}) {
+  if (!image?.complete) return;
+  if (image.naturalWidth > 0) {
+    onLoad?.({ currentTarget: image });
+    return;
+  }
+  // HTML spec: <img srcset> and <img loading="lazy"> report complete=true,
+  // naturalWidth=0, and currentSrc="" before their request even starts.
+  if (!image.currentSrc) return;
+  if (restoreOriginalImage({ currentTarget: image })) return;
+  onError?.({ currentTarget: image });
 }
 
 export function getImageUrl(src, width = 1440) {

@@ -22,7 +22,7 @@
             role="img"
             aria-label="图片加载失败"
           >
-            <i class="ri-image-close-line text-4xl" aria-hidden="true"></i>
+            <i class="ri-file-damage-line text-4xl" aria-hidden="true"></i>
           </div>
         </div>
         <div class="space-y-3">

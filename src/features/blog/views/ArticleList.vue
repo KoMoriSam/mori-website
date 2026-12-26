@@ -63,7 +63,7 @@
         <div ref="searchBox" class="relative min-w-0">
           <div class="flex gap-2">
             <div
-              class="input input-bordered flex h-auto min-h-12 w-full min-w-0 flex-wrap items-center gap-2 py-2 transition-shadow focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-base-content/20"
+              class="input flex h-auto min-h-12 w-full min-w-0 flex-wrap items-center gap-2 py-2 transition-shadow focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-base-content/20"
             >
               <label for="article-search" class="sr-only">{{
                 translate("blog.list.searchPlaceholder")
@@ -264,27 +264,38 @@
           <span class="sr-only">{{ translate("blog.list.loading") }}</span>
 
           <div
-            class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 xl:gap-6"
+            class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3 lg:gap-6"
             aria-hidden="true"
           >
             <article
               v-for="index in BLOG_PAGE_SIZE"
               :key="index"
-              class="card card-border relative min-w-0 overflow-hidden bg-base-100 [--preview-width:min(40%,9rem)] max-md:min-h-24 max-md:pl-(--preview-width)"
+              class="card card-border max-md:card-xs md:card-md relative min-w-0 overflow-hidden bg-base-100 [--preview-width:min(40%,9rem)] max-md:min-h-24 max-md:pl-(--preview-width)"
             >
               <div
-                class="skeleton rounded-none max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:w-(--preview-width) md:h-52 md:w-full"
-              ></div>
+                class="relative bg-base-200 max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:w-(--preview-width) md:flex md:h-52 md:w-full md:flex-col md:justify-end md:p-5"
+              >
+                <div
+                  class="skeleton absolute inset-0 rounded-none motion-reduce:animate-none"
+                ></div>
+                <div class="relative z-1 hidden space-y-2 md:block">
+                  <div class="flex gap-1.5">
+                    <span class="skeleton h-4 w-12 rounded-selector motion-reduce:animate-none"></span>
+                    <span class="skeleton h-4 w-14 rounded-selector motion-reduce:animate-none"></span>
+                  </div>
+                  <div class="skeleton h-6 w-4/5 motion-reduce:animate-none"></div>
+                </div>
+              </div>
 
-              <div class="card-body min-w-0 gap-0 p-3 md:p-6">
-                <div class="skeleton mt-2 h-4 w-full"></div>
-                <div class="skeleton mt-2 h-4 w-11/12"></div>
-                <div class="skeleton mt-2 h-4 w-3/5"></div>
+              <div class="card-body min-w-0 gap-2">
+                <div class="skeleton h-5 w-4/5 md:hidden motion-reduce:animate-none"></div>
+                <div class="skeleton h-3.5 w-full motion-reduce:animate-none"></div>
+                <div class="skeleton h-3.5 w-5/6 motion-reduce:animate-none"></div>
 
-                <div class="mt-3 flex flex-wrap items-center gap-3 sm:mt-6">
-                  <div class="skeleton h-4 w-20"></div>
-                  <div class="skeleton h-4 w-16"></div>
-                  <div class="skeleton ml-auto h-4 w-20"></div>
+                <div class="mt-2 flex flex-wrap items-center gap-3 md:mt-auto md:pt-2">
+                  <div class="skeleton h-3.5 w-20 motion-reduce:animate-none"></div>
+                  <div class="skeleton h-3.5 w-16 motion-reduce:animate-none"></div>
+                  <div class="skeleton ml-auto h-3.5 w-16 motion-reduce:animate-none"></div>
                 </div>
               </div>
             </article>
@@ -571,7 +582,15 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, toRef, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  toRef,
+  watch,
+} from "vue";
 import { storeToRefs } from "pinia";
 import { Translation as I18nT } from "vue-i18n";
 import HighlightedText from "@/ui/display/HighlightedText.vue";
@@ -961,4 +980,30 @@ const getArticleRoute = (article) => {
     ? getArticlePath(article, article.lang || article.sourceLocale || "zh-CN")
     : "/blog";
 };
+
+const isPrerenderBot =
+  typeof navigator !== "undefined" &&
+  /HeadlessChrome|Prerender/i.test(navigator.userAgent);
+let cancelReaderPrefetch = null;
+
+onMounted(() => {
+  if (isPrerenderBot) return;
+  const prefetchReader = () => {
+    void import("@/features/blog/views/ArticleReader.vue").catch((error) => {
+      console.warn("文章阅读器预加载失败", error);
+    });
+  };
+  if (typeof window.requestIdleCallback === "function") {
+    const id = window.requestIdleCallback(prefetchReader, { timeout: 2500 });
+    cancelReaderPrefetch = () => window.cancelIdleCallback(id);
+  } else {
+    const id = window.setTimeout(prefetchReader, 300);
+    cancelReaderPrefetch = () => window.clearTimeout(id);
+  }
+});
+
+onBeforeUnmount(() => {
+  cancelReaderPrefetch?.();
+  cancelReaderPrefetch = null;
+});
 </script>

@@ -185,9 +185,9 @@
                           getImageAttrs(
                             roleImage(portraits[player.id].role),
                             '96px',
+                            { onError: hideBrokenRoleImage },
                           )
                         "
-                        @error="$event.currentTarget.style.opacity = '0'"
                         @load="$event.currentTarget.style.opacity = ''"
                         alt=""
                         class="absolute inset-0 h-full w-full origin-top scale-150 object-cover object-top"
@@ -444,6 +444,9 @@ const emit = defineEmits([
 ]);
 
 const { t } = useLocale();
+const hideBrokenRoleImage = (event) => {
+  event.currentTarget.style.opacity = "0";
+};
 const modal = useModal();
 const midDesktop = useMediaQuery(AVALON_MID_DESKTOP_QUERY);
 const { room, isLeader, canEndDiscussion, teamSize } = useAvalonRoom(

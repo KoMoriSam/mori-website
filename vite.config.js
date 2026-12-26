@@ -7,6 +7,8 @@ import vueDevTools from "vite-plugin-vue-devtools";
 import tailwindcss from "@tailwindcss/vite";
 
 import { singleThreadCodecs } from "./scripts/build/single-thread-codecs.mjs";
+import { remixiconSvgPlugin } from "./scripts/lib/vite-remixicon-svg.mjs";
+import { installPreHydrationBridge } from "./src/core/utils/dom/hydration-bridge.js";
 import { initializeSiteTheme, SITE_THEME_NAMES } from "./src/core/utils/layout/site-theme.js";
 
 const outputPaths = {
@@ -31,6 +33,17 @@ const outputPaths = {
     return "assets/[name]-[hash].[ext]";
   },
 };
+
+function manualVendorChunks(id, { getModuleInfo }) {
+  if (getModuleInfo?.(id)?.isExternal) return;
+  if (
+    /[\\/]node_modules[\\/](?:vue|@vue|vue-router|pinia|@unhead|vue-i18n|@intlify)[\\/]/.test(
+      id,
+    )
+  ) {
+    return "vendor-vue";
+  }
+}
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -84,19 +97,45 @@ export default defineConfig({
       name: "initial-site-theme",
       transformIndexHtml: {
         order: "pre",
-        handler: () => [{
-          tag: "script",
-          children: `(${initializeSiteTheme.toString()})(${JSON.stringify(SITE_THEME_NAMES)});`,
-          injectTo: "head-prepend",
-        }, {
-          tag: "link",
-          attrs: { rel: "stylesheet", href: "/content/kaiming/index.css" },
-          injectTo: "head",
-        }],
+        handler: (_html, ctx) => {
+          const tags = [
+            {
+              tag: "script",
+              children: `(${initializeSiteTheme.toString()})(${JSON.stringify(SITE_THEME_NAMES)});(${installPreHydrationBridge.toString()})();`,
+              injectTo: "head-prepend",
+            },
+          ];
+          if (ctx?.server) {
+            tags.push({
+              tag: "link",
+              attrs: {
+                rel: "stylesheet",
+                href: "/content/kaiming/index.css",
+              },
+              injectTo: "head",
+            });
+          }
+          return tags;
+        },
+      },
+    },
+    {
+      name: "browser-html-parser",
+      resolveId(source, importer, options) {
+        if (
+          !options?.ssr &&
+          importer?.replace(/\\/g, "/").endsWith("src/features/markdown/utils/sanitize-html.js") &&
+          source === "./html-parser.js"
+        ) {
+          return fileURLToPath(
+            new URL("./src/features/markdown/utils/html-parser-browser.js", import.meta.url),
+          );
+        }
       },
     },
     singleThreadCodecs(),
     vue(),
+    remixiconSvgPlugin(),
     vueDevTools(),
     tailwindcss(),
   ],
@@ -110,7 +149,10 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      output: { ...outputPaths },
+      output: {
+        ...outputPaths,
+        manualChunks: manualVendorChunks,
+      },
     },
   },
 });

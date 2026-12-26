@@ -64,7 +64,6 @@
               class="absolute inset-0 size-full object-center transition-opacity duration-500 ease-out motion-reduce:transition-none"
               :class="coverConfig.contain ? 'object-contain' : 'object-cover'"
               @load="handleCoverLoad"
-              @error="handleCoverError"
             />
             <div
               class="pointer-events-none absolute inset-0 bg-linear-to-t from-black/80 via-black/30 to-black/5 transition-opacity duration-200 motion-reduce:transition-none"
@@ -218,7 +217,7 @@ import {
 } from "../../core/composables/useCatalogCardContext";
 import {
   getImageAttrs,
-  restoreOriginalImage,
+  syncImageElementState,
 } from "@/core/media/responsive-images";
 
 const DEFAULT_COVER_SIZES =
@@ -302,9 +301,7 @@ const coverAttrs = computed(() => {
         ? `(max-width: 359px) 40vw, (max-width: 767px) 144px, ${coverConfig.value.sizes}`
         : "(min-width: 360px) 144px, 40vw"
       : coverConfig.value.sizes;
-  const attrs = getImageAttrs(coverSrc.value, sizes);
-  delete attrs.onError;
-  return attrs;
+  return getImageAttrs(coverSrc.value, sizes, { onError: handleCoverError });
 });
 
 provide(CATALOG_CARD_CONTEXT_KEY, {
@@ -332,19 +329,14 @@ function handleCoverLoad(event) {
 function handleCoverError(event) {
   const image = event.currentTarget;
   if (image.getAttribute("data-cover-src") !== coverSrc.value) return;
-  const original = image.getAttribute("data-original-src");
-  if (original && image.getAttribute("src") !== original) {
-    restoreOriginalImage(event);
-    return;
-  }
   coverLoaded.value = false;
   coverFailed.value = true;
 }
 
 function syncCoverImage(image) {
-  if (!image?.complete) return;
-  const event = { currentTarget: image };
-  if (image.naturalWidth > 0) handleCoverLoad(event);
-  else handleCoverError(event);
+  syncImageElementState(image, {
+    onLoad: handleCoverLoad,
+    onError: handleCoverError,
+  });
 }
 </script>

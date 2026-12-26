@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
-import { validatePassword } from "../../shared/auth-providers.js";
+import { validatePassword } from "../../shared/password.js";
 
 const SCRYPT_N = 16384;
 const SCRYPT_R = 8;

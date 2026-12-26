@@ -58,11 +58,11 @@
                       : self.role,
                   ),
                   cardImageSizes,
+                  { onError: hideBrokenRoleImage },
                 )
               "
               alt=""
               class="absolute inset-0 h-full w-full object-cover object-[center_20%]"
-              @error="$event.currentTarget.style.opacity = '0'"
               @load="$event.currentTarget.style.opacity = ''"
             />
             <div
@@ -303,6 +303,9 @@ const props = defineProps({
 });
 const emit = defineEmits(["flip"]);
 const { t } = useLocale();
+const hideBrokenRoleImage = (event) => {
+  event.currentTarget.style.opacity = "0";
+};
 const cardImageSizes = computed(() =>
   props.preview
     ? "min(85vw, 20rem, 56dvh)"

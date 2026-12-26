@@ -81,14 +81,14 @@
               class="min-w-0"
               :class="controlsOnly ? 'col-span-1' : 'col-span-2'"
             >
-              <span class="label block text-xs md:text-sm">
+              <span class="label flex items-center gap-1 text-xs md:text-sm">
                 {{ translate("reader.format.textFont") }}
                 <Tooltip
-                  as="i"
-                  trigger-class="ri-information-line"
                   :text="translate('reader.format.sessionFontHint')"
                   :aria-label="translate('reader.format.sessionFontHint')"
-                />
+                >
+                  <i class="ri-information-line" aria-hidden="true"></i>
+                </Tooltip>
               </span>
               <FontSelect
                 ref="readerFontSelect"

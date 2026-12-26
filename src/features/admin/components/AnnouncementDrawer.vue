@@ -347,8 +347,8 @@
     </template>
   </Drawer>
   <NoticeDialog
-    v-if="notice"
-    mode="detail"
+    v-if="noticeMounted"
+    :mode="notice ? 'detail' : ''"
     :selected-announcement="sample"
     @close="notice = false"
   />
@@ -358,6 +358,7 @@
 import {
   computed,
   defineAsyncComponent,
+  h,
   nextTick,
   ref,
   useId,
@@ -373,9 +374,32 @@ import {
 } from "../../../../shared/announcements.js";
 import Drawer from "./Drawer.vue";
 
-const Renderer = defineAsyncComponent(
-  () => import("@/features/markdown/components/Renderer.vue"),
-);
+const loadRenderer = () => import("@/features/markdown/components/Renderer.vue");
+const PreviewLoading = {
+  name: "AnnouncementPreviewLoading",
+  setup() {
+    return () =>
+      h(
+        "div",
+        {
+          class: "flex min-h-56 items-center justify-center",
+          role: "status",
+          "aria-busy": "true",
+        },
+        [
+          h("span", {
+            class: "loading loading-spinner loading-sm text-base-content/50",
+            "aria-hidden": "true",
+          }),
+        ],
+      );
+  },
+};
+const Renderer = defineAsyncComponent({
+  loader: loadRenderer,
+  loadingComponent: PreviewLoading,
+  delay: 120,
+});
 const NoticeDialog = defineAsyncComponent(
   () => import("@/features/announcements/components/NoticeDialog.vue"),
 );
@@ -425,6 +449,10 @@ const bumpRevision = ref(false);
 const monospace = ref(false);
 const preview = ref(false);
 const notice = ref(false);
+const noticeMounted = ref(false);
+watch(notice, (open) => {
+  if (open) noticeMounted.value = true;
+});
 const announcementIdHint = computed(() => {
   const value = draft.value.id.trim();
   if (value === "backups" || value === "batch") {
@@ -455,6 +483,9 @@ watch(
   () => [props.visible, props.item],
   ([visible, item]) => {
     if (!visible) return;
+    void loadRenderer().catch((error) => {
+      console.warn("公告预览渲染器预加载失败", error);
+    });
     draft.value = editDraft(item);
     bumpRevision.value = false;
     preview.value = false;

@@ -31,6 +31,7 @@
                 getImageAttrs(
                   slide.src,
                   '(min-width: 1024px) 400px, (min-width: 768px) 50vw, 60vw',
+                  { onError: handleSlideError },
                 )
               "
               :alt="slideAlt(slide)"
@@ -41,7 +42,6 @@
               decoding="async"
               class="absolute inset-0 size-full object-cover"
               @load="handleSlideLoad"
-              @error="handleSlideError"
             />
           </div>
           <div
@@ -172,7 +172,10 @@ import {
 import { useLiveClock } from "@/features/home/composables/useLiveClock";
 import { useLocale } from "@/i18n";
 import { useSiteConfigStore } from "@/core/stores/site-config";
-import { getImageAttrs } from "@/core/media/responsive-images";
+import {
+  getImageAttrs,
+  syncImageElementState,
+} from "@/core/media/responsive-images";
 import {
   resolveSlideLocalizedText,
   slideImageStyle,
@@ -271,15 +274,12 @@ async function handleSlideLoad(event) {
 
 function handleSlideError(event) {
   const image = event.currentTarget;
-  // A responsive-image fallback may already be loading its original source.
-  if (image.complete && !image.naturalWidth) {
-    const key = image.dataset.slideKey;
-    if (!key) return;
-    loaded.delete(key);
-    failed.add(key);
-    preloadNext();
-    refreshPlayback();
-  }
+  const key = image?.dataset?.slideKey;
+  if (!key) return;
+  loaded.delete(key);
+  failed.add(key);
+  preloadNext();
+  refreshPlayback();
 }
 
 let dispose = () => {};
@@ -391,9 +391,10 @@ onMounted(() => {
     slideshow.value
       ?.querySelectorAll("img[data-slide-key]")
       .forEach((image) => {
-        if (!image.complete) return;
-        if (image.naturalWidth) handleSlideLoad({ currentTarget: image });
-        else handleSlideError({ currentTarget: image });
+        syncImageElementState(image, {
+          onLoad: handleSlideLoad,
+          onError: handleSlideError,
+        });
       });
   }
   hydrateCompletedImages();

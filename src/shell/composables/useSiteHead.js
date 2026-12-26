@@ -7,7 +7,7 @@ import { getBlogPagePath } from "@/features/blog/pagination";
 import { findRouteGame } from "@/features/games/catalog";
 import { useLocale } from "@/i18n";
 import { useArticlePageStore } from "@/features/blog/store";
-import { useNovelStore } from "@/features/novel/store";
+import { useNovelPageTitleStore } from "@/features/novel/page-title";
 import {
   getArticleLocales,
   getArticlePath,
@@ -30,8 +30,8 @@ const OG_LOCALE_BY_CODE = {
 export function useSiteHead() {
   const route = useRoute();
   const { t: translate, locale, text: localizeText } = useLocale();
-  const novelStore = useNovelStore();
-  const { title: novelTitle } = storeToRefs(novelStore);
+  const novelPageTitleStore = useNovelPageTitleStore();
+  const { title: novelTitle } = storeToRefs(novelPageTitleStore);
   const articlePageStore = useArticlePageStore();
 
   const pageDescriptions = {

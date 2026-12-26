@@ -12,6 +12,8 @@
       !page && mobileNovel ? 'flex h-full min-h-0 flex-1 flex-col overflow-hidden' : '',
       preview ? '[&_.skeleton]:animate-none' : '',
     ]"
+    :style="mobilePageStyle"
+    :data-theme="mobilePageTheme || undefined"
     :role="preview ? undefined : 'status'"
     :aria-live="preview ? undefined : 'polite'"
     :aria-busy="preview ? undefined : true"
@@ -43,21 +45,26 @@
 
 <script setup>
 import { useLocale } from "@/i18n";
-import { computed } from 'vue';
-import { useMediaQuery } from '@vueuse/core';
-import ContentGrid from '@/features/reader/components/ContentGrid.vue';
-import ContentPlaceholder from './ContentPlaceholder.vue';
-import TocPlaceholder from './TocPlaceholder.vue';
+import { computed } from "vue";
+import { useMediaQuery } from "@vueuse/core";
+import ContentGrid from "@/features/reader/components/ContentGrid.vue";
+import ContentPlaceholder from "./ContentPlaceholder.vue";
+import TocPlaceholder from "./TocPlaceholder.vue";
 import CommentsPlaceholder from "@/features/comments/components/CommentsPlaceholder.vue";
+import { useReaderStore } from "@/features/reader/store";
+import {
+  getReaderSurfaceStyle,
+  resolveReaderAppearance,
+} from "@/features/reader/utils/reader-appearance";
 import {
   READER_PAGE_CLASS, READER_GRID_CLASS, MOBILE_READER_SURFACE_CLASS, MOBILE_READER_PAGE_CLASS,
   MOBILE_READER_CONTAINER_CLASS, MOBILE_READER_GRID_CLASS, MOBILE_READER_CONTENT_CLASS,
-} from '@/features/reader/layout';
+} from "@/features/reader/layout";
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps({
   page: { type: Boolean, default: true },
-  kind: { type: String, default: 'article' },
+  kind: { type: String, default: "article" },
   article: { type: Object, default: null },
   chapter: { type: Object, default: null },
   showHeader: { type: Boolean, default: true },
@@ -65,6 +72,18 @@ const props = defineProps({
 });
 
 const { t: translate } = useLocale();
-const mobile = useMediaQuery('(max-width: 1023px)');
-const mobileNovel = computed(() => props.kind === 'novel' && mobile.value);
+const reader = useReaderStore();
+const mobile = useMediaQuery("(max-width: 1023px)");
+const mobileNovel = computed(() => props.kind === "novel" && mobile.value);
+const mobileAppearance = computed(() =>
+  props.page && mobileNovel.value
+    ? resolveReaderAppearance(reader.styleConfigs)
+    : null,
+);
+const mobilePageTheme = computed(() => mobileAppearance.value?.semanticTheme ?? "");
+const mobilePageStyle = computed(() =>
+  props.page && mobileNovel.value
+    ? getReaderSurfaceStyle(reader.styleConfigs, { includeThemeVars: true })
+    : undefined,
+);
 </script>

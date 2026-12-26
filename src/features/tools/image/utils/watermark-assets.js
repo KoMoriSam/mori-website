@@ -1,3 +1,4 @@
+import { loadFullRemixIcons } from "@/core/utils/dom/remixicon-loader";
 import {
   DEFAULT_WATERMARK_TEXT,
   calculateWatermarkBaseSize,
@@ -123,50 +124,60 @@ export function rasterizeSvgWatermark(
   return promise;
 }
 
-export async function renderRemixIconBlob(
-  icon,
-  color,
-  { readFailedMessage, failedMessage },
-) {
-  await document.fonts?.load("200px remixicon");
+function extractSvgMaskPath(value = "") {
+  const raw = String(value || "").trim();
+  if (!raw || !raw.includes("data:image/svg+xml")) return "";
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    /* Keep raw value when partially encoded. */
+  }
+  const match = decoded.match(/<path\b[^>]*\bd=['"]([^'"]+)['"]/i);
+  return match ? match[1] : "";
+}
+
+function readRemixIconPath(icon) {
   const element = document.createElement("i");
   element.className = icon;
   element.style.cssText =
     "position:fixed;inset:auto auto 0 0;opacity:0;pointer-events:none";
   document.body.append(element);
-  let content;
-  let fontFamily;
   try {
-    const style = getComputedStyle(element, "::before");
-    content = style.content;
-    fontFamily = style.fontFamily || "remixicon";
+    return extractSvgMaskPath(
+      getComputedStyle(element).getPropertyValue("--ri-svg"),
+    );
   } finally {
     element.remove();
   }
-  if (!content || ["none", "normal"].includes(content)) {
+}
+
+export async function renderRemixIconBlob(
+  icon,
+  color,
+  { readFailedMessage, failedMessage },
+) {
+  let svgPath = readRemixIconPath(icon);
+  if (!svgPath) {
+    await loadFullRemixIcons().catch(() => {});
+    svgPath = readRemixIconPath(icon);
+  }
+  if (!svgPath || typeof Path2D !== "function") {
     throw new Error(readFailedMessage);
   }
-  const glyph = content
-    .replace(/^['"]|['"]$/g, "")
-    .replace(/\\([0-9a-f]{1,6})\s?/gi, (_, code) =>
-      String.fromCodePoint(Number.parseInt(code, 16)),
-    );
-  const canvas = document.createElement("canvas");
-  let context = canvas.getContext("2d");
-  context.font = `200px ${fontFamily}`;
-  const metrics = context.measureText(glyph);
+  const size = 200;
   const padding = 8;
-  const glyphLeft = Math.max(0, metrics.actualBoundingBoxLeft);
-  const glyphRight = Math.max(1, metrics.actualBoundingBoxRight);
-  const glyphAscent = Math.max(1, metrics.actualBoundingBoxAscent);
-  const glyphDescent = Math.max(0, metrics.actualBoundingBoxDescent);
-  canvas.width = Math.ceil(glyphLeft + glyphRight) + padding * 2;
-  canvas.height = Math.ceil(glyphAscent + glyphDescent) + padding * 2;
-  context = canvas.getContext("2d");
+  const canvas = document.createElement("canvas");
+  canvas.width = size + padding * 2;
+  canvas.height = size + padding * 2;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error(failedMessage);
+  context.save();
+  context.translate(padding, padding);
+  context.scale(size / 24, size / 24);
   context.fillStyle = color || "#ffffff";
-  context.font = `200px ${fontFamily}`;
-  context.textBaseline = "alphabetic";
-  context.fillText(glyph, padding + glyphLeft, padding + glyphAscent);
+  context.fill(new Path2D(svgPath));
+  context.restore();
   return canvasToBlob(canvas, failedMessage);
 }
 

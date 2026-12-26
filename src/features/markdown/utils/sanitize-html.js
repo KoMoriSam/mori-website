@@ -1,5 +1,5 @@
 import DOMPurify from "isomorphic-dompurify";
-import { parseFragment, serialize } from "parse5";
+import { parseHtmlToAst, serializeAstToHtml } from "./html-parser.js";
 
 const MARKDOWN_COMPONENT_TAGS = [
   "markdown-alert",
@@ -492,10 +492,10 @@ const sanitizeTree = (node) => {
 
 export const parseSanitizedMarkdownHtml = (html = "") => {
   const purified = DOMPurify.sanitize(String(html || ""), SANITIZE_OPTIONS);
-  const fragment = parseFragment(purified);
+  const fragment = parseHtmlToAst(purified);
   sanitizeTree(fragment);
   return fragment;
 };
 
 export const sanitizeMarkdownHtml = (html = "") =>
-  serialize(parseSanitizedMarkdownHtml(html));
+  serializeAstToHtml(parseSanitizedMarkdownHtml(html));

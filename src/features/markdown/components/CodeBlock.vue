@@ -31,6 +31,7 @@
 </template>
 
 <script setup>
+import "@/features/markdown/styles/markdown.css";
 import Tooltip from "@/ui/display/Tooltip.vue";
 
 import { useLocale } from '@/i18n';

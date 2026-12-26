@@ -13,7 +13,13 @@
     @menu-open-change="emit('menu-open-change', $event)"
     @visibility-change="tocVisible = $event"
   >
+    <TocPlaceholder
+      v-if="loading && !resolvedHeadings.length"
+      list-only
+      :mobile="mobile"
+    />
     <ScrollableContainer
+      v-else
       :class="mobile ? '' : $slots.footer ? 'min-h-0' : 'h-full'"
     >
       <ol
@@ -74,6 +80,7 @@ import { computed, ref } from "vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
 import ScrollableContainer from "@/ui/display/ScrollableContainer.vue";
 import TocFrame from "@/features/reader/components/TocFrame.vue";
+import TocPlaceholder from "@/features/reader/components/TocPlaceholder.vue";
 import { useReadingLayoutContext } from "@/features/reader/composables/useReadingLayoutContext";
 import { useRevealCurrentItem } from "@/core/composables/useRevealCurrentItem";
 import { useLocale } from "@/i18n";
@@ -85,6 +92,7 @@ const props = defineProps({
   headings: { type: Array, default: undefined },
   activeId: { type: String, default: undefined },
   progress: { type: Number, default: undefined },
+  loading: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(["select", "toggle-compact", "menu-open-change"]);

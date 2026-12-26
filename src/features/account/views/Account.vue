@@ -117,7 +117,10 @@
         }}
       </RouterLink>
     </template>
-    <div v-if="!auth.state.authenticated" class="flex justify-center py-20">
+    <div
+      v-if="!auth.state.authenticated"
+      class="flex min-h-[55dvh] items-center justify-center py-12"
+    >
       <div
         v-if="auth.state.status === 'error'"
         role="alert"
@@ -187,7 +190,7 @@
         <div class="min-w-0 max-w-full flex-1">
           <div
             v-if="loading && !account"
-            class="flex justify-center py-12"
+            class="flex min-h-[55dvh] items-center justify-center py-12"
             role="status"
           >
             <span

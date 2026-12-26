@@ -36,15 +36,15 @@
       <ul
         class="flex flex-wrap gap-x-3 gap-y-1 text-xs leading-5 text-base-content/60"
       >
-        <li class="inline-flex items-start gap-1">
+        <li class="inline-flex items-center gap-1">
           <i class="ri-lock-line shrink-0" aria-hidden="true"></i>
           <span>{{ t("avalon.config.fixedRoles") }}</span>
         </li>
-        <li class="inline-flex items-start gap-1">
+        <li class="inline-flex items-center gap-1">
           <i class="ri-user-shared-line shrink-0" aria-hidden="true"></i>
           <span>{{ t("avalon.config.hint") }}</span>
         </li>
-        <li class="inline-flex items-start gap-1">
+        <li class="inline-flex items-center gap-1">
           <i class="ri-settings-3-line shrink-0" aria-hidden="true"></i>
           <span>{{ t("avalon.config.resetReady") }}</span>
         </li>

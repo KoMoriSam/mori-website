@@ -63,6 +63,12 @@ export default {
         // Public attachments now share the site's origin. A direct navigation must not execute them as site code.
         headers.set("Content-Security-Policy", "sandbox; default-src 'none'");
         headers.set("X-Content-Type-Options", "nosniff");
+        if (path.startsWith("/content/kaiming/")) {
+          headers.set(
+            "Cache-Control",
+            "public, max-age=604800, stale-while-revalidate=86400",
+          );
+        }
       }
       if (preview || env.MORI_ENV === "test") headers.set("X-Robots-Tag", "noindex, nofollow");
       return new Response(response.body, { status: response.status, headers });

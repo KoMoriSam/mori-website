@@ -203,7 +203,32 @@
       </article>
     </section>
 
-    <LoadingIndicator v-else :size="`h-42`" />
+    <section
+      v-else
+      class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 motion-reduce:[&_.skeleton]:animate-none"
+      role="status"
+      aria-busy="true"
+      :aria-label="translate('common.navigationStatus.loading')"
+    >
+      <article
+        class="rounded-box bg-base-200/60 border border-base-300 p-3.5 sm:p-5 flex flex-col items-center gap-2"
+        aria-hidden="true"
+      >
+        <span class="skeleton h-4 w-20 self-start"></span>
+        <span class="skeleton mask mask-squircle size-16"></span>
+        <span class="skeleton h-4 w-24"></span>
+      </article>
+      <article
+        v-for="index in 3"
+        :key="index"
+        class="rounded-box bg-base-200/60 border border-base-300 p-3.5 sm:p-5 flex flex-col gap-2"
+        aria-hidden="true"
+      >
+        <span class="skeleton h-4 w-24"></span>
+        <span class="skeleton h-8 w-28 my-1.5 sm:my-3"></span>
+        <span class="skeleton h-4 w-32"></span>
+      </article>
+    </section>
   </section>
 </template>
 
@@ -212,8 +237,6 @@ import Tooltip from "@/ui/display/Tooltip.vue";
 
 import { useLocale } from '@/i18n';
 const { t: translate } = useLocale();
-
-import LoadingIndicator from "@/ui/feedback/LoadingIndicator.vue";
 
 import { ref, onMounted } from "vue";
 import { useSiteConfigStore } from "@/core/stores/site-config";

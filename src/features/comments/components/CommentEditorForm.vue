@@ -208,6 +208,7 @@
 import {
   computed,
   defineAsyncComponent,
+  h,
   inject,
   nextTick,
   ref,
@@ -224,9 +225,32 @@ import { editMarkdown } from "@/features/markdown/utils/edit-markdown";
 import { COMMENT_THREAD_CONTEXT } from "../composables/useCommentContext";
 import MarkdownToolbar from "@/features/markdown/components/MarkdownToolbar.vue";
 
-const Renderer = defineAsyncComponent(
-  () => import("@/features/markdown/components/Renderer.vue"),
-);
+const RendererPreviewLoading = {
+  name: "RendererPreviewLoading",
+  setup() {
+    return () =>
+      h(
+        "div",
+        {
+          class: "col-start-1 row-start-1 flex min-h-24 items-center justify-center",
+          role: "status",
+          "aria-busy": "true",
+        },
+        [
+          h("span", {
+            class: "loading loading-spinner loading-sm text-base-content/50",
+            "aria-hidden": "true",
+          }),
+        ],
+      );
+  },
+};
+
+const Renderer = defineAsyncComponent({
+  loader: () => import("@/features/markdown/components/Renderer.vue"),
+  loadingComponent: RendererPreviewLoading,
+  delay: 120,
+});
 
 const body = defineModel({ type: String, required: true });
 const props = defineProps({

@@ -19,6 +19,7 @@ import {
   loadImageManifest,
   registerImageManifest,
   restoreOriginalImage,
+  syncImageElementState,
 } from "../../src/core/media/responsive-images.js";
 import {
   parseHtmlFragment,
@@ -293,17 +294,97 @@ try {
     },
   };
   let stopped = 0;
-  restoreOriginalImage({
-    currentTarget: fakeImage,
-    stopImmediatePropagation() {
-      stopped += 1;
-    },
-  });
+  assert.equal(
+    restoreOriginalImage({
+      currentTarget: fakeImage,
+      stopImmediatePropagation() {
+        stopped += 1;
+      },
+    }),
+    true,
+  );
   assert.equal(fakeImage.src, original);
   assert.deepEqual(fakeImage.removed, ["srcset", "sizes"]);
   assert.equal(stopped, 1);
-  restoreOriginalImage({ currentTarget: fakeImage });
+  assert.equal(restoreOriginalImage({ currentTarget: fakeImage }), false);
   assert.equal(fakeImage.removed.length, 2);
+
+  // Composed onError must try original fallback before reporting permanent failure.
+  let finalErrorCalls = 0;
+  const composedAttrs = getImageAttrs(original, "320px", {
+    onError: () => {
+      finalErrorCalls += 1;
+    },
+  });
+  const composedImage = {
+    src: composedAttrs.src,
+    getAttribute(name) {
+      return name === "src" ? this.src : composedAttrs[name];
+    },
+    removeAttribute() {},
+  };
+  composedAttrs.onError({ currentTarget: composedImage });
+  assert.equal(composedImage.src, original);
+  assert.equal(finalErrorCalls, 0, "Fallback to original must not trigger final onError");
+  composedAttrs.onError({ currentTarget: composedImage });
+  assert.equal(finalErrorCalls, 1, "Failure on original source triggers final onError");
+
+  // Unstarted srcset/lazy images report complete=true, naturalWidth=0, currentSrc=""
+  // and must never be treated as broken during ref/mount state synchronization.
+  let syncLoads = 0;
+  let syncErrors = 0;
+  syncImageElementState(
+    { complete: true, naturalWidth: 0, currentSrc: "", getAttribute: () => null },
+    {
+      onLoad: () => {
+        syncLoads += 1;
+      },
+      onError: () => {
+        syncErrors += 1;
+      },
+    },
+  );
+  assert.equal(syncLoads, 0);
+  assert.equal(syncErrors, 0, "Unstarted srcset/lazy image must not trigger onError");
+
+  // Pre-hydration failure on an optimized variant must fall back to original first.
+  const brokenVariant = {
+    complete: true,
+    naturalWidth: 0,
+    currentSrc: attrs.src,
+    src: attrs.src,
+    getAttribute(name) {
+      return name === "src" ? this.src : attrs[name];
+    },
+    removeAttribute() {},
+  };
+  syncImageElementState(brokenVariant, {
+    onError: () => {
+      syncErrors += 1;
+    },
+  });
+  assert.equal(brokenVariant.src, original);
+  assert.equal(syncErrors, 0, "Pre-hydration variant failure must fall back instead of failing");
+
+  // Pre-hydration failure already on original must report onError.
+  brokenVariant.currentSrc = original;
+  syncImageElementState(brokenVariant, {
+    onError: () => {
+      syncErrors += 1;
+    },
+  });
+  assert.equal(syncErrors, 1);
+
+  // Completed cached image must report onLoad.
+  syncImageElementState(
+    { complete: true, naturalWidth: 640, currentSrc: original },
+    {
+      onLoad: () => {
+        syncLoads += 1;
+      },
+    },
+  );
+  assert.equal(syncLoads, 1);
 
   registerImageManifest(
     {

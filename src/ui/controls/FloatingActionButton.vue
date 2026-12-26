@@ -104,7 +104,7 @@
         ]"
         :aria-disabled="!mainVisible"
       >
-        <i :class="['m-4', mainIcon]"></i>
+        <i :class="[mainIcon, 'text-xl']" aria-hidden="true"></i>
       </div>
     </Tooltip>
 
@@ -114,29 +114,35 @@
         :key="`mobile-${action.key ?? `${action.label}-${index}`}`"
       >
         <label
-          :for="action.disabled ? undefined : action.for || undefined"
+          v-if="action.for"
+          :for="action.disabled ? undefined : action.for"
           class="lg:hidden"
+          :tabindex="action.disabled ? -1 : 0"
+          role="button"
           :aria-label="action.label"
           :aria-disabled="action.disabled || undefined"
           @click="!action.disabled && action.onClick?.()"
         >
-          <Tooltip
-            as="div"
-            trigger-class=""
-            activation-class="lg:tooltip"
-            class="lg:tooltip-left"
-            :text="action.label"
-          >
-            <div
-              :tabindex="action.disabled ? -1 : 0"
-              role="button"
-              class="lg:btn lg:btn-soft lg:btn-circle lg:btn-lg lg:shadow-sm"
-            >
-              <i :class="['m-4', action.icon]"></i>
-            </div>
-          </Tooltip>
-          <span class="dock-label lg:hidden">{{ action.label }}</span>
+          <i
+            :class="[action.icon, 'text-xl leading-none']"
+            aria-hidden="true"
+          ></i>
+          <span class="dock-label">{{ action.label }}</span>
         </label>
+        <button
+          v-else
+          type="button"
+          class="lg:hidden"
+          :disabled="action.disabled"
+          :aria-label="action.label"
+          @click="!action.disabled && action.onClick?.()"
+        >
+          <i
+            :class="[action.icon, 'text-xl leading-none']"
+            aria-hidden="true"
+          ></i>
+          <span class="dock-label">{{ action.label }}</span>
+        </button>
       </template>
     </template>
   </client-only>

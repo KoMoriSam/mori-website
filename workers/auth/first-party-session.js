@@ -1,4 +1,4 @@
-import { PASSWORD_MAX_LENGTH } from "../../shared/auth-providers.js";
+import { PASSWORD_MAX_LENGTH } from "../../shared/password.js";
 import {
   isDisableExpired,
   isTemporarilyDisabled,

@@ -23,7 +23,6 @@
         >
           <Tooltip
             as="button"
-            trigger-class="block"
             class="tab"
             :class="queueViewMode === 'detailed' ? 'tab-active' : ''"
             type="button"
@@ -37,7 +36,6 @@
           </Tooltip>
           <Tooltip
             as="button"
-            trigger-class="block"
             class="tab"
             :class="queueViewMode === 'compact' ? 'tab-active' : ''"
             type="button"

@@ -114,7 +114,7 @@
                 </div>
 
                 <div
-                  class="dock dock-sm relative! inset-auto! grid h-16 min-h-16 w-full! max-w-none grid-cols-5 bg-transparent px-0"
+                  class="dock dock-sm relative! inset-auto! grid h-16 min-h-16 w-full! max-w-none grid-cols-5 justify-items-center bg-transparent px-0"
                 >
                   <button type="button" @click="goToCover">
                     <i class="ri-book-open-line text-xl" aria-hidden="true"></i

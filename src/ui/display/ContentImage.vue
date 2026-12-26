@@ -10,7 +10,6 @@
       decoding="async"
       class="absolute inset-0 size-full"
       :class="[contain ? 'object-contain' : 'object-cover', zoom ? 'transition-[opacity,transform,scale] duration-500 ease-out group-hover:scale-105 motion-reduce:transform-none motion-reduce:transition-none' : '']"
-      @error="handleError"
     />
     <div v-else class="flex size-full items-center justify-center p-5 font-serif text-xl text-base-content/60">
       <slot>{{ alt }}</slot>
@@ -20,7 +19,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { getImageAttrs, restoreOriginalImage } from '@/core/media/responsive-images';
+import { getImageAttrs } from '@/core/media/responsive-images';
 
 const props = defineProps({
   src: { type: String, default: '' },
@@ -33,19 +32,11 @@ const props = defineProps({
   zoom: Boolean,
 });
 const failed = ref(false);
-const imageAttrs = computed(() => {
-  const attrs = getImageAttrs(props.src, props.sizes);
-  delete attrs.onError;
-  return attrs;
-});
-watch(() => props.src, () => { failed.value = false; });
-function handleError(event) {
-  const image = event.currentTarget;
-  const original = image.getAttribute('data-original-src');
-  if (original && image.getAttribute('src') !== original) {
-    restoreOriginalImage(event);
-    return;
-  }
+function handleError() {
   failed.value = true;
 }
+const imageAttrs = computed(() =>
+  getImageAttrs(props.src, props.sizes, { onError: handleError }),
+);
+watch(() => props.src, () => { failed.value = false; });
 </script>

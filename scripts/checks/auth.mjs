@@ -4,11 +4,13 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import {
   AUTH_PROVIDERS,
+  findAuthProvider,
+} from "../../shared/auth-providers.js";
+import {
   PASSWORD_MAX_LENGTH,
   evaluatePasswordStrength,
-  findAuthProvider,
   validatePassword,
-} from "../../shared/auth-providers.js";
+} from "../../shared/password.js";
 import {
   isAuthGuardedPath,
   resolveSafeReturnPath,

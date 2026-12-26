@@ -1,7 +1,6 @@
 <template>
-  <Teleport to="body">
+  <Teleport v-if="mounted" to="body">
     <div
-      v-if="mounted"
       ref="hostRef"
       data-toast-layer
       popover="manual"

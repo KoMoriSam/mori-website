@@ -20,7 +20,8 @@
           <th scope="col" class="px-2 py-1 text-left font-medium">
             <div class="flex flex-wrap items-center justify-between gap-1">
               <span class="min-w-0">FM Abhaya</span>
-              <Tooltip as="button" trigger-class="" activation-class="tooltip"
+              <Tooltip
+                as="button"
                 type="button"
                 class="btn btn-ghost btn-xs btn-square ms-auto tooltip-left"
                 :class="{ 'btn-active': showEncodings }"

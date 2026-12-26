@@ -47,10 +47,15 @@
               @click="showRoleDetails(role)"
             >
               <img
-                v-bind="getImageAttrs(roleImage(role), '(min-width: 640px) 168px, 120px')"
+                v-bind="
+                  getImageAttrs(
+                    roleImage(role),
+                    '(min-width: 640px) 168px, 120px',
+                    { onError: hideBrokenRoleImage },
+                  )
+                "
                 alt=""
                 class="absolute inset-0 h-full w-full object-cover object-[center_20%]"
-                @error="$event.currentTarget.style.opacity = '0'"
                 @load="$event.currentTarget.style.opacity = ''"
               />
               <span
@@ -109,6 +114,9 @@ const props = defineProps({
   split: Boolean,
 });
 const { t } = useLocale();
+const hideBrokenRoleImage = (event) => {
+  event.currentTarget.style.opacity = "0";
+};
 const selectedRole = ref(null);
 const rolePopover = ref(null);
 const lancelotMode = computed(

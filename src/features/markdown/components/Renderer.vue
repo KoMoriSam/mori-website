@@ -14,6 +14,9 @@
     ]"
     class="markdown prose min-w-0 w-full transition-opacity"
     :style="articleStyle"
+    @pointerover.capture="hasImagePreview && handleArticlePointerIntent($event)"
+    @pointerdown.capture="hasImagePreview && handleArticlePointerIntent($event)"
+    @focusin.capture="hasImagePreview && handleArticlePointerIntent($event)"
     @click="hasImagePreview && handleArticleClick($event)"
     @keydown="hasImagePreview && handleArticleKeydown($event)"
   >
@@ -41,28 +44,126 @@
 
     <slot name="after" />
 
-    <ImagePreview v-if="hasImagePreview" ref="imagePreviewRef" />
+    <component
+      :is="imagePreviewComponent"
+      v-if="hasImagePreview && imagePreviewRequested && imagePreviewComponent"
+      ref="imagePreviewRef"
+    />
   </article>
 </template>
 
 <script setup>
-import { computed, h, inject, nextTick, onMounted, ref, toRef, watch } from "vue";
+import "@/features/markdown/styles/markdown.css";
+import {
+  computed,
+  defineAsyncComponent,
+  h,
+  inject,
+  nextTick,
+  onMounted,
+  ref,
+  shallowRef,
+  toRef,
+  watch,
+} from "vue";
 import { useRoute } from "vue-router";
 
 import Tooltip from "@/ui/display/Tooltip.vue";
 import LoadingIndicator from "@/ui/feedback/LoadingIndicator.vue";
 import CatalogCard from "@/ui/navigation/CatalogCard.vue";
 import CatalogMeta from "@/ui/navigation/CatalogMeta.vue";
-import ImagePreview from "@/ui/overlay/ImagePreview.vue";
 import ScrollableContainer from "@/ui/display/ScrollableContainer.vue";
 import RenderedContent from "@/features/markdown/components/RenderedContent.vue";
 import Alert from "@/features/markdown/components/Alert.vue";
-import Chat from "@/features/markdown/components/Chat.vue";
-import GithubRepositoryCard from "@/features/markdown/components/GithubRepositoryCard.vue";
 import LinkIcon from "@/features/markdown/components/LinkIcon.vue";
-import Mermaid from "@/features/markdown/components/Mermaid.vue";
-import Moment from "@/features/markdown/components/Moment.vue";
 import CodeBlock from "@/features/markdown/components/CodeBlock.vue";
+
+const createBlockPlaceholder = (name, render) => ({ name, setup: () => render });
+
+const GithubCardPlaceholder = createBlockPlaceholder("GithubCardPlaceholder", () =>
+  h(
+    "div",
+    {
+      class:
+        "not-prose my-4 flex min-h-28 items-center gap-3 rounded-box border border-base-300 bg-base-100 p-3.5 motion-reduce:[&_.skeleton]:animate-none",
+      role: "status",
+      "aria-busy": "true",
+    },
+    [
+      h("div", { class: "skeleton size-16 shrink-0 rounded-field" }),
+      h("div", { class: "min-w-0 flex-1 space-y-2" }, [
+        h("div", { class: "skeleton h-4 w-2/5" }),
+        h("div", { class: "skeleton h-3.5 w-full" }),
+        h("div", { class: "skeleton h-3 w-1/3" }),
+      ]),
+    ],
+  ),
+);
+
+const MermaidPlaceholder = createBlockPlaceholder("MermaidPlaceholder", () =>
+  h(
+    "div",
+    {
+      class:
+        "not-prose my-4 flex min-h-48 items-center justify-center rounded-box border border-base-300 bg-base-200/50 md:min-h-68",
+      role: "status",
+      "aria-busy": "true",
+    },
+    [
+      h("span", {
+        class: "loading loading-spinner loading-sm text-base-content/60",
+        "aria-hidden": "true",
+      }),
+    ],
+  ),
+);
+
+const MarkdownBlockPlaceholder = createBlockPlaceholder(
+  "MarkdownBlockPlaceholder",
+  () =>
+    h(
+      "div",
+      {
+        class:
+          "not-prose my-4 min-h-48 space-y-3 rounded-box border border-base-300 bg-base-100 p-4 motion-reduce:[&_.skeleton]:animate-none",
+        role: "status",
+        "aria-busy": "true",
+      },
+      [
+        h("div", { class: "flex items-center gap-3" }, [
+          h("div", { class: "skeleton size-9 shrink-0 rounded-full" }),
+          h("div", { class: "min-w-0 flex-1 space-y-1.5" }, [
+            h("div", { class: "skeleton h-3.5 w-28" }),
+            h("div", { class: "skeleton h-3 w-20" }),
+          ]),
+        ]),
+        h("div", { class: "skeleton h-3.5 w-full" }),
+        h("div", { class: "skeleton h-3.5 w-5/6" }),
+        h("div", { class: "skeleton h-3.5 w-2/3" }),
+      ],
+    ),
+);
+
+const Chat = defineAsyncComponent({
+  loader: () => import("@/features/markdown/components/Chat.vue"),
+  loadingComponent: MarkdownBlockPlaceholder,
+  delay: 0,
+});
+const GithubRepositoryCard = defineAsyncComponent({
+  loader: () => import("@/features/markdown/components/GithubRepositoryCard.vue"),
+  loadingComponent: GithubCardPlaceholder,
+  delay: 0,
+});
+const Mermaid = defineAsyncComponent({
+  loader: () => import("@/features/markdown/components/Mermaid.vue"),
+  loadingComponent: MermaidPlaceholder,
+  delay: 0,
+});
+const Moment = defineAsyncComponent({
+  loader: () => import("@/features/markdown/components/Moment.vue"),
+  loadingComponent: MarkdownBlockPlaceholder,
+  delay: 0,
+});
 import { useMarkdownImagePreview } from "@/features/markdown/composables/useMarkdownImagePreview";
 import { useParagraphCommentCounts } from "@/features/markdown/composables/useParagraphCommentCounts";
 import { READER_STYLE_DEFAULTS } from "../utils/reader-typography";
@@ -222,11 +323,39 @@ const articleStyle = computed(() =>
 
 const articleRef = ref(null);
 const imagePreviewRef = ref(null);
+const imagePreviewRequested = ref(false);
+const imagePreviewComponent = shallowRef(null);
+let imagePreviewModulePromise = null;
 const markdownRenderVersion = ref(0);
 const markdownPreparing = ref(false);
 const markdownFeaturesReady = ref(false);
-const mathJaxPlugin = ref(null);
+const mathJaxPlugin = shallowRef(null);
+const fullEmojiPlugin = shallowRef(null);
 let markdownFeatureRequestId = 0;
+
+const preloadImagePreview = () => {
+  if (import.meta.env.SSR || imagePreviewComponent.value) {
+    return Promise.resolve(imagePreviewComponent.value);
+  }
+  if (!imagePreviewModulePromise) {
+    imagePreviewModulePromise = import("@/ui/overlay/ImagePreview.vue")
+      .then(({ default: component }) => {
+        imagePreviewComponent.value = component;
+        return component;
+      })
+      .catch((error) => {
+        imagePreviewModulePromise = null;
+        throw error;
+      });
+  }
+  return imagePreviewModulePromise;
+};
+
+const ensureImagePreviewReady = async () => {
+  imagePreviewRequested.value = true;
+  await preloadImagePreview();
+  await nextTick();
+};
 
 const combinedContent = computed(() => {
   if (String(props.content || "").trim()) return props.content;
@@ -234,12 +363,18 @@ const combinedContent = computed(() => {
   return props.pages.filter((page) => String(page || "").trim()).join("\n");
 });
 
-const { syncPreviewImages, handleArticleClick, handleArticleKeydown } =
-  useMarkdownImagePreview({
-    articleRef,
-    imagePreviewRef,
-    translate,
-  });
+const {
+  syncPreviewImages,
+  handleArticleClick,
+  handleArticleKeydown,
+  handleArticlePointerIntent,
+} = useMarkdownImagePreview({
+  articleRef,
+  imagePreviewRef,
+  translate,
+  preloadPreview: preloadImagePreview,
+  ensurePreviewReady: ensureImagePreviewReady,
+});
 
 useParagraphCommentCounts({
   articleRef,
@@ -520,7 +655,12 @@ const beginRenderReadyCycle = () => {
   syncRenderReady(renderReadyCycle);
 };
 
-onMounted(() => syncRenderReady(renderReadyCycle));
+onMounted(() => {
+  if (hasImagePreview.value && articleRef.value) {
+    syncPreviewImages(articleRef.value);
+  }
+  syncRenderReady(renderReadyCycle);
+});
 
 watch(
   () => [
@@ -559,6 +699,9 @@ const scrollToRouteAnchor = async () => {
   });
 };
 
+const SINHALA_CONVERTER_FONT_RE = /\bfont-(?:abhaya|gemunu|stix|maname)/u;
+const EMOJI_SHORTCODE_RE = /:[a-z0-9_+-]{2,}:/i;
+
 const loadMarkdownFeaturePlugins = async (content = "") => {
   const markdownText = String(content || "");
   const languages = preloadCodeLanguages.value
@@ -568,6 +711,24 @@ const loadMarkdownFeaturePlugins = async (content = "") => {
 
   if (languages.length) {
     featureTasks.push(preloadHighlightLanguages(languages));
+  }
+
+  if (
+    hasExtension("emoji") &&
+    !fullEmojiPlugin.value &&
+    EMOJI_SHORTCODE_RE.test(markdownText)
+  ) {
+    featureTasks.push(
+      import("markdown-it-emoji").then(({ full }) => {
+        fullEmojiPlugin.value = full;
+      }),
+    );
+  }
+
+  if (SINHALA_CONVERTER_FONT_RE.test(markdownText)) {
+    featureTasks.push(
+      import("@/assets/font/sinhala-converter.css").catch(() => {}),
+    );
   }
 
   if (hasMath.value && hasMathSyntax(markdownText) && !mathJaxPlugin.value) {
@@ -591,6 +752,7 @@ const renderingPlugins = computed(() =>
     allowedAttributes: props.customMarkdown?.allowedAttributes,
     translateTitle: localizeText,
     mathJaxPlugin: mathJaxPlugin.value,
+    emojiPlugin: fullEmojiPlugin.value,
   }),
 );
 

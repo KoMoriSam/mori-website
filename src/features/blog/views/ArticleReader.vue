@@ -1,7 +1,7 @@
 <template>
   <ReadingLayout
     ref="readerRef"
-    toc
+    :toc="{ loading }"
     :aside="showReaderAside"
     :classes="readerLayoutClasses"
   >
@@ -44,19 +44,14 @@
               v-fade-in
               :key="bannerUrl"
               :ref="setBannerImageRef"
-              v-bind="
-                getImageAttrs(
-                  bannerUrl,
-                  '(min-width: 1024px) 960px, calc(100vw - 2rem)',
-                )
-              "
+              v-bind="bannerImageAttrs"
+              :data-banner-src="bannerUrl"
               :alt="article.title"
               loading="eager"
               decoding="async"
               draggable="false"
               class="absolute inset-0 size-full object-cover object-center transition-opacity duration-700"
               @load="handleBannerLoad"
-              @error="handleBannerError"
             />
 
             <div
@@ -494,7 +489,7 @@
     />
 
     <template #floating>
-      <aside class="max-lg:dock max-lg:z-float shadow-sm">
+      <aside class="max-lg:dock max-lg:z-float max-lg:shadow-sm">
         <FloatingActionButton :actions="fabActions" main-icon="ri-menu-line" />
       </aside>
     </template>
@@ -504,7 +499,11 @@
     </template>
 
     <template #aside v-if="loading || (content && article?.id != null)">
-      <CommentsPlaceholder v-if="loading" sidebar :compact-editor="mobile" />
+      <CommentsPlaceholder
+        v-if="loading || !commentsReady"
+        sidebar
+        :compact-editor="mobile"
+      />
       <Thread
         v-else
         :key="article.id"
@@ -518,7 +517,15 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from "vue";
+import {
+  computed,
+  defineAsyncComponent,
+  h,
+  nextTick,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { storeToRefs } from "pinia";
 import { useMediaQuery } from "@vueuse/core";
 import { Translation as I18nT } from "vue-i18n";
@@ -526,13 +533,29 @@ import { useRoute } from "vue-router";
 
 import ModificationAge from "@/features/blog/components/ModificationAge.vue";
 import RelatedArticles from "@/features/blog/components/RelatedArticles.vue";
-import Thread from "@/features/comments/components/Thread.vue";
 import CoverBackdrop from "@/ui/display/CoverBackdrop.vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
 import FloatingActionButton from "@/ui/controls/FloatingActionButton.vue";
 import Renderer from "@/features/markdown/components/Renderer.vue";
 import ContentRights from "@/features/site/components/ContentRights.vue";
+import { isAppHydrated } from "@/core/utils/dom/hydration-bridge";
 import CommentsPlaceholder from "@/features/comments/components/CommentsPlaceholder.vue";
+
+const Thread = defineAsyncComponent({
+  loader: () => import("@/features/comments/components/Thread.vue"),
+  loadingComponent: {
+    setup: (_, { attrs }) => () =>
+      h(CommentsPlaceholder, {
+        sidebar: attrs["scroll-mode"] === "sidebar",
+        compactEditor: attrs["compact-editor"] != null && attrs["compact-editor"] !== false,
+      }),
+  },
+  delay: 0,
+});
+const commentsReady = ref(isAppHydrated());
+onMounted(() => {
+  commentsReady.value = true;
+});
 import LoadingPlaceholder from "@/features/reader/components/LoadingPlaceholder.vue";
 import FormatSetting from "@/features/reader/components/FormatSetting.vue";
 import ReadingLayout from "@/features/reader/components/ReadingLayout.vue";
@@ -553,7 +576,10 @@ import {
   getSourceLocale,
 } from "@/features/blog/utils/article-versions";
 import { estimateReadingTime } from "@/features/blog/utils/reading-time";
-import { getImageAttrs } from "@/core/media/responsive-images";
+import {
+  getImageAttrs,
+  syncImageElementState,
+} from "@/core/media/responsive-images";
 
 provideMarkdownAvatars(import.meta.env.VITE_BLOG_RAW);
 
@@ -691,34 +717,47 @@ const bannerFailed = ref(false);
 const hasVisibleBanner = computed(
   () => Boolean(bannerUrl.value) && !bannerFailed.value,
 );
+const bannerImageAttrs = computed(() =>
+  getImageAttrs(
+    bannerUrl.value,
+    "(min-width: 1024px) 960px, calc(100vw - 2rem)",
+    { onError: handleBannerError },
+  ),
+);
 
-function handleBannerLoad() {
+function handleBannerLoad(event) {
+  if (
+    event?.currentTarget &&
+    event.currentTarget.getAttribute("data-banner-src") !== bannerUrl.value
+  ) {
+    return;
+  }
   bannerFailed.value = false;
   bannerLoaded.value = true;
 }
 
-function handleBannerError() {
+function handleBannerError(event) {
+  if (
+    event?.currentTarget &&
+    event.currentTarget.getAttribute("data-banner-src") !== bannerUrl.value
+  ) {
+    return;
+  }
   bannerFailed.value = true;
   bannerLoaded.value = false;
 }
 
 function syncBannerImageState() {
-  if (!bannerImageRef.value) return;
-
-  const image = bannerImageRef.value;
-
-  if (!image?.complete) return;
-
-  if (image.naturalWidth > 0) {
-    handleBannerLoad();
-  } else {
-    handleBannerError();
-  }
+  syncImageElementState(bannerImageRef.value, {
+    onLoad: handleBannerLoad,
+    onError: handleBannerError,
+  });
 }
 
 // 函数式 ref：图片绑定到 DOM 时立即同步加载状态，
 // 覆盖预渲染/缓存图片不再触发 load 事件的情况
 function setBannerImageRef(element) {
+  if (element === bannerImageRef.value) return;
   bannerImageRef.value = element;
   syncBannerImageState();
 }

@@ -27,6 +27,7 @@
             v-if="showToc"
             mobile
             :compact="compact"
+            :loading="tocLoading"
             @toggle-compact="toggle"
             @menu-open-change="setMenuOpen"
           >
@@ -38,7 +39,7 @@
       </template>
       <template #toc>
         <slot name="toc" :progress="readingProgress">
-          <Toc v-if="showToc">
+          <Toc v-if="showToc" :loading="tocLoading">
             <template v-if="$slots['toc-footer']" #footer="slotProps">
               <slot name="toc-footer" v-bind="slotProps" />
             </template>
@@ -153,6 +154,7 @@ const tocConfig = computed(() =>
   typeof props.toc === "object" && props.toc ? props.toc : {},
 );
 const tocTitle = computed(() => tocConfig.value.title ?? "阅读进度");
+const tocLoading = computed(() => Boolean(tocConfig.value.loading));
 // 始终相对当前 Reader 的正文容器查询，避免多个阅读器或页面切换时全局选择器命中旧节点。
 const tocSelector = computed(() => tocConfig.value.selector ?? "h1, h2, h3, h4");
 const tocMinLevel = computed(() => tocConfig.value.minLevel ?? 1);

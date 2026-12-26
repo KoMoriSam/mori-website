@@ -68,17 +68,34 @@
         :featured="index === 0"
       />
     </article>
-    <div
-      v-if="!entries.length && (loading || novelLoading)"
-      class="space-y-4 md:col-span-6 md:col-start-1 md:row-start-1"
-      role="status"
-    >
-      <span class="sr-only">{{ translate("home.writing.loading") }}</span>
+    <template v-if="!entries.length && (loading || novelLoading)">
       <div
-        class="skeleton aspect-4/3 rounded-box motion-reduce:animate-none"
-      ></div>
-      <div class="skeleton h-8 w-4/5 motion-reduce:animate-none"></div>
-    </div>
+        class="space-y-4 md:col-span-6 md:col-start-1 md:row-span-2 md:row-start-1"
+        role="status"
+      >
+        <span class="sr-only">{{ translate("home.writing.loading") }}</span>
+        <div
+          class="skeleton aspect-4/3 rounded-box motion-reduce:animate-none"
+        ></div>
+        <div class="skeleton h-8 w-4/5 motion-reduce:animate-none"></div>
+        <div class="skeleton h-4 w-full motion-reduce:animate-none"></div>
+      </div>
+      <div
+        v-for="index in 2"
+        :key="`desk-skeleton-${index}`"
+        class="card card-border card-sm relative min-h-24 overflow-hidden bg-base-100 pl-[min(40%,9rem)] md:col-span-6 md:col-start-7"
+        aria-hidden="true"
+      >
+        <div
+          class="skeleton absolute inset-y-0 left-0 w-[min(40%,9rem)] rounded-none motion-reduce:animate-none"
+        ></div>
+        <div class="card-body gap-2">
+          <div class="skeleton h-5 w-4/5 motion-reduce:animate-none"></div>
+          <div class="skeleton h-3.5 w-full motion-reduce:animate-none"></div>
+          <div class="skeleton mt-auto h-3 w-24 motion-reduce:animate-none"></div>
+        </div>
+      </div>
+    </template>
     <router-link
       v-else-if="!entries.length"
       to="/blog"

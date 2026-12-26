@@ -57,7 +57,7 @@
 
 <script setup>
 import {
-  nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch,
+  nextTick, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, useId, watch,
 } from "vue";
 import { getFloatingSize, observeFloatingPosition } from "@/core/utils/layout/observe-floating-position";
 import {
@@ -422,15 +422,17 @@ async function show(target, invoker) {
     scopedTheme && scopedTheme !== document.documentElement.dataset.theme
       ? scopedTheme
       : undefined;
-  if (open.value && panel.value) {
+  if (open.value && panel.value && listeners) {
     await nextTick();
     if (!open.value || !panel.value) return;
     if (!panel.value.matches(":popover-open")) panel.value.showPopover();
     positionPanel();
     return;
   }
+  if (!mounted.value) mounted.value = true;
   open.value = true;
   await nextTick();
+  if (open.value && !panel.value) await nextTick();
   if (open.value && panel.value && !listeners) {
     if (!panel.value.matches(":popover-open")) panel.value.showPopover();
     observePosition();
@@ -451,6 +453,10 @@ function close({ restoreFocus = true } = {}) {
   emit("close");
 }
 
+onDeactivated(() => {
+  if (panel.value?.matches(":popover-open")) panel.value.hidePopover();
+  close({ restoreFocus: false });
+});
 onBeforeUnmount(() => {
   cancelHoverClose();
   stopPositioning();

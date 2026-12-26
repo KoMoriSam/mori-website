@@ -138,20 +138,44 @@
 import { useLocale } from '@/i18n';
 const { t: translate, locale: uiLocale } = useLocale();
 
-import { computed, defineAsyncComponent, ref, watch } from "vue";
+import { computed, defineAsyncComponent, h, onMounted, ref, watch } from "vue";
 
 import NoticeBadges from "@/features/announcements/components/NoticeBadges.vue";
 import NoticeTitle from "@/features/announcements/components/NoticeTitle.vue";
 import Modal from "@/ui/overlay/Modal.vue";
-import LoadingIndicator from "@/ui/feedback/LoadingIndicator.vue";
 import { useAnnouncementStore } from "@/features/announcements/store";
 import { formatAnnouncementDate } from "@/features/announcements/utils/format";
+
+const loadRenderer = () => import("@/features/markdown/components/Renderer.vue");
+const NoticeBodyPlaceholder = {
+  name: "NoticeBodyPlaceholder",
+  setup() {
+    return () =>
+      h(
+        "div",
+        {
+          class:
+            "min-h-40 space-y-3 py-1 motion-reduce:[&_.skeleton]:animate-none",
+          role: "status",
+          "aria-busy": "true",
+        },
+        [
+          h("span", { class: "sr-only" }, translate("common.notices.loading")),
+          h("div", { class: "skeleton h-4 w-2/5" }),
+          h("div", { class: "skeleton h-3.5 w-full" }),
+          h("div", { class: "skeleton h-3.5 w-11/12" }),
+          h("div", { class: "skeleton h-3.5 w-4/5" }),
+          h("div", { class: "skeleton h-3.5 w-3/5" }),
+        ],
+      );
+  },
+};
 
 const rendererFailed = ref(false);
 let retryLoad = null;
 const Renderer = defineAsyncComponent({
-  loader: () => import("@/features/markdown/components/Renderer.vue"),
-  loadingComponent: LoadingIndicator,
+  loader: loadRenderer,
+  loadingComponent: NoticeBodyPlaceholder,
   delay: 0,
   onError(error, retry) {
     retryLoad = retry;
@@ -163,6 +187,12 @@ const retryRenderer = () => {
   retryLoad?.();
   retryLoad = null;
 };
+
+onMounted(() => {
+  void loadRenderer().catch((error) => {
+    console.warn("公告正文渲染器预加载失败", error);
+  });
+});
 
 const props = defineProps({
   mode: {

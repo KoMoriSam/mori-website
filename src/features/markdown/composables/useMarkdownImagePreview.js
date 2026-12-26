@@ -1,3 +1,6 @@
+import { onBeforeUnmount } from "vue";
+import { useToast } from "@/core/composables/useToast";
+
 const PREVIEW_SVG_FILTER = "invert(1) hue-rotate(180deg)";
 const FALLBACK_IMAGE_WIDTH = 1200;
 const FALLBACK_IMAGE_HEIGHT = 800;
@@ -6,7 +9,46 @@ export function useMarkdownImagePreview({
   articleRef,
   imagePreviewRef,
   translate,
+  preloadPreview,
+  ensurePreviewReady,
 }) {
+  const toast = useToast({ position: "center", closable: false });
+  let previewWarmed = false;
+  let idlePrefetchId = null;
+  let openToken = 0;
+
+  const cancelIdlePrefetch = () => {
+    if (idlePrefetchId === null) return;
+    if (typeof window.cancelIdleCallback === "function") {
+      window.cancelIdleCallback(idlePrefetchId);
+    } else {
+      window.clearTimeout(idlePrefetchId);
+    }
+    idlePrefetchId = null;
+  };
+
+  const warmPreview = () => {
+    if (previewWarmed || !preloadPreview) return;
+    cancelIdlePrefetch();
+    previewWarmed = true;
+    void preloadPreview().catch(() => {
+      previewWarmed = false;
+    });
+  };
+
+  const scheduleIdlePrefetch = () => {
+    if (previewWarmed || idlePrefetchId !== null || !preloadPreview) return;
+    const run = () => {
+      idlePrefetchId = null;
+      warmPreview();
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      idlePrefetchId = window.requestIdleCallback(run, { timeout: 2000 });
+    } else {
+      idlePrefetchId = window.setTimeout(run, 600);
+    }
+  };
+
   const isPreviewImage = (image) => {
     if (!(image instanceof HTMLImageElement)) return false;
     if (image.closest("[data-reader-link-icon]")) return false;
@@ -21,7 +63,8 @@ export function useMarkdownImagePreview({
     root ? Array.from(root.querySelectorAll("img")).filter(isPreviewImage) : [];
 
   const syncPreviewImages = (root = articleRef.value) => {
-    getPreviewImages(root).forEach((image) => {
+    const images = getPreviewImages(root);
+    images.forEach((image) => {
       image.classList.add("preview-image");
       image.setAttribute("role", "button");
       image.setAttribute("tabindex", "0");
@@ -36,6 +79,7 @@ export function useMarkdownImagePreview({
         );
       }
     });
+    if (images.length) scheduleIdlePrefetch();
   };
 
   const getPreviewImage = (target) => {
@@ -111,7 +155,7 @@ export function useMarkdownImagePreview({
     };
   };
 
-  const openImagePreview = (image, pointer = null) => {
+  const openImagePreview = async (image, pointer = null) => {
     const root = articleRef.value;
     if (!image || !root?.contains(image)) return;
 
@@ -120,7 +164,29 @@ export function useMarkdownImagePreview({
     if (index < 0) return;
 
     const slides = images.map(createPreviewSlide);
+    const token = ++openToken;
+    if (ensurePreviewReady) {
+      const prevCursor = image.style.cursor;
+      image.style.cursor = "progress";
+      try {
+        await ensurePreviewReady();
+      } catch (error) {
+        console.error("图片预览模块加载失败", error);
+        if (token === openToken) {
+          toast.error(translate("common.imagePreview.loadFailed"));
+        }
+        return;
+      } finally {
+        image.style.cursor = prevCursor;
+      }
+    }
+    if (token !== openToken) return;
     imagePreviewRef.value?.open({ slides, index, pointer });
+  };
+
+  const handleArticlePointerIntent = (event) => {
+    if (previewWarmed || !preloadPreview) return;
+    if (getPreviewImage(event.target)) warmPreview();
   };
 
   const handleArticleClick = (event) => {
@@ -139,7 +205,7 @@ export function useMarkdownImagePreview({
 
     event.preventDefault();
     event.stopPropagation();
-    openImagePreview(image, { x: event.clientX, y: event.clientY });
+    void openImagePreview(image, { x: event.clientX, y: event.clientY });
   };
 
   const handleArticleKeydown = (event) => {
@@ -150,12 +216,15 @@ export function useMarkdownImagePreview({
 
     event.preventDefault();
     event.stopPropagation();
-    openImagePreview(image);
+    void openImagePreview(image);
   };
+
+  onBeforeUnmount(cancelIdlePrefetch);
 
   return {
     syncPreviewImages,
     handleArticleClick,
     handleArticleKeydown,
+    handleArticlePointerIntent,
   };
 }

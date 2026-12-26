@@ -168,6 +168,8 @@
 </template>
 
 <script setup>
+import PhotoSwipe from "photoswipe";
+import "photoswipe/style.css";
 import Tooltip from "@/ui/display/Tooltip.vue";
 
 import { useLocale } from "@/i18n";
@@ -177,6 +179,7 @@ import {
   computed,
   nextTick,
   onBeforeUnmount,
+  onDeactivated,
   onMounted,
   ref,
   useSlots,
@@ -218,24 +221,6 @@ const props = defineProps({
 const emit = defineEmits(["update:index"]);
 const slots = useSlots();
 
-let photoSwipeModulePromise;
-
-const loadPhotoSwipe = () => {
-  if (!photoSwipeModulePromise) {
-    photoSwipeModulePromise = Promise.all([
-      import("photoswipe"),
-      import("photoswipe/style.css"),
-    ])
-      .then(([module]) => module.default)
-      .catch((error) => {
-        photoSwipeModulePromise = null;
-        throw error;
-      });
-  }
-
-  return photoSwipeModulePromise;
-};
-
 const toast = useToast({ position: "center", closable: false });
 const inlineHost = ref(null);
 const toolbarTarget = ref(null);
@@ -250,7 +235,6 @@ const maximumZoom = ref(1);
 const isLoading = ref(false);
 
 let photoSwipe = null;
-let openRequestId = 0;
 let preloaderTimer = null;
 let resizeObserver = null;
 let pendingInlinePreview = null;
@@ -454,7 +438,7 @@ const resetPreviewState = () => {
   maximumZoom.value = 1;
 };
 
-const createPreview = async ({ slides, index = 0, pointer = null } = {}) => {
+const createPreview = ({ slides, index = 0, pointer = null } = {}) => {
   const dataSource = normalizeSlides(slides);
   if (
     typeof window === "undefined" ||
@@ -464,18 +448,6 @@ const createPreview = async ({ slides, index = 0, pointer = null } = {}) => {
   ) {
     return;
   }
-
-  const requestId = ++openRequestId;
-  let PhotoSwipe;
-  try {
-    PhotoSwipe = await loadPhotoSwipe();
-  } catch (error) {
-    console.error("图片预览模块加载失败", error);
-    if (requestId === openRequestId)
-      toast.error(translate("common.imagePreview.loadFailed"));
-    return;
-  }
-  if (requestId !== openRequestId) return;
 
   activeSlides.value = dataSource;
   const inline = props.mode === "inline";
@@ -659,11 +631,10 @@ const createPreview = async ({ slides, index = 0, pointer = null } = {}) => {
 
 const open = ({ slides, index = 0, pointer = null } = {}) => {
   if (props.mode !== "fullscreen") return;
-  void createPreview({ slides, index, pointer });
+  createPreview({ slides, index, pointer });
 };
 
 const stopPreview = () => {
-  openRequestId += 1;
   if (!photoSwipe) {
     resetPreviewState();
     return;
@@ -722,7 +693,7 @@ const syncInlineSlides = () => {
     return;
   }
   if (!photoSwipe) {
-    void createPreview({ slides: nextSlides, index: props.index });
+    createPreview({ slides: nextSlides, index: props.index });
     return;
   }
 
@@ -809,6 +780,10 @@ watch(
     }
   },
 );
+
+onDeactivated(() => {
+  if (props.mode === "fullscreen") stopPreview();
+});
 
 onBeforeUnmount(() => {
   unmounted = true;

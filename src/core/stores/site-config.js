@@ -3,6 +3,7 @@ import { computed, readonly, ref, shallowRef } from "vue";
 import { mergeSiteConfig } from "../../../shared/site-config.js";
 import { siteConfigDefaults } from "@/core/constants/site-config";
 import { fetchSiteConfig } from "@/core/api/site-config";
+import { ensureRemixIcons } from "@/core/utils/dom/remixicon-loader";
 
 export const useSiteConfigStore = defineStore("site-config", () => {
   const overrides = shallowRef({});
@@ -39,6 +40,7 @@ export const useSiteConfigStore = defineStore("site-config", () => {
     revision++;
     loaded.value = true;
     overrides.value = value;
+    ensureRemixIcons(config.value.projects.map((project) => project.icon));
   }
   async function load({ force = false } = {}) {
     if (!force && loaded.value) return;

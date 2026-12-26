@@ -26,12 +26,12 @@
 
     <ScrollableContainer class="mt-3">
       <div
-        class="min-h-24 overflow-y-auto overscroll-contain"
+        class="min-h-32 overflow-y-auto overscroll-contain"
         :class="{ 'max-h-[min(56dvh,30rem)]': results.length }"
       >
         <div
           v-if="isLoading"
-          class="flex min-h-28 items-center justify-center gap-2 text-sm text-base-content/60"
+          class="flex min-h-32 items-center justify-center gap-2 text-sm text-base-content/60"
           role="status"
         >
           <span class="loading loading-spinner loading-sm"></span>
@@ -49,14 +49,14 @@
 
         <p
           v-else-if="!normalizedKeyword"
-          class="py-8 text-center text-sm text-base-content/55"
+          class="flex min-h-32 items-center justify-center text-center text-sm text-base-content/55"
         >
           {{ translate('reader.search.hint') }}
         </p>
 
         <p
           v-else-if="!results.length"
-          class="py-8 text-center text-sm text-base-content/55"
+          class="flex min-h-32 items-center justify-center text-center text-sm text-base-content/55"
         >
           {{ translate('reader.search.noMatches') }}
         </p>

@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted } from "vue";
+import { onActivated, onBeforeUnmount, onDeactivated, onMounted } from "vue";
 import {
   createReaderPointTargetContext,
   createReaderSelectionContext,
@@ -382,22 +382,44 @@ export const useReaderTextContext = ({ getRoot, emit }) => {
     if (pointTargetContextActive) releasePointTargetContext();
   };
 
-  onMounted(() => {
+  let listenersAttached = false;
+
+  const attachListeners = () => {
+    if (listenersAttached) return;
+    listenersAttached = true;
     document.addEventListener("selectionchange", syncSelectionContext);
     window.addEventListener("pointerup", finishMouseSelection, true);
     window.addEventListener("pointercancel", cancelMouseSelection, true);
     window.addEventListener("blur", cancelMouseSelection);
-  });
-  onBeforeUnmount(() => {
-    document.removeEventListener("selectionchange", syncSelectionContext);
-    window.removeEventListener("pointerup", finishMouseSelection, true);
-    window.removeEventListener("pointercancel", cancelMouseSelection, true);
-    window.removeEventListener("blur", cancelMouseSelection);
-    if (selectionFrame) window.cancelAnimationFrame(selectionFrame);
-    if (positionFrame) window.cancelAnimationFrame(positionFrame);
+  };
+
+  const detachListeners = () => {
+    if (listenersAttached) {
+      listenersAttached = false;
+      document.removeEventListener("selectionchange", syncSelectionContext);
+      window.removeEventListener("pointerup", finishMouseSelection, true);
+      window.removeEventListener("pointercancel", cancelMouseSelection, true);
+      window.removeEventListener("blur", cancelMouseSelection);
+    }
+    if (selectionFrame) {
+      window.cancelAnimationFrame(selectionFrame);
+      selectionFrame = 0;
+    }
+    if (positionFrame) {
+      window.cancelAnimationFrame(positionFrame);
+      positionFrame = 0;
+    }
+    selectionPointerId = null;
+    selectionMenuActive = false;
+    explicitContextMenu = false;
     resetTouchPointer();
     clearPointTargetContext();
-  });
+  };
+
+  onMounted(attachListeners);
+  onActivated(attachListeners);
+  onDeactivated(detachListeners);
+  onBeforeUnmount(detachListeners);
 
   return {
     getSelectionContext: () =>

@@ -7,6 +7,15 @@
     :page-style="readerPageStyle"
     :page-theme="readerPageTheme"
   >
+    <template #mobile-toc="{ compact, toggle, setMenuOpen, progress }">
+      <ChapterToc
+        mobile
+        :compact="compact"
+        :page-progress="progress"
+        @toggle-compact="toggle"
+        @menu-open-change="setMenuOpen"
+      />
+    </template>
     <template #toc="{ progress }">
       <ChapterToc :page-progress="progress" />
     </template>
@@ -14,7 +23,7 @@
     <section
       ref="scrollRef"
       class="min-w-0 w-full max-w-full overflow-x-clip"
-      :class="{ 'relative flex h-full min-h-0 flex-col': isMobileReader }"
+      :class="{ 'relative isolate flex h-full min-h-0 flex-col': isMobileReader }"
       @pointerdown.capture="handleReaderPointerDown"
       @pointermove.capture="handleReaderPointerMove"
       @pointerup.capture="handleReaderPointerUp"
@@ -31,7 +40,23 @@
           : undefined
       "
     >
-      <LoadingPlaceholder v-if="!currentChapter" kind="novel" :page="false" />
+      <LoadingPlaceholder
+        v-if="!isMobileReader && !currentChapter"
+        kind="novel"
+        :page="false"
+      />
+      <LoadingPlaceholder
+        v-if="showMobileInitialSkeleton"
+        kind="novel"
+        :page="false"
+        :chapter="currentChapter"
+        :class="currentChapter ? 'absolute inset-0 z-20 bg-base-100' : ''"
+        :style="
+          currentChapter && readerCustomBackgroundColor
+            ? { backgroundColor: readerCustomBackgroundColor }
+            : undefined
+        "
+      />
 
       <PagedReader
         v-if="currentChapter && isMobileReader && isPagedMobileReader"
@@ -50,7 +75,7 @@
         @text-context="openContextMenu"
         @controller-state="updateMobileControllerState"
         @open-comments="handleChapterComments"
-        @loading-overlay-change="mobileChapterLoading = $event"
+        @loading-overlay-change="handleMobileLoadingOverlayChange"
       />
 
       <ScrollReader
@@ -70,7 +95,7 @@
         @text-context="openContextMenu"
         @chapter-start-restored="restoreMobileScrollToChapterStart = false"
         @open-comments="handleChapterComments"
-        @loading-overlay-change="mobileChapterLoading = $event"
+        @loading-overlay-change="handleMobileLoadingOverlayChange"
       />
 
       <ReaderStatusBar
@@ -107,7 +132,12 @@
         leave-to-class="opacity-0"
       >
         <div
-          v-if="currentChapter && isMobileReader && mobileChapterLoading"
+          v-if="
+            currentChapter &&
+            isMobileReader &&
+            mobileHasRenderedChapter &&
+            mobileChapterLoading
+          "
           class="fixed inset-0 z-modal grid place-items-center backdrop-blur-[1px]"
           style="
             color: var(
@@ -148,6 +178,7 @@
         v-if="currentChapter && !isMobileReader"
         :content="currentChapterContent"
         :is-loading="isLoadingContent"
+        :show-loading="false"
         :header-data="chapterHeaderData"
         :style-configs="styleConfigs"
       >
@@ -157,6 +188,14 @@
             :chapter="currentChapter"
             :stats="chapterStats"
             @open-comments="handleChapterComments"
+          />
+        </template>
+
+        <template #loading>
+          <LoadingPlaceholder
+            kind="novel"
+            :page="false"
+            :show-header="false"
           />
         </template>
 
@@ -200,7 +239,7 @@
     </template>
 
     <template v-if="!isMobileReader" #floating>
-      <aside class="max-lg:dock max-lg:z-float shadow-sm">
+      <aside class="max-lg:dock max-lg:z-float max-lg:shadow-sm">
         <FloatingActionButton main-icon="ri-more-line" :actions="fabActions" />
       </aside>
     </template>
@@ -215,10 +254,12 @@
     :title="translate('novel.reader.chapterComments')"
     button-mode="close"
     scroll-content="nested"
+    panel-class="h-[min(82dvh,46rem)]"
     @close="chapterCommentsOpen = false"
   >
     <template #description>
       <Thread
+        v-if="!isMobileReader"
         :key="`chapter-comments-dialog-${commentKey}`"
         scroll-mode="dialog"
         compact-editor
@@ -232,6 +273,8 @@
 <script setup>
 import {
   computed,
+  defineAsyncComponent,
+  h,
   nextTick,
   onActivated,
   onBeforeUnmount,
@@ -245,7 +288,7 @@ import { useMediaQuery } from "@vueuse/core";
 import { useRoute, useRouter } from "vue-router";
 
 import { bookTerm } from "@/../shared/discussions.js";
-import Thread from "@/features/comments/components/Thread.vue";
+import CommentsPlaceholder from "@/features/comments/components/CommentsPlaceholder.vue";
 import FloatingActionButton from "@/ui/controls/FloatingActionButton.vue";
 import Modal from "@/ui/overlay/Modal.vue";
 import Renderer from "@/features/markdown/components/Renderer.vue";
@@ -254,9 +297,25 @@ import ChapterHeader from "@/features/novel/components/ChapterHeader.vue";
 import ChapterToc from "@/features/novel/components/ChapterToc.vue";
 import ReaderControls from "@/features/novel/mobile/ReaderControls.vue";
 import ReaderStatusBar from "@/features/novel/mobile/ReaderStatusBar.vue";
-import PagedReader from "@/features/novel/mobile/PagedReader.vue";
-import ScrollReader from "@/features/novel/mobile/ScrollReader.vue";
 import LoadingPlaceholder from "@/features/reader/components/LoadingPlaceholder.vue";
+
+const Thread = defineAsyncComponent({
+  loader: () => import("@/features/comments/components/Thread.vue"),
+  loadingComponent: {
+    setup: (_, { attrs }) => () =>
+      h(CommentsPlaceholder, {
+        sidebar: attrs["scroll-mode"] === "sidebar",
+        compactEditor: attrs["compact-editor"] != null && attrs["compact-editor"] !== false,
+      }),
+  },
+  delay: 0,
+});
+const PagedReader = defineAsyncComponent(
+  () => import("@/features/novel/mobile/PagedReader.vue"),
+);
+const ScrollReader = defineAsyncComponent(
+  () => import("@/features/novel/mobile/ScrollReader.vue"),
+);
 import FormatSetting from "@/features/reader/components/FormatSetting.vue";
 import ReadingLayout from "@/features/reader/components/ReadingLayout.vue";
 import { provideMarkdownAvatars } from "@/features/markdown/composables/useMarkdownAvatars";
@@ -324,7 +383,21 @@ const stopNovelPosTracker = ref(null);
 const readerRef = ref(null);
 const trackedReaderContext = ref("");
 const mobileReaderControlsOpen = ref(false);
-const mobileChapterLoading = ref(false);
+const mobileChapterLoading = ref(true);
+const mobileHasRenderedChapter = ref(false);
+let lastRenderedMobileChapterUuid = "";
+const showMobileInitialSkeleton = computed(
+  () =>
+    isMobileReader.value &&
+    (!currentChapter.value || !mobileHasRenderedChapter.value),
+);
+const handleMobileLoadingOverlayChange = (visible) => {
+  mobileChapterLoading.value = Boolean(visible);
+  if (!visible && currentChapter.value?.uuid && !isLoadingContent.value) {
+    mobileHasRenderedChapter.value = true;
+    lastRenderedMobileChapterUuid = String(currentChapter.value.uuid);
+  }
+};
 const activeMobileReaderRef = ref(null);
 const mobileReaderControlsRef = ref(null);
 const chapterCommentsOpen = ref(false);
@@ -597,8 +670,22 @@ watch(
   { immediate: true, flush: "post" },
 );
 
-onActivated(setupNovelPosTracker);
-onDeactivated(disposeNovelPosTracker);
+onActivated(() => {
+  setupNovelPosTracker();
+  if (
+    isMobileReader.value &&
+    currentChapterUuid.value &&
+    String(currentChapterUuid.value) === lastRenderedMobileChapterUuid &&
+    !isLoadingContent.value &&
+    !mobileChapterLoading.value
+  ) {
+    mobileHasRenderedChapter.value = true;
+  }
+});
+onDeactivated(() => {
+  disposeNovelPosTracker();
+  mobileHasRenderedChapter.value = false;
+});
 let stopVolumeKeyListener;
 onMounted(() => {
   window.addEventListener("keydown", handleVolumeKeydown);

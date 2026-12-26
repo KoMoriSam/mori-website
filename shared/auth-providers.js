@@ -1,12 +1,3 @@
-import {
-  PASSWORD_MAX_LENGTH,
-  PASSWORD_MIN_LENGTH,
-  evaluatePasswordStrength,
-  validatePassword,
-} from "./password.js";
-
-export { PASSWORD_MAX_LENGTH, evaluatePasswordStrength, validatePassword };
-
 export const AUTH_PROVIDERS = Object.freeze([
   Object.freeze({
     id: "github",

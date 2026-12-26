@@ -1,4 +1,5 @@
-import { isValidOtpCode, validatePassword } from "../../shared/auth-providers.js";
+import { isValidOtpCode } from "../../shared/auth-providers.js";
+import { validatePassword } from "../../shared/password.js";
 import { normalizeEmail, normalizeNickname, normalizeUsername } from "../../shared/users.js";
 import { consumeOtpChallenge, invalidateOtpChallenge, issueOtpChallenge } from "./challenges.js";
 import { getEmailDeliveryStatus, sendAuthEmail } from "./email.js";

@@ -7,15 +7,13 @@
   >
     <div
       v-if="novel"
-      class="flex shrink-0 flex-wrap items-center justify-between gap-2"
+      class="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-2"
     >
-      <span class="min-w-0 font-serif text-2xl font-bold wrap-break-word">{{
-        t("novel.reader.chapterComments")
-      }}</span>
+      <h2 class="min-w-0 font-serif text-2xl font-bold wrap-break-word">
+        {{ t("novel.reader.chapterComments") }}
+      </h2>
       <span class="btn btn-info btn-soft btn-xs shrink-0">
-        <span class="skeleton skeleton-text">{{
-          t("novel.reader.showBookComments")
-        }}</span>
+        {{ t("novel.reader.showBookComments") }}
       </span>
     </div>
 

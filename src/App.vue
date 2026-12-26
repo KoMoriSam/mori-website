@@ -3,7 +3,7 @@
   <SiteBanner v-if="!route.meta.adminLayout" />
   <NavBar v-if="!route.meta.adminLayout" />
   <NoticeDialog
-    v-if="!route.meta.adminLayout"
+    v-if="!route.meta.adminLayout && noticeDialogMounted"
     :mode="overlayMode"
     :selected-announcement="selectedAnnouncement"
     :summary-announcements="summaryAnnouncements"
@@ -16,53 +16,68 @@
   />
   <router-view />
   <CookieConsentBar v-if="!route.meta.adminLayout" />
-  <CookieConsentModal v-if="!route.meta.adminLayout" />
+  <CookieConsentModal v-if="!route.meta.adminLayout && cookieModalMounted" />
+  <SearchResultHighlight v-if="searchHighlightNeeded" />
   <Toast />
   <BackToTop v-if="!route.meta.hideToTop" />
 </template>
 
 <script setup>
-import { h, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { loadImageManifest } from "@/core/media/responsive-images";
+import {
+  defineAsyncComponent,
+  h,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 
-import AccountDisabledNotice from "@/features/auth/components/AccountDisabledNotice.vue";
-import {
-  buildAccountDisabledMailHref,
-  buildModuleMaintenanceMailHref,
-} from "@/core/utils/contact-mail";
 import { useAuthNotice } from "@/features/auth/composables/useAuthNotice";
 import { isAuthGuardedPath } from "../shared/auth-routes.js";
 import { useSiteConfigStore } from "@/core/stores/site-config";
+import { useCookieConsentStore } from "@/core/stores/cookie-consent";
 import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
-import { TOOLS } from "@/features/tools/catalog";
-import { GAMES } from "@/features/games/catalog";
 import NavBar from "@/shell/components/NavBar.vue";
 import SiteBanner from "@/shell/components/SiteBanner.vue";
 import CookieConsentBar from "@/shell/components/CookieConsentBar.vue";
-import CookieConsentModal from "@/shell/components/CookieConsentModal.vue";
 import NavigationFeedback from "@/ui/feedback/NavigationFeedback.vue";
 import Toast from "@/ui/feedback/Toast.vue";
-import NoticeDialog from "@/features/announcements/components/NoticeDialog.vue";
 import BackToTop from "./ui/navigation/BackToTop.vue";
 import { useAnalyticsStore } from "@/core/stores/analytics";
 import { useAnnouncementStore } from "@/features/announcements/store";
-import { usePreferenceSyncStore } from "@/features/account/preference-sync";
-import { useActivitySyncStore } from "@/features/account/activity-sync";
 import { useModal } from "@/core/composables/useModal";
-
-import { useSearchResultHighlight } from "@/features/search/composables/useSearchResultHighlight";
 import { useParagraphCommentModal } from "@/features/reader/composables/useParagraphCommentModal";
-
-import { useStorageMigration } from "@/core/composables/storage/useStorageMigration";
 import { useLocale } from "@/i18n";
 import { useSiteHead } from "@/shell/composables/useSiteHead";
 import { useThemeTransition } from "@/core/composables/layout/useThemeTransition";
 import { useGlobalStorage } from "@/core/composables/storage/useGlobalStorage";
+import { useStorageMigration } from "@/core/composables/storage/useStorageMigration";
 import { useToast } from "@/core/composables/useToast";
+import { completeHydrationBridge } from "@/core/utils/dom/hydration-bridge";
+
+const NoticeDialog = defineAsyncComponent(
+  () => import("@/features/announcements/components/NoticeDialog.vue"),
+);
+const CookieConsentModal = defineAsyncComponent(
+  () => import("@/shell/components/CookieConsentModal.vue"),
+);
+const SearchResultHighlight = defineAsyncComponent(() =>
+  import("@/features/search/composables/useSearchResultHighlight").then(
+    ({ useSearchResultHighlight }) => ({
+      name: "SearchResultHighlight",
+      setup() {
+        useSearchResultHighlight();
+        return () => null;
+      },
+    }),
+  ),
+);
 
 const { t: translate, date: formatDate, restoreLocale } = useLocale();
+const { migrateStorage } = useStorageMigration();
 const { GLOBAL_INFO } = useGlobalStorage();
 const localeToast = useToast();
 const showAuthNotice = useAuthNotice();
@@ -73,11 +88,36 @@ useSiteHead();
 useParagraphCommentModal();
 const auth = useMoriAuth();
 const siteConfig = useSiteConfigStore();
+const cookieConsent = useCookieConsentStore();
 const router = useRouter();
 const modal = useModal();
 const readyForMaintenanceModal = ref(false);
+const searchHighlightNeeded = ref(false);
+const noticeDialogMounted = ref(false);
+const cookieModalMounted = ref(false);
 
-function showMaintenanceModal({ moduleId, targetPath }) {
+const hasSearchQuery = (query) =>
+  (Array.isArray(query) ? query : [query]).some((item) =>
+    Boolean(String(item || "").trim()),
+  );
+
+watch(
+  () => route.query.q,
+  (query) => {
+    if (!import.meta.env.SSR && hasSearchQuery(query)) {
+      searchHighlightNeeded.value = true;
+    }
+  },
+  { immediate: true },
+);
+
+async function showMaintenanceModal({ moduleId, targetPath }) {
+  const [{ GAMES }, { TOOLS }, { buildModuleMaintenanceMailHref }] =
+    await Promise.all([
+      import("@/features/games/catalog"),
+      import("@/features/tools/catalog"),
+      import("@/core/utils/contact-mail"),
+    ]);
   const entry =
     GAMES.find((item) => item.id === moduleId) ||
     TOOLS.find((item) => item.name === moduleId);
@@ -218,7 +258,7 @@ watch(
   ([ready, alert]) => {
     if (!ready || !alert) return;
     const target = siteConfig.consumeModuleMaintenance();
-    if (target) void nextTick(() => showMaintenanceModal(target));
+    if (target) void nextTick(() => void showMaintenanceModal(target));
   },
 );
 
@@ -226,7 +266,19 @@ const RESTRICTION_SEEN_KEY = "mori:restriction-seen";
 let disabledModal = null;
 let disabledModalTemporary = false;
 
-function showAccountDisabledModal(info, { temporary = false } = {}) {
+async function showAccountDisabledModal(info, { temporary = false } = {}) {
+  if (disabledModal) {
+    if (disabledModalTemporary && !temporary) {
+      disabledModal.close();
+    } else {
+      return;
+    }
+  }
+  const [{ default: AccountDisabledNotice }, { buildAccountDisabledMailHref }] =
+    await Promise.all([
+      import("@/features/auth/components/AccountDisabledNotice.vue"),
+      import("@/core/utils/contact-mail"),
+    ]);
   if (disabledModal) {
     if (disabledModalTemporary && !temporary) {
       disabledModal.close();
@@ -331,7 +383,7 @@ watch(
   () => [readyForMaintenanceModal.value, auth.state.disabledInfo],
   ([ready, info]) => {
     if (!ready || !info) return;
-    void nextTick(() => showAccountDisabledModal(info));
+    void nextTick(() => void showAccountDisabledModal(info));
   },
   { immediate: true },
 );
@@ -353,7 +405,7 @@ watch(
       /* Storage can be unavailable. */
     }
     void nextTick(() =>
-      showAccountDisabledModal(
+      void showAccountDisabledModal(
         {
           account: auth.state.profile,
           disabledAt: restriction.disabledAt,
@@ -403,86 +455,163 @@ watch(
     });
   },
 );
-let stopAuth;
-onMounted(() => {
-  stopAuth = auth.start(router, {
-    onNotice: showAuthNotice,
-    onUnbanned: showUnbannedNotice,
-  });
-  void siteConfig.load();
-});
-watch(
-  () => auth.state.isAdmin,
-  (isAdmin) => {
-    if (isAdmin) void siteConfig.load({ force: true });
-  },
-);
-onBeforeUnmount(() => {
-  stopAuth?.();
-  preferenceSync.stop();
-  activitySync.stop();
-});
+
 const analyticsStore = useAnalyticsStore();
 const announcementStore = useAnnouncementStore();
-const preferenceSync = usePreferenceSyncStore();
-const activitySync = useActivitySyncStore();
 const {
   canReturnToSummary,
   overlayMode,
   selectedAnnouncement,
   summaryAnnouncements,
 } = storeToRefs(announcementStore);
+
+watch(
+  () => !route.meta.adminLayout && Boolean(overlayMode.value),
+  (shouldMount) => {
+    if (shouldMount) noticeDialogMounted.value = true;
+  },
+  { immediate: true },
+);
+
+watch(
+  () => !route.meta.adminLayout && cookieConsent.modalOpen,
+  (shouldMount) => {
+    if (shouldMount) cookieModalMounted.value = true;
+  },
+  { immediate: true },
+);
+
+let preferenceSync = null;
+let activitySync = null;
+let syncModulesLoading = false;
+let unmounted = false;
+
+async function startAccountSync() {
+  if (unmounted) return;
+  if (preferenceSync && activitySync) {
+    preferenceSync.start();
+    activitySync.start();
+    return;
+  }
+  if (syncModulesLoading) return;
+  syncModulesLoading = true;
+  try {
+    const [{ usePreferenceSyncStore }, { useActivitySyncStore }] =
+      await Promise.all([
+        import("@/features/account/preference-sync"),
+        import("@/features/account/activity-sync"),
+      ]);
+    if (unmounted) return;
+    preferenceSync = usePreferenceSyncStore();
+    activitySync = useActivitySyncStore();
+    preferenceSync.start();
+    activitySync.start();
+  } finally {
+    syncModulesLoading = false;
+  }
+}
+
+watch(
+  () => [readyForMaintenanceModal.value, auth.state.authenticated],
+  ([ready, authenticated]) => {
+    if (!import.meta.env.SSR && ready && authenticated) {
+      void startAccountSync();
+    }
+  },
+  { immediate: true },
+);
+
+let stopAuth;
 let stopAnalyticsRouteWatch = null;
-useSearchResultHighlight();
+let cancelBackgroundIdle = null;
+let removeSearchOpenedListener = null;
+
+function scheduleIdle(callback, timeout = 1500) {
+  if (typeof window.requestIdleCallback === "function") {
+    const id = window.requestIdleCallback(callback, { timeout });
+    return () => window.cancelIdleCallback(id);
+  }
+  const id = window.setTimeout(callback, 120);
+  return () => window.clearTimeout(id);
+}
 
 const isPrerenderBot =
   typeof navigator !== "undefined" &&
   /HeadlessChrome|Prerender/i.test(navigator.userAgent);
 
 onMounted(() => {
-  void loadImageManifest(import.meta.env.VITE_BLOG_RAW);
-  void loadImageManifest(import.meta.env.VITE_NOVEL_RAW);
+  void nextTick(() => completeHydrationBridge());
+  stopAuth = auth.start(router, {
+    onNotice: showAuthNotice,
+    onUnbanned: showUnbannedNotice,
+  });
+  void siteConfig.load();
+
+  const onSearchResultOpened = () => {
+    searchHighlightNeeded.value = true;
+  };
+  document.addEventListener("global-search-result-opened", onSearchResultOpened, {
+    once: true,
+  });
+  removeSearchOpenedListener = () =>
+    document.removeEventListener(
+      "global-search-result-opened",
+      onSearchResultOpened,
+    );
+
   if (isPrerenderBot) {
     if (typeof localStorage !== "undefined") {
       localStorage.clear();
     }
-
     return;
   }
 
-  const { migrateStorage } = useStorageMigration();
   migrateStorage();
 
   void restoreLocale(GLOBAL_INFO)
     .catch(() => localeToast.error(translate("common.languageLoadFailed")))
     .finally(() => {
       readyForMaintenanceModal.value = true;
-      preferenceSync.start();
-      activitySync.start();
     });
 
-  void announcementStore.fetchAnnouncements().then((announcements) => {
-    if (announcements && !route.meta.adminLayout)
-      announcementStore.showImportantSummary();
-  });
-
-  if (!route.meta.adminLayout) analyticsStore.startTracking();
-  stopAnalyticsRouteWatch = watch(
-    () => route.fullPath,
-    () => {
-      if (route.meta.adminLayout) {
-        analyticsStore.stopTracking();
-        return;
+  cancelBackgroundIdle = scheduleIdle(() => {
+    if (unmounted) return;
+    void announcementStore.fetchAnnouncements().then((announcements) => {
+      if (!unmounted && announcements && !route.meta.adminLayout) {
+        announcementStore.showImportantSummary();
       }
-      analyticsStore.startTracking();
-      void analyticsStore.trackVisit();
-    },
-  );
+    });
+
+    if (!route.meta.adminLayout) analyticsStore.startTracking();
+    stopAnalyticsRouteWatch = watch(
+      () => route.fullPath,
+      () => {
+        if (route.meta.adminLayout) {
+          analyticsStore.stopTracking();
+          return;
+        }
+        analyticsStore.startTracking();
+        void analyticsStore.trackVisit();
+      },
+    );
+  });
 });
 
+watch(
+  () => auth.state.isAdmin,
+  (isAdmin) => {
+    if (isAdmin) void siteConfig.load({ force: true });
+  },
+);
+
 onBeforeUnmount(() => {
+  unmounted = true;
+  cancelBackgroundIdle?.();
+  removeSearchOpenedListener?.();
+  stopAuth?.();
   stopAnalyticsRouteWatch?.();
   analyticsStore.stopTracking();
-  preferenceSync.stop();
+  preferenceSync?.stop();
+  activitySync?.stop();
 });
 </script>

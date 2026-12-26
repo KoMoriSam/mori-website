@@ -1,16 +1,24 @@
-import { computed, defineAsyncComponent, ref, toValue, watch } from "vue";
+import {
+  computed,
+  onBeforeUnmount,
+  onDeactivated,
+  onMounted,
+  ref,
+  toValue,
+  watch,
+} from "vue";
 import { storeToRefs } from "pinia";
 import { useRoute, useRouter } from "vue-router";
 
+import ContextMenu from "@/features/reader/components/ContextMenu.vue";
 import { useContentReadTracking } from "@/features/reader/composables/useContentReadTracking";
+import { prefetchParagraphCommentModal } from "@/features/reader/composables/useParagraphCommentModal";
 import { useReaderTextContext } from "@/features/reader/composables/useReaderTextContext";
 import { useScrollTo } from "@/core/composables/useScrollTo";
 import { useLocale } from "@/i18n";
 import { useCommentCountsStore } from "@/features/comments/counts-store";
 
-export const ReaderContextMenu = defineAsyncComponent(
-  () => import("@/features/reader/components/ContextMenu.vue"),
-);
+export const ReaderContextMenu = ContextMenu;
 
 export function buildReaderShareMeta({
   sourceLabel = "",
@@ -88,6 +96,11 @@ export function useReaderContextMenu({ getRoot, enabled, onSearch } = {}) {
     rawHandlers.handlePointerCancel();
   };
 
+  onDeactivated(() => {
+    handlePointerCancel();
+    openContextMenu(null);
+  });
+
   const openContextSearch = (keyword) => {
     if (onSearch?.(keyword) === true) return;
 
@@ -131,6 +144,25 @@ export function useReaderShell({
 }) {
   const { t: translate, number: formatNumber } = useLocale();
   const { scrollRef, scrollToTop, scrollToBottom } = useScrollTo();
+  let cancelParagraphPrefetch = null;
+
+  onMounted(() => {
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(
+        () => prefetchParagraphCommentModal(),
+        { timeout: 2000 },
+      );
+      cancelParagraphPrefetch = () => window.cancelIdleCallback(id);
+    } else {
+      const id = window.setTimeout(() => prefetchParagraphCommentModal(), 250);
+      cancelParagraphPrefetch = () => window.clearTimeout(id);
+    }
+  });
+
+  onBeforeUnmount(() => {
+    cancelParagraphPrefetch?.();
+    cancelParagraphPrefetch = null;
+  });
 
   const contextMenu = useReaderContextMenu({
     getRoot: () => scrollRef.value,

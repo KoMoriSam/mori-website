@@ -2,8 +2,8 @@ import {
   findAuthProvider,
   isValidOtpCode,
   normalizePasskeyName,
-  validatePassword,
 } from "../../shared/auth-providers.js";
+import { validatePassword } from "../../shared/password.js";
 import { normalizeEmail } from "../../shared/users.js";
 import {
   clearPendingOtpChallenges,

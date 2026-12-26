@@ -1,10 +1,17 @@
 import assert from "node:assert/strict";
 
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { renderToString } from "@vue/server-renderer";
 import MarkdownIt from "markdown-it";
 import MarkdownItAttrs from "markdown-it-attrs";
 import MarkdownItBracketedSpans from "markdown-it-bracketed-spans";
 import { createSSRApp, h } from "vue";
+import {
+  parseDomFragmentToAst,
+  parseHtmlToAst as parseBrowserHtmlToAst,
+  serializeAstToHtml as serializeBrowserAstToHtml,
+} from "../../src/features/markdown/utils/html-parser-browser.js";
 
 import { projectMarkdownComponentProps } from "../../src/features/markdown/utils/markdown-component-props.js";
 import { alertPlugin } from "../../src/features/markdown/plugins/markdown-it-alert.js";
@@ -650,5 +657,32 @@ assert.match(
   formattedLinkHtml,
   /class="markdown-inline-link"> <span class="inline-block whitespace-nowrap[^"]*"><span data-reader-link-icon aria-hidden="true"><\/span><strong><span class="markdown-link-text">Git<\/span><\/strong><span class="markdown-link-text">Hub<\/span><\/span><span class="markdown-link-text"> 文<\/span><span class="inline-block whitespace-nowrap[^"]*"><span class="markdown-link-text">档<\/span><i class="ri-external-link-line/u,
 );
+
+// Verify browser HTML parser adapter produces the same AST/serialization as parse5.
+{
+  const require = createRequire(import.meta.url);
+  const ssgRequire = createRequire(require.resolve("vite-ssg/node"));
+  const { JSDOM } = await import(pathToFileURL(ssgRequire.resolve("jsdom")).href);
+  const dom = new JSDOM("<!doctype html><html><body></body></html>");
+  const prevDocument = globalThis.document;
+  globalThis.document = dom.window.document;
+  try {
+    const sample =
+      '<div class="box"><a href="https://example.com" rel="noopener noreferrer">Link &amp; <code>x</code></a>' +
+      '<img src="/img.webp" alt="A &quot;B&quot;"><svg viewBox="0 0 10 10"><use xlink:href="#MJX-1"></use></svg></div>';
+    const ast = parseBrowserHtmlToAst(sample);
+    assert.equal(ast.nodeName, "#document-fragment");
+    const serialized = serializeBrowserAstToHtml(ast);
+    assert.match(serialized, /href="https:\/\/example\.com"/u);
+    assert.match(serialized, /xlink:href="#MJX-1"/u);
+    assert.match(serialized, /viewBox="0 0 10 10"/u);
+    assert.match(serialized, /alt="A &quot;B&quot;"/u);
+    const frag = dom.window.document.createRange().createContextualFragment("<p>ok</p>");
+    assert.equal(serializeBrowserAstToHtml(parseDomFragmentToAst(frag)), "<p>ok</p>");
+  } finally {
+    globalThis.document = prevDocument;
+    dom.window.close();
+  }
+}
 
 console.log("检查通过：正文中的不安全内容已被拦截，常规内容可正常渲染。");

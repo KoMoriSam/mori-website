@@ -7,47 +7,48 @@
   >
     <header
       v-if="showHeader && kind === 'article'"
-      class="mb-8 flex min-h-72 flex-col justify-end overflow-hidden rounded-lg bg-base-200 p-5 font-sans shadow-lg sm:min-h-80 sm:p-8"
+      class="mb-8 flex min-h-72 flex-col overflow-hidden rounded-lg bg-base-200 p-5 font-sans shadow-lg sm:min-h-80 sm:p-8"
     >
-      <div class="mb-3 flex items-center gap-2">
+      <div class="mb-6 flex min-h-8 items-center gap-2">
         <span
-          class="skeleton size-6 shrink-0 rounded-full motion-reduce:animate-none"
+          class="skeleton size-8 shrink-0 rounded-full motion-reduce:animate-none"
         ></span>
         <span
           v-for="tag in 2"
           :key="tag"
-          class="skeleton h-5 w-14 motion-reduce:animate-none"
+          class="skeleton h-5 w-14 rounded-selector motion-reduce:animate-none"
         ></span>
       </div>
-      <h1
-        v-if="article?.title"
-        class="m-0 font-serif text-3xl leading-tight font-black tracking-tight sm:text-4xl lg:text-5xl"
-      >
-        {{ article.title }}
-      </h1>
-      <template v-else>
-        <div
-          class="skeleton h-9 w-4/5 motion-reduce:animate-none sm:h-10 lg:h-12"
-        ></div>
-        <div
-          class="skeleton mt-3 h-9 w-1/2 motion-reduce:animate-none sm:hidden"
-        ></div>
-      </template>
-      <div class="mt-4 flex flex-wrap gap-x-4 gap-y-2">
-        <span
-          v-for="stat in 3"
-          :key="stat"
-          class="skeleton h-4 w-16 motion-reduce:animate-none"
-        ></span>
+      <div class="mt-auto">
+        <h1
+          v-if="article?.title"
+          class="m-0 max-w-4xl text-balance font-serif text-3xl leading-tight font-black tracking-tight sm:text-4xl lg:text-5xl"
+        >
+          {{ article.title }}
+        </h1>
+        <template v-else>
+          <div
+            class="skeleton h-9.5 w-4/5 motion-reduce:animate-none sm:h-11 lg:h-15"
+          ></div>
+          <div
+            class="skeleton mt-3 h-9.5 w-1/2 motion-reduce:animate-none sm:hidden"
+          ></div>
+        </template>
+        <div class="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+          <span
+            v-for="stat in 3"
+            :key="stat"
+            class="skeleton h-5 w-16 motion-reduce:animate-none"
+          ></span>
+        </div>
       </div>
     </header>
 
     <header
       v-else-if="showHeader"
-      class="flex min-w-0 flex-col gap-3 font-sans lg:flex-row lg:items-end"
-      :style="{ marginBottom: 'var(--placeholder-header-gap)' }"
+      class="flex w-full min-w-0 max-w-full flex-col gap-3 font-sans lg:flex-row lg:items-end"
     >
-      <div class="min-w-0 lg:flex-1">
+      <div class="min-w-0 max-w-full lg:flex-1">
         <div
           v-if="!mobile"
           class="mb-1 hidden min-w-0 items-center gap-2 lg:flex"
@@ -57,12 +58,12 @@
           ></span>
           <span
             v-if="chapter?.volumeTitle"
-            class="truncate rounded bg-primary/10 px-2 text-sm text-primary"
+            class="badge badge-soft badge-primary min-w-0 max-w-full truncate"
             >{{ chapter.volumeTitle }}</span
           >
           <span
             v-else
-            class="skeleton h-5 w-28 motion-reduce:animate-none"
+            class="skeleton h-6 w-28 rounded-selector motion-reduce:animate-none"
           ></span>
         </div>
         <h1
@@ -73,21 +74,26 @@
         </h1>
         <div
           v-else
-          class="skeleton h-9 w-3/4 motion-reduce:animate-none md:h-10"
+          class="skeleton h-9.5 w-3/4 motion-reduce:animate-none md:h-11"
         ></div>
       </div>
-      <div class="flex flex-wrap gap-x-3 gap-y-2 lg:max-w-[40%] lg:justify-end">
+      <div
+        class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm lg:max-w-[40%] lg:shrink lg:justify-end"
+      >
         <span
           v-for="stat in 3"
           :key="stat"
-          class="skeleton h-4 w-14 motion-reduce:animate-none"
+          class="skeleton h-5 w-14 motion-reduce:animate-none"
         ></span>
       </div>
     </header>
 
     <div
       class="min-w-0 space-y-(--placeholder-paragraph-gap)"
-      :class="{ 'min-h-0 flex-1 overflow-hidden': mobile }"
+      :class="[
+        kind === 'novel' ? 'mt-(--para-margin-inline)' : '',
+        { 'min-h-0 flex-1 overflow-hidden': mobile },
+      ]"
     >
       <div v-for="paragraph in 6" :key="paragraph">
         <div
@@ -141,9 +147,9 @@ const typographyStyle = computed(() => {
   return {
     fontSize: `${fontSize}px`,
     "--para-text-indent": textIndent,
+    "--para-margin-inline": `${paragraphGap}px`,
     "--placeholder-line-height": `${linePixels}px`,
     "--placeholder-paragraph-gap": `${paragraphGap}px`,
-    "--placeholder-header-gap": `${props.mobile ? linePixels : linePixels * 1.5}px`,
   };
 });
 </script>

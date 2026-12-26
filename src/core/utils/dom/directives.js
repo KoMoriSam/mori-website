@@ -1,27 +1,3 @@
-// src/directive/index.js
-import { useIntersectionObserver } from "@vueuse/core";
-
-export const lazyPlugin = {
-  install(app) {
-    app.directive("lazy", {
-      mounted(el, binding) {
-        el.classList.add("skeleton max-w-full sm:max-w-3xs object-cover");
-        const { stop } = useIntersectionObserver(el, ([{ isIntersecting }]) => {
-          console.log(isIntersecting);
-
-          if (isIntersecting) {
-            el.src = binding.value;
-            el.onload = () => {
-              el.classList.remove("skeleton object-cover");
-            };
-            stop();
-          }
-        });
-      },
-    });
-  },
-};
-
 const BACKGROUND_CLASS = "fade-in-background";
 const BACKGROUND_LOADED_CLASS = "fade-in-background-loaded";
 const BACKGROUND_IMAGE_PROPERTY = "--fade-in-background-image";
@@ -116,7 +92,10 @@ const prepareImage = (el) => {
   el.addEventListener("load", handleLoad);
   el.addEventListener("error", handleLoad);
 
-  if (preserve || el.complete) {
+  if (
+    preserve ||
+    (el.complete && (el.naturalWidth > 0 || Boolean(el.currentSrc)))
+  ) {
     handleLoad();
   }
 };
@@ -133,7 +112,11 @@ const updateImage = (el) => {
   // 缓存图片在 src 更新后可能不会经历可见的加载阶段
   el.__fadeInFrameId = requestAnimationFrame(() => {
     el.__fadeInFrameId = 0;
-    if (el.__fadeInSourceKey === sourceKey && el.complete) {
+    if (
+      el.__fadeInSourceKey === sourceKey &&
+      el.complete &&
+      (el.naturalWidth > 0 || Boolean(el.currentSrc))
+    ) {
       queueImageReveal(el, sourceKey);
     }
   });

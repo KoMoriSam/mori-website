@@ -47,4 +47,5 @@ src/core/media/image-manifests.generated.json
 # Generated static asset paths and icon styles
 src/features/games/fogport/utils/art-manifest.generated.json
 src/assets/font/remixicon.generated.css
+src/assets/font/remixicon-full.generated.css
 src/assets/font/zhi-mang-xing.generated.css

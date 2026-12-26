@@ -211,10 +211,8 @@ import {
   startAuthentication,
 } from "@simplewebauthn/browser";
 import { computed, nextTick, ref } from "vue";
-import {
-  findAuthProvider,
-  PASSWORD_MAX_LENGTH,
-} from "../../../shared/auth-providers.js";
+import { findAuthProvider } from "../../../shared/auth-providers.js";
+import { PASSWORD_MAX_LENGTH } from "../../../shared/password.js";
 import AccountDisabledNotice from "@/features/auth/components/AccountDisabledNotice.vue";
 import AccountList from "@/features/auth/components/AccountList.vue";
 import { buildAccountDisabledMailHref } from "@/core/utils/contact-mail";

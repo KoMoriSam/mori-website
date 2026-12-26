@@ -37,8 +37,8 @@
               decoding="async"
               referrerpolicy="no-referrer"
               class="absolute inset-0 size-full object-cover"
-              @load="syncAvatarImage($event.currentTarget)"
-              @error="syncAvatarImage($event.currentTarget)"
+              @load="handleImageLoad"
+              @error="handleImageError"
             />
             <i
               v-else-if="!avatarLoading"
@@ -153,6 +153,7 @@ import CatalogMeta from "@/ui/navigation/CatalogMeta.vue";
 import { useLocale } from "@/i18n";
 import { fetchGithubRepository } from "@/features/markdown/github-api";
 import { useImageLoad } from "@/core/composables/useImageLoad";
+import { syncImageElementState } from "@/core/media/responsive-images";
 
 const props = defineProps({
   href: { type: String, required: true },
@@ -190,10 +191,11 @@ watch(
 );
 
 function syncAvatarImage(image) {
-  if (!image?.complete || image.getAttribute("src") !== ownerAvatarUrl.value)
-    return;
-  if (image.naturalWidth > 0) handleImageLoad();
-  else handleImageError();
+  if (image?.getAttribute("src") !== ownerAvatarUrl.value) return;
+  syncImageElementState(image, {
+    onLoad: handleImageLoad,
+    onError: handleImageError,
+  });
 }
 
 watch(

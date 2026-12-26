@@ -3,6 +3,14 @@ import { computed } from "vue";
 import { useReadingStateStorage } from "@/core/composables/storage/useReadingStateStorage";
 import { isModalHistoryBusy } from "@/core/utils/layout/modal-history";
 
+import {
+  captureTrackedPosition,
+  registerPositionTracker,
+  restoreTrackedPosition,
+} from "@/core/utils/layout/position-tracker-registry";
+
+export { captureTrackedPosition, restoreTrackedPosition };
+
 const FULL_PARAGRAPH_ID_RE =
   /^([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})-(\d+)$/i;
 const LEGACY_PARAGRAPH_ID_RE =
@@ -10,26 +18,6 @@ const LEGACY_PARAGRAPH_ID_RE =
 const DEFAULT_SCROLL_OFFSET_REM = 3;
 const POSITION_TRACK_THROTTLE_MS = 60;
 const POSITION_SETTLE_DELAY_MS = 100;
-const activePositionTrackers = new Set();
-
-export function captureTrackedPosition() {
-  for (const tracker of activePositionTrackers) {
-    const snapshot = tracker.capture();
-    if (snapshot) return snapshot;
-  }
-
-  return null;
-}
-
-export function restoreTrackedPosition(options = {}) {
-  let restored = false;
-
-  activePositionTrackers.forEach((tracker) => {
-    restored = tracker.restore(options) || restored;
-  });
-
-  return restored;
-}
 
 export function usePosTracker(router, onRestoreTitle, options = {}) {
   // 位置追踪依赖 window、document、requestAnimationFrame，只能在浏览器运行。
@@ -638,7 +626,7 @@ export function usePosTracker(router, onRestoreTitle, options = {}) {
     capture: capturePosition,
     restore: restorePosition,
   };
-  activePositionTrackers.add(positionTracker);
+  const unregisterPositionTracker = registerPositionTracker(positionTracker);
 
   const recordCurrentPos = (ignoreSuppression = false) => {
     if (
@@ -829,7 +817,7 @@ export function usePosTracker(router, onRestoreTitle, options = {}) {
 
   return () => {
     stopped = true;
-    activePositionTrackers.delete(positionTracker);
+    unregisterPositionTracker();
     cancelPreciseRestore();
     window.clearTimeout(settledScrollTimer);
     window.cancelAnimationFrame(skippedScrollResetFrame);

@@ -136,7 +136,7 @@
               t('admin.games.transferHost') + ' · ' + player.nickname
             "
             :disabled="busy"
-            trigger-class="btn btn-ghost btn-square btn-xs"
+            class="btn btn-ghost btn-square btn-xs"
             placement="top"
             @click="emit('transfer-host', detail.code, player.id)"
           >
@@ -151,7 +151,7 @@
               t('admin.games.kickPlayer') + ' · ' + player.nickname
             "
             :disabled="busy"
-            trigger-class="btn btn-ghost btn-square btn-xs text-error"
+            class="btn btn-ghost btn-square btn-xs text-error"
             placement="top"
             @click="emit('kick', detail.code, player)"
           >
