@@ -182,7 +182,6 @@ try {
     "data-theme=corporate",
     "data-theme=dim",
     ".dock{",
-    ".max-lg\\:dock{",
     ".dock-sm{",
     ".dock-active:after{",
     ".fab{",

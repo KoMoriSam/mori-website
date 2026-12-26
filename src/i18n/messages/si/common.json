@@ -83,8 +83,6 @@
   },
   "blog": {
     "article": {
-      "toBottom": "පහළට",
-      "toTop": "ඉහළට",
       "publishDate": "පළ කළේ {p0}"
     },
     "errors": {
@@ -157,8 +155,10 @@
       "nextItem": "ඊළඟ අයිතමය",
       "position": "මුළු පිටු ගණන {p1}කි. වත්මන් පිටුව: {p0}."
     },
-    "toTop": {
-      "label": "ඉහළට යන්න"
+    "scroll": {
+      "top": "ඉහළට",
+      "bottom": "පහළට",
+      "end": "පාඨයේ අවසානයට"
     },
     "page": {
       "breadcrumb": "පිටු මාර්ග සංචලනය",

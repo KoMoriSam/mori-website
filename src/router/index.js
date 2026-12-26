@@ -133,7 +133,6 @@ export const routes = [
     meta: {
       title: "博客 | 远方之森",
       navName: "blog",
-      hideToTop: true,
       localeGroups: ["blog", "reader"],
     },
   },
@@ -144,7 +143,6 @@ export const routes = [
     meta: {
       title: "博客 | 远方之森",
       navName: "blog",
-      hideToTop: true,
       localeGroups: ["blog", "reader"],
     },
   },
@@ -166,7 +164,6 @@ export const routes = [
       title: "《向远方》 | 远方之森",
       navName: "novel",
       localeGroups: ["novel", "reader"],
-      hideToTop: true,
     },
   },
   {

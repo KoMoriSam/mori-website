@@ -1,6 +1,7 @@
 <template>
   <ReadingLayout
     ref="readerRef"
+    :show-footer="!isMobileReader"
     :toc="!isMobileReader"
     :aside="!isMobileReader"
     :classes="readerLayoutClasses"
@@ -200,6 +201,7 @@
         </template>
 
         <template #after>
+          <span ref="endMarker" class="block h-0" aria-hidden="true"></span>
           <ChapterController v-if="!isLoadingContent" class="not-prose" />
         </template>
       </Renderer>
@@ -239,9 +241,7 @@
     </template>
 
     <template v-if="!isMobileReader" #floating>
-      <aside class="max-lg:dock max-lg:z-float max-lg:shadow-sm">
-        <FloatingActionButton main-icon="ri-more-line" :actions="fabActions" />
-      </aside>
+      <FloatingActionButton :actions="fabActions" />
     </template>
 
     <template #format-setting>
@@ -326,6 +326,7 @@ import {
   useReaderShell,
 } from "@/features/reader/composables/useReaderShell";
 import { usePosTracker } from "@/core/composables/usePosTracker";
+import { scrollToTop } from "@/core/composables/useScrollTo";
 import { MOBILE_READING_MODES } from "@/features/reader/presets";
 import {
   onMobileReaderVolumeKey,
@@ -460,7 +461,7 @@ const handleRefreshContent = async () => {
 
 const {
   scrollRef,
-  scrollToTop,
+  endMarker,
   contextMenuMounted,
   contextMenuOpen,
   textContext,

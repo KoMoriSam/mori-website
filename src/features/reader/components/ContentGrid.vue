@@ -104,7 +104,6 @@
         v-if="resolvedShowAside"
         :class="[
           'min-w-0 w-full max-w-full lg:sticky lg:self-start',
-          'max-lg:mb-12',
           resolvedAsideClass,
         ]"
         :style="{

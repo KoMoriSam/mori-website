@@ -75,7 +75,7 @@
     </form>
   </dialog>
 
-  <Footer v-if="showFooter" class="max-lg:hidden" />
+  <Footer v-if="showFooter" />
 </template>
 
 <script setup>

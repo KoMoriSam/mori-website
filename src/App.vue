@@ -19,7 +19,7 @@
   <CookieConsentModal v-if="!route.meta.adminLayout && cookieModalMounted" />
   <SearchResultHighlight v-if="searchHighlightNeeded" />
   <Toast />
-  <BackToTop v-if="!route.meta.hideToTop" />
+  <ScrollNavigation v-if="!route.meta.hideToTop" />
 </template>
 
 <script setup>
@@ -29,7 +29,9 @@ import {
   nextTick,
   onBeforeUnmount,
   onMounted,
+  provide,
   ref,
+  shallowRef,
   watch,
 } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -45,7 +47,8 @@ import SiteBanner from "@/shell/components/SiteBanner.vue";
 import CookieConsentBar from "@/shell/components/CookieConsentBar.vue";
 import NavigationFeedback from "@/ui/feedback/NavigationFeedback.vue";
 import Toast from "@/ui/feedback/Toast.vue";
-import BackToTop from "./ui/navigation/BackToTop.vue";
+import ScrollNavigation from "./ui/navigation/ScrollNavigation.vue";
+import { PAGE_SCROLL_TARGET } from "@/core/composables/useScrollTo";
 import { useAnalyticsStore } from "@/core/stores/analytics";
 import { useAnnouncementStore } from "@/features/announcements/store";
 import { useModal } from "@/core/composables/useModal";
@@ -83,6 +86,7 @@ const localeToast = useToast();
 const showAuthNotice = useAuthNotice();
 
 const route = useRoute();
+provide(PAGE_SCROLL_TARGET, shallowRef(null));
 useThemeTransition();
 useSiteHead();
 useParagraphCommentModal();

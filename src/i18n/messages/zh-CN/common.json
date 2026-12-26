@@ -83,8 +83,6 @@
   },
   "blog": {
     "article": {
-      "toBottom": "至底部",
-      "toTop": "至顶部",
       "publishDate": "{p0} 发布"
     },
     "errors": {
@@ -157,8 +155,10 @@
       "nextItem": "下一项",
       "position": "第 {p0} 页，共 {p1} 页"
     },
-    "toTop": {
-      "label": "回到顶部"
+    "scroll": {
+      "top": "至顶部",
+      "bottom": "至底部",
+      "end": "至文末"
     },
     "page": {
       "breadcrumb": "面包屑导航",

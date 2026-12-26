@@ -151,6 +151,7 @@ flowchart LR
 4. **博客与小说阅读链路**
    - 博客：`Blog.vue` 协调 `ArticleList` / `ArticleReader`，支持多语言版本切换、WikiLink 解析、`usePosTracker` 段落级阅读进度恢复、划词菜单（`ContextMenu`）与 Canvas 分享卡片（`create-reader-share-card.js` 编排 `share-{text-layout,font-embed,canvas-assets,block-layout,block-renderers}.js` 与 `share-snapshot.js`）。
    - 小说：`Novel.vue` 经 `ReadingGate` 鉴权守卫后进入 `NovelDetail` / `NovelReader`；桌面端走 `Renderer`，移动端支持 CSS 分栏分页模式（`PagedReader`，配合 `usePagedGeometry`、`align-mobile-baselines.js`、`measure-mobile-pages.js` 与 `mobile-reader-events.js` 事件契约）与滚动模式（`ScrollReader`）。
+   - 双向跳转：`App.vue` 提供页面滚动目标，`useReaderShell` 在博客与桌面小说阅读时注册正文结束位置。`ScrollNavigation` 通过 `useScrollTo` 按页面长度、位置和用户滚动意图选择顶部、页底或文末，沿用全站 FAB 的贴边收起与展开机制。
    - 评论：`Thread.vue` 请求 `/api/comments` → `mori-website` 校验 `site-data/discussion-targets.json` 白名单 → `mori-api#CommentsInternal` 代理 GitHub Discussions 读写与附件直传。
 5. **多人实时桌游链路（Avalon / Fogport）**
    - 客户端 `useGameRoom` 经同源 `/api/games/rooms` 建房、加入、大厅切换身份（`/profile`）与获取短期 `ticket`，建立 WebSocket 连接至对应 `GameRoom` Durable Object；实名与匿名身份由 `shared/games/identity.js` 与 `workers/games/gateway.js` 经 `MORI_AUTH` 服务端权威校验（前台 `roomView` 剥离账号溯源字段，管理后台 `adminRoomView` 保留已登录玩家溯源信息并禁止同账号同房多开）。

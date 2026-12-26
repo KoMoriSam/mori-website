@@ -83,8 +83,6 @@
   },
   "blog": {
     "article": {
-      "toBottom": "Aller en bas",
-      "toTop": "Aller en haut",
       "publishDate": "Publié le {p0}"
     },
     "errors": {
@@ -157,8 +155,10 @@
       "nextItem": "Élément suivant",
       "position": "Page {p0} sur {p1}"
     },
-    "toTop": {
-      "label": "Retour en haut"
+    "scroll": {
+      "top": "Aller en haut",
+      "bottom": "Aller en bas",
+      "end": "Fin du texte"
     },
     "page": {
       "breadcrumb": "Fil d’Ariane",

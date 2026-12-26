@@ -29,7 +29,6 @@ function createArticleRouteRecord(entry, articlesList) {
       title: `${entry.article?.title || "博客"} | 远方之森`,
       navName: "blog",
       localeGroups: ["blog", "reader"],
-      hideToTop: true,
       article: entry.article,
       legacyArticle: entry.legacy === true,
       articles: articlesList,

@@ -83,8 +83,6 @@
   },
   "blog": {
     "article": {
-      "toBottom": "To bottom",
-      "toTop": "To top",
       "publishDate": "Published {p0}"
     },
     "errors": {
@@ -157,8 +155,10 @@
       "nextItem": "Next item",
       "position": "Page {p0} of {p1}"
     },
-    "toTop": {
-      "label": "Back to top"
+    "scroll": {
+      "top": "To top",
+      "bottom": "To bottom",
+      "end": "To end of text"
     },
     "page": {
       "breadcrumb": "Breadcrumb navigation",

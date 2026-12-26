@@ -53,7 +53,7 @@
             />
 
             <div
-              class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/10 transition-opacity duration-700"
+              class="absolute inset-0 bg-linear-to-t from-black/85 via-black/40 to-black/10 transition-opacity duration-700"
               :class="bannerLoaded ? 'opacity-100' : 'opacity-0'"
             ></div>
           </template>
@@ -352,6 +352,7 @@
       </template>
 
       <template #after>
+        <span ref="endMarker" class="block h-0" aria-hidden="true"></span>
         <ContentRights
           kind="blog"
           :license="article.license"
@@ -487,9 +488,7 @@
     />
 
     <template #floating>
-      <aside class="max-lg:dock max-lg:z-float max-lg:shadow-sm">
-        <FloatingActionButton :actions="fabActions" main-icon="ri-menu-line" />
-      </aside>
+      <FloatingActionButton :actions="fabActions" />
     </template>
 
     <template #format-setting>
@@ -512,6 +511,26 @@
       />
     </template>
   </ReadingLayout>
+
+  <Modal
+    :visible="mobile && commentsModalOpen"
+    :title="translate('comments.title')"
+    button-mode="close"
+    scroll-content="nested"
+    :panel-class="RESPONSIVE_COMMENT_DIALOG_SIZE_CLASS"
+    @close="commentsModalOpen = false"
+  >
+    <template #description>
+      <Thread
+        v-if="mobile && article?.id != null"
+        :key="`article-comments-dialog-${article.id}`"
+        scroll-mode="dialog"
+        compact-editor
+        scope="article"
+        :target="String(article.id)"
+      />
+    </template>
+  </Modal>
 </template>
 
 <script setup>
@@ -534,6 +553,7 @@ import RelatedArticles from "@/features/blog/components/RelatedArticles.vue";
 import CoverBackdrop from "@/ui/display/CoverBackdrop.vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
 import FloatingActionButton from "@/ui/controls/FloatingActionButton.vue";
+import Modal from "@/ui/overlay/Modal.vue";
 import Renderer from "@/features/markdown/components/Renderer.vue";
 import ContentRights from "@/features/site/components/ContentRights.vue";
 import { isAppHydrated } from "@/core/utils/dom/hydration-bridge";
@@ -563,6 +583,7 @@ import {
   buildReaderShareMeta,
   useReaderShell,
 } from "@/features/reader/composables/useReaderShell";
+import { RESPONSIVE_COMMENT_DIALOG_SIZE_CLASS } from "@/features/reader/layout";
 import { useLocale } from "@/i18n";
 import { useReaderStore } from "@/features/reader/store";
 import { normalizeArticleDate } from "@/features/blog/utils/article-fields";
@@ -666,8 +687,26 @@ const handleBack = () => {
   emit("back");
 };
 
+const mobile = useMediaQuery("(width < 1024px)");
+const commentsModalOpen = ref(false);
+const canOpenCommentsModal = computed(
+  () => !props.loading && Boolean(props.content) && props.article?.id != null,
+);
+
+const openCommentsModal = () => {
+  if (!mobile.value || !canOpenCommentsModal.value) return;
+  commentsModalOpen.value = true;
+};
+
+watch([articleId, mobile], ([id, isMobile], [prevId]) => {
+  if (!isMobile || id !== prevId) {
+    commentsModalOpen.value = false;
+  }
+});
+
 const {
   scrollRef,
+  endMarker,
   contextMenuMounted,
   contextMenuOpen,
   textContext,
@@ -697,9 +736,11 @@ const {
   backKey: "back",
   backLabelKey: "blog.article.back",
   onBack: handleBack,
+  showCommentsAction: mobile,
+  commentsDisabled: () => !canOpenCommentsModal.value,
+  onOpenComments: openCommentsModal,
 });
 
-const mobile = useMediaQuery("(width < 1024px)");
 const showReaderAside = computed(
   () => props.loading || (Boolean(props.content) && props.article?.id != null),
 );

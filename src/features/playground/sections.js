@@ -80,9 +80,9 @@ export const TEST_SECTIONS = [
   },
   {
     id: "to-top",
-    label: "ToTop",
-    title: "浮动按钮与回到顶部",
-    description: "检查长页面中的浮动操作与回到顶部行为。",
+    label: "双向跳转",
+    title: "悬浮按钮与双向跳转",
+    description: "比较不同页面长度和滚动速度下的跳转方向。",
   },
   {
     id: "click-limit",
