@@ -143,9 +143,9 @@
       <div
         class="grid min-h-0 grid-cols-1 content-start gap-6"
         :class="{
-          'flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain pb-0.5 scrollbar-thin':
+          'flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain pb-0.5 scrollbar-none':
             scrollMode === 'dialog',
-          'lg:flex-1 lg:overflow-x-hidden lg:overflow-y-auto lg:overscroll-y-contain lg:pb-0.5 lg:scrollbar-thin':
+          'lg:flex-1 lg:overflow-x-hidden lg:overflow-y-auto lg:overscroll-y-contain lg:pb-0.5 lg:scrollbar-none':
             scrollMode === 'sidebar',
         }"
       >

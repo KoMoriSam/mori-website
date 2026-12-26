@@ -18,7 +18,11 @@
       />
     </template>
     <template #toc="{ progress }">
-      <ChapterToc :page-progress="progress" />
+      <ChapterToc :page-progress="progress">
+        <template v-if="showSidebarChapterNav" #bottom>
+          <ChapterController variant="sidebar" />
+        </template>
+      </ChapterToc>
     </template>
 
     <section
@@ -202,7 +206,10 @@
 
         <template #after>
           <span ref="endMarker" class="block h-0" aria-hidden="true"></span>
-          <ChapterController v-if="!isLoadingContent" class="not-prose" />
+          <ChapterController
+            v-if="!isLoadingContent"
+            class="not-prose xl:hidden"
+          />
         </template>
       </Renderer>
     </section>
@@ -362,9 +369,19 @@ const novelStore = useNovelStore();
 const {
   currentChapter,
   currentChapterContent,
+  currentChapterIndex,
   currentChapterUuid,
+  flatChapters,
   isLoadingContent,
 } = storeToRefs(novelStore);
+
+const showSidebarChapterNav = computed(
+  () =>
+    Boolean(currentChapter.value) &&
+    currentChapterIndex.value >= 0 &&
+    (currentChapterIndex.value > 0 ||
+      currentChapterIndex.value + 1 < flatChapters.value.length),
+);
 
 const readerStore = useReaderStore();
 const {
@@ -602,7 +619,8 @@ const readerLayoutClasses = computed(() => ({
   container: isMobileReader.value ? MOBILE_READER_CONTAINER_CLASS : "py-6",
   grid: isMobileReader.value ? MOBILE_READER_GRID_CLASS : READER_GRID_CLASS,
   content: isMobileReader.value ? MOBILE_READER_CONTENT_CLASS : "",
-  aside: "lg:[&>aside]:flex lg:[&>aside]:flex-col",
+  aside:
+    "lg:[&>aside]:flex lg:[&>aside]:flex-col xl:[&>aside]:h-(--reader-rail-height) xl:[&>aside]:max-h-none xl:[&>aside]:overflow-hidden",
 }));
 
 const disposeNovelPosTracker = () => {

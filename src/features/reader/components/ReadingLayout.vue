@@ -31,7 +31,10 @@
             @toggle-compact="toggle"
             @menu-open-change="setMenuOpen"
           >
-            <template v-if="$slots['toc-footer']" #footer="slotProps">
+            <template
+              v-if="$slots['toc-footer'] && tocMobileFooter"
+              #footer="slotProps"
+            >
               <slot name="toc-footer" v-bind="slotProps" />
             </template>
           </Toc>
@@ -42,6 +45,9 @@
           <Toc v-if="showToc" :loading="tocLoading">
             <template v-if="$slots['toc-footer']" #footer="slotProps">
               <slot name="toc-footer" v-bind="slotProps" />
+            </template>
+            <template v-if="$slots['toc-bottom']" #bottom="slotProps">
+              <slot name="toc-bottom" v-bind="slotProps" />
             </template>
           </Toc>
         </slot>
@@ -155,6 +161,7 @@ const tocConfig = computed(() =>
 );
 const tocTitle = computed(() => tocConfig.value.title ?? "阅读进度");
 const tocLoading = computed(() => Boolean(tocConfig.value.loading));
+const tocMobileFooter = computed(() => tocConfig.value.mobileFooter !== false);
 // 始终相对当前 Reader 的正文容器查询，避免多个阅读器或页面切换时全局选择器命中旧节点。
 const tocSelector = computed(() => tocConfig.value.selector ?? "h1, h2, h3, h4");
 const tocMinLevel = computed(() => tocConfig.value.minLevel ?? 1);
@@ -215,6 +222,7 @@ provideReadingLayoutContext({
   tocClass: resolvedTocClass,
   asideClass: resolvedAsideClass,
   stickyTop: computed(() => props.stickyTop),
+  scrollWithin: computed(() => props.scrollWithin),
   scrollContainer,
   showToc,
   showAside,

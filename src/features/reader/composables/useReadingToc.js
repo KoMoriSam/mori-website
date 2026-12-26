@@ -212,6 +212,7 @@ export function useReadingToc({
     const elements = Array.from(
       contentElement.value.querySelectorAll(tocSelector.value),
     ).filter((element) => {
+      if (element.closest("[data-toc-ignore]")) return false;
       const level = Number(element.tagName.slice(1));
       return level >= tocMinLevel.value && level <= tocMaxLevel.value;
     });

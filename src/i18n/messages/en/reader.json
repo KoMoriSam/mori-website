@@ -3,9 +3,7 @@
     "navigation": {
       "label": "Chapter navigation",
       "previous": "Previous chapter",
-      "next": "Next chapter",
-      "pagedProgress": "Book progress {p0}, chapter page {p1} of {p2}. Tap for reading controls.",
-      "scrollProgress": "Book progress {p0}, scrolling mode. Tap for reading controls."
+      "next": "Next chapter"
     },
     "header": {
       "label": "Chapter information",

@@ -29,10 +29,12 @@ export const useScrollEdges = (viewportRef, hostRef) => {
     let disposed = false;
     let inView = false;
     let resizeTargetsDirty = true;
+    let observedScrollable = null;
     let appearanceDirty = true;
     let geometryDirty = true;
     let backgroundImage = "";
     let viewportContent;
+    let hostContent;
     const resizeTargets = new Set();
     let ancestors = [];
 
@@ -52,26 +54,36 @@ export const useScrollEdges = (viewportRef, hostRef) => {
 
     const update = () => {
       if (!inView || layoutMotionActive.value) return;
-      if (resizeTargetsDirty) {
-        syncResizeTargets();
-        syncAncestors();
-        resizeTargetsDirty = false;
-      }
       if (!viewport.isConnected || viewport.closest('details:not([open]), .collapse-close') || !viewport.clientWidth || !viewport.clientHeight) {
         if (Object.values(edges.value).some(Boolean)) edges.value = emptyEdges();
         return;
       }
 
       const style = getComputedStyle(viewport);
-      const maxY = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
-      const maxX = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+      const canScrollY = scrollable(style.overflowY);
+      const canScrollX = scrollable(style.overflowX);
+      const canScroll = canScrollY || canScrollX;
+      if (resizeTargetsDirty || canScroll !== observedScrollable) {
+        syncResizeTargets(canScroll);
+        syncContentObserver(canScroll);
+        syncAncestors();
+        observedScrollable = canScroll;
+        resizeTargetsDirty = false;
+      }
+      if (!canScroll) {
+        if (Object.values(edges.value).some(Boolean)) edges.value = emptyEdges();
+        return;
+      }
+
+      const maxY = canScrollY ? Math.max(0, viewport.scrollHeight - viewport.clientHeight) : 0;
+      const maxX = canScrollX ? Math.max(0, viewport.scrollWidth - viewport.clientWidth) : 0;
       // Modern browsers use negative scrollLeft for RTL. Clamp elastic overscroll.
       const x = Math.min(maxX, Math.max(0,
         style.direction === "rtl" ? maxX + viewport.scrollLeft : viewport.scrollLeft,
       ));
       const y = Math.min(maxY, Math.max(0, viewport.scrollTop));
-      const vertical = scrollable(style.overflowY) && maxY > edgeTolerance;
-      const horizontal = scrollable(style.overflowX) && maxX > edgeTolerance;
+      const vertical = canScrollY && maxY > edgeTolerance;
+      const horizontal = canScrollX && maxX > edgeTolerance;
       const next = {
         top: vertical && y > edgeTolerance,
         bottom: vertical && maxY - y > edgeTolerance,
@@ -81,6 +93,7 @@ export const useScrollEdges = (viewportRef, hostRef) => {
       if (Object.keys(next).some((edge) => next[edge] !== edges.value[edge])) {
         edges.value = next;
       }
+      const appearanceChanged = appearanceDirty;
       if (appearanceDirty) {
         // Stack translucent surface colors over their ancestors, just as the
         // browser does. Theme colors stay in CSS, including base-200/70 cards.
@@ -95,6 +108,9 @@ export const useScrollEdges = (viewportRef, hostRef) => {
         appearanceDirty = false;
       }
       if (!geometryDirty) return;
+      if (!appearanceChanged && !next.top && !next.bottom && !next.left && !next.right && overlayStyle.value.left !== undefined) {
+        return;
+      }
       geometryDirty = false;
       const viewportRect = viewport.getBoundingClientRect();
       const hostRect = host.getBoundingClientRect();
@@ -102,7 +118,9 @@ export const useScrollEdges = (viewportRef, hostRef) => {
       const borderLeft = pixels(style.borderLeftWidth);
       const borderTop = pixels(style.borderTopWidth);
       const hostBorderLeft = pixels(hostStyle.borderLeftWidth);
+      const hostBorderRight = pixels(hostStyle.borderRightWidth);
       const hostBorderTop = pixels(hostStyle.borderTopWidth);
+      const hostBorderBottom = pixels(hostStyle.borderBottomWidth);
       const gutterLeft = Math.max(0, viewport.clientLeft - Math.round(borderLeft));
       const gutterTop = Math.max(0, viewport.clientTop - Math.round(borderTop));
       // Keep fractional layout coordinates. clientLeft/clientTop are only
@@ -113,11 +131,24 @@ export const useScrollEdges = (viewportRef, hostRef) => {
       const height = viewportContent
         ? viewportContent.height + pixels(style.paddingTop) + pixels(style.paddingBottom)
         : viewport.clientHeight;
+      const hostInnerWidth = hostContent
+        ? hostContent.width + pixels(hostStyle.paddingLeft) + pixels(hostStyle.paddingRight)
+        : host.clientWidth;
+      const hostInnerHeight = hostContent
+        ? hostContent.height + pixels(hostStyle.paddingTop) + pixels(hostStyle.paddingBottom)
+        : host.clientHeight;
+      const hostOuterWidth = hostInnerWidth + hostBorderLeft + hostBorderRight;
+      const hostOuterHeight = hostInnerHeight + hostBorderTop + hostBorderBottom;
+      const scaleX = hostOuterWidth > 0 && hostRect.width > 0 ? hostRect.width / hostOuterWidth : 1;
+      const scaleY = hostOuterHeight > 0 && hostRect.height > 0 ? hostRect.height / hostOuterHeight : 1;
+      const left = (viewportRect.left - hostRect.left) / scaleX - hostBorderLeft + borderLeft + gutterLeft;
+      const top = (viewportRect.top - hostRect.top) / scaleY - hostBorderTop + borderTop + gutterTop;
+      const snapZero = (value) => (Math.abs(value) < 0.05 ? 0 : Number(value.toFixed(2)));
       const nextStyle = {
-        left: `${viewportRect.left - hostRect.left - hostBorderLeft + borderLeft + gutterLeft}px`,
-        top: `${viewportRect.top - hostRect.top - hostBorderTop + borderTop + gutterTop}px`,
-        width: `${width}px`,
-        height: `${height}px`,
+        left: `${snapZero(left)}px`,
+        top: `${snapZero(top)}px`,
+        right: `${snapZero(hostInnerWidth - left - width)}px`,
+        bottom: `${snapZero(hostInnerHeight - top - height)}px`,
         borderRadius: style.borderRadius,
         cornerShape: style.getPropertyValue("corner-shape") || "round",
         "--scroll-fade-background": backgroundImage,
@@ -143,13 +174,16 @@ export const useScrollEdges = (viewportRef, hostRef) => {
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
         if (entry.target === viewport) viewportContent = entry.contentRect;
+        else if (entry.target === host) hostContent = entry.contentRect;
       }
       geometryDirty = true;
       schedule();
     });
-    const syncResizeTargets = () => {
+    const syncResizeTargets = (canScroll) => {
       // Nested fixed-size children can overflow without resizing their parent.
-      const nextTargets = new Set([host, viewport, ...viewport.querySelectorAll("*")]);
+      const nextTargets = new Set(
+        canScroll ? [host, viewport, ...viewport.querySelectorAll("*")] : [host, viewport],
+      );
       for (const target of resizeTargets) {
         if (!nextTargets.has(target)) {
           resizeObserver.unobserve(target);
@@ -173,10 +207,18 @@ export const useScrollEdges = (viewportRef, hostRef) => {
       geometryDirty = true;
       schedule();
     });
-    contentObserver.observe(viewport, {
-      subtree: true, childList: true, characterData: true, attributes: true,
-      attributeFilter: ["class", "style", "hidden", "open", "dir", "lang", "src", "width", "height", "data-theme"],
-    });
+    const syncContentObserver = (canScroll) => {
+      contentObserver.disconnect();
+      contentObserver.observe(viewport, canScroll
+        ? {
+            subtree: true, childList: true, characterData: true, attributes: true,
+            attributeFilter: ["class", "style", "hidden", "open", "dir", "lang", "src", "width", "height", "data-theme"],
+          }
+        : {
+            attributes: true,
+            attributeFilter: ["class", "style", "hidden", "open", "dir", "lang", "data-theme"],
+          });
+    };
     const appearanceObserver = new MutationObserver(refresh);
     const visibilityObserver = new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting;

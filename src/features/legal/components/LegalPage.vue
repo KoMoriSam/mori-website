@@ -24,11 +24,13 @@
       :classes="layoutClasses"
     >
       <template v-if="relatedLinks.length" #toc-footer="{ close }">
-        <div class="space-y-1.5">
-          <p class="px-2 text-xs font-semibold text-base-content/55">
+        <div class="flex min-h-0 flex-col gap-1.5">
+          <p class="shrink-0 px-2 text-xs font-semibold text-base-content/55">
             {{ t("legal.common.relatedPages") }}
           </p>
-          <ul class="space-y-0.5">
+          <ul
+            class="min-h-0 space-y-0.5 overflow-y-auto overscroll-contain scrollbar-none"
+          >
             <li v-for="item in relatedLinks" :key="item.to">
               <RouterLink
                 :to="item.to"

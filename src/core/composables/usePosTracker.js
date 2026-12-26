@@ -2,6 +2,7 @@ import { useEventListener, useThrottleFn } from "@vueuse/core";
 import { computed } from "vue";
 import { useReadingStateStorage } from "@/core/composables/storage/useReadingStateStorage";
 import { isModalHistoryBusy } from "@/core/utils/layout/modal-history";
+import { getNavbarScrollOffset } from "@/core/utils/layout/navbar";
 
 import {
   captureTrackedPosition,
@@ -61,6 +62,11 @@ export function usePosTracker(router, onRestoreTitle, options = {}) {
       if (Number.isFinite(configuredOffset)) {
         return Math.max(0, configuredOffset);
       }
+    }
+
+    const navbar = document.querySelector("header.navbar");
+    if (navbar && window.getComputedStyle(navbar).position === "sticky") {
+      return getNavbarScrollOffset();
     }
 
     const rootFontSize = Number.parseFloat(

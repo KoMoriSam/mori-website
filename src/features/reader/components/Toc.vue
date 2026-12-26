@@ -71,6 +71,9 @@
     <template v-if="$slots.footer" #footer="slotProps">
       <slot name="footer" v-bind="slotProps" />
     </template>
+    <template v-if="$slots.bottom" #bottom="slotProps">
+      <slot name="bottom" v-bind="slotProps" />
+    </template>
   </TocFrame>
 </template>
 

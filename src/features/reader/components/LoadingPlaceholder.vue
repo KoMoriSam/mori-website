@@ -30,8 +30,8 @@
       :show-toc="!mobileNovel"
       :show-aside="!mobileNovel"
       :aside-class="kind === 'novel'
-        ? 'lg:[&>aside]:flex lg:[&>aside]:flex-col'
-        : 'lg:[&>aside]:flex lg:[&>aside]:h-[calc(100dvh-2*var(--reader-sticky-top))] lg:[&>aside]:max-h-none lg:[&>aside]:flex-col lg:[&>aside]:overflow-hidden'"
+        ? 'lg:[&>aside]:flex lg:[&>aside]:flex-col xl:[&>aside]:h-(--reader-rail-height) xl:[&>aside]:max-h-none xl:[&>aside]:overflow-hidden'
+        : 'lg:[&>aside]:flex lg:[&>aside]:h-(--reader-rail-height) lg:[&>aside]:max-h-none lg:[&>aside]:flex-col lg:[&>aside]:overflow-hidden'"
       sticky-top="2rem"
     >
       <template #mobile-toc><TocPlaceholder mobile :novel="kind === 'novel'" /></template>

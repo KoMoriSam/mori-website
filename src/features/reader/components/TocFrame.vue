@@ -21,7 +21,7 @@
       :class="[
         mobile
           ? 'pointer-events-auto relative rounded-box border border-transparent'
-          : 'mb-3',
+          : 'mb-3 shrink-0',
         mobile && compact
           ? 'rounded-none border-0 p-0'
           : mobile
@@ -172,27 +172,52 @@
     </Popover>
 
     <div
+      v-else-if="contentMounted && !mobile && !embedded"
+      class="min-h-0 flex-1"
+      :class="
+        $slots.footer
+          ? 'grid grid-cols-1 grid-rows-[repeat(2,minmax(0,auto))] content-start gap-4'
+          : 'flex flex-col'
+      "
+    >
+      <div
+        :class="
+          $slots.footer
+            ? 'flex min-h-0 flex-col overflow-hidden'
+            : desktopContentClass
+        "
+      >
+        <slot />
+      </div>
+
+      <div
+        v-if="$slots.footer"
+        class="flex min-h-0 flex-col border-t border-base-300 pt-3"
+      >
+        <slot name="footer" :close="closeMenu" />
+      </div>
+    </div>
+
+    <div
       v-else-if="contentMounted"
       v-show="contentVisible"
       :id="mobile ? contentId : undefined"
       :class="
         embedded
           ? desktopContentClass
-          : mobile
-            ? 'fixed inset-x-4 bottom-[calc(3.5rem+env(safe-area-inset-bottom)+0.75rem)] z-drawer mx-auto max-h-[min(70dvh,36rem)] max-w-lg overflow-hidden rounded-box border border-base-300 bg-base-100 p-3 shadow-xl'
-            : $slots.footer
-              ? 'flex min-h-0 flex-col overflow-hidden'
-              : desktopContentClass
+          : 'fixed inset-x-4 bottom-[calc(3.5rem+env(safe-area-inset-bottom)+0.75rem)] z-drawer mx-auto max-h-[min(70dvh,36rem)] max-w-lg overflow-hidden rounded-box border border-base-300 bg-base-100 p-3 shadow-xl'
       "
     >
       <slot />
     </div>
 
     <div
-      v-if="$slots.footer && !mobile && !embedded"
-      class="mt-4 shrink-0 border-t border-base-300 pt-3"
+      v-if="$slots.bottom && !mobile && !embedded"
+      class="shrink-0 pt-4"
     >
-      <slot name="footer" :close="closeMenu" />
+      <div class="border-t border-base-300 pt-3">
+        <slot name="bottom" :close="closeMenu" />
+      </div>
     </div>
   </component>
 </template>

@@ -168,6 +168,9 @@
     >
       {{ translate('reader.chapters.empty') }}
     </p>
+    <template v-if="$slots.bottom" #bottom="slotProps">
+      <slot name="bottom" v-bind="slotProps" />
+    </template>
   </TocFrame>
 </template>
 

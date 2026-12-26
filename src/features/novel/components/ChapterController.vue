@@ -1,10 +1,56 @@
 <template>
   <nav
-    class="mt-12 flex border-t border-base-300 pt-6 justify-between font-sans"
+    v-if="sidebarItems.length && variant === 'sidebar'"
+    class="space-y-0.5"
+    data-pagefind-ignore
     :aria-label="translate('reader.navigation.label')"
   >
     <button
-      v-if="hasPrevious"
+      v-for="item in sidebarItems"
+      :key="item.key"
+      type="button"
+      class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-base-content/80 transition-colors hover:bg-base-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
+      :class="item.key === 'next' ? 'flex-row-reverse text-right' : 'text-left'"
+      :disabled="isLoadingContent || isDisabled"
+      :aria-label="`${item.label}: ${item.title}`"
+      @click="item.onClick"
+    >
+      <i
+        :class="[
+          item.icon,
+          'shrink-0 text-base leading-none text-base-content/55',
+        ]"
+        aria-hidden="true"
+      ></i>
+      <span class="min-w-0 flex-1">
+        <span class="block text-xs leading-snug text-base-content/50">
+          {{ item.label }}
+        </span>
+        <Tooltip
+          overflow-only
+          placement="bottom"
+          :align="item.key === 'next' ? 'end' : 'start'"
+          as="span"
+          trigger-class=""
+          :text="item.title"
+          class="block min-w-0"
+        >
+          <span class="block truncate leading-snug font-medium">
+            {{ item.title }}
+          </span>
+        </Tooltip>
+      </span>
+    </button>
+  </nav>
+
+  <nav
+    v-else-if="previousChapter || nextChapter"
+    class="mt-12 flex border-t border-base-300 pt-6 justify-between font-sans"
+    data-pagefind-ignore
+    :aria-label="translate('reader.navigation.label')"
+  >
+    <button
+      v-if="previousChapter"
       type="button"
       class="btn btn-sm md:btn-md gap-2 lg:gap-3"
       :disabled="isLoadingContent || isDisabled"
@@ -15,26 +61,26 @@
         <span
           class="text-base-content/50 hidden text-[0.5625rem] font-semibold tracking-wide md:block"
         >
-          {{ translate('reader.navigation.previous') }}
+          {{ translate("reader.navigation.previous") }}
         </span>
-        <span>{{ previousChapter?.title }}</span>
+        <span>{{ previousChapter.title }}</span>
       </div>
     </button>
 
     <button
-      v-if="hasNext"
+      v-if="nextChapter"
       type="button"
-      class="btn btn-neutral btn-sm md:btn-md gap-2 lg:gap-3"
+      class="btn btn-neutral btn-sm md:btn-md ml-auto gap-2 lg:gap-3"
       :disabled="isLoadingContent || isDisabled"
       @click="onHandleNext"
     >
-      <div class="flex flex-col items-end gap-0.5 leading-[1.1]">
+      <div class="flex flex-col items-end gap-0.5 text-right leading-[1.1]">
         <span
           class="text-neutral-content/50 hidden text-[0.5625rem] font-semibold tracking-wide md:block"
         >
-          {{ translate('reader.navigation.next') }}
+          {{ translate("reader.navigation.next") }}
         </span>
-        <span>{{ nextChapter?.title }}</span>
+        <span>{{ nextChapter.title }}</span>
       </div>
       <i class="ri-arrow-right-s-line"></i>
     </button>
@@ -42,66 +88,24 @@
 </template>
 
 <script setup>
-import { useLocale } from '@/i18n';
-const { t: translate } = useLocale();
-
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { computed } from "vue";
 import { storeToRefs } from "pinia";
-import { useRouter } from "vue-router";
 
+import Tooltip from "@/ui/display/Tooltip.vue";
 import { useChapters } from "@/features/novel/composables/useChapters";
 import { useClickLimit } from "@/core/composables/useClickLimit";
-import { useModalClose } from "@/core/composables/useModalClose";
 import { useNovelStore } from "@/features/novel/store";
-import { MOBILE_READING_MODES } from "@/features/reader/presets";
+import { useLocale } from "@/i18n";
 
-const props = defineProps({
+defineProps({
   variant: {
     type: String,
-    default: "desktop",
-    validator: (value) => ["desktop", "mobile"].includes(value),
-  },
-  currentPage: {
-    type: Number,
-    default: 1,
-  },
-  totalPages: {
-    type: Number,
-    default: 1,
-  },
-  paginationReady: {
-    type: Boolean,
-    default: true,
-  },
-  controlsOpen: {
-    type: Boolean,
-    default: false,
-  },
-  readingProgress: {
-    type: Number,
-    default: 0,
-  },
-  pageProgress: {
-    type: Number,
-    default: 0,
-  },
-  readingMode: {
-    type: String,
-    default: MOBILE_READING_MODES.PAGED,
-    validator: (value) => Object.values(MOBILE_READING_MODES).includes(value),
+    default: "section",
+    validator: (value) => ["section", "sidebar"].includes(value),
   },
 });
 
-const emit = defineEmits([
-  "change-page",
-  "change-chapter",
-  "controls-open-change",
-  "refresh-content",
-  "show-reader-hint",
-  "reading-mode-change",
-]);
-const router = useRouter();
-
+const { t: translate } = useLocale();
 const novelStore = useNovelStore();
 const { currentChapterIndex, flatChapters, isLoadingContent } =
   storeToRefs(novelStore);
@@ -109,116 +113,34 @@ const { currentChapterIndex, flatChapters, isLoadingContent } =
 const { hasPrevious, hasNext, handlePrev, handleNext } = useChapters();
 const { isDisabled, handleClick } = useClickLimit();
 
-const safeTotalPages = computed(() =>
-  Math.max(1, Math.trunc(Number(props.totalPages) || 1)),
+const previousChapter = computed(() =>
+  hasPrevious.value ? flatChapters.value[currentChapterIndex.value - 1] : null,
 );
-const safeCurrentPage = computed(() =>
-  Math.min(
-    safeTotalPages.value,
-    Math.max(1, Math.trunc(Number(props.currentPage) || 1)),
-  ),
-);
-const safeReadingProgress = computed(() =>
-  Math.min(100, Math.max(0, Number(props.readingProgress) || 0)),
-);
-const readingProgressLabel = computed(
-  () => `${safeReadingProgress.value.toFixed(1)}%`,
-);
-const isPagedMode = computed(
-  () => props.readingMode === MOBILE_READING_MODES.PAGED,
-);
-const controlButtonAriaLabel = computed(() =>
-  isPagedMode.value
-    ? translate('reader.navigation.pagedProgress', { p0: readingProgressLabel.value, p1: safeCurrentPage.value, p2: safeTotalPages.value })
-    : translate('reader.navigation.scrollProgress', { p0: readingProgressLabel.value }),
-);
-const pageJumpValue = ref(1);
-const controlsDialogRef = ref(null);
-const searchDialogRef = ref(null);
-const tocDialogRef = ref(null);
-const formatDialogRef = ref(null);
-const commentsDialogRef = ref(null);
-const activeDialog = ref(null);
-
-const getDialog = (name) => {
-  if (name === "controls") return controlsDialogRef.value;
-  if (name === "search") return searchDialogRef.value;
-  if (name === "toc") return tocDialogRef.value;
-  if (name === "format") return formatDialogRef.value;
-  if (name === "comments") return commentsDialogRef.value;
-  return null;
-};
-
-const closeAllDialogs = () => {
-  [
-    controlsDialogRef.value,
-    searchDialogRef.value,
-    tocDialogRef.value,
-    formatDialogRef.value,
-    commentsDialogRef.value,
-  ].forEach((dialog) => {
-    if (dialog?.open) dialog.close();
-  });
-};
-const closeControlsImmediately = () => {
-  activeDialog.value = null;
-  closeAllDialogs();
-  if (props.controlsOpen) emit("controls-open-change", false);
-};
-const controlsModal = useModalClose({
-  onClose: closeControlsImmediately,
-});
-
-const switchDialog = async (name) => {
-  const previousName = activeDialog.value;
-  activeDialog.value = name;
-
-  const previousDialog = getDialog(previousName);
-  if (previousDialog?.open) previousDialog.close();
-
-  await nextTick();
-  const dialog = getDialog(name);
-  if (
-    props.controlsOpen &&
-    activeDialog.value === name &&
-    dialog?.isConnected &&
-    !dialog.open
-  ) {
-    dialog.showModal();
-  }
-};
-
-watch(
-  () => props.controlsOpen,
-  async (open) => {
-    if (open) {
-      pageJumpValue.value = safeCurrentPage.value;
-      controlsModal.activate();
-      await switchDialog(activeDialog.value || "controls");
-      return;
-    }
-
-    if (controlsModal.isActive()) {
-      controlsModal.discard({ close: false });
-    }
-    activeDialog.value = null;
-    closeAllDialogs();
-  },
-  { immediate: true },
-);
-
-const previousChapter = computed(
-  () => flatChapters.value[currentChapterIndex.value - 1],
-);
-const nextChapter = computed(
-  () => flatChapters.value[currentChapterIndex.value + 1],
+const nextChapter = computed(() =>
+  currentChapterIndex.value >= 0 && hasNext.value
+    ? flatChapters.value[currentChapterIndex.value + 1]
+    : null,
 );
 
 const onHandlePrev = () => handleClick(handlePrev);
 const onHandleNext = () => handleClick(handleNext);
 
-onBeforeUnmount(() => {
-  activeDialog.value = null;
-  closeAllDialogs();
-});
+const sidebarItems = computed(() =>
+  [
+    previousChapter.value && {
+      key: "previous",
+      icon: "ri-arrow-left-line",
+      label: translate("reader.navigation.previous"),
+      title: previousChapter.value.title,
+      onClick: onHandlePrev,
+    },
+    nextChapter.value && {
+      key: "next",
+      icon: "ri-arrow-right-line",
+      label: translate("reader.navigation.next"),
+      title: nextChapter.value.title,
+      onClick: onHandleNext,
+    },
+  ].filter(Boolean),
+);
 </script>

@@ -155,7 +155,7 @@
         "
       >
         <aside
-          class="hidden w-56 shrink-0 lg:sticky lg:top-2 lg:block"
+          class="hidden w-56 shrink-0 lg:sticky lg:top-[calc(var(--navbar-height)+1rem)] lg:block"
           :aria-label="t('account.navigation')"
         >
           <ul class="menu w-full gap-1 p-0">

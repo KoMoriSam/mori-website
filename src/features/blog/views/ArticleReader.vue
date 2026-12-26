@@ -1,10 +1,25 @@
 <template>
   <ReadingLayout
     ref="readerRef"
-    :toc="{ loading }"
+    :toc="{ loading, mobileFooter: false }"
     :aside="showReaderAside"
     :classes="readerLayoutClasses"
   >
+    <template v-if="relatedArticles.length" #toc-footer>
+      <RelatedArticles
+        variant="sidebar"
+        :articles="relatedArticles"
+        @navigate="handleArticleNavigation"
+      />
+    </template>
+    <template v-if="showSidebarNavigation" #toc-bottom>
+      <ArticleNavigation
+        variant="sidebar"
+        :previous-article="previousArticle"
+        :next-article="nextArticle"
+        @navigate="handleArticleNavigation"
+      />
+    </template>
     <!-- 文章内容 -->
     <Renderer
       layout="reading"
@@ -28,7 +43,7 @@
           :id="`article-title-${articleId}`"
           data-reader-top-anchor
           aria-hidden="true"
-          class="pointer-events-none absolute top-0 left-0 size-0"
+          class="pointer-events-none absolute top-0 left-0 size-0 scroll-mt-(--navbar-scroll-offset)"
         ></span>
         <header
           id="blog-reading-start"
@@ -367,91 +382,23 @@
           :modified-at="article.modified || article.modifiedDate"
           :notice-after-days="timelinessNoticeAfterDays"
         />
-        <div class="divider" aria-hidden="true"></div>
-        <nav
+        <div
+          v-if="previousArticle || nextArticle || relatedArticles.length"
+          class="divider xl:hidden"
+          aria-hidden="true"
+        ></div>
+        <ArticleNavigation
           v-if="previousArticle || nextArticle"
-          class="not-prose font-sans flex min-w-0 flex-col items-start gap-2 md:flex-row md:items-stretch md:justify-between"
-          :aria-label="translate('blog.article.navigation')"
-        >
-          <RouterLink
-            v-if="previousArticle"
-            :to="getArticleRoute(previousArticle)"
-            class="btn btn-sm h-fit min-w-0 max-w-full justify-start gap-2 py-1 md:btn-md md:max-w-[calc(50%-0.25rem)] lg:gap-3"
-            :aria-label="
-              translate('blog.article.previousTitle', {
-                p0: previousArticle.title,
-              })
-            "
-            @click="handleArticleNavigation(previousArticle, $event)"
-          >
-            <i class="ri-arrow-left-s-line shrink-0 text-lg md:text-xl"></i>
-
-            <div
-              class="flex min-w-0 flex-1 flex-col items-start gap-0.5 leading-[1.1]"
-            >
-              <span
-                class="text-base-content/50 hidden text-[0.5625rem] font-semibold tracking-wide md:block"
-              >
-                {{ translate("blog.article.previous") }}
-              </span>
-
-              <span class="max-w-full truncate text-left">
-                {{ previousArticle.title }}
-              </span>
-
-              <time
-                v-if="getArticleDate(previousArticle)"
-                :datetime="getArticleDate(previousArticle)"
-                class="text-base-content/50 text-[0.5625rem] font-semibold tracking-wide"
-              >
-                {{ translate("blog.article.published") }}
-                {{ formatArticleDate(previousArticle) }}
-              </time>
-            </div>
-          </RouterLink>
-
-          <RouterLink
-            v-if="nextArticle"
-            :to="getArticleRoute(nextArticle)"
-            class="btn btn-neutral btn-sm h-fit min-w-0 max-w-full self-end justify-end gap-2 py-1 md:btn-md md:ml-auto md:max-w-[calc(50%-0.25rem)] md:self-auto lg:gap-3"
-            :aria-label="
-              translate('blog.article.nextTitle', {
-                p0: nextArticle.title,
-              })
-            "
-            @click="handleArticleNavigation(nextArticle, $event)"
-          >
-            <div
-              class="flex min-w-0 flex-1 flex-col items-end gap-0.5 leading-[1.1]"
-            >
-              <span
-                class="text-neutral-content/50 hidden text-[0.5625rem] font-semibold tracking-wide md:block"
-              >
-                {{ translate("blog.article.next") }}
-              </span>
-
-              <span class="max-w-full truncate text-right">
-                {{ nextArticle.title }}
-              </span>
-
-              <time
-                v-if="getArticleDate(nextArticle)"
-                :datetime="getArticleDate(nextArticle)"
-                class="text-neutral-content/50 text-[0.5625rem] font-semibold tracking-wide"
-              >
-                {{ translate("blog.article.published") }}
-                {{ formatArticleDate(nextArticle) }}
-              </time>
-            </div>
-
-            <i class="ri-arrow-right-s-line shrink-0 text-lg md:text-xl"></i>
-          </RouterLink>
-        </nav>
+          class="xl:hidden"
+          :previous-article="previousArticle"
+          :next-article="nextArticle"
+          @navigate="handleArticleNavigation"
+        />
         <RelatedArticles
-          v-if="!loading"
-          :article="article"
-          :articles="sourceArticles"
-          :content="content"
+          v-if="relatedArticles.length"
+          class="xl:hidden"
+          :articles="relatedArticles"
+          :reset-key="relatedResetKey"
           @navigate="handleArticleNavigation"
         />
       </template>
@@ -548,6 +495,7 @@ import { useMediaQuery } from "@vueuse/core";
 import { Translation as I18nT } from "vue-i18n";
 import { useRoute } from "vue-router";
 
+import ArticleNavigation from "@/features/blog/components/ArticleNavigation.vue";
 import ModificationAge from "@/features/blog/components/ModificationAge.vue";
 import RelatedArticles from "@/features/blog/components/RelatedArticles.vue";
 import CoverBackdrop from "@/ui/display/CoverBackdrop.vue";
@@ -595,6 +543,7 @@ import {
   getSourceLocale,
 } from "@/features/blog/utils/article-versions";
 import { estimateReadingTime } from "@/features/blog/utils/reading-time";
+import { getRelatedArticles } from "@/features/blog/utils/related-articles";
 import { useImageLoad } from "@/core/composables/useImageLoad";
 
 provideMarkdownAvatars(import.meta.env.VITE_BLOG_RAW);
@@ -610,7 +559,7 @@ const {
 const readerRef = ref(null);
 const readerLayoutClasses = {
   aside:
-    "lg:[&>aside]:flex lg:[&>aside]:h-[calc(100dvh-2*var(--reader-sticky-top))] lg:[&>aside]:max-h-none lg:[&>aside]:flex-col lg:[&>aside]:overflow-hidden",
+    "lg:[&>aside]:flex lg:[&>aside]:h-(--reader-rail-height) lg:[&>aside]:max-h-none lg:[&>aside]:flex-col lg:[&>aside]:overflow-hidden",
 };
 
 const props = defineProps({
@@ -857,8 +806,6 @@ const publicationYear = computed(() => {
   return publicationDate.value.slice(0, 4);
 });
 
-const getArticleDate = (article) => normalizeArticleDate(article?.date);
-
 const chronologicalArticles = computed(() =>
   sortArticleNavigation(
     Array.isArray(props.articles) ? props.articles : [],
@@ -886,6 +833,24 @@ const nextArticle = computed(() => {
   return chronologicalArticles.value[nextIndex] || null;
 });
 
+const relatedArticles = computed(() =>
+  !props.loading && props.article && props.content
+    ? getRelatedArticles(props.article, props.sourceArticles, props.content)
+    : [],
+);
+
+const relatedResetKey = computed(
+  () => `${props.article?.id ?? ""}:${props.article?.lang ?? ""}`,
+);
+
+const showSidebarNavigation = computed(
+  () =>
+    !props.loading &&
+    Boolean(props.article) &&
+    Boolean(props.content) &&
+    Boolean(previousArticle.value || nextArticle.value),
+);
+
 const getArticleRoute = (article) => {
   const generatedPath = String(article?.routePath || "").trim();
   if (generatedPath) return generatedPath;
@@ -894,10 +859,6 @@ const getArticleRoute = (article) => {
   return articleId
     ? getArticlePath(article, article.lang || article.sourceLocale || "zh-CN")
     : "/blog";
-};
-
-const formatArticleDate = (article) => {
-  return formatLocalizedDate(getArticleDate(article));
 };
 
 const handleArticleNavigation = (article, event) => {

@@ -3,9 +3,7 @@
     "navigation": {
       "label": "章节导航",
       "previous": "上一章",
-      "next": "下一章",
-      "pagedProgress": "总阅读进度 {p0}，本章第 {p1} 页，共 {p2} 页，点击打开阅读控制",
-      "scrollProgress": "总阅读进度 {p0}，当前为上下滚动阅读，点击打开阅读控制"
+      "next": "下一章"
     },
     "header": {
       "label": "章节信息",
