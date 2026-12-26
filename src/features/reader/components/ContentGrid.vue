@@ -103,11 +103,10 @@
       <ScrollableContainer
         v-if="resolvedShowAside"
         :class="[
-          'min-w-0 w-full max-w-full lg:sticky lg:self-start',
+          'min-w-0 w-full max-w-full lg:sticky lg:top-(--reader-sticky-top) lg:self-start',
           resolvedAsideClass,
         ]"
         :style="{
-          top: resolvedStickyTop,
           '--reader-sticky-top': resolvedStickyTop,
         }"
       >
