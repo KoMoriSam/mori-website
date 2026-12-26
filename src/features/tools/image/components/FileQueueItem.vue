@@ -8,11 +8,24 @@
     @click="emit('select')"
   >
     <img
+      v-if="item.previewUrl && !previewFailed"
       :src="item.previewUrl"
       alt=""
       class="image-checker shrink-0 rounded-field object-cover"
       :class="viewMode === 'compact' ? 'size-8' : 'size-14'"
+      @error="previewFailed = true"
     />
+    <span
+      v-else
+      class="flex shrink-0 items-center justify-center rounded-field bg-base-200 text-base-content/40"
+      :class="viewMode === 'compact' ? 'size-8' : 'size-14'"
+      aria-hidden="true"
+    >
+      <i
+        class="ri-file-damage-line"
+        :class="viewMode === 'compact' ? 'text-base' : 'text-xl'"
+      ></i>
+    </span>
     <button
       class="min-w-0 text-left focus-visible:rounded-field focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-base-content"
       type="button"
@@ -154,7 +167,7 @@
 </template>
 
 <script setup>
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import "@/features/tools/image/image-checker.css";
 import Tooltip from "@/ui/display/Tooltip.vue";
 import { useLocale } from "@/i18n";
@@ -197,6 +210,13 @@ const props = defineProps({
 const emit = defineEmits(["select", "download", "retry", "remove"]);
 
 const { t: translate, text: localizeText } = useLocale();
+const previewFailed = ref(false);
+watch(
+  () => props.item.previewUrl,
+  () => {
+    previewFailed.value = false;
+  },
+);
 
 const resolvedTargetFormat = computed(
   () => props.item.outputFormat || props.targetFormat,

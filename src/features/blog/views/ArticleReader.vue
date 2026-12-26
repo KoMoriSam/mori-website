@@ -41,17 +41,15 @@
             ></div>
 
             <img
-              v-fade-in
-              :key="bannerUrl"
-              :ref="setBannerImageRef"
+              :key="bannerRenderKey"
+              :ref="bindBannerRef"
               v-bind="bannerImageAttrs"
-              :data-banner-src="bannerUrl"
               :alt="article.title"
               loading="eager"
               decoding="async"
               draggable="false"
-              class="absolute inset-0 size-full object-cover object-center transition-opacity duration-700"
-              @load="handleBannerLoad"
+              class="absolute inset-0 size-full object-cover object-center transition-opacity duration-700 motion-reduce:transition-none"
+              :class="bannerRevealed ? 'opacity-100' : 'opacity-0'"
             />
 
             <div
@@ -576,10 +574,7 @@ import {
   getSourceLocale,
 } from "@/features/blog/utils/article-versions";
 import { estimateReadingTime } from "@/features/blog/utils/reading-time";
-import {
-  getImageAttrs,
-  syncImageElementState,
-} from "@/core/media/responsive-images";
+import { useImageLoad } from "@/core/composables/useImageLoad";
 
 provideMarkdownAvatars(import.meta.env.VITE_BLOG_RAW);
 
@@ -710,68 +705,20 @@ const showReaderAside = computed(
 );
 
 const bannerUrl = computed(() => String(props.article?.banner || "").trim());
-const bannerImageRef = ref(null);
-// Keep the prerendered overlay visible during hydration, including cached images.
-const bannerLoaded = ref(true);
-const bannerFailed = ref(false);
+const {
+  isLoading: bannerLoading,
+  isError: bannerFailed,
+  revealed: bannerRevealed,
+  imageAttrs: bannerImageAttrs,
+  bindImageRef: bindBannerRef,
+  renderKey: bannerRenderKey,
+} = useImageLoad(bannerUrl, {
+  sizes: "(min-width: 1024px) 960px, calc(100vw - 2rem)",
+  retryable: false,
+});
+const bannerLoaded = computed(() => !bannerLoading.value && !bannerFailed.value);
 const hasVisibleBanner = computed(
   () => Boolean(bannerUrl.value) && !bannerFailed.value,
-);
-const bannerImageAttrs = computed(() =>
-  getImageAttrs(
-    bannerUrl.value,
-    "(min-width: 1024px) 960px, calc(100vw - 2rem)",
-    { onError: handleBannerError },
-  ),
-);
-
-function handleBannerLoad(event) {
-  if (
-    event?.currentTarget &&
-    event.currentTarget.getAttribute("data-banner-src") !== bannerUrl.value
-  ) {
-    return;
-  }
-  bannerFailed.value = false;
-  bannerLoaded.value = true;
-}
-
-function handleBannerError(event) {
-  if (
-    event?.currentTarget &&
-    event.currentTarget.getAttribute("data-banner-src") !== bannerUrl.value
-  ) {
-    return;
-  }
-  bannerFailed.value = true;
-  bannerLoaded.value = false;
-}
-
-function syncBannerImageState() {
-  syncImageElementState(bannerImageRef.value, {
-    onLoad: handleBannerLoad,
-    onError: handleBannerError,
-  });
-}
-
-// 函数式 ref：图片绑定到 DOM 时立即同步加载状态，
-// 覆盖预渲染/缓存图片不再触发 load 事件的情况
-function setBannerImageRef(element) {
-  if (element === bannerImageRef.value) return;
-  bannerImageRef.value = element;
-  syncBannerImageState();
-}
-
-watch(
-  bannerUrl,
-  async () => {
-    bannerLoaded.value = false;
-    bannerFailed.value = false;
-
-    await nextTick();
-    syncBannerImageState();
-  },
-  { flush: "post" },
 );
 
 const aliasList = computed(() => {

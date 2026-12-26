@@ -142,21 +142,22 @@
             "
           >
             <div class="relative aspect-4/5 overflow-hidden bg-base-200">
-              <img
+              <ContentImage
                 :src="item.url"
                 :alt="item.file"
-                loading="lazy"
-                class="size-full object-cover"
+                sizes="(min-width: 1024px) 200px, (min-width: 640px) 33vw, 50vw"
+                layout="fill"
+                class="size-full"
               />
               <span
                 v-if="mode === 'pick' && item.url === currentSrc"
-                class="badge badge-primary badge-xs absolute top-1.5 left-1.5 shadow-xs"
+                class="badge badge-primary badge-xs absolute top-1.5 left-1.5 z-10 shadow-xs"
               >
                 {{ t("admin.homeSlides.currentImage") }}
               </span>
               <span
                 v-else-if="isItemUsed(item)"
-                class="badge badge-success badge-xs absolute top-1.5 left-1.5 shadow-xs"
+                class="badge badge-success badge-xs absolute top-1.5 left-1.5 z-10 shadow-xs"
               >
                 {{ t("admin.homeSlides.inUse") }}
               </span>
@@ -235,6 +236,7 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from "vue";
+import ContentImage from "@/ui/display/ContentImage.vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
 import Modal from "@/ui/overlay/Modal.vue";
 import { formatMediaBytes } from "@/features/admin/composables/useAdminMedia";

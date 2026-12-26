@@ -46,17 +46,15 @@
               "
               @click="showRoleDetails(role)"
             >
-              <img
-                v-bind="
-                  getImageAttrs(
-                    roleImage(role),
-                    '(min-width: 640px) 168px, 120px',
-                    { onError: hideBrokenRoleImage },
-                  )
-                "
+              <ContentImage
+                :src="roleImage(role)"
                 alt=""
-                class="absolute inset-0 h-full w-full object-cover object-[center_20%]"
-                @load="$event.currentTarget.style.opacity = ''"
+                sizes="(min-width: 640px) 168px, 120px"
+                layout="fill"
+                fallback="silent"
+                placeholder="none"
+                class="absolute inset-0 size-full"
+                :img-attrs="{ class: 'object-[center_20%]' }"
               />
               <span
                 class="absolute inset-x-0 bottom-0 flex flex-col items-center gap-1 bg-linear-to-t from-black/95 via-black/75 to-transparent px-2 pb-2 pt-10 text-center"
@@ -96,8 +94,8 @@
 </template>
 
 <script setup>
-import { getImageAttrs } from "@/core/media/responsive-images";
 import { computed, ref } from "vue";
+import ContentImage from "@/ui/display/ContentImage.vue";
 import { useLocale } from "@/i18n";
 import { roleImage } from "@/features/games/avalon/utils/presentation";
 import {
@@ -114,9 +112,6 @@ const props = defineProps({
   split: Boolean,
 });
 const { t } = useLocale();
-const hideBrokenRoleImage = (event) => {
-  event.currentTarget.style.opacity = "0";
-};
 const selectedRole = ref(null);
 const rolePopover = ref(null);
 const lancelotMode = computed(

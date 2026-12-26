@@ -294,6 +294,17 @@
       "position": "第 {p0} 张，共 {p1} 张",
       "zoomHint": "缩放 {p0}%，点击恢复适应屏幕"
     },
+    "imageLoad": {
+      "failed": "图片加载失败",
+      "reload": "重新加载",
+      "retry": "重试",
+      "reloadCountdown": "重新加载 ({p0}s)",
+      "retryCountdown": "{p0}s",
+      "offline": "网络已断开",
+      "limitReached": "暂时无法加载，请稍后再试",
+      "inlineTooltip": "图片加载失败，点击重试",
+      "inlineCooldown": "请 {p0} 秒后再试"
+    },
     "fab": {
       "actions": "操作"
     },

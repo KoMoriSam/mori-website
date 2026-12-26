@@ -294,6 +294,17 @@
       "position": "Image {p0} of {p1}",
       "zoomHint": "Zoom {p0}%. Click to fit to screen."
     },
+    "imageLoad": {
+      "failed": "Image failed to load",
+      "reload": "Reload",
+      "retry": "Retry",
+      "reloadCountdown": "Reload ({p0}s)",
+      "retryCountdown": "{p0}s",
+      "offline": "You are offline",
+      "limitReached": "Unable to load right now, try again later",
+      "inlineTooltip": "Image failed to load, click to retry",
+      "inlineCooldown": "Try again in {p0}s"
+    },
     "fab": {
       "actions": "Actions"
     },

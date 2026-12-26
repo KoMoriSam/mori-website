@@ -66,7 +66,7 @@ const STORAGE_ROWS = [
     retentionKey: "legal.privacy.storageTable.retention.hours24",
   },
   {
-    key: "`READING_STATE` (cache) / `mori:top-banner-dismissed` / drafts / return & scroll state",
+    key: "`READING_STATE` (cache) / `mori:top-banner-dismissed` / `mori:image-retry` / `mori:image-dims` / drafts / return & scroll state",
     typeKey: "legal.privacy.storageTable.types.localAndSession",
     categoryKey: "legal.privacy.storageTable.categories.functional",
     purposeKey: "legal.privacy.storageTable.rows.sessionTransient",

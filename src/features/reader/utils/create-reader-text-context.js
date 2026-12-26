@@ -73,7 +73,7 @@ const getImageAtPoint = ({ root, target, clientX, clientY }) => {
   ];
   for (const candidate of candidates) {
     const image = candidate?.matches?.(
-      "figure.markdown-figure > img[src], img.markdown-inline-image[src]",
+      "figure.markdown-figure img[src], img.markdown-inline-image[src]",
     )
       ? candidate
       : null;

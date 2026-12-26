@@ -154,7 +154,13 @@
     @apply clear-both grid w-fit max-w-full grid-cols-1 justify-items-center mx-auto my-2 text-center;
   }
 
-  .markdown.prose .markdown-figure > img {
+  .markdown.prose .markdown-figure > img,
+  .markdown.prose .markdown-figure > [data-content-image] {
+    @apply block mx-auto my-0;
+  }
+
+  .markdown.prose .markdown-figure [data-content-image] > img,
+  .markdown.prose .markdown-figure [data-content-image] > [data-content-image-sizer] {
     @apply block mx-auto my-0;
   }
 
@@ -174,16 +180,32 @@
     @apply clear-none float-left max-w-[50%] ms-0 me-4;
   }
 
-  .markdown.prose .markdown-figure-left > img {
+  .markdown.prose .markdown-figure-left > img,
+  .markdown.prose .markdown-figure-left > [data-content-image],
+  .markdown.prose .markdown-figure-left [data-content-image] > img,
+  .markdown.prose .markdown-figure-left [data-content-image] > [data-content-image-sizer] {
     margin-inline: 0 auto;
+  }
+
+  .markdown.prose .markdown-figure-left [data-content-image] > .content-image-overlay {
+    inset-inline: 0 auto;
+    margin-inline: 0;
   }
 
   .markdown.prose .markdown-figure-right {
     @apply clear-none float-right max-w-[50%] ms-4 me-0;
   }
 
-  .markdown.prose .markdown-figure-right > img {
+  .markdown.prose .markdown-figure-right > img,
+  .markdown.prose .markdown-figure-right > [data-content-image],
+  .markdown.prose .markdown-figure-right [data-content-image] > img,
+  .markdown.prose .markdown-figure-right [data-content-image] > [data-content-image-sizer] {
     margin-inline: auto 0;
+  }
+
+  .markdown.prose .markdown-figure-right [data-content-image] > .content-image-overlay {
+    inset-inline: auto 0;
+    margin-inline: 0;
   }
 
   .markdown.prose .markdown-figure > figcaption {

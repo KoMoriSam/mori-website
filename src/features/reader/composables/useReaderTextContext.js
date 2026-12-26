@@ -24,7 +24,7 @@ const isReaderImageEvent = (event) =>
     (node) =>
       node instanceof Element &&
       node.matches(
-        "figure.markdown-figure > img[src], img.markdown-inline-image[src]",
+        "figure.markdown-figure img[src], img.markdown-inline-image[src]",
       ),
   );
 

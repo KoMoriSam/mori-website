@@ -749,52 +749,71 @@ try {
   probe.unmount();
   assert.equal(scrollVisibility.targets.size, 0);
 
-  const { fadeIn } = await runtime.ssrLoadModule("/src/core/utils/dom/directives.js");
-  const classes = new Set();
-  const image = Object.assign(target(), {
-    tagName: "IMG", complete: true, naturalWidth: 640, currentSrc: "image.webp",
-    getAttribute: () => "image.webp",
-    classList: {
-      add: (...values) => values.forEach((value) => classes.add(value)),
-      remove: (...values) => values.forEach((value) => classes.delete(value)),
-      contains: (value) => classes.has(value),
-    },
-    style: { removeProperty() {} },
-    computedStyle: { transitionProperty: "opacity", transitionDuration: "0.5s" },
+  const { useImageLoad } = await runtime.ssrLoadModule("/src/core/composables/useImageLoad.js");
+  const createMockImg = (overrides = {}) => {
+    const img = Object.assign(target(), {
+      tagName: "IMG",
+      complete: true,
+      naturalWidth: 640,
+      currentSrc: "image.webp",
+      getAttribute: (name) => (name === "src" ? "image.webp" : null),
+      ...overrides,
+    });
+    Object.defineProperty(img, "offsetWidth", {
+      get() { throw new Error("Image reveal must not force layout"); },
+    });
+    return img;
+  };
+
+  let imgState;
+  probe = mount(() => {
+    imgState = useImageLoad("image.webp", { preserveHydration: false });
   });
-  Object.defineProperty(image, "offsetWidth", {
-    get() { throw new Error("Image reveal must not force layout"); },
-  });
-  fadeIn.mounted(image, {});
+  const cachedImage = createMockImg();
+  imgState.bindImageRef(cachedImage);
   flushFrame();
-  assert.ok(classes.has("opacity-0"), "Cached images retain their initial hidden frame");
+  assert.equal(imgState.revealed.value, false, "Client-navigated cached images retain their initial hidden frame");
   flushFrame();
-  assert.ok(classes.has("opacity-100"));
-  image.listeners.get("load")();
-  fadeIn.unmounted(image);
+  assert.equal(imgState.revealed.value, true);
+  imgState.imageAttrs.value.onLoad({ currentTarget: cachedImage });
+  probe.unmount();
   assert.equal(frames.size, 0, "Unmount cancels pending image reveals");
 
   // Unstarted srcset/lazy images (complete=true, naturalWidth=0, currentSrc="")
-  // must stay hidden until load fires.
-  classes.clear();
-  image.naturalWidth = 0;
-  image.currentSrc = "";
-  fadeIn.mounted(image, {});
+  // must stay in loading state and hidden until load fires.
+  probe = mount(() => {
+    imgState = useImageLoad("image.webp", { preserveHydration: false });
+  });
+  imgState.bindImageRef(createMockImg({ naturalWidth: 0, currentSrc: "" }));
   flushFrame();
   flushFrame();
-  assert.ok(classes.has("opacity-0"), "Unstarted srcset/lazy images remain hidden before load");
-  fadeIn.unmounted(image);
-  image.naturalWidth = 640;
-  image.currentSrc = "image.webp";
+  assert.equal(imgState.status.value, "loading");
+  assert.equal(imgState.revealed.value, false, "Unstarted srcset/lazy images remain hidden before load");
+  probe.unmount();
 
-  classes.clear();
-  image.isConnected = true;
-  fadeIn.beforeMount(image);
-  fadeIn.mounted(image, {});
-  assert.ok(classes.has("opacity-100"), "Hydration preserves visible SSG images");
-  assert.ok(!classes.has("opacity-0"), "Hydration must not hide painted images");
+  // Pre-hydration / completed failures must transition to error and never reveal broken <img>.
+  probe = mount(() => {
+    imgState = useImageLoad("broken.webp");
+  });
+  imgState.bindImageRef(createMockImg({ naturalWidth: 0, currentSrc: "broken.webp" }));
+  flushFrame();
+  flushFrame();
+  assert.equal(imgState.status.value, "error");
+  assert.equal(imgState.revealed.value, false, "Failed images must never reveal broken img element");
+  assert.equal(await imgState.retry(), true, "First manual retry from error state should start cleanly");
+  assert.equal(imgState.status.value, "loading");
+  assert.match(imgState.imageAttrs.value.src, /_retry=1/);
+  probe.unmount();
+
+  // Hydration preserves visible SSG images without delayed reveal or flicker.
+  probe = mount(() => {
+    imgState = useImageLoad("image.webp", { preserveHydration: true });
+  });
+  imgState.bindImageRef(createMockImg());
+  assert.equal(imgState.status.value, "loaded");
+  assert.equal(imgState.revealed.value, true, "Hydration preserves visible SSG images");
   assert.equal(frames.size, 0, "Hydrated images need no delayed reveal");
-  fadeIn.unmounted(image);
+  probe.unmount();
 } finally {
   probe?.unmount();
   await runtime.close();

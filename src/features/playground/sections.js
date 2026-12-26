@@ -93,8 +93,8 @@ export const TEST_SECTIONS = [
   {
     id: "image-load",
     label: "图片加载",
-    title: "useImageLoad",
-    description: "检查图片加载成功、失败、重试与占位状态反馈。",
+    title: "统一图片加载（ContentImage）",
+    description: "检查全站统一图片骨架屏、裂图反馈、自适应容器尺寸与防高频退避重载。",
   },
   {
     id: "reader-share",

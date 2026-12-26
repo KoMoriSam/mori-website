@@ -193,16 +193,22 @@
           @click="openEditor(slide.key)"
         >
           <div class="relative aspect-4/5 w-full overflow-hidden bg-base-200">
-            <img
-              v-if="slide.src && !brokenPreviews.has(previewKey(slide))"
+            <ContentImage
+              v-if="slide.src"
               :src="slide.src"
               :alt="cardTitle(slide)"
-              :style="slideImageStyle(slide)"
-              loading="lazy"
-              draggable="false"
-              class="size-full object-cover transition-transform duration-300"
-              :class="{ 'opacity-45 grayscale': !slide.enabled }"
-              @error="markBroken(slide)"
+              sizes="(min-width: 1280px) 240px, (min-width: 640px) 33vw, 50vw"
+              layout="fill"
+              fallback="static"
+              class="size-full"
+              :img-attrs="{
+                style: slideImageStyle(slide),
+                draggable: false,
+                class: [
+                  'transition-transform duration-300',
+                  !slide.enabled ? 'opacity-45 grayscale' : '',
+                ],
+              }"
             />
             <span
               v-else
@@ -360,9 +366,6 @@
     :total="model.items.length"
     :order-mode="model.order"
     :is-opening="editingIndex >= 0 && editingIndex === firstEnabledIndex"
-    :broken="
-      Boolean(editingSlide && brokenPreviews.has(previewKey(editingSlide)))
-    "
     :uploading="media.uploading.value"
     :edit-locale="previewLocale"
     :builtin-for="builtinFor"
@@ -383,7 +386,6 @@
     "
     @update:edit-locale="previewLocale = $event"
     @close="editingKey = null"
-    @broken="editingSlide && markBroken(editingSlide)"
     @pin="editingIndex > 0 && pinFirst(editingIndex)"
     @reorder="editingIndex >= 0 && moveTo(editingIndex, $event)"
     @replace="editingSlide && triggerReplace(editingSlide)"
@@ -408,7 +410,8 @@
 </template>
 
 <script setup>
-import { computed, nextTick, reactive, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
+import ContentImage from "@/ui/display/ContentImage.vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
 import { useAdminMedia } from "@/features/admin/composables/useAdminMedia";
 import {
@@ -437,7 +440,6 @@ const media = useAdminMedia();
 const { builtinFor, hasLocaleCoverage, slideLocaleInfo } =
   useHomeSlideCaptions();
 
-const brokenPreviews = reactive(new Set());
 const previewLocale = ref(locale.value);
 const galleryFilter = ref("all");
 const editingKey = ref(null);
@@ -475,9 +477,6 @@ const intervalSeconds = computed({
       Math.min(30, Math.max(3, Math.round(parsed))) * 1000;
   },
 });
-
-const previewKey = (slide) => `${slide.key}:${slide.src}`;
-const markBroken = (slide) => brokenPreviews.add(previewKey(slide));
 
 const allEntries = computed(() =>
   model.value.items.map((slide, index) => ({

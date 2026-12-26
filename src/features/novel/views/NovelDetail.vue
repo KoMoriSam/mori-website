@@ -162,25 +162,14 @@
         <figure
           class="photo-frame relative col-span-6 col-start-1 row-start-1 box-border aspect-[2480/3508] w-full max-w-72 self-start md:col-span-1 md:max-w-none md:border-8 md:max-lg:self-end"
         >
-          <client-only>
-            <div
-              v-show="!imageLoaded"
-              class="skeleton absolute inset-0 z-10 rounded-none"
-            ></div>
-          </client-only>
-          <img
-            v-fade-in
-            :ref="syncCoverImage"
-            width="2480"
-            height="3508"
-            v-bind="
-              getImageAttrs(novelCoverUrl, '(min-width: 768px) 320px, 288px', {
-                onError: handleImageLoad,
-              })
-            "
+          <ContentImage
+            :src="novelCoverUrl"
             :alt="translate('novel.detail.cover')"
-            class="absolute inset-0 size-full object-cover"
-            @load="handleImageLoad"
+            sizes="(min-width: 768px) 320px, 288px"
+            layout="fill"
+            loading="eager"
+            class="absolute inset-0 size-full"
+            :img-attrs="{ width: 2480, height: 3508 }"
           />
         </figure>
       </div>
@@ -311,13 +300,10 @@
   <Footer />
 </template>
 <script setup>
+import ContentImage from "@/ui/display/ContentImage.vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
 
 import { bookTerm } from "@/../shared/discussions.js";
-import {
-  getImageAttrs,
-  syncImageElementState,
-} from "@/core/media/responsive-images";
 import { useLocale } from "@/i18n";
 import { I18nT } from "vue-i18n";
 const { t: translate, number: formatNumber } = useLocale();
@@ -372,7 +358,6 @@ onBeforeUnmount(() => {
 });
 
 import { useChapters } from "@/features/novel/composables/useChapters";
-import { useImageLoad } from "@/core/composables/useImageLoad";
 import { useViewportSection } from "@/core/composables/layout/useViewportSection";
 import { useHeightTransition } from "@/core/composables/layout/useHeightTransition";
 import { useSectionNavigation } from "@/core/composables/layout/useSectionNavigation";
@@ -458,13 +443,6 @@ watch(
   { immediate: true },
 );
 
-const { imageLoaded, handleImageLoad } = useImageLoad();
-const syncCoverImage = (image) => {
-  syncImageElementState(image, {
-    onLoad: handleImageLoad,
-    onError: handleImageLoad,
-  });
-};
 const opening = useViewportSection();
 const mobile = useMediaQuery("(width < 1024px)");
 const isWideOpening = useMediaQuery("(min-width: 40rem)");

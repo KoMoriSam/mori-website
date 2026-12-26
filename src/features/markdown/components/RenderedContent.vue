@@ -6,6 +6,7 @@ import { MARKDOWN_RESOURCE_OVERRIDES } from "@/features/markdown/constants";
 import { ensureMarkdownStyles } from "@/features/markdown/utils/load-markdown-styles";
 import { ensureRemixIcons } from "@/core/utils/dom/remixicon-loader";
 import Tooltip from "@/ui/display/Tooltip.vue";
+import ContentImage from "@/ui/display/ContentImage.vue";
 
 import {
   MARKDOWN_COMPONENT_RESOLVER,
@@ -61,7 +62,14 @@ export default {
       h(
         Fragment,
         null,
-        renderHtmlFragment(fragment.value, activeResolver.value, router, resourceOverrides, Tooltip),
+        renderHtmlFragment(
+          fragment.value,
+          activeResolver.value,
+          router,
+          resourceOverrides,
+          Tooltip,
+          ContentImage,
+        ),
       );
   },
 };

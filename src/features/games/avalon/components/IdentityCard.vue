@@ -47,23 +47,23 @@
             :key="privateSwitch ? `face-${faceAlignment}` : 'face'"
             class="relative h-full min-h-0 w-full overflow-hidden"
           >
-            <img
-              v-bind="
-                getImageAttrs(
-                  roleImage(
-                    privateSwitch
-                      ? faceAlignment === 'evil'
-                        ? 'evil_lancelot'
-                        : 'good_lancelot'
-                      : self.role,
-                  ),
-                  cardImageSizes,
-                  { onError: hideBrokenRoleImage },
+            <ContentImage
+              :src="
+                roleImage(
+                  privateSwitch
+                    ? faceAlignment === 'evil'
+                      ? 'evil_lancelot'
+                      : 'good_lancelot'
+                    : self.role,
                 )
               "
               alt=""
-              class="absolute inset-0 h-full w-full object-cover object-[center_20%]"
-              @load="$event.currentTarget.style.opacity = ''"
+              :sizes="cardImageSizes"
+              layout="fill"
+              fallback="silent"
+              placeholder="none"
+              class="absolute inset-0 size-full"
+              :img-attrs="{ class: 'object-[center_20%]' }"
             />
             <div
               class="absolute inset-x-0 bottom-0 flex min-h-0 flex-col items-center justify-end gap-1 overflow-hidden bg-gradient-to-t from-black/95 via-black/85 to-transparent text-center text-white"
@@ -185,15 +185,14 @@
             key="back"
             class="relative h-full min-h-0 w-full overflow-hidden"
           >
-            <img
-              v-bind="
-                getImageAttrs(
-                  '/assets/images/games/avalon/card.webp',
-                  cardImageSizes,
-                )
-              "
+            <ContentImage
+              src="/assets/images/games/avalon/card.webp"
               alt=""
-              class="absolute inset-0 h-full w-full object-cover"
+              :sizes="cardImageSizes"
+              layout="fill"
+              fallback="silent"
+              placeholder="none"
+              class="absolute inset-0 size-full"
             />
             <div
               class="absolute inset-x-0 bottom-0 flex flex-col items-center gap-1 bg-gradient-to-t from-black/95 via-black/85 to-transparent px-3 pb-5 pt-12 text-center text-white"
@@ -272,9 +271,9 @@
   </div>
 </template>
 <script setup>
+import ContentImage from "@/ui/display/ContentImage.vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
 
-import { getImageAttrs } from "@/core/media/responsive-images";
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import { useLocale } from "@/i18n";
 import {
@@ -303,9 +302,6 @@ const props = defineProps({
 });
 const emit = defineEmits(["flip"]);
 const { t } = useLocale();
-const hideBrokenRoleImage = (event) => {
-  event.currentTarget.style.opacity = "0";
-};
 const cardImageSizes = computed(() =>
   props.preview
     ? "min(85vw, 20rem, 56dvh)"

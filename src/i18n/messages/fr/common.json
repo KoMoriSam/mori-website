@@ -294,6 +294,17 @@
       "position": "Image {p0} sur {p1}",
       "zoomHint": "Zoom {p0} %. Cliquez pour adapter à l’écran."
     },
+    "imageLoad": {
+      "failed": "Échec du chargement de l’image",
+      "reload": "Recharger",
+      "retry": "Réessayer",
+      "reloadCountdown": "Recharger ({p0}s)",
+      "retryCountdown": "{p0}s",
+      "offline": "Vous êtes hors ligne",
+      "limitReached": "Impossible de charger pour le moment, réessayez plus tard",
+      "inlineTooltip": "Échec du chargement de l’image, cliquez pour réessayer",
+      "inlineCooldown": "Réessayez dans {p0}s"
+    },
     "fab": {
       "actions": "Actions"
     },

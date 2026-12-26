@@ -49,12 +49,22 @@
       <RenderedContent :html="contentHtml" />
 
       <div v-if="images.length" class="moments-images">
-        <img
+        <ContentImage
           v-for="({ url, alt }, index) in images"
           :key="`${url}-${index}`"
-          v-bind="getImageAttrs(url, '(max-width: 768px) calc((100vw - 4rem) / 3), 320px')"
+          :src="url"
           :alt="alt"
-          loading="lazy"
+          sizes="(max-width: 768px) calc((100vw - 4rem) / 3), 320px"
+          layout="fill"
+          class="aspect-square w-full rounded-field"
+          :img-attrs="{
+            class: 'preview-image',
+            role: 'button',
+            tabindex: 0,
+            'aria-label': alt
+              ? translate('markdown.content.previewLabel', { p0: alt })
+              : translate('markdown.content.preview'),
+          }"
         />
       </div>
     </article>
@@ -154,7 +164,7 @@
 </template>
 
 <script setup>
-import { getImageAttrs } from "@/core/media/responsive-images";
+import ContentImage from "@/ui/display/ContentImage.vue";
 import { useMarkdownAvatars } from "@/features/markdown/composables/useMarkdownAvatars";
 import { useLocale } from '@/i18n';
 const { t: translate, text: localizeText } = useLocale();
@@ -334,8 +344,8 @@ section[data-markdown-moment] {
   @apply grid-cols-2 w-[calc(100%*2/3)];
 }
 
-.moments-content .moments-images img {
-  @apply w-full aspect-square object-cover;
+.moments-content .moments-images :deep(img) {
+  @apply m-0! size-full object-cover;
 }
 
 /* 操作栏 */

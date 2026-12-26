@@ -29,6 +29,46 @@
         ></span>
       </div>
 
+      <div
+        v-else-if="slideError"
+        class="preview-error"
+        data-preview-error
+        role="alert"
+      >
+        <div
+          class="flex max-w-xs flex-col items-center gap-3 rounded-box border px-6 py-5 text-center backdrop-blur-md"
+          :class="
+            mode === 'fullscreen'
+              ? 'border-white/15 bg-black/55 text-gray-200'
+              : 'border-base-300 bg-base-200/90 text-base-content'
+          "
+        >
+          <i
+            :class="slideRetryState.reason === 'offline' ? 'ri-wifi-off-line' : 'ri-file-damage-line'"
+            class="text-3xl opacity-75"
+            aria-hidden="true"
+          ></i>
+          <p class="text-sm leading-relaxed text-balance">
+            {{ slideErrorMessage }}
+          </p>
+          <button
+            v-if="slideRetryState.reason !== 'unsupported'"
+            type="button"
+            class="btn btn-sm"
+            :class="
+              mode === 'fullscreen'
+                ? 'btn-ghost border-white/25 bg-white/10 text-gray-100 hover:bg-white/20 disabled:text-gray-400'
+                : 'btn-ghost border-base-300 bg-base-100'
+            "
+            :disabled="!slideRetryState.allowed"
+            @click="retryCurrentSlide"
+          >
+            <i class="ri-refresh-line text-sm" aria-hidden="true"></i>
+            <span class="tabular-nums">{{ slideRetryButtonLabel }}</span>
+          </button>
+        </div>
+      </div>
+
       <header v-if="mode === 'fullscreen'" class="preview-header">
         <p
           class="preview-info ps-2.5 pt-2.5 text-center text-xs tabular-nums leading-relaxed text-gray-300 text-shadow-xs/90"
@@ -188,6 +228,11 @@ import {
 
 import { useModalClose } from "@/core/composables/useModalClose";
 import { useToast } from "@/core/composables/useToast";
+import {
+  buildRetryImageUrl,
+  imageRetryController,
+  stripRetryParam,
+} from "@/core/media/image-retry";
 
 const ZOOM_FACTOR = 1.25;
 const ZOOM_EPSILON = 0.005;
@@ -233,16 +278,121 @@ const currentZoom = ref(1);
 const initialZoom = ref(1);
 const maximumZoom = ref(1);
 const isLoading = ref(false);
+const slideError = ref(false);
+const retryVersion = ref(0);
+const retryClock = ref(0);
 
 let photoSwipe = null;
 let preloaderTimer = null;
 let resizeObserver = null;
 let pendingInlinePreview = null;
 let unmounted = false;
+let retryTickerId = null;
+let activeRetryUrl = "";
+
+const unsubscribeRetry = import.meta.env.SSR
+  ? () => {}
+  : imageRetryController.subscribe(() => {
+      retryVersion.value += 1;
+    });
+
+const stopRetryTicker = () => {
+  if (retryTickerId !== null) {
+    window.clearInterval(retryTickerId);
+    retryTickerId = null;
+  }
+};
 
 const currentSlideData = computed(
   () => activeSlides.value[currentIndex.value] || null,
 );
+
+const currentSlideCanonicalUrl = computed(() =>
+  stripRetryParam(currentSlideData.value?.src || ""),
+);
+
+const slideRetryState = computed(() => {
+  retryVersion.value;
+  retryClock.value;
+  if (!currentSlideCanonicalUrl.value) {
+    return { allowed: false, reason: "unsupported", remainingMs: 0 };
+  }
+  return imageRetryController.getStatus(currentSlideCanonicalUrl.value);
+});
+
+const slideRetryCountdown = computed(() =>
+  slideRetryState.value.remainingMs > 0
+    ? Math.ceil(slideRetryState.value.remainingMs / 1000)
+    : 0,
+);
+
+const slideErrorMessage = computed(() => {
+  if (slideRetryState.value.reason === "offline") {
+    return translate("common.imageLoad.offline");
+  }
+  if (slideRetryState.value.reason === "exhausted") {
+    return translate("common.imageLoad.limitReached");
+  }
+  return translate("common.imagePreview.imageFailed");
+});
+
+const slideRetryButtonLabel = computed(() =>
+  slideRetryCountdown.value > 0
+    ? translate("common.imageLoad.reloadCountdown", {
+        p0: slideRetryCountdown.value,
+      })
+    : translate("common.imageLoad.reload"),
+);
+
+watch(
+  () => slideError.value && slideRetryState.value.remainingMs > 0,
+  (active) => {
+    if (import.meta.env.SSR) return;
+    if (active && retryTickerId === null) {
+      retryTickerId = window.setInterval(() => {
+        retryClock.value += 1;
+      }, 500);
+    } else if (!active) {
+      stopRetryTicker();
+    }
+  },
+  { immediate: true },
+);
+
+const syncSlideErrorState = (instance = photoSwipe) => {
+  slideError.value = Boolean(instance?.currSlide?.content?.isError?.());
+};
+
+const retryCurrentSlide = () => {
+  const instance = photoSwipe;
+  const index = currentIndex.value;
+  const slide = activeSlides.value[index];
+  const canonicalUrl = stripRetryParam(slide?.src || "");
+  if (!instance || !canonicalUrl) return;
+
+  const started = imageRetryController.beginRetry(canonicalUrl);
+  if (!started.started) return;
+
+  if (activeRetryUrl && activeRetryUrl !== canonicalUrl) {
+    imageRetryController.cancelRetry(activeRetryUrl);
+  }
+  activeRetryUrl = canonicalUrl;
+  slideError.value = false;
+  clearPreloader();
+  isLoading.value = true;
+
+  const nextSrc = buildRetryImageUrl(canonicalUrl, started.attempt);
+  const updated = {
+    ...slide,
+    src: nextSrc,
+    msrc: nextSrc,
+  };
+  activeSlides.value = activeSlides.value.map((item, idx) =>
+    idx === index ? updated : item,
+  );
+  instance.options.dataSource = activeSlides.value;
+  instance.refreshSlideContent(index);
+};
 
 const zoomPercent = computed(() =>
   Math.round((currentZoom.value / Math.max(initialZoom.value, 0.001)) * 100),
@@ -428,6 +578,12 @@ const syncOverlayTarget = (instance = photoSwipe) => {
 
 const resetPreviewState = () => {
   clearPreloader();
+  stopRetryTicker();
+  if (activeRetryUrl) {
+    imageRetryController.cancelRetry(activeRetryUrl);
+    activeRetryUrl = "";
+  }
+  slideError.value = false;
   toolbarTarget.value = null;
   overlayTarget.value = null;
   caption.value = "";
@@ -499,9 +655,7 @@ const createPreview = ({ slides, index = 0, pointer = null } = {}) => {
     close: false,
     zoom: false,
     preloader: false,
-    get errorMsg() {
-      return translate("common.imagePreview.imageFailed");
-    },
+    errorMsg: "",
     paddingFn: (_viewportSize, itemData) => ({
       top: 16,
       right: 16,
@@ -529,6 +683,7 @@ const createPreview = ({ slides, index = 0, pointer = null } = {}) => {
   instance.on("change", () => {
     syncGalleryState(instance);
     syncPreloader(instance);
+    syncSlideErrorState(instance);
     syncOverlayTarget(instance);
     if (inline && currentIndex.value !== props.index) {
       emit("update:index", currentIndex.value);
@@ -592,12 +747,28 @@ const createPreview = ({ slides, index = 0, pointer = null } = {}) => {
       return;
     }
 
-    if (!isError) updateLoadedDimensions(slide, content);
-    if (slide === instance.currSlide) syncPreloader(instance);
+    const slideUrl = stripRetryParam(slide?.data?.src || "");
+    if (isError) {
+      if (slideUrl && activeRetryUrl === slideUrl) {
+        imageRetryController.recordFailure(slideUrl, { wasManualRetry: true });
+        activeRetryUrl = "";
+      }
+    } else {
+      if (slideUrl) {
+        imageRetryController.recordSuccess(slideUrl);
+        if (activeRetryUrl === slideUrl) activeRetryUrl = "";
+      }
+      updateLoadedDimensions(slide, content);
+    }
+    if (slide === instance.currSlide) {
+      syncPreloader(instance);
+      syncSlideErrorState(instance);
+    }
   });
   instance.on("afterInit", () => {
     syncGalleryState(instance);
     syncPreloader(instance);
+    syncSlideErrorState(instance);
     syncOverlayTarget(instance);
   });
   instance.on("destroy", () => {
@@ -788,6 +959,12 @@ onDeactivated(() => {
 onBeforeUnmount(() => {
   unmounted = true;
   pendingInlinePreview = null;
+  stopRetryTicker();
+  unsubscribeRetry();
+  if (activeRetryUrl) {
+    imageRetryController.cancelRetry(activeRetryUrl);
+    activeRetryUrl = "";
+  }
   resizeObserver?.disconnect();
   modalClose.discard({ close: false });
   stopPreview();
@@ -862,6 +1039,19 @@ defineExpose({ open, close });
   place-items: center;
 }
 
+.preview-error {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  pointer-events: none;
+}
+
+.preview-error > * {
+  pointer-events: auto;
+}
+
 .preview-header {
   position: absolute;
   top: max(0.75rem, env(safe-area-inset-top));
@@ -931,14 +1121,7 @@ defineExpose({ open, close });
 }
 
 .pswp.preview .pswp__error-msg {
-  width: max-content;
-  max-width: min(24rem, calc(100vw - 3rem));
-  padding: 1rem;
-  line-height: 1.5;
-  text-align: center;
-  white-space: normal;
-  word-break: keep-all;
-  overflow-wrap: normal;
+  display: none;
 }
 
 .preview-footer {

@@ -5,7 +5,7 @@
     <div
       class="flex min-w-0 items-center gap-3 sm:row-span-2 sm:flex-col sm:text-center lg:row-auto"
     >
-      <picture class="w-24 shrink-0 sm:w-32">
+      <picture v-if="!mascotFailed" class="w-24 shrink-0 sm:w-32">
         <source
           media="(prefers-reduced-motion: reduce)"
           srcset="/assets/images/avatar/komorisam.webp"
@@ -17,6 +17,7 @@
           height="208"
           loading="lazy"
           class="aspect-square w-full object-contain"
+          @error="mascotFailed = true"
         />
       </picture>
     </div>
@@ -253,6 +254,7 @@ const { t: translate, locale } = useLocale();
 
 const socialNav = ref(null);
 const auraVisible = ref(false);
+const mascotFailed = ref(false);
 
 const typingScroll = ref(null);
 const typingHeading = ref(null);

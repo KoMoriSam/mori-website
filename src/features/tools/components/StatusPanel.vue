@@ -81,23 +81,26 @@
         <Tooltip
           placement="bottom"
           align="start"
-          v-if="serverInfo.logo"
+          v-if="serverInfo.logo && !logoFailed"
           :text="translate('server.logo')"
           trigger-class="block"
           class="size-16"
         >
-        <img
-          :src="serverInfo.logo"
-          :alt="translate('server.logoLabel')"
-          class="mask mask-squircle w-16 h-16"
-          v-fade-in
-        />
+          <img
+            :key="logoRenderKey"
+            :ref="bindLogoRef"
+            v-bind="logoAttrs"
+            :alt="translate('server.logoLabel')"
+            class="mask mask-squircle size-16 object-cover transition-opacity duration-300 motion-reduce:transition-none"
+            :class="logoRevealed ? 'opacity-100' : 'opacity-0'"
+          />
         </Tooltip>
         <Tooltip placement="bottom" align="start" as="div"
           v-else
           class="w-16 h-16"
           trigger-class="block"
-          :text="translate('server.offline')" :aria-label="translate('server.offline')"
+          :text="serverInfo.logo ? translate('server.logo') : translate('server.offline')"
+          :aria-label="serverInfo.logo ? translate('server.logo') : translate('server.offline')"
         >
           <span class="mask mask-squircle size-full bg-base-300 flex items-center justify-center"><i class="ri-server-fill text-3xl text-base-content/40"></i></span>
         </Tooltip>
@@ -238,10 +241,11 @@ import Tooltip from "@/ui/display/Tooltip.vue";
 import { useLocale } from '@/i18n';
 const { t: translate } = useLocale();
 
-import { ref, onMounted } from "vue";
+import { computed, ref, onMounted } from "vue";
 import { useSiteConfigStore } from "@/core/stores/site-config";
 import { useServerApi } from "@/features/tools/composables/useServerApi";
 import { useToast } from "@/core/composables/useToast";
+import { useImageLoad } from "@/core/composables/useImageLoad";
 const { getServerInfo, defaultServer } = useServerApi();
 const siteConfig = useSiteConfigStore();
 const toast = useToast();
@@ -250,6 +254,17 @@ const serverAddress = ref("");
 const queriedAddress = ref("");
 const serverInfo = ref(null);
 const loading = ref(false);
+const serverLogoSrc = computed(() => serverInfo.value?.logo || "");
+const {
+  isError: logoFailed,
+  revealed: logoRevealed,
+  imageAttrs: logoAttrs,
+  bindImageRef: bindLogoRef,
+  renderKey: logoRenderKey,
+} = useImageLoad(serverLogoSrc, {
+  responsive: false,
+  retryable: false,
+});
 
 const pasteFromClipboard = async () => {
   try {

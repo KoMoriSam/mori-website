@@ -3,6 +3,7 @@ import {
   canonicalAssetUrl,
   createManifestRegistry,
 } from "./manifest-registry.js";
+import { buildRetryImageUrl, stripRetryParam } from "./image-retry.js";
 
 const entries = shallowRef(new Map());
 let imageReads;
@@ -93,24 +94,31 @@ function createResponsiveErrorHandler(onError) {
 }
 
 export function getImageAttrs(src, sizes = DEFAULT_SIZES, options = {}) {
-  const { onError } = options;
-  const key = canonicalAssetUrl(src);
+  const { onError, retryAttempt = 0 } = options;
+  const cleanSrc = stripRetryParam(src);
+  const key = canonicalAssetUrl(cleanSrc);
   imageReads?.add(key);
   const entry = entries.value.get(key);
   if (!entry) {
-    return typeof onError === "function" ? { src, onError } : { src };
+    const resolvedSrc =
+      retryAttempt > 0 ? buildRetryImageUrl(cleanSrc, retryAttempt) : src;
+    return typeof onError === "function"
+      ? { src: resolvedSrc, onError }
+      : { src: resolvedSrc };
   }
   const fallback =
     entry.variants.find((variant) => variant.width >= 640) ||
     entry.variants.at(-1);
+  const withRetry = (url) =>
+    retryAttempt > 0 ? buildRetryImageUrl(url, retryAttempt) : url;
   return {
-    src: fallback.src,
+    src: withRetry(fallback.src),
     srcset: entry.variants
-      .map((variant) => `${variant.src} ${variant.width}w`)
+      .map((variant) => `${withRetry(variant.src)} ${variant.width}w`)
       .join(", "),
     sizes,
     decoding: "async",
-    "data-original-src": entry.original,
+    "data-original-src": withRetry(entry.original),
     "data-original-width": entry.width,
     "data-original-height": entry.height,
     onError:

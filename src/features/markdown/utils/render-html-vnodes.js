@@ -251,7 +251,54 @@ function getLinkType(href) {
 const getAttributeName = (attribute) =>
   attribute.prefix ? `${attribute.prefix}:${attribute.name}` : attribute.name;
 
-const getVNodeProps = (node) => {
+const autoRefreshedAttachments = new Set();
+
+function recordAutoRefresh(url) {
+  if (autoRefreshedAttachments.size >= 200) {
+    const oldest = autoRefreshedAttachments.values().next().value;
+    if (oldest) autoRefreshedAttachments.delete(oldest);
+  }
+  autoRefreshedAttachments.add(url);
+}
+
+function isInsideLinkNode(node) {
+  for (let current = node?.parentNode; current; current = current.parentNode) {
+    if (current.tagName === "a") return true;
+  }
+  return false;
+}
+
+function splitImageWidthStyle(styleValue = "") {
+  const raw = String(styleValue || "").trim();
+  if (!raw) return { wrapperStyle: undefined, imgStyle: undefined };
+  const match = raw.match(/(?:^|;)\s*width\s*:\s*([^;]+)/iu);
+  if (!match) return { wrapperStyle: undefined, imgStyle: raw };
+  const width = match[1].trim();
+  // Percentage widths stay on <img> so shrink-to-fit figures keep native resolution.
+  if (width.endsWith("%")) {
+    return { wrapperStyle: undefined, imgStyle: raw };
+  }
+  const rest = raw
+    .replace(/(?:^|;)\s*width\s*:\s*[^;]+;?/giu, ";")
+    .replace(/^;+|;+$/gu, "")
+    .trim();
+  return {
+    wrapperStyle: `width:${width};max-width:100%;`,
+    imgStyle: rest ? `${rest};width:100%;` : "width:100%;height:auto;",
+  };
+}
+
+function getMarkdownImageSizes(props, inline) {
+  const fixedWidth = String(props.style || "").match(
+    /(?:^|;)\s*width:\s*(\d+(?:\.\d+)?)px/iu,
+  )?.[1];
+  if (fixedWidth) {
+    return `(max-width: ${Number(fixedWidth) + 32}px) calc(100vw - 2rem), ${fixedWidth}px`;
+  }
+  return inline ? "32px" : undefined;
+}
+
+const getVNodeProps = (node, { deferImageAttrs = false } = {}) => {
   const props = {};
 
   for (const attribute of node.attrs || []) {
@@ -266,18 +313,11 @@ const getVNodeProps = (node) => {
     props.class += ` ${EXTERNAL_ICON_LAYOUT}`;
   }
 
-  if (node.tagName === "img" && props.src) {
+  if (node.tagName === "img" && props.src && !deferImageAttrs) {
     const inline = /(?:^|\s)markdown-inline-image(?:\s|$)/u.test(
       props.class || "",
     );
-    const fixedWidth = String(props.style || "").match(
-      /(?:^|;)\s*width:\s*(\d+(?:\.\d+)?)px/iu,
-    )?.[1];
-    const sizes = fixedWidth
-      ? `(max-width: ${Number(fixedWidth) + 32}px) calc(100vw - 2rem), ${fixedWidth}px`
-      : inline
-        ? "32px"
-        : undefined;
+    const sizes = getMarkdownImageSizes(props, inline);
     Object.assign(props, getImageAttrs(props.src, sizes));
     if (props["data-original-src"]) {
       props.width ||= props["data-original-width"];
@@ -338,7 +378,16 @@ export const parseHtmlFragment = (html = "", anchorPrefix = "") => {
   return fragment;
 };
 
-const renderNode = (node, resolver, key, parent, router, resourceOverrides, Tooltip) => {
+const renderNode = (
+  node,
+  resolver,
+  key,
+  parent,
+  router,
+  resourceOverrides,
+  Tooltip,
+  ImageComponent,
+) => {
   if (node.nodeName === "#text") {
     let value = node.value || "";
     if (/[\u00a0\u202f]/u.test(value)) {
@@ -358,12 +407,21 @@ const renderNode = (node, resolver, key, parent, router, resourceOverrides, Tool
   if (node.nodeName === "#comment") return null;
   if (!node.tagName) return null;
 
-  const props = getVNodeProps(node);
-  const imagePreview = node.tagName === "img" ? resourceOverrides?.get(props.src) : undefined;
-  if (typeof imagePreview === "string" && (imagePreview.startsWith("blob:") || githubAttachmentPreview(imagePreview)?.assetUrl === props.src)) {
+  const useImageComponent = Boolean(ImageComponent && node.tagName === "img");
+  const props = getVNodeProps(node, { deferImageAttrs: useImageComponent });
+  const originalImageSrc = node.tagName === "img" ? props.src : "";
+  const imagePreview = node.tagName === "img" ? resourceOverrides?.get(originalImageSrc) : undefined;
+  const isBlobPreview = typeof imagePreview === "string" && imagePreview.startsWith("blob:");
+  const isPrivateAttachmentPreview =
+    typeof imagePreview === "string" &&
+    !isBlobPreview &&
+    githubAttachmentPreview(imagePreview)?.assetUrl === originalImageSrc;
+  if (isBlobPreview || isPrivateAttachmentPreview) {
     props.src = imagePreview;
     delete props.srcset;
-    if (!imagePreview.startsWith("blob:")) props.onError = () => resourceOverrides.refresh?.();
+    if (!useImageComponent && isPrivateAttachmentPreview) {
+      props.onError = () => resourceOverrides.refresh?.();
+    }
   }
   // GitHub inserts uploaded videos as a bare assets URL in its own paragraph.
   // Named links and image elements continue through the existing rendering path.
@@ -416,7 +474,18 @@ const renderNode = (node, resolver, key, parent, router, resourceOverrides, Tool
   );
   const triggerChildren = getChildNodes(node).filter((child) => child !== tooltipContent);
   let children = triggerChildren
-    .map((child, index) => renderNode(child, resolver, `${key}-${index}`, node, router, resourceOverrides, Tooltip))
+    .map((child, index) =>
+      renderNode(
+        child,
+        resolver,
+        `${key}-${index}`,
+        node,
+        router,
+        resourceOverrides,
+        Tooltip,
+        ImageComponent,
+      ),
+    )
     .filter((child) => child !== null);
   const firstChild = triggerChildren[0];
   const favicon = linkType && (
@@ -468,7 +537,16 @@ const renderNode = (node, resolver, key, parent, router, resourceOverrides, Tool
       default: () => children,
       ...(tooltipContent ? {
         "tooltip-content": () => getChildNodes(tooltipContent).map((child, index) =>
-          renderNode(child, resolver, `${key}-content-${index}`, tooltipContent, router, resourceOverrides, Tooltip),
+          renderNode(
+            child,
+            resolver,
+            `${key}-content-${index}`,
+            tooltipContent,
+            router,
+            resourceOverrides,
+            Tooltip,
+            ImageComponent,
+          ),
         ),
       } : {}),
     });
@@ -504,10 +582,84 @@ const renderNode = (node, resolver, key, parent, router, resourceOverrides, Tool
     });
   }
 
+  if (useImageComponent && props.src) {
+    const inline = /(?:^|\s)markdown-inline-image(?:\s|$)/u.test(
+      props.class || "",
+    );
+    const sizes = getMarkdownImageSizes(props, inline);
+    const insideLink = isInsideLinkNode(node);
+    const {
+      src,
+      alt = "",
+      loading,
+      id,
+      style,
+      ...restImgAttrs
+    } = props;
+    const { wrapperStyle, imgStyle } = inline
+      ? { wrapperStyle: undefined, imgStyle: style }
+      : splitImageWidthStyle(style);
+    if (imgStyle) restImgAttrs.style = imgStyle;
+
+    const retryOptions = isBlobPreview
+      ? { responsive: false }
+      : isPrivateAttachmentPreview
+        ? {
+            responsive: false,
+            retryKey: originalImageSrc,
+            onRetry: () => resourceOverrides?.refresh?.(),
+          }
+        : undefined;
+
+    const componentProps = {
+      key,
+      id,
+      src,
+      alt,
+      sizes,
+      layout: inline ? "inline" : "intrinsic",
+      loading: loading === "eager" ? "eager" : "lazy",
+      fallback: insideLink || isBlobPreview ? "static" : "retry",
+      placeholder: inline ? "none" : "skeleton",
+      imgAttrs: restImgAttrs,
+      retryOptions,
+      style: wrapperStyle,
+    };
+
+    if (isPrivateAttachmentPreview) {
+      componentProps.onError = () => {
+        if (!autoRefreshedAttachments.has(src)) {
+          recordAutoRefresh(src);
+          void resourceOverrides?.refresh?.();
+        }
+      };
+    }
+
+    return renderElement(ImageComponent, componentProps);
+  }
+
   return renderElement(node.tagName, props);
 };
 
-export const renderHtmlFragment = (fragment, resolver, router, resourceOverrides, Tooltip) =>
+export const renderHtmlFragment = (
+  fragment,
+  resolver,
+  router,
+  resourceOverrides,
+  Tooltip,
+  ImageComponent,
+) =>
   (fragment?.childNodes || [])
-    .map((node, index) => renderNode(node, resolver, `markdown-node-${index}`, fragment, router, resourceOverrides, Tooltip))
+    .map((node, index) =>
+      renderNode(
+        node,
+        resolver,
+        `markdown-node-${index}`,
+        fragment,
+        router,
+        resourceOverrides,
+        Tooltip,
+        ImageComponent,
+      ),
+    )
     .filter((node) => node !== null);

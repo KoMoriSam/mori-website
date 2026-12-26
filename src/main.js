@@ -11,7 +11,6 @@ import {
   installArticleMetadata,
   seedGeneratedArticleList,
 } from "./router/ssg-data";
-import { fadeIn } from "./core/utils/dom/directives";
 import { createLocaleService } from "./i18n";
 import { readBuildData } from "./router/build-data";
 import {
@@ -244,8 +243,6 @@ function configureApp(
         if (failure) restoreRoute(to);
       });
       router.onError((error, to) => restoreRoute(to));
-
-      app.directive("fade-in", fadeIn);
     },
     {
       hydration:

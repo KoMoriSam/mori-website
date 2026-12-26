@@ -372,6 +372,7 @@ watch(
 }
 
 .admin-comment-prose :deep(.markdown-figure img),
+.admin-comment-prose :deep(.markdown-figure [data-content-image-sizer]),
 .admin-comment-prose :deep(img) {
   max-height: 10rem;
   width: auto;

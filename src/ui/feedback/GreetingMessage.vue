@@ -5,11 +5,18 @@
       :class="side === 'end' ? 'chat-end' : 'chat-start'"
     >
       <div class="chat-image avatar">
-        <div class="w-10 rounded-full">
+        <div
+          class="flex size-10 items-center justify-center overflow-hidden rounded-full bg-base-200 text-base-content/50"
+        >
           <img
+            v-if="!avatarError"
+            :ref="bindAvatarRef"
+            v-bind="avatarAttrs"
             alt="KoMoriSam"
-            src="/assets/images/avatar/ayanami-with-eye-mask.webp"
+            class="size-full object-cover transition-opacity duration-200 motion-reduce:transition-none"
+            :class="avatarRevealed ? 'opacity-100' : 'opacity-0'"
           />
+          <i v-else class="ri-user-line text-lg" aria-hidden="true"></i>
         </div>
       </div>
       <div class="chat-header">
@@ -65,6 +72,7 @@
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { useLocale } from "@/i18n";
+import { useImageLoad } from "@/core/composables/useImageLoad";
 import ChatMessageTransition from "@/ui/feedback/ChatMessageTransition.vue";
 
 const props = defineProps({
@@ -72,6 +80,15 @@ const props = defineProps({
   delay: { type: Number, default: 0 },
 });
 const { t: translate } = useLocale();
+const {
+  isError: avatarError,
+  revealed: avatarRevealed,
+  imageAttrs: avatarAttrs,
+  bindImageRef: bindAvatarRef,
+} = useImageLoad("/assets/images/avatar/ayanami-with-eye-mask.webp", {
+  sizes: "40px",
+  retryable: false,
+});
 const greetingTime = ref("");
 const deliveryState = ref("sending");
 const bubble = ref(null);

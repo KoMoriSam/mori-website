@@ -26,19 +26,17 @@
             ></span>
             <img
               v-if="ownerAvatarUrl && !imageError"
-              v-fade-in
-              :key="ownerAvatarUrl"
-              :ref="syncAvatarImage"
-              :src="ownerAvatarUrl"
+              :key="avatarRenderKey"
+              :ref="bindAvatarRef"
+              v-bind="avatarAttrs"
               alt=""
               width="20"
               height="20"
               loading="lazy"
               decoding="async"
               referrerpolicy="no-referrer"
-              class="absolute inset-0 size-full object-cover"
-              @load="handleImageLoad"
-              @error="handleImageError"
+              class="absolute inset-0 size-full object-cover transition-opacity duration-300 motion-reduce:transition-none"
+              :class="avatarRevealed ? 'opacity-100' : 'opacity-0'"
             />
             <i
               v-else-if="!avatarLoading"
@@ -153,7 +151,6 @@ import CatalogMeta from "@/ui/navigation/CatalogMeta.vue";
 import { useLocale } from "@/i18n";
 import { fetchGithubRepository } from "@/features/markdown/github-api";
 import { useImageLoad } from "@/core/composables/useImageLoad";
-import { syncImageElementState } from "@/core/media/responsive-images";
 
 const props = defineProps({
   href: { type: String, required: true },
@@ -171,32 +168,24 @@ const compactNumberFormatter = computed(
 const card = ref(null);
 const preview = ref(null);
 const previewSettled = ref(false);
-const { imageLoaded, imageError, handleImageLoad, handleImageError } =
-  useImageLoad();
 const visible = useElementVisibility(card);
 const ownerAvatarUrl = computed(() => preview.value?.ownerAvatarUrl || "");
+const {
+  isLoaded: imageLoaded,
+  isError: imageError,
+  revealed: avatarRevealed,
+  imageAttrs: avatarAttrs,
+  bindImageRef: bindAvatarRef,
+  renderKey: avatarRenderKey,
+} = useImageLoad(ownerAvatarUrl, {
+  responsive: false,
+  retryable: false,
+});
 const avatarLoading = computed(
   () =>
     !previewSettled.value ||
     Boolean(ownerAvatarUrl.value && !imageLoaded.value && !imageError.value),
 );
-
-watch(
-  ownerAvatarUrl,
-  () => {
-    imageLoaded.value = false;
-    imageError.value = false;
-  },
-  { flush: "sync" },
-);
-
-function syncAvatarImage(image) {
-  if (image?.getAttribute("src") !== ownerAvatarUrl.value) return;
-  syncImageElementState(image, {
-    onLoad: handleImageLoad,
-    onError: handleImageError,
-  });
-}
 
 watch(
   [visible, () => props.repository],

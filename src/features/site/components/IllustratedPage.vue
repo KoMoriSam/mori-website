@@ -3,12 +3,12 @@
     class="flex-1 flex flex-col md:flex-row mx-12 my-12 items-start md:items-center justify-center md:justify-evenly gap-12"
   >
     <figure class="relative m-0 p-0" @click="onHandleClick">
-      <img
-        v-fade-in
-        v-bind="getImageAttrs(imageSrc, '(min-width: 1024px) 192px, 104px')"
+      <ContentImage
+        :src="imageSrc"
         :alt="imageAlt"
-        class="w-26 h-48 lg:w-48 lg:h-72 lg:basis-3xs object-cover rounded-lg z-0"
-        @load="handleImageLoad"
+        sizes="(min-width: 1024px) 192px, 104px"
+        layout="fill"
+        class="h-48 w-26 rounded-lg lg:h-72 lg:w-48 lg:basis-3xs"
       />
     </figure>
     <div class="divider md:divider-horizontal m-0 p-0"></div>
@@ -22,11 +22,8 @@
 </template>
 
 <script setup>
-import { getImageAttrs } from "@/core/media/responsive-images";
 import { ref } from "vue";
-
-import { useImageLoad } from "@/core/composables/useImageLoad";
-
+import ContentImage from "@/ui/display/ContentImage.vue";
 import Footer from "@/features/site/components/Footer.vue";
 
 defineProps({
@@ -47,8 +44,6 @@ defineProps({
     required: false,
   },
 });
-
-const { imageLoaded, handleImageLoad } = useImageLoad();
 
 import { TOAST_ICONS } from "@/core/constants/toast";
 import { EASTER_EGGS } from "@/features/site/easter";

@@ -52,6 +52,12 @@ export function useMarkdownImagePreview({
   const isPreviewImage = (image) => {
     if (!(image instanceof HTMLImageElement)) return false;
     if (image.closest("[data-reader-link-icon]")) return false;
+    if (image.closest('[data-content-image][data-image-state="error"]')) {
+      return false;
+    }
+    if (image.complete && !image.naturalWidth && image.currentSrc) {
+      return false;
+    }
 
     return Boolean(
       image.matches("img.preview-image") ||

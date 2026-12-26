@@ -52,18 +52,18 @@
             class="absolute inset-0 transition-[scale] duration-500 ease-out group-hover:scale-105 motion-reduce:scale-none motion-reduce:transition-none"
           >
             <img
-              v-fade-in
-              :key="coverSrc"
-              :ref="syncCoverImage"
+              :key="coverRenderKey"
+              :ref="bindCoverRef"
               v-bind="coverAttrs"
-              :data-cover-src="coverSrc"
               :alt="title"
               loading="lazy"
               decoding="async"
               draggable="false"
               class="absolute inset-0 size-full object-center transition-opacity duration-500 ease-out motion-reduce:transition-none"
-              :class="coverConfig.contain ? 'object-contain' : 'object-cover'"
-              @load="handleCoverLoad"
+              :class="[
+                coverConfig.contain ? 'object-contain' : 'object-cover',
+                coverRevealed ? 'opacity-100' : 'opacity-0',
+              ]"
             />
             <div
               class="pointer-events-none absolute inset-0 bg-linear-to-t from-black/80 via-black/30 to-black/5 transition-opacity duration-200 motion-reduce:transition-none"
@@ -207,7 +207,7 @@
 </template>
 
 <script setup>
-import { computed, inject, provide, ref, useId, useSlots, watch } from "vue";
+import { computed, inject, provide, useId, useSlots } from "vue";
 import { RouterLink } from "vue-router";
 import CoverBackdrop from "@/ui/display/CoverBackdrop.vue";
 import CatalogBadge from "./CatalogBadge.vue";
@@ -215,10 +215,7 @@ import {
   CATALOG_CARD_CONTEXT_KEY,
   CATALOG_CARD_INTERACTION_KEY,
 } from "../../core/composables/useCatalogCardContext";
-import {
-  getImageAttrs,
-  syncImageElementState,
-} from "@/core/media/responsive-images";
+import { useImageLoad } from "@/core/composables/useImageLoad";
 
 const DEFAULT_COVER_SIZES =
   "(min-width: 1280px) 390px, (min-width: 768px) calc(50vw - 2.625rem), calc(100vw - 3rem)";
@@ -244,8 +241,6 @@ const props = defineProps({
 });
 
 const detailsId = `catalog-details-${useId()}`;
-const coverLoaded = ref(true);
-const coverFailed = ref(false);
 const slots = useSlots();
 const interaction = inject(CATALOG_CARD_INTERACTION_KEY, null);
 
@@ -276,6 +271,27 @@ const coverConfig = computed(() => {
   };
 });
 const coverSrc = computed(() => coverConfig.value.src);
+const coverSizes = computed(() =>
+  (compact.value || responsiveCompact.value) && !coverConfig.value.fixedSizes
+    ? responsiveCompact.value
+      ? `(max-width: 359px) 40vw, (max-width: 767px) 144px, ${coverConfig.value.sizes}`
+      : "(min-width: 360px) 144px, 40vw"
+    : coverConfig.value.sizes,
+);
+
+const {
+  isLoading: coverLoading,
+  isError: coverFailed,
+  revealed: coverRevealed,
+  imageAttrs: coverAttrs,
+  bindImageRef: bindCoverRef,
+  renderKey: coverRenderKey,
+} = useImageLoad(coverSrc, {
+  sizes: coverSizes,
+  retryable: false,
+});
+
+const coverLoaded = computed(() => !coverLoading.value && !coverFailed.value);
 
 const headingClass = computed(() => [
   compact.value ? "text-base sm:text-lg" : "text-xl",
@@ -294,49 +310,9 @@ const hasCover = computed(
 const overlayTitle = computed(
   () => !compact.value && hasCover.value && coverLoaded.value,
 );
-const coverAttrs = computed(() => {
-  const sizes =
-    (compact.value || responsiveCompact.value) && !coverConfig.value.fixedSizes
-      ? responsiveCompact.value
-        ? `(max-width: 359px) 40vw, (max-width: 767px) 144px, ${coverConfig.value.sizes}`
-        : "(min-width: 360px) 144px, 40vw"
-      : coverConfig.value.sizes;
-  return getImageAttrs(coverSrc.value, sizes, { onError: handleCoverError });
-});
 
 provide(CATALOG_CARD_CONTEXT_KEY, {
   overlay: overlayTitle,
   responsiveCompact,
 });
-
-watch(
-  coverSrc,
-  () => {
-    coverLoaded.value = false;
-    coverFailed.value = false;
-  },
-  { flush: "sync" },
-);
-
-function handleCoverLoad(event) {
-  if (event.currentTarget.getAttribute("data-cover-src") !== coverSrc.value) {
-    return;
-  }
-  coverLoaded.value = true;
-  coverFailed.value = false;
-}
-
-function handleCoverError(event) {
-  const image = event.currentTarget;
-  if (image.getAttribute("data-cover-src") !== coverSrc.value) return;
-  coverLoaded.value = false;
-  coverFailed.value = true;
-}
-
-function syncCoverImage(image) {
-  syncImageElementState(image, {
-    onLoad: handleCoverLoad,
-    onError: handleCoverError,
-  });
-}
 </script>
