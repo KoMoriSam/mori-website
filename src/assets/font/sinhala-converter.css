@@ -1,15 +1,6 @@
 @import "./abhaya-libre/wght.css";
 
 @font-face {
-  font-family: "Noto Sans Sinhala Preview";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 100 900;
-  src: url("@fontsource-variable/noto-sans-sinhala/files/noto-sans-sinhala-latin-wght-normal.woff2")
-    format("woff2");
-}
-
-@font-face {
   font-family: "Noto Sans Sinhala Input Latin";
   font-style: normal;
   font-display: swap;
@@ -17,15 +8,6 @@
   src: url("@fontsource-variable/noto-sans-sinhala/files/noto-sans-sinhala-latin-wght-normal.woff2")
     format("woff2");
   size-adjust: 95%;
-}
-
-@font-face {
-  font-family: "Noto Serif Sinhala Preview";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 100 900;
-  src: url("@fontsource-variable/noto-serif-sinhala/files/noto-serif-sinhala-latin-wght-normal.woff2")
-    format("woff2");
 }
 
 @font-face {
@@ -39,22 +21,13 @@
 }
 
 @font-face {
-  font-family: "Maname Preview";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 400;
-  src: url("@fontsource/maname/files/maname-latin-400-normal.woff2")
-    format("woff2");
-}
-
-@font-face {
   font-family: "Maname Input Latin";
   font-style: normal;
   font-display: swap;
   font-weight: 400;
   src: url("@fontsource/maname/files/maname-latin-400-normal.woff2")
     format("woff2");
-  size-adjust: 110%;
+  size-adjust: 115%;
 }
 
 @font-face {
@@ -113,5 +86,5 @@
   font-display: swap;
   unicode-range:
     U+0964-0965, U+0D81-0DF4, U+1CF2, U+200C-200D, U+25CC, U+111E1-111F4;
-  size-adjust: 110%;
+  size-adjust: 115%;
 }

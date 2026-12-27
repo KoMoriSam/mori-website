@@ -97,26 +97,30 @@ export default defineConfig({
       name: "initial-site-theme",
       transformIndexHtml: {
         order: "pre",
-        handler: (_html, ctx) => {
-          const tags = [
-            {
-              tag: "script",
-              children: `(${initializeSiteTheme.toString()})(${JSON.stringify(SITE_THEME_NAMES)});(${installPreHydrationBridge.toString()})();`,
-              injectTo: "head-prepend",
+        handler: () => [
+          {
+            tag: "script",
+            children: `(${initializeSiteTheme.toString()})(${JSON.stringify(SITE_THEME_NAMES)});(${installPreHydrationBridge.toString()})();`,
+            injectTo: "head-prepend",
+          },
+        ],
+      },
+    },
+    {
+      name: "kaiming-stylesheet",
+      transformIndexHtml: {
+        order: "post",
+        handler: () => [
+          {
+            tag: "link",
+            attrs: {
+              rel: "stylesheet",
+              href: "/content/kaiming/index.css",
+              "data-kaiming": "",
             },
-          ];
-          if (ctx?.server) {
-            tags.push({
-              tag: "link",
-              attrs: {
-                rel: "stylesheet",
-                href: "/content/kaiming/index.css",
-              },
-              injectTo: "head",
-            });
-          }
-          return tags;
-        },
+            injectTo: "head",
+          },
+        ],
       },
     },
     {

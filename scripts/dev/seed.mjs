@@ -7,6 +7,7 @@ import { getChapterContextTitle } from "../../src/features/novel/utils/format-la
 import { discussionRegistry } from "../../shared/discussions.js";
 import { releaseFile } from "../../shared/novel-release.js";
 import { run } from "../lib/commands.mjs";
+import { prepareLocalKaiming } from "../lib/kaiming-assets.mjs";
 import { authConfig, apiConfig, directory, persist } from "./config.mjs";
 import {
   LOCAL_NOVEL_CATALOG,
@@ -46,7 +47,7 @@ async function seedPublicData(env, resetAnnouncements) {
     "--local", "--persist-to", persist, "--config", apiConfig], { env });
 }
 
-export async function seed(env, { force = false } = {}) {
+export async function seed(env, { force = false, preview = false } = {}) {
   await run(["node", "scripts/build/mock-articles.mjs"], { env });
   for (const [config, name] of [[authConfig, "mori-auth-local"], [apiConfig, "mori-analytics-local"]])
     await run(["wrangler", "d1", "migrations", "apply", name, "--local", "--persist-to", persist, "--config", config], { env });
@@ -65,9 +66,7 @@ export async function seed(env, { force = false } = {}) {
   }
   const assets = resolve(directory, "assets");
   await json(resolve(assets, "mock/novel/images/_optimized/manifest.json"), emptyImageManifest);
-  const fonts = resolve(assets, "content/kaiming");
-  await mkdir(fonts, { recursive: true });
-  await writeFile(resolve(fonts, "index.css"), "/* Local preview uses installed fallback fonts. */\n");
+  if (!preview) await prepareLocalKaiming(resolve(assets, "content/kaiming"));
   await json(resolve(assets, discussionRegistry), {
     articles: Object.fromEntries(articles.map((article) => [article.id, { path: getArticlePath(article, article.sourceLocale) }])),
     chapters: Object.fromEntries(LOCAL_NOVEL_CHAPTERS.map((chapter) => [

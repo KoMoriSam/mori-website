@@ -616,6 +616,7 @@ if (!dryRun) {
           }
 
           await renderDOMHead(head, { document });
+          document.querySelector("link[data-kaiming]")?.remove();
           if (inlineFontRoutes.has(route)) {
             const style = document.createElement("style");
             style.id = "opening-punctuation-fonts";

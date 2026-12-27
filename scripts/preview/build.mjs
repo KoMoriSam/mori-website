@@ -1,8 +1,9 @@
-import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { directory } from "../dev/config.mjs";
 import { writeStaticChangelog } from "../release/changelog-content.mjs";
 import { run } from "../lib/commands.mjs";
 import { copyTree } from "../lib/content-files.mjs";
+import { prepareLocalKaiming } from "../lib/kaiming-assets.mjs";
 import { preparePreviewData } from "./data.mjs";
 import { buildEnvironment, sameOriginAssets } from "../lib/build-environment.mjs";
 
@@ -18,6 +19,7 @@ for (const command of [
 await writeStaticChangelog(null, resolve(".output/preview/changelog.json"));
 await copyTree(resolve("mock/article"), resolve(".output/preview/mock/article"));
 await preparePreviewData(resolve(".output/preview"));
-const fonts = resolve(".output/preview/content/kaiming");
-await mkdir(fonts, { recursive: true });
-await writeFile(resolve(fonts, "index.css"), "/* Branch preview uses installed fallback fonts. */\n");
+await prepareLocalKaiming(
+  resolve(".output/preview/content/kaiming"),
+  resolve(directory, "assets/content/kaiming"),
+);

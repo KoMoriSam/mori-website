@@ -6,6 +6,7 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 import { publicCovers, publicCoverManifest, releaseFile, resourcePath } from "../../shared/novel-release.js";
 import { copyTree, removeBuildDirectory } from "../lib/content-files.mjs";
+import { localizeKaimingCss } from "../lib/kaiming-assets.mjs";
 import { PROJECT_ROOT } from "../lib/commands.mjs";
 import { snapshotStore } from "./snapshot-store.mjs";
 import { buildEvent, observeBuild } from "../lib/build-report.mjs";
@@ -102,8 +103,7 @@ export async function sealNovelRelease(root = PROJECT_ROOT) {
   await mkdir(path.join(publicDirectory, "novel/images/_optimized"), { recursive: true });
   for (const name of ["post", "kaiming"])
     await copyTree(path.join(sourceDirectory, name), path.join(publicDirectory, name), { hidden: true });
-  const fontStyles = path.join(publicDirectory, "kaiming/index.css");
-  await writeFile(fontStyles, (await readFile(fontStyles, "utf8")).replaceAll("https://raw.komori.cc/kaiming/", "./"));
+  await localizeKaimingCss(path.join(publicDirectory, "kaiming"));
   for (const name of ["_headers", "_redirects", "404.html"])
     await copyFile(path.join(sourceDirectory, name), path.join(publicDirectory, name));
   for (const file of allowed) {
