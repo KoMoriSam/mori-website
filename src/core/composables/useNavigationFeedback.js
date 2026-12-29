@@ -1,7 +1,15 @@
-import { computed, onScopeDispose, shallowRef } from "vue";
+import { computed, onScopeDispose, readonly, ref, shallowRef } from "vue";
 import { useRouter } from "vue-router";
 
 const pendingRoutes = new WeakMap();
+const devProgressOverride = ref(false);
+
+export const devNavigationProgressActive = readonly(devProgressOverride);
+
+export function setDevNavigationProgress(active) {
+  if (!import.meta.env.DEV) return;
+  devProgressOverride.value = Boolean(active);
+}
 
 function getPendingRoute(router) {
   if (!pendingRoutes.has(router)) pendingRoutes.set(router, shallowRef(null));
@@ -48,6 +56,11 @@ export function useNavigationFeedback(router = useRouter()) {
 
   return {
     isLoading: computed(() => pendingRoute.value !== null),
+    progressLoading: computed(
+      () =>
+        pendingRoute.value !== null ||
+        (import.meta.env.DEV && devProgressOverride.value),
+    ),
     failedRoute,
     reloadHref: computed(() => failedRoute.value ? router.resolve(failedRoute.value.fullPath).href : null),
     retry,

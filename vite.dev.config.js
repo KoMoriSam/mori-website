@@ -28,6 +28,9 @@ export default {
   ],
   server: {
     host: "localhost",
+    watch: {
+      ignored: ["**/.tmp/**", "**/.output/**", "**/.venv/**", "**/.wrangler/**"],
+    },
     fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.tmp/**", "**/.output/**", "**/.dev.vars*"] },
     proxy: {
       "/changelog.json": `http://127.0.0.1:${workerPort}`,

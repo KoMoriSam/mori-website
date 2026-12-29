@@ -1,15 +1,33 @@
 import { TEST_SECTIONS } from "@/features/playground/sections";
 import { MARKDOWN_SAMPLES } from "@/features/playground/fixtures/markdown-samples";
 
-const localeGroups = ["blog", "novel", "reader"];
+const localeGroups = [
+  "account",
+  "admin",
+  "announcements",
+  "avalon",
+  "blog",
+  "fogport",
+  "games",
+  "image-converter",
+  "novel",
+  "reader",
+  "server-status",
+  "sinhala-font-converter",
+  "tools",
+];
 
 const TEST_SECTION_COMPONENTS = {
+  "auth-states": () => import("@/features/playground/views/AuthStates.vue"),
+  "site-chrome": () => import("@/features/playground/views/SiteChrome.vue"),
   "page-layout": () => import("@/features/playground/views/PageLayout.vue"),
   routing: () => import("@/features/playground/views/Routing.vue"),
   toast: () => import("@/features/playground/views/Toast.vue"),
   modal: () => import("@/features/playground/views/Modal.vue"),
   "announcement-modal": () => import("@/features/playground/views/AnnouncementModal.vue"),
   markdown: () => import("@/features/playground/views/Markdown.vue"),
+  "markdown-editor": () =>
+    import("@/features/playground/views/MarkdownEditor.vue"),
   comments: () => import("@/features/playground/views/Comments.vue"),
   rss: () => import("@/features/playground/views/Rss.vue"),
   "mobile-reader": () => import("@/features/playground/views/MobileReader.vue"),

@@ -459,6 +459,7 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
   }
 
   async function reconcile(profile, { preferCachedCloud = false } = {}) {
+    if (import.meta.env.DEV && auth.devOverrideActive.value) return;
     if (
       !started.value ||
       !syncPrefReady.value ||
@@ -529,6 +530,7 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
 
   function scheduleCloudSync() {
     if (
+      (import.meta.env.DEV && auth.devOverrideActive.value) ||
       !started.value ||
       !syncPrefReady.value ||
       !consent.ready ||
@@ -610,7 +612,8 @@ export const usePreferenceSyncStore = defineStore("preference-sync", () => {
       profile,
       restricted,
     ]) => {
-        if (!isStarted) return;
+      if (import.meta.env.DEV && auth.devOverrideActive.value) return;
+      if (!isStarted) return;
       if (!authenticated || !profile) {
         window.clearTimeout(syncTimer);
         syncTimer = 0;

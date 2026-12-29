@@ -378,6 +378,11 @@ function observePosition() {
 }
 
 function handleOutsidePointerDown(event) {
+  if (
+    import.meta.env.DEV &&
+    event.target instanceof Element &&
+    event.target.closest("[data-dev-keep-popover]")
+  ) return;
   const path = event.composedPath();
   const triggerEl = source ?? trigger.value;
   if (
