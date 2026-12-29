@@ -204,6 +204,55 @@ const getChildNodes = (node) =>
     ? node.content?.childNodes || []
     : node.childNodes || [];
 
+const hasTokenClass = (classValue, token) =>
+  String(classValue || "")
+    .split(/\s+/u)
+    .includes(token);
+
+const mergeClasses = (...values) => {
+  const classes = [];
+  for (const value of values) {
+    for (const token of String(value || "").split(/\s+/u)) {
+      if (token && !classes.includes(token)) classes.push(token);
+    }
+  }
+  return classes.join(" ");
+};
+
+function enhanceNativeDetails(props, children) {
+  let summaryNode = null;
+  const bodyChildren = [];
+  for (const child of children) {
+    if (!summaryNode && child?.type === "summary") {
+      summaryNode = hasTokenClass(child.props?.class, "collapse-title")
+        ? child
+        : cloneVNode(child, { class: "collapse-title" });
+      continue;
+    }
+    bodyChildren.push(child);
+  }
+
+  const meaningfulBody = bodyChildren.filter(
+    (child) => typeof child !== "string" || child.trim().length > 0,
+  );
+  const alreadyWrapped =
+    meaningfulBody.length === 1 &&
+    meaningfulBody[0]?.type === "div" &&
+    hasTokenClass(meaningfulBody[0].props?.class, "collapse-content");
+
+  const contentNodes = alreadyWrapped
+    ? bodyChildren
+    : meaningfulBody.length > 0
+      ? [h("div", { class: "collapse-content" }, bodyChildren)]
+      : [];
+
+  props.class = mergeClasses(
+    "collapse collapse-arrow markdown-collapse border border-base-300 bg-base-100",
+    props.class,
+  );
+  return summaryNode ? [summaryNode, ...contentNodes] : contentNodes;
+}
+
 // Keep native numbering, including start and reversed, and size the gutter
 // for the widest number. Nested alphabetic and Roman markers use wider glyphs.
 function orderedMarkerSpace(node, { start, reversed, type }) {
@@ -564,7 +613,16 @@ const renderNode = (
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: "nearest", inline: "nearest" });
     };
-    return renderElement(node.tagName, props);
+    if (
+    node.tagName === "details" &&
+    !hasTokenClass(props.class, "collapse") &&
+    !hasTokenClass(props.class, "alert") &&
+    props["data-markdown-alert"] === undefined
+  ) {
+    children = enhanceNativeDetails(props, children);
+  }
+
+  return renderElement(node.tagName, props);
   }
 
   // The pagination engine places footnotes using their literal fragment URLs.
@@ -636,6 +694,15 @@ const renderNode = (
     }
 
     return renderElement(ImageComponent, componentProps);
+  }
+
+  if (
+    node.tagName === "details" &&
+    !hasTokenClass(props.class, "collapse") &&
+    !hasTokenClass(props.class, "alert") &&
+    props["data-markdown-alert"] === undefined
+  ) {
+    children = enhanceNativeDetails(props, children);
   }
 
   return renderElement(node.tagName, props);

@@ -1,4 +1,5 @@
 let mathJaxPluginPromise;
+let mathJaxRendererPromise;
 
 const normalizeMathJaxDimensions = (html, xHeight) => {
   const ratio = Number.isFinite(xHeight) && xHeight > 0 ? xHeight : 0.5;
@@ -20,6 +21,54 @@ const decorateMathJaxSvg = (html, source, display, md, xHeight) => {
       /<mjx-container\b/u,
       `<mjx-container data-reader-latex-source="${escapedSource}" data-reader-math-display="${display ? "true" : "false"}" aria-label="${escapedSource}"`,
     );
+};
+
+const isEscapedAt = (src, pos) => {
+  let backslashes = 0;
+  for (let i = pos - 1; i >= 0 && src.charCodeAt(i) === 92; i--) {
+    backslashes += 1;
+  }
+  return backslashes % 2 === 1;
+};
+
+const createInlineDisplayMathRule = (open, close) => (state, silent) => {
+  const { src, pos } = state;
+  if (!src.startsWith(open, pos) || isEscapedAt(src, pos)) return false;
+
+  let search = pos + open.length;
+  let end = -1;
+  while ((search = src.indexOf(close, search)) !== -1) {
+    if (!isEscapedAt(src, search)) {
+      end = search;
+      break;
+    }
+    search += 1;
+  }
+  if (end === -1) return false;
+
+  const content = src.slice(pos + open.length, end).trim();
+  if (!content) return false;
+
+  if (!silent) {
+    const token = state.push("math_block", "math", 0);
+    token.markup = open;
+    token.content = content;
+  }
+  state.pos = end + close.length;
+  return true;
+};
+
+const addInlineDisplayMathRules = (md) => {
+  md.inline.ruler.before(
+    "escape",
+    "math_inline_double_dollar",
+    createInlineDisplayMathRule("$$", "$$"),
+  );
+  md.inline.ruler.before(
+    "escape",
+    "math_inline_double_bracket",
+    createInlineDisplayMathRule("\\[", "\\]"),
+  );
 };
 
 const addReaderMetadata = (md, xHeight) => {
@@ -67,6 +116,7 @@ export const loadMathJaxPlugin = async () => {
 
       return (md) => {
         mathjax(md, instance);
+        addInlineDisplayMathRules(md);
         addReaderMetadata(md, xHeight);
       };
     })
@@ -76,4 +126,30 @@ export const loadMathJaxPlugin = async () => {
     });
 
   return mathJaxPluginPromise;
+};
+
+export const loadMathJaxRenderer = async () => {
+  if (mathJaxRendererPromise) return mathJaxRendererPromise;
+
+  mathJaxRendererPromise = Promise.all([
+    import("markdown-it"),
+    loadMathJaxPlugin(),
+  ])
+    .then(([{ default: MarkdownIt }, plugin]) => {
+      const md = new MarkdownIt({ html: false });
+      md.use(plugin);
+      return (source, display = false) => {
+        const rule = display
+          ? md.renderer.rules.math_block
+          : md.renderer.rules.math_inline;
+        if (!rule) return "";
+        return rule([{ content: source }], 0, md.options, {}, md.renderer);
+      };
+    })
+    .catch((error) => {
+      mathJaxRendererPromise = null;
+      throw error;
+    });
+
+  return mathJaxRendererPromise;
 };

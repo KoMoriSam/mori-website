@@ -140,6 +140,17 @@
     --md-indent: 0px;
   }
 
+  .markdown :where(.tooltip):not(:where(.not-prose, .not-prose *)),
+  .markdown-fragment :where(.tooltip) {
+    text-indent: 0;
+  }
+
+  .markdown :where(.tooltip-content):not(:where(.not-prose, .not-prose *)),
+  .markdown-fragment :where(.tooltip-content) {
+    --md-indent: 0px;
+    text-indent: 0;
+  }
+
   .markdown :where(li .tooltip):not(:where(.not-prose, .not-prose *)) {
     /* The inline block's last baseline would pull the marker down. */
     vertical-align: top;
@@ -201,8 +212,8 @@
     @apply kbd indent-0 font-mono;
   }
 
-  .markdown :where(img, svg, video, canvas, iframe):not(:where(.not-prose, .not-prose *)),
-  .markdown-fragment :where(img, svg, video, canvas) {
+  .markdown :where(img, svg, video, canvas, iframe):not(:where(.not-prose, .not-prose *, mjx-container *)),
+  .markdown-fragment :where(img, svg, video, canvas):not(:where(mjx-container *)) {
     max-inline-size: 100%;
     block-size: auto;
     margin-block: var(--md-media-margin, 0);

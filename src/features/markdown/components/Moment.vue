@@ -318,12 +318,12 @@ section[data-markdown-moment] {
 .comment-body {
   --md-block-gap: 0px;
   --md-indent: 0px;
+  --md-text-size: var(--md-component-detail-size);
   --md-link-hover-weight: 700;
 }
 
 .moments-content {
   padding: var(--md-component-padding);
-  --md-text-size: var(--md-component-detail-size);
   --md-align: justify;
   --md-quote-padding: 0.75rem;
 }
@@ -427,7 +427,8 @@ section[data-markdown-moment] {
 }
 
 .moments-comments :deep(.comment-time) {
-  @apply text-xs text-base-content/40;
+  @apply text-base-content/40;
+  font-size: var(--md-component-meta-size);
 }
 
 .moments-comments :deep(.reply-label) {
