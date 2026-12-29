@@ -32,6 +32,7 @@
         }}</span>
         <input
           v-else
+          ref="compactInputRef"
           v-model="shortBody"
           class="min-w-0 grow"
           type="text"
@@ -314,6 +315,7 @@ const editorOpen = ref(false);
 const editorModal = ref(null);
 const inlineOpen = ref(false);
 const expandButton = ref(null);
+const compactInputRef = ref(null);
 const inlineFormRef = ref(null);
 const modalFormRef = ref(null);
 const modalAttachmentsTarget = ref(null);
@@ -475,10 +477,25 @@ function openEditor() {
   if (!isAuthenticated.value || props.loading || isBusy.value) return;
   if (canExpandInline.value) {
     inlineOpen.value = true;
-    void nextTick(() => inlineFormRef.value?.focusTextarea?.());
+    void nextTick(() => inlineFormRef.value?.focusTextarea?.({ toEnd: true }));
   } else {
     editorOpen.value = true;
   }
+}
+
+function focus(options) {
+  if (!isAuthenticated.value || props.loading) return;
+  if (isCompact.value && !inlineOpen.value) {
+    const input = compactInputRef.value;
+    if (!input) return;
+    input.focus();
+    if (options?.toEnd) {
+      const end = input.value.length;
+      input.setSelectionRange(end, end);
+    }
+    return;
+  }
+  inlineFormRef.value?.focusTextarea?.(options);
 }
 
 function collapseEditor() {
@@ -505,4 +522,6 @@ function submit() {
       if (inlineOpen.value) collapseEditor();
     });
 }
+
+defineExpose({ focus });
 </script>

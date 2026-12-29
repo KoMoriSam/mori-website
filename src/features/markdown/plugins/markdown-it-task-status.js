@@ -1,4 +1,4 @@
-const TASK_STATUSES = {
+export const TASK_STATUSES = {
   " ": {
     label: "未完成",
     icon: "ri-checkbox-blank-circle-line",

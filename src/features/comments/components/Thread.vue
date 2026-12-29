@@ -183,6 +183,7 @@
                   #editor
                 >
                   <CommentEditor
+                    :ref="(el) => setInlineEditorRef(comment.id, el)"
                     v-model="editor.body"
                     :github-attachment-url="comment.url"
                     :action="editor.action"
@@ -227,6 +228,7 @@
                         #editor
                       >
                         <CommentEditor
+                          :ref="(el) => setInlineEditorRef(reply.id, el)"
                           v-model="editor.body"
                           :github-attachment-url="reply.url"
                           action="edit"
@@ -882,10 +884,22 @@ async function loadReplies(comment, { limit, editTarget } = {}) {
   }
 }
 
-function focusInlineEditor() {
+const inlineEditors = new Map();
+
+function setInlineEditorRef(id, instance) {
+  if (instance) inlineEditors.set(id, instance);
+  else inlineEditors.delete(id);
+}
+
+function focusInlineEditor({ toEnd = true } = {}) {
   void nextTick(() => {
+    const activeEditor = inlineEditors.get(editor.value.id);
+    if (activeEditor?.focus) {
+      activeEditor.focus({ toEnd });
+      return;
+    }
     const fields = threadElement.value?.querySelectorAll(
-      "[data-inline-comment-editor]:not([inert]) :is(input[type=text], textarea)",
+      "[data-inline-comment-editor]:not([inert]) :is(input[type=text], textarea, [contenteditable='true'])",
     );
     if (fields)
       Array.from(fields)
@@ -902,14 +916,17 @@ function replyToComment(comment) {
 
 function startEditor(action, comment, parentId = null) {
   if (action === "edit" && !requireCommentAccess()) return;
-  if (editor.value.action === action && editor.value.id === comment.id) return;
+  if (editor.value.action === action && editor.value.id === comment.id) {
+    focusInlineEditor({ toEnd: false });
+    return;
+  }
   editor.value = {
     action,
     id: comment.id,
     parentId,
     body: action === "edit" ? comment.body : "",
   };
-  focusInlineEditor();
+  focusInlineEditor({ toEnd: true });
 }
 
 function quoteReply(parent, comment) {

@@ -1,7 +1,7 @@
 const WIKILINK_IMAGE_START = "![[";
 const WIKILINK_IMAGE_END = "]]";
 const IMAGE_ALIGNMENTS = new Set(["left", "center", "right"]);
-const isSvgImage = (src = "") => /\.svg(?:[?#]|$)/iu.test(String(src));
+export const isSvgImage = (src = "") => /\.svg(?:[?#]|$)/iu.test(String(src));
 
 const formatImageWidth = (raw = "") => {
   const value = String(raw || "").trim();
@@ -13,7 +13,7 @@ const formatImageWidth = (raw = "") => {
   return "";
 };
 
-const parseWikilinkImage = (raw = "") => {
+export const parseWikilinkImage = (raw = "") => {
   const parts = String(raw)
     .split("|")
     .map((part) => part.trim());

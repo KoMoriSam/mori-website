@@ -24,6 +24,12 @@
       <slot name="trigger" />
     </template>
     <ScrollableContainer class="max-h-[inherit] flex-1">
+      <div
+        v-if="$slots.before"
+        class="border-b border-base-content/15 pb-1 mb-1"
+      >
+        <slot name="before" :close="close" />
+      </div>
       <ul
         ref="list"
         class="menu menu-sm w-full min-h-0 min-w-0 overscroll-contain p-0"

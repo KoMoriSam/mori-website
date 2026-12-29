@@ -1,0 +1,1079 @@
+/* Math editing font: prefer system Latin Modern Math, with bundled MathJax NewCM fallback
+   so editing source visually matches rendered MathJax SVG formulas. */
+@font-face {
+  font-family: "Editor Math";
+  src: url("@mathjax/mathjax-newcm-font/chtml/woff2/mjx-ncm-n.woff2")
+    format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Unlayered so overrides win cleanly over CodeMirror's unlayered baseTheme. */
+.md-editor-cm {
+  --md-cm-line-height: 1.75rem;
+  --md-cm-math-font:
+    "Latin Modern Math", "Editor Math", "STIX Two Math", "Cambria Math",
+    var(--font-serif);
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: inherit;
+  font-size: 1rem;
+  line-height: var(--md-cm-line-height);
+}
+
+.md-editor-cm.is-prose-sm {
+  --md-cm-line-height: 1.5rem;
+  font-size: 0.875rem;
+}
+
+.md-editor-cm.is-mono .cm-scroller {
+  font-family: var(--font-mono);
+}
+
+.md-editor-cm.is-padded .cm-content {
+  padding: 0.75rem;
+}
+
+.md-editor-cm.is-seamless .cm-content {
+  padding-block: 0.75rem 0.25rem;
+  padding-inline: 0;
+}
+
+.md-editor-cm .cm-editor {
+  min-width: 0;
+}
+
+/* Constrain wrapped content to scroller width so wide math/table widgets scroll locally. */
+.md-editor-cm .cm-content.cm-lineWrapping {
+  flex-basis: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.md-editor-cm .cm-line {
+  min-height: var(--md-cm-line-height);
+}
+
+/* CodeMirror's default .cm-widgetBuffer (height: 1em; vertical-align: baseline) exceeds
+   the ascender headroom of large headings (H1-H3); 0.65em stays inside cap-height
+   while preserving a normal caret rect next to inline widgets. */
+.md-editor-cm .cm-line .cm-widgetBuffer {
+  height: 0.65em;
+  vertical-align: baseline;
+}
+
+/* Native ::selection paints above block/inline backgrounds (code blocks, ==mark==, etc.). */
+.md-editor-cm .cm-content::selection,
+.md-editor-cm .cm-content ::selection {
+  background-color: color-mix(in oklab, var(--color-primary) 28%, transparent);
+}
+
+.md-editor-cm .cm-content .cm-md-mark::selection,
+.md-editor-cm .cm-content .cm-md-mark ::selection {
+  background-color: color-mix(in oklab, var(--color-base-content) 82%, transparent);
+  color: var(--color-base-100);
+}
+
+/* Headings keep serif hierarchy with deterministic integer line heights and no balance reflow. */
+.md-editor-cm .cm-line.cm-md-heading {
+  font-family: var(--font-serif);
+}
+
+.md-editor-cm .cm-line.cm-md-h1 {
+  --md-cm-line-height: 2.75rem;
+  font-size: 2.25em;
+  font-weight: 800;
+  line-height: var(--md-cm-line-height);
+}
+
+.md-editor-cm.is-prose-sm .cm-line.cm-md-h1 {
+  --md-cm-line-height: 2.25rem;
+  font-size: 2.14em;
+}
+
+.md-editor-cm .cm-line.cm-md-h2 {
+  --md-cm-line-height: 2rem;
+  font-size: 1.5em;
+  font-weight: 700;
+  line-height: var(--md-cm-line-height);
+}
+
+.md-editor-cm.is-prose-sm .cm-line.cm-md-h2 {
+  --md-cm-line-height: 1.75rem;
+}
+
+.md-editor-cm .cm-line.cm-md-h3 {
+  font-size: 1.25em;
+  font-weight: 600;
+  line-height: var(--md-cm-line-height);
+}
+
+.md-editor-cm .cm-line.cm-md-h4,
+.md-editor-cm .cm-line.cm-md-h5,
+.md-editor-cm .cm-line.cm-md-h6 {
+  font-size: 1em;
+  font-weight: 500;
+  line-height: var(--md-cm-line-height);
+}
+
+.md-editor-cm .cm-md-heading-mark {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+  opacity: 0.45;
+}
+
+.md-editor-cm .cm-md-strong {
+  font-weight: 700;
+}
+
+.md-editor-cm .cm-md-em {
+  font-style: italic;
+}
+
+.md-editor-cm .cm-md-strike {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+/* Inline code matched to DaisyUI .prose code without expanding line height or shifting text */
+.md-editor-cm .cm-md-inline-code {
+  position: relative;
+  top: -0.08em;
+  border-radius: var(--radius-selector);
+  background-color: var(--color-base-200);
+  box-shadow: inset 0 0 0 var(--border, 1px) var(--color-base-300);
+  padding-block: 0.18em;
+  padding-inline: 0.45em;
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  font-weight: inherit;
+  line-height: 1;
+}
+
+.md-editor-cm .cm-md-inline-code.cm-md-inline-code-source {
+  padding-inline: 0;
+}
+
+.md-editor-cm .cm-md-mark {
+  border-radius: var(--radius-sm, 0.25rem);
+  background-color: color-mix(in oklab, var(--color-primary) 75%, transparent);
+  padding-inline: 0.125rem;
+  color: var(--color-primary-content);
+}
+
+.md-editor-cm .cm-md-math {
+  font-family: var(--md-cm-math-font);
+  font-style: normal;
+  line-height: 1;
+}
+
+/* Preserve MathJax baseline alignment while live-preview-async clamps oversized inline SVGs. */
+.md-editor-cm .cm-md-math-widget-inline {
+  display: inline;
+  line-height: 0;
+}
+
+.md-editor-cm .cm-md-math-widget-inline mjx-container {
+  display: inline;
+  line-height: 0;
+}
+
+.md-editor-cm .cm-md-math-widget-inline mjx-container > svg {
+  display: inline-block;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.md-editor-cm .cm-md-math-widget-block {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: calc(var(--cm-source-lines, 1) * var(--md-cm-line-height));
+  box-sizing: border-box;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  cursor: text;
+}
+
+.md-editor-cm .cm-md-math-widget-block mjx-container {
+  display: block;
+  flex: 0 0 auto;
+  margin-inline: auto;
+  padding: 0.25rem 2px;
+  line-height: 0;
+}
+
+.md-editor-cm .cm-md-math-widget-block mjx-container > svg {
+  display: block;
+  max-width: none;
+  overflow: visible;
+  vertical-align: 0 !important;
+}
+
+.md-editor-cm .cm-line.cm-md-math-block {
+  font-family: var(--md-cm-math-font);
+  font-style: normal;
+  line-height: var(--md-cm-line-height);
+  text-align: center;
+}
+
+.md-editor-cm .cm-md-math-fence {
+  opacity: 0.35;
+  font-style: normal;
+  font-family: var(--font-mono);
+  line-height: 1;
+}
+
+/* Matched to DaisyUI .kbd while locking height strictly inside the editor line height */
+.md-editor-cm .cm-md-kbd {
+  position: relative;
+  top: -0.06em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: calc(var(--md-cm-line-height) - 4px);
+  min-width: calc(var(--md-cm-line-height) - 4px);
+  padding-inline: 0.5em;
+  border-radius: var(--radius-field);
+  background-color: var(--color-base-200);
+  color: var(--color-base-content);
+  border: var(--border, 1px) solid
+    color-mix(in srgb, var(--color-base-content) 20%, transparent);
+  border-bottom-width: calc(var(--border, 1px) + 1px);
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.md-editor-cm .cm-md-u {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.md-editor-cm .cm-md-small {
+  font-size: 0.85em;
+  line-height: 1;
+}
+
+.md-editor-cm .cm-md-summary {
+  font-weight: 600;
+}
+
+.md-editor-cm .cm-md-summary::before {
+  display: inline-block;
+  margin-inline-end: 0.25em;
+  content: "▸";
+  line-height: 1;
+  color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+}
+
+.md-editor-cm .cm-line.cm-md-signature {
+  font-family: var(--font-serif);
+  font-style: italic;
+  line-height: var(--md-cm-line-height);
+  text-align: end;
+}
+
+.md-editor-cm .cm-md-emoji {
+  display: inline-flex;
+  align-items: center;
+  height: var(--md-cm-line-height);
+  vertical-align: top;
+  font-style: normal;
+  line-height: 1;
+}
+
+.md-editor-cm .cm-md-ref-def {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  line-height: 1;
+  color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+}
+
+.md-editor-cm .cm-md-ruby-group {
+  display: inline-flex;
+  align-items: flex-start;
+  height: var(--md-cm-line-height);
+  vertical-align: top;
+}
+
+.md-editor-cm .cm-md-ruby {
+  display: inline-grid;
+  grid-template-rows: 0 var(--md-cm-line-height);
+  justify-items: center;
+  height: var(--md-cm-line-height);
+  vertical-align: top;
+}
+
+.md-editor-cm .cm-md-ruby-rt {
+  grid-row: 1;
+  align-self: start;
+  font-size: 0.5em;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateY(-0.42em);
+}
+
+.md-editor-cm.is-prose-sm .cm-md-ruby-rt {
+  transform: translateY(-0.45em);
+}
+
+.md-editor-cm .cm-md-ruby-base {
+  grid-row: 2;
+  line-height: var(--md-cm-line-height);
+}
+
+.md-editor-cm .cm-md-sub,
+.md-editor-cm .cm-md-sup {
+  position: relative;
+  font-size: 0.75em;
+  line-height: 0;
+  vertical-align: baseline;
+}
+
+.md-editor-cm .cm-md-sub {
+  top: 0.25em;
+}
+
+.md-editor-cm .cm-md-sup {
+  top: -0.35em;
+}
+
+.md-editor-cm .cm-md-footnote-ref {
+  position: relative;
+  top: -0.35em;
+  display: inline-block;
+  padding: 0 0.25em;
+  border-radius: var(--radius-selector, 0.25rem);
+  background-color: var(--color-base-200);
+  font-family: var(--font-serif);
+  font-size: 0.7em;
+  line-height: 1.25;
+  vertical-align: baseline;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-base-content);
+}
+
+.md-editor-cm .cm-md-footnote-def {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  line-height: 1;
+  color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+}
+
+.md-editor-cm .cm-md-tooltip-hint {
+  text-decoration: underline dotted color-mix(in oklab, var(--color-base-content) 45%, transparent);
+  text-underline-offset: 0.2em;
+  cursor: help;
+}
+
+.md-editor-cm .cm-md-meta-muted {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1;
+  opacity: 0.45;
+}
+
+/* Links aligned with elements.css: primary color, underline on hover only */
+.md-editor-cm .cm-md-link {
+  color: var(--color-primary);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.md-editor-cm .cm-md-link:hover {
+  text-decoration: underline;
+}
+
+.md-editor-cm .cm-md-link-source {
+  color: var(--color-primary);
+}
+
+/* Blockquotes aligned with elements.css without altering line height */
+.md-editor-cm .cm-line.cm-md-quote {
+  font-family: var(--font-serif);
+  font-weight: 300;
+  font-style: normal;
+  line-height: var(--md-cm-line-height);
+  border-inline-start: 3px solid color-mix(in oklab, var(--color-base-content) 25%, transparent);
+  padding-inline-start: 1em;
+}
+
+/* Alerts aligned with Alert.vue (bg-transparent + 4px start border) while keeping base line height */
+.md-editor-cm .cm-line.cm-md-alert {
+  border-inline-start: 4px solid var(--color-info);
+  background-color: transparent;
+  padding-inline: 0.75rem;
+  color: var(--color-base-content);
+  font-size: 0.875em;
+  line-height: var(--md-cm-line-height);
+}
+
+.md-editor-cm .cm-line.cm-md-alert-info {
+  border-inline-start-color: var(--color-info);
+}
+
+.md-editor-cm .cm-line.cm-md-alert-success {
+  border-inline-start-color: var(--color-success);
+}
+
+.md-editor-cm .cm-line.cm-md-alert-warning {
+  border-inline-start-color: var(--color-warning);
+}
+
+.md-editor-cm .cm-line.cm-md-alert-error {
+  border-inline-start-color: var(--color-error);
+}
+
+.md-editor-cm .cm-line.cm-md-alert-muted {
+  border-inline-start-color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
+}
+
+.md-editor-cm .cm-md-alert-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: var(--md-cm-line-height);
+  vertical-align: top;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  line-height: 1;
+  cursor: text;
+}
+
+.md-editor-cm .cm-md-alert-header .cm-md-link {
+  cursor: text;
+}
+
+.md-editor-cm .cm-md-alert-header-info {
+  color: var(--color-info);
+}
+
+.md-editor-cm .cm-md-alert-header-success {
+  color: var(--color-success);
+}
+
+.md-editor-cm .cm-md-alert-header-warning {
+  color: var(--color-warning);
+}
+
+.md-editor-cm .cm-md-alert-header-error {
+  color: var(--color-error);
+}
+
+.md-editor-cm .cm-md-alert-header-muted {
+  color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+}
+
+.md-editor-cm .cm-md-alert-fold {
+  font-size: 0.9em;
+  opacity: 0.7;
+}
+
+/* Code blocks aligned with CodeBlock.vue while keeping uniform line height on every fence and body line */
+.md-editor-cm .cm-line.cm-md-codeblock {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  line-height: var(--md-cm-line-height);
+  color: var(--hljs-foreground, var(--color-base-content));
+  background-color: var(--hljs-background, var(--color-base-200));
+  border-inline: 1px solid var(--color-base-300);
+  padding-inline: 0.75rem;
+}
+
+.md-editor-cm .cm-line.cm-md-codeblock-start {
+  box-shadow: inset 0 1px 0 var(--color-base-300);
+  border-start-start-radius: var(--radius-box);
+  border-start-end-radius: var(--radius-box);
+}
+
+.md-editor-cm .cm-line.cm-md-codeblock-header {
+  color: var(--color-base-content);
+  background-color: var(--color-base-100);
+  box-shadow:
+    inset 0 1px 0 var(--color-base-300),
+    inset 0 -1px 0 var(--color-base-300);
+}
+
+.md-editor-cm .cm-md-code-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: var(--md-cm-line-height);
+  vertical-align: top;
+  font-family: var(--font-mono);
+  line-height: 1;
+  color: var(--color-base-content);
+  cursor: text;
+}
+
+.md-editor-cm .cm-md-code-header-title {
+  font-weight: 500;
+}
+
+.md-editor-cm .cm-md-code-header-lang {
+  font-weight: 700;
+}
+
+.md-editor-cm .cm-line.cm-md-codeblock-end {
+  box-shadow: inset 0 -1px 0 var(--color-base-300);
+  border-end-start-radius: var(--radius-box);
+  border-end-end-radius: var(--radius-box);
+}
+
+.md-editor-cm .cm-md-code-fence-muted {
+  opacity: 0.35;
+}
+
+/* Interactive in-place visual table widget (Zone 1 local stacking via isolation) */
+.md-editor-cm .cm-md-table-wrapper {
+  --cm-table-add-size: 1rem;
+  --cm-table-add-gap: 0.25rem;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--cm-table-add-size);
+  grid-template-rows: max-content var(--cm-table-add-size);
+  align-content: start;
+  gap: var(--cm-table-add-gap);
+  width: 100%;
+  min-height: calc(var(--cm-source-lines, 2) * var(--md-cm-line-height));
+  box-sizing: border-box;
+}
+
+.md-editor-cm .cm-md-table-wrapper.is-readonly {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: max-content;
+  gap: 0;
+}
+
+.md-editor-cm .cm-md-table-scroll {
+  grid-column: 1;
+  grid-row: 1;
+  --cm-table-inner-radius: max(
+    0px,
+    calc(var(--radius-field) - var(--border, 1px))
+  );
+  --cm-table-col-line: color-mix(
+    in oklab,
+    var(--color-base-300) 75%,
+    transparent
+  );
+  width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius-field);
+  border: var(--border, 1px) solid var(--color-base-300);
+  background-color: var(--color-base-100);
+}
+
+.md-editor-cm .cm-md-block-spacer {
+  display: block;
+  width: 100%;
+  cursor: text;
+}
+
+.md-editor-cm .cm-md-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875em;
+  line-height: var(--md-cm-line-height);
+}
+
+.md-editor-cm .cm-md-table th,
+.md-editor-cm .cm-md-table td {
+  position: relative;
+  min-width: 5rem;
+  height: var(--md-cm-line-height);
+  padding: 0;
+  vertical-align: top;
+  box-shadow:
+    inset -1px 0 0 var(--cm-table-col-line),
+    inset 0 -1px 0 var(--color-base-300);
+  text-align: start;
+  cursor: text;
+}
+
+.md-editor-cm .cm-md-table td:last-child {
+  box-shadow: inset 0 -1px 0 var(--color-base-300);
+}
+
+.md-editor-cm .cm-md-table tbody tr:last-child td {
+  box-shadow: inset -1px 0 0 var(--cm-table-col-line);
+}
+
+.md-editor-cm .cm-md-table tbody tr:last-child td:last-child {
+  box-shadow: none;
+}
+
+.md-editor-cm .cm-md-table th {
+  font-weight: 600;
+  background-color: color-mix(in oklab, var(--color-base-200) 65%, transparent);
+  box-shadow:
+    inset -1px 0 0 var(--cm-table-col-line),
+    inset 0 -2px 0 var(--color-base-300);
+}
+
+.md-editor-cm .cm-md-table th:last-child {
+  box-shadow: inset 0 -2px 0 var(--color-base-300);
+}
+
+.md-editor-cm .cm-md-table thead tr:first-child th:first-child {
+  border-start-start-radius: var(--cm-table-inner-radius);
+}
+
+.md-editor-cm .cm-md-table thead tr:first-child th:last-child {
+  border-start-end-radius: var(--cm-table-inner-radius);
+}
+
+.md-editor-cm .cm-md-table tbody tr:last-child td:first-child,
+.md-editor-cm .cm-md-table thead:last-child tr:last-child th:first-child {
+  border-end-start-radius: var(--cm-table-inner-radius);
+}
+
+.md-editor-cm .cm-md-table tbody tr:last-child td:last-child,
+.md-editor-cm .cm-md-table thead:last-child tr:last-child th:last-child {
+  border-end-end-radius: var(--cm-table-inner-radius);
+}
+
+.md-editor-cm .cm-md-table th.is-active,
+.md-editor-cm .cm-md-table td.is-active {
+  background-color: color-mix(in oklab, var(--color-primary) 7%, transparent);
+  z-index: 1;
+}
+
+.md-editor-cm .cm-md-table th.is-active::after,
+.md-editor-cm .cm-md-table td.is-active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1.5px var(--color-primary);
+  pointer-events: none;
+}
+
+.md-editor-cm .cm-md-table-cell {
+  min-height: var(--md-cm-line-height);
+  padding-inline: 0.65rem;
+  line-height: var(--md-cm-line-height);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+
+.md-editor-cm .cm-md-table-wrapper:not(.is-readonly) .cm-md-table th:first-child .cm-md-table-cell,
+.md-editor-cm .cm-md-table-wrapper:not(.is-readonly) .cm-md-table td:first-child .cm-md-table-cell {
+  padding-inline-start: 1.125rem;
+}
+
+.md-editor-cm .cm-md-table-handle {
+  position: absolute;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-sm, 0.25rem);
+  background-color: var(--color-base-200);
+  color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+  font-size: 0.75rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.md-editor-cm .cm-md-table-col-handle {
+  top: 2px;
+  inset-inline-end: 2px;
+  inline-size: 1.125rem;
+  block-size: 0.75rem;
+}
+
+.md-editor-cm .cm-md-table-row-handle {
+  top: 50%;
+  inset-inline-start: 2px;
+  transform: translateY(-50%);
+  inline-size: 0.75rem;
+  block-size: 1.25rem;
+}
+
+.md-editor-cm .cm-md-table th:is(:hover, .is-active) > .cm-md-table-col-handle,
+.md-editor-cm .cm-md-table tr:is(:hover, :focus-within) > :first-child > .cm-md-table-row-handle,
+.md-editor-cm .cm-md-table-handle:is(:hover, :focus-visible) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.md-editor-cm .cm-md-table-handle:hover {
+  background-color: var(--color-base-300);
+  color: var(--color-base-content);
+}
+
+.md-editor-cm .cm-md-table-handle.is-draggable {
+  cursor: grab;
+  touch-action: none;
+}
+
+.md-editor-cm .cm-md-table-handle.is-dragging-handle {
+  opacity: 1;
+  background-color: var(--color-primary);
+  color: var(--color-primary-content);
+}
+
+.md-editor-cm .cm-md-table-wrapper.is-dragging {
+  user-select: none;
+  cursor: grabbing;
+}
+
+.md-editor-cm .cm-md-table-wrapper.is-dragging .cm-md-table-handle {
+  cursor: grabbing;
+}
+
+.md-editor-cm .cm-md-table :is(th, td).is-drag-source {
+  opacity: 0.4;
+  background-color: color-mix(in oklab, var(--color-primary) 14%, transparent);
+}
+
+.md-editor-cm .cm-md-table-drop-indicator {
+  position: absolute;
+  z-index: 2;
+  display: none;
+  pointer-events: none;
+  border-radius: 9999px;
+  background-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-base-100);
+}
+
+.md-editor-cm .cm-md-table-drop-indicator::before,
+.md-editor-cm .cm-md-table-drop-indicator::after {
+  content: "";
+  position: absolute;
+  inline-size: 0.4375rem;
+  block-size: 0.4375rem;
+  border-radius: 9999px;
+  background-color: var(--color-primary);
+  box-shadow: 0 0 0 1.5px var(--color-base-100);
+}
+
+.md-editor-cm .cm-md-table-drop-indicator.is-visible {
+  display: block;
+}
+
+.md-editor-cm .cm-md-table-drop-indicator.is-col {
+  width: 3px;
+}
+
+.md-editor-cm .cm-md-table-drop-indicator.is-col::before {
+  top: -3px;
+  left: -2px;
+}
+
+.md-editor-cm .cm-md-table-drop-indicator.is-col::after {
+  bottom: -3px;
+  left: -2px;
+}
+
+.md-editor-cm .cm-md-table-drop-indicator.is-row {
+  height: 3px;
+}
+
+.md-editor-cm .cm-md-table-drop-indicator.is-row::before {
+  left: -3px;
+  top: -2px;
+}
+
+.md-editor-cm .cm-md-table-drop-indicator.is-row::after {
+  right: -3px;
+  top: -2px;
+}
+
+/* Rail-locked floating ghost for dragged table row/column (Zone 2 z-overlay via DOM class) */
+.md-editor-cm.cm-md-table-drag-ghost {
+  position: fixed;
+  display: block;
+  flex: none;
+  min-height: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: var(--radius-field);
+  background-color: var(--color-base-100);
+  color: var(--color-base-content);
+  box-shadow:
+    0 0 0 1.5px var(--color-primary),
+    0 10px 24px -6px color-mix(in oklab, var(--color-base-content) 22%, transparent);
+  opacity: 0.94;
+}
+
+.md-editor-cm.cm-md-table-drag-ghost.is-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.md-editor-cm.cm-md-table-drag-ghost .cm-md-table-drag-ghost-row {
+  display: flex;
+  align-items: stretch;
+}
+
+.md-editor-cm.cm-md-table-drag-ghost .cm-md-table-drag-ghost-cell {
+  box-sizing: border-box;
+  overflow: hidden;
+  box-shadow: inset 0 -1px 0 var(--color-base-300);
+}
+
+.md-editor-cm.cm-md-table-drag-ghost.is-col .cm-md-table-drag-ghost-cell:last-child {
+  box-shadow: none;
+}
+
+.md-editor-cm.cm-md-table-drag-ghost.is-row .cm-md-table-drag-ghost-cell {
+  flex: 0 0 auto;
+  box-shadow: inset -1px 0 0
+    color-mix(in oklab, var(--color-base-300) 75%, transparent);
+}
+
+.md-editor-cm.cm-md-table-drag-ghost.is-row .cm-md-table-drag-ghost-cell:last-child {
+  box-shadow: none;
+}
+
+.md-editor-cm.cm-md-table-drag-ghost .cm-md-table-drag-ghost-cell.is-header {
+  font-weight: 600;
+  background-color: color-mix(in oklab, var(--color-base-200) 65%, transparent);
+  box-shadow: inset 0 -2px 0 var(--color-base-300);
+}
+
+.md-editor-cm .cm-md-table-add {
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: var(--border, 1px) dashed
+    color-mix(in oklab, var(--color-base-content) 22%, transparent);
+  border-radius: var(--radius-sm, 0.25rem);
+  background-color: transparent;
+  color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
+  font-size: 0.75rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease, background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.md-editor-cm .cm-md-table-add-col {
+  grid-column: 2;
+  grid-row: 1;
+  inline-size: var(--cm-table-add-size);
+  block-size: 100%;
+}
+
+.md-editor-cm .cm-md-table-add-row {
+  grid-column: 1;
+  grid-row: 2;
+  inline-size: 100%;
+  block-size: var(--cm-table-add-size);
+}
+
+.md-editor-cm .cm-md-table-wrapper:is(:hover, :focus-within) .cm-md-table-add {
+  opacity: 0.8;
+  pointer-events: auto;
+}
+
+.md-editor-cm .cm-md-table-add:hover,
+.md-editor-cm .cm-md-table-add:focus-visible {
+  opacity: 1;
+  border-style: solid;
+  border-color: color-mix(in oklab, var(--color-primary) 45%, transparent);
+  background-color: color-mix(in oklab, var(--color-primary) 10%, transparent);
+  color: var(--color-primary);
+}
+
+.md-editor-cm .cm-line.cm-md-table-source {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  line-height: var(--md-cm-line-height);
+}
+
+/* List markers aligned with elements.css: disc -> circle -> square, 1. -> a. -> i. */
+.md-editor-cm .cm-md-bullet {
+  display: inline-block;
+  inline-size: 0.36em;
+  block-size: 0.36em;
+  margin-inline: 0.25em;
+  vertical-align: middle;
+  color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
+}
+
+.md-editor-cm .cm-md-bullet-disc {
+  border-radius: 9999px;
+  background-color: currentColor;
+}
+
+.md-editor-cm .cm-md-bullet-circle {
+  border-radius: 9999px;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.md-editor-cm .cm-md-bullet-square {
+  inline-size: 0.32em;
+  block-size: 0.32em;
+  background-color: currentColor;
+}
+
+.md-editor-cm .cm-md-ordered-mark,
+.md-editor-cm .cm-md-list-mark {
+  color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.md-editor-cm .cm-md-task-marker {
+  display: inline-flex;
+  align-items: center;
+  height: var(--md-cm-line-height);
+  margin-inline-end: 0.25rem;
+  vertical-align: top;
+  line-height: 1;
+  color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+}
+
+.md-editor-cm .cm-md-task-toggle {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.md-editor-cm .cm-md-task-marker[data-task-tone="info"] {
+  color: var(--color-info);
+}
+
+.md-editor-cm .cm-md-task-marker[data-task-tone="success"] {
+  color: var(--color-success);
+}
+
+.md-editor-cm .cm-md-task-marker[data-task-tone="warning"] {
+  color: var(--color-warning);
+}
+
+.md-editor-cm .cm-md-task-marker[data-task-tone="error"] {
+  color: var(--color-error);
+}
+
+.md-editor-cm .cm-md-task-done {
+  color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
+}
+
+.md-editor-cm .cm-md-task-cancelled {
+  color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}
+
+.md-editor-cm .cm-line.cm-md-hr-line {
+  height: var(--md-cm-line-height);
+  line-height: var(--md-cm-line-height);
+  background-image: linear-gradient(
+    var(--tw-prose-hr, color-mix(in oklab, var(--color-base-content) 20%, transparent)),
+    var(--tw-prose-hr, color-mix(in oklab, var(--color-base-content) 20%, transparent))
+  );
+  background-position: left center;
+  background-size: 100% 1px;
+  background-repeat: no-repeat;
+  background-origin: content-box;
+  background-clip: content-box;
+}
+
+.md-editor-cm .cm-md-align-left {
+  text-align: start;
+}
+
+.md-editor-cm .cm-md-align-center {
+  text-align: center;
+}
+
+.md-editor-cm .cm-md-align-right {
+  text-align: end;
+}
+
+.md-editor-cm .cm-md-image-wrap-block {
+  display: block;
+  width: 100%;
+  line-height: 0;
+  cursor: text;
+}
+
+.md-editor-cm .cm-md-image-figure {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: bottom;
+}
+
+.md-editor-cm .cm-md-image {
+  display: block;
+  max-width: 100%;
+  max-height: 14rem;
+  border-radius: var(--radius-box);
+  object-fit: contain;
+}
+
+.md-editor-cm .cm-md-image-inline {
+  display: inline-block;
+  max-height: calc(var(--md-cm-line-height) - 4px);
+  width: auto;
+  vertical-align: middle;
+  line-height: 1;
+  border-radius: var(--radius-sm, 0.25rem);
+  object-fit: contain;
+}
+
+.md-editor-cm img.markdown-svg-image {
+  filter: var(--markdown-svg-filter, none);
+}
+
+.md-editor-cm .cm-line.cm-md-image-line {
+  line-height: var(--md-cm-line-height);
+}
+
+.md-editor-cm .cm-line.cm-md-image-source {
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  line-height: var(--md-cm-line-height);
+  text-align: start;
+}
+
+.md-editor-cm .cm-md-image-caption-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  height: var(--md-cm-line-height);
+  vertical-align: top;
+  font-size: 0.75em;
+  line-height: 1;
+  color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+}
+
+.md-editor-cm .cm-md-image-caption-bar.is-placeholder {
+  opacity: 0.55;
+}
+
+.md-editor-cm .cm-md-image-caption-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
