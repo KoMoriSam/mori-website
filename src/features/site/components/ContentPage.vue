@@ -217,6 +217,20 @@ defineProps({
   },
 });
 
+function sameRouteParam(current, candidate) {
+  if (!candidate || (Array.isArray(candidate) && candidate.length === 0)) {
+    return true;
+  }
+  if (Array.isArray(candidate)) {
+    return (
+      Array.isArray(current) &&
+      current.length === candidate.length &&
+      candidate.every((item, index) => current[index] === item)
+    );
+  }
+  return current === candidate;
+}
+
 /**
  * 根据当前路由自动生成面包屑。
  *
@@ -224,7 +238,7 @@ defineProps({
  * - 首页（/）不显示面包屑；
  * - 面包屑始终以「主页」开头；
  * - 每个层级通过 router.resolve 按路径前缀匹配到对应路由记录，
- *   显示实际路径段，链接使用路由记录的 name；
+ *   显示实际路径段，仅当命中的动态参数与当前路由一致时才生成可点击链接；
  * - 最后一层为当前页，不可点击。
  */
 const crumbs = computed(() => {
@@ -239,7 +253,14 @@ const crumbs = computed(() => {
     const isLeaf = index === segments.length - 1;
 
     const resolved = router.resolve(cumulativePath);
-    const isRealRoute = resolved.name && resolved.name !== "NotFound";
+    const paramEntries = Object.entries(resolved.params);
+    const hasMatchingParams = paramEntries.every(([key, value]) =>
+      sameRouteParam(route.params[key], value),
+    );
+    const isRealRoute =
+      Boolean(resolved.name) &&
+      resolved.name !== "NotFound" &&
+      hasMatchingParams;
 
     const label = decodeURIComponent(segment);
 
@@ -251,6 +272,7 @@ const crumbs = computed(() => {
           ? undefined
           : {
               name: resolved.name,
+              ...(paramEntries.length > 0 && { params: resolved.params }),
               ...(route.meta.blogList && { query: route.query }),
             },
     });
@@ -275,7 +297,8 @@ function goToParent() {
   const previous = router.options.history.state?.back;
   if (typeof previous === "string") {
     const resolved = router.resolve(previous);
-    if (resolved.name === target.name && resolved.path !== route.path) {
+    const targetResolved = router.resolve(target);
+    if (resolved.path === targetResolved.path && resolved.path !== route.path) {
       router.back();
       return;
     }

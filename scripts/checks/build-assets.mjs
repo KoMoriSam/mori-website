@@ -139,6 +139,37 @@ try {
     for (const dependency of data.dependencyNotices) assert.ok(dependenciesHtml.includes(`${dependency.name}@${dependency.version}`));
     assert.ok(data.dependencyNotices.some((dependency) => dependency.licenseFiles.some((file) => file.text.length > 2000)), "Full license texts remain available to the page and index generator");
     console.log(`许可页面可正常阅读：保留 ${data.dependencyCount} 项依赖信息，页面 ${(Buffer.byteLength(html) / 1024).toFixed(1)} KiB。`);
+
+    const { default: ContentPage } = await server.ssrLoadModule("/src/features/site/components/ContentPage.vue");
+    const breadcrumbApp = createSSRApp(ContentPage, { title: "文章列表", showFooter: false });
+    const breadcrumbRouter = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: "/", name: "home", component: {} },
+        { path: "/blog", name: "blog", component: {}, meta: { blogList: true } },
+        { path: "/blog/page/:page(\\d+)", name: "blog-page", component: {}, meta: { blogList: true } },
+        { path: "/blog/:articleId", name: "blog-article", component: {} },
+        { path: "/novel/:volumeSlug/:chapterSlug?", name: "novel-reader", component: {} },
+      ],
+    });
+    breadcrumbApp.use(createPinia());
+    breadcrumbApp.use(breadcrumbRouter);
+    breadcrumbApp.provide(LOCALE_SERVICE, { locale: ref("zh-CN"), t: (key) => key, text: (value) => value });
+    await breadcrumbRouter.push("/blog/page/2?tag=dev");
+    await breadcrumbRouter.isReady();
+    const blogPageHtml = await renderToString(breadcrumbApp);
+    assert.ok(blogPageHtml.includes('href="/blog?tag=dev"'), "blog pagination breadcrumb should link back to /blog with query");
+    assert.ok(!blogPageHtml.includes('href="/blog/page'), "non-existent /blog/page segment must not link to blog-article");
+    assert.ok(blogPageHtml.includes(">page</span>") || blogPageHtml.includes("page</span>"), "intermediate page segment renders as plain text");
+
+    const nestedApp = createSSRApp(ContentPage, { title: "章节", showFooter: false });
+    nestedApp.use(createPinia());
+    nestedApp.use(breadcrumbRouter);
+    nestedApp.provide(LOCALE_SERVICE, { locale: ref("zh-CN"), t: (key) => key, text: (value) => value });
+    await breadcrumbRouter.push("/novel/vol-1/ch-1");
+    await breadcrumbRouter.isReady();
+    const nestedHtml = await renderToString(nestedApp);
+    assert.ok(nestedHtml.includes('href="/novel/vol-1"'), "parameterized ancestor route should preserve matching params in breadcrumb link");
   } finally {
     await server.close();
   }
