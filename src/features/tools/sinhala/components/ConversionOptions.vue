@@ -37,7 +37,7 @@
           <OptionLabel message-key="sinhala.yansaya" sinhala="යංශය">
             <template #glyph>
               <code
-                class="font-[Noto_Sans_Sinhala] text-xs bg-base-200/50 border border-base-300 rounded-md px-1 py-0.25"
+                class="font-noto-sans-sinhala text-xs bg-base-200/50 border border-base-300 rounded-md px-1 py-0.25"
                 >්‍ය</code
               >
             </template>
@@ -56,7 +56,7 @@
           <OptionLabel message-key="sinhala.rakaransaya" sinhala="රකාරාංශය">
             <template #glyph>
               <code
-                class="font-[Noto_Sans_Sinhala] text-xs bg-base-200/50 border border-base-300 rounded-md px-1 py-0.25"
+                class="font-noto-sans-sinhala text-xs bg-base-200/50 border border-base-300 rounded-md px-1 py-0.25"
                 >්‍ර</code
               >
             </template>
@@ -75,7 +75,7 @@
           <OptionLabel message-key="sinhala.repaya" sinhala="රේඵය">
             <template #glyph>
               <code
-                class="font-[Noto_Sans_Sinhala] text-xs bg-base-200/50 border border-base-300 rounded-md px-1 py-0.25"
+                class="font-noto-sans-sinhala text-xs bg-base-200/50 border border-base-300 rounded-md px-1 py-0.25"
                 >◌ර්‍</code
               >
             </template>

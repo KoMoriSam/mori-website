@@ -108,11 +108,12 @@ const copyToClipboard = async (text) => {
 };
 
 const copyText = async () => {
+  const { link, text } = menuContext.value;
   try {
-    await copyToClipboard(props.context.link || props.context.text);
-    toast.success(translate(props.context.link ? 'reader.contextMenu.linkCopied' : 'reader.contextMenu.textCopied'));
+    await copyToClipboard(link || text);
+    toast.success(translate(link ? 'reader.contextMenu.linkCopied' : 'reader.contextMenu.textCopied'));
   } catch {
-    toast.error(translate(props.context.link ? 'reader.contextMenu.copyLinkFailed' : 'reader.contextMenu.copyTextFailed'));
+    toast.error(translate(link ? 'reader.contextMenu.copyLinkFailed' : 'reader.contextMenu.copyTextFailed'));
   }
   close();
 };
@@ -153,7 +154,7 @@ const triggerImageDownload = (href, fileName) => {
   anchor.remove();
 };
 const saveImage = async () => {
-  const image = props.context.image;
+  const image = menuContext.value.image;
   if (!image?.src) return;
   close();
 
@@ -177,10 +178,10 @@ const saveImage = async () => {
   }
 };
 const handlePrimaryAction = () =>
-  props.context.image ? void saveImage() : void copyText();
+  menuContext.value.image ? void saveImage() : void copyText();
 const copyLatexSource = async () => {
   try {
-    await copyToClipboard(props.context.latex?.text || "");
+    await copyToClipboard(menuContext.value.latex?.text || "");
     toast.success(translate('reader.contextMenu.latexCopied'));
   } catch {
     toast.error(translate('reader.contextMenu.copyFormulaFailed'));
@@ -188,11 +189,12 @@ const copyLatexSource = async () => {
   close();
 };
 const copyLatexAsSvg = async () => {
+  const { latex } = menuContext.value;
   try {
     await copyLatexSvg({
-      svg: props.context.latex?.svg,
-      source: props.context.latex?.source,
-      display: props.context.latex?.display,
+      svg: latex?.svg,
+      source: latex?.source,
+      display: latex?.display,
       color: getComputedStyle(document.documentElement).color,
     });
     toast.success(translate('reader.contextMenu.svgCopied'));
@@ -202,7 +204,7 @@ const copyLatexAsSvg = async () => {
   close();
 };
 const searchText = () => {
-  emit("search", props.context.text);
+  emit("search", menuContext.value.text);
   close();
 };
 const ensureShareDialog = async () => {
@@ -221,10 +223,11 @@ const ensureShareDialog = async () => {
   await nextTick();
 };
 const shareText = async () => {
+  const context = menuContext.value;
   const payload = {
-    text: props.context.text,
-    paragraphId: props.context.paragraphId,
-    shareContent: props.context.shareContent,
+    text: context.text,
+    paragraphId: context.paragraphId,
+    shareContent: context.shareContent,
     meta: { ...props.shareMeta },
   };
   close();
@@ -237,8 +240,9 @@ const shareText = async () => {
   }
 };
 const openComment = () => {
-  if (props.context.commentScope === "chapter") {
-    emit("comment", props.context);
+  const context = menuContext.value;
+  if (context.commentScope === "chapter") {
+    emit("comment", context);
     close();
     return;
   }
@@ -246,8 +250,8 @@ const openComment = () => {
   document.dispatchEvent(
     new CustomEvent("paragraph-comment-open", {
       detail: {
-        paragraphId: props.context.paragraphId,
-        sourceType: props.context.sourceType || "novel",
+        paragraphId: context.paragraphId,
+        sourceType: context.sourceType || "novel",
       },
     }),
   );
@@ -271,11 +275,24 @@ function syncMenu() {
     menu.value?.close();
     return;
   }
-  const { anchorRect, clientX, clientY, explicitContextMenu } = menuContext.value;
-  const x = clientX ?? (window.visualViewport?.offsetLeft ?? 0) + 8;
-  const y = clientY ?? (window.visualViewport?.offsetTop ?? 0) + 8;
-  const point = { left: x, right: x, top: y, bottom: y };
-  void menu.value?.show(explicitContextMenu ? point : anchorRect ?? point);
+  const { anchorRect, clientX, clientY } = menuContext.value;
+  const hasPoint =
+    Number.isFinite(clientX) &&
+    Number.isFinite(clientY) &&
+    (clientX !== 0 || clientY !== 0 || !anchorRect);
+  const x = Number.isFinite(clientX)
+    ? clientX
+    : (window.visualViewport?.offsetLeft ?? 0) + 8;
+  const y = Number.isFinite(clientY)
+    ? clientY
+    : (window.visualViewport?.offsetTop ?? 0) + 8;
+  const point = { left: x, right: x, top: y, bottom: y, width: 0, height: 0 };
+  const target = selectionMenu.value
+    ? (anchorRect ?? point)
+    : hasPoint
+      ? point
+      : (anchorRect ?? point);
+  void menu.value?.show(target);
 }
 
 watch(

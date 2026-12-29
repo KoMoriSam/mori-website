@@ -131,6 +131,8 @@ _[CSS]: Cascading Style Sheets
 
 复制文本中的不换行空格：前文&nbsp;[GitHub docs](https://github.com)&nbsp;后文；前文&nbsp;[&nbsp;**Git**Hub 文档&nbsp;](https://github.com)&nbsp;后文。
 
+行内代码与特殊行内元素链接：[`kasunw22/sinhala-para-dict`](https://github.com/kasunw22/sinhala-para-dict)、[`nlpcuom/Word-Frequency-List-for-Sinhala`](https://github.com/nlpcuom/Word-Frequency-List-for-Sinhala)、[参考仓库 `kasunw22/sinhala-para-dict`](https://github.com/kasunw22/sinhala-para-dict)、[`kasunw22/sinhala-para-dict` 仓库](https://github.com/kasunw22/sinhala-para-dict)、[{小森|コモリ}](https://github.com/KoMoriSam)、[<kbd>Ctrl + Shift + P</kbd>](https://github.com)。
+
 [docs]: https://www.markdownguide.org/
 
 ### 链接卡片

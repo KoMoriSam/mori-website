@@ -20,7 +20,7 @@
           >
             <Tooltip
               as="button"
-              trigger-class="block"
+              type="button"
               role="tab"
               class="tab markdown-diagram-tab"
               :class="viewMode === 'code' ? 'tab-active' : ''"
@@ -36,7 +36,7 @@
             </Tooltip>
             <Tooltip
               as="button"
-              trigger-class="block"
+              type="button"
               role="tab"
               class="tab markdown-diagram-tab"
               :class="viewMode === 'preview' ? 'tab-active' : ''"

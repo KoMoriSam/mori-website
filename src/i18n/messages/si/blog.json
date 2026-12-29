@@ -24,7 +24,9 @@
       "tag": "ටැගය {p0}",
       "summary": "මුළු ලිපි ගණන {count}කි. | මුළු ලිපි ගණන {count}කි (දැනට {start} වන ලිපිය පෙන්වයි). | මුළු ලිපි ගණන {count}කි (දැනට {start}–{end} දක්වා ලිපි පෙන්වයි).",
       "filteredSummary": "ගැළපෙන ලිපි ගණන {count}කි. | ගැළපෙන ලිපි ගණන {count}කි (දැනට {start} වන ලිපිය පෙන්වයි). | ගැළපෙන ලිපි ගණන {count}කි (දැනට {start}–{end} දක්වා ලිපි පෙන්වයි).",
-      "keywordSummary": "සෙවුම් පද: {keyword}"
+      "keywordSummary": "සෙවුම් පද: {keyword}",
+      "primaryCategoryFilter": "ප්‍රධාන කාණ්ඩය අනුව පෙරන්න",
+      "subTagFilter": "උප ටැග් අනුව පෙරන්න"
     },
     "article": {
       "language": "ලිපියේ භාෂාව",

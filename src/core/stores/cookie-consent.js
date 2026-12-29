@@ -1,4 +1,4 @@
-import { computed, ref } from "vue";
+import { computed, readonly, ref } from "vue";
 import { defineStore } from "pinia";
 import { useHydratedStorage } from "@/core/composables/storage/useHydratedStorage";
 
@@ -13,9 +13,12 @@ export const useCookieConsentStore = defineStore("cookie-consent", () => {
   });
 
   const modalOpen = ref(false);
+  const devForceBanner = ref(false);
 
   const hasDecided = computed(
-    () => Number(storage.value?.version) >= COOKIE_CONSENT_VERSION,
+    () =>
+      !(import.meta.env.DEV && devForceBanner.value) &&
+      Number(storage.value?.version) >= COOKIE_CONSENT_VERSION,
   );
   const analyticsAllowed = computed(
     () => hasDecided.value && Boolean(storage.value?.analytics),
@@ -27,6 +30,11 @@ export const useCookieConsentStore = defineStore("cookie-consent", () => {
   );
 
   function savePreferences({ analytics }) {
+    if (import.meta.env.DEV && devForceBanner.value) {
+      devForceBanner.value = false;
+      modalOpen.value = false;
+      return;
+    }
     storage.value = {
       version: COOKIE_CONSENT_VERSION,
       analytics: Boolean(analytics),
@@ -43,6 +51,15 @@ export const useCookieConsentStore = defineStore("cookie-consent", () => {
     savePreferences({ analytics: false });
   }
 
+  function applyCloudPreference(analytics) {
+    if (import.meta.env.DEV && devForceBanner.value) return;
+    storage.value = {
+      version: COOKIE_CONSENT_VERSION,
+      analytics: Boolean(analytics),
+      updatedAt: Date.now(),
+    };
+  }
+
   function openModal() {
     modalOpen.value = true;
   }
@@ -51,16 +68,24 @@ export const useCookieConsentStore = defineStore("cookie-consent", () => {
     modalOpen.value = false;
   }
 
+  function setDevForceBanner(active) {
+    if (!import.meta.env.DEV) return;
+    devForceBanner.value = Boolean(active);
+  }
+
   return {
     ready,
     hasDecided,
     analyticsAllowed,
     updatedAt,
     modalOpen,
+    devForceBanner: readonly(devForceBanner),
     savePreferences,
     acceptAll,
     acceptEssential,
+    applyCloudPreference,
     openModal,
     closeModal,
+    setDevForceBanner,
   };
 });

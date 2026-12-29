@@ -81,23 +81,26 @@
         <Tooltip
           placement="bottom"
           align="start"
-          v-if="serverInfo.logo"
+          v-if="serverInfo.logo && !logoFailed"
           :text="translate('server.logo')"
           trigger-class="block"
           class="size-16"
         >
-        <img
-          :src="serverInfo.logo"
-          :alt="translate('server.logoLabel')"
-          class="mask mask-squircle w-16 h-16"
-          v-fade-in
-        />
+          <img
+            :key="logoRenderKey"
+            :ref="bindLogoRef"
+            v-bind="logoAttrs"
+            :alt="translate('server.logoLabel')"
+            class="mask mask-squircle size-16 object-cover transition-opacity duration-300 motion-reduce:transition-none"
+            :class="logoRevealed ? 'opacity-100' : 'opacity-0'"
+          />
         </Tooltip>
         <Tooltip placement="bottom" align="start" as="div"
           v-else
           class="w-16 h-16"
           trigger-class="block"
-          :text="translate('server.offline')" :aria-label="translate('server.offline')"
+          :text="serverInfo.logo ? translate('server.logo') : translate('server.offline')"
+          :aria-label="serverInfo.logo ? translate('server.logo') : translate('server.offline')"
         >
           <span class="mask mask-squircle size-full bg-base-300 flex items-center justify-center"><i class="ri-server-fill text-3xl text-base-content/40"></i></span>
         </Tooltip>
@@ -203,7 +206,32 @@
       </article>
     </section>
 
-    <LoadingIndicator v-else :size="`h-42`" />
+    <section
+      v-else
+      class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 motion-reduce:[&_.skeleton]:animate-none"
+      role="status"
+      aria-busy="true"
+      :aria-label="translate('common.navigationStatus.loading')"
+    >
+      <article
+        class="rounded-box bg-base-200/60 border border-base-300 p-3.5 sm:p-5 flex flex-col items-center gap-2"
+        aria-hidden="true"
+      >
+        <span class="skeleton h-4 w-20 self-start"></span>
+        <span class="skeleton mask mask-squircle size-16"></span>
+        <span class="skeleton h-4 w-24"></span>
+      </article>
+      <article
+        v-for="index in 3"
+        :key="index"
+        class="rounded-box bg-base-200/60 border border-base-300 p-3.5 sm:p-5 flex flex-col gap-2"
+        aria-hidden="true"
+      >
+        <span class="skeleton h-4 w-24"></span>
+        <span class="skeleton h-8 w-28 my-1.5 sm:my-3"></span>
+        <span class="skeleton h-4 w-32"></span>
+      </article>
+    </section>
   </section>
 </template>
 
@@ -213,12 +241,11 @@ import Tooltip from "@/ui/display/Tooltip.vue";
 import { useLocale } from '@/i18n';
 const { t: translate } = useLocale();
 
-import LoadingIndicator from "@/ui/feedback/LoadingIndicator.vue";
-
-import { ref, onMounted } from "vue";
+import { computed, ref, onMounted } from "vue";
 import { useSiteConfigStore } from "@/core/stores/site-config";
 import { useServerApi } from "@/features/tools/composables/useServerApi";
 import { useToast } from "@/core/composables/useToast";
+import { useImageLoad } from "@/core/composables/useImageLoad";
 const { getServerInfo, defaultServer } = useServerApi();
 const siteConfig = useSiteConfigStore();
 const toast = useToast();
@@ -227,6 +254,17 @@ const serverAddress = ref("");
 const queriedAddress = ref("");
 const serverInfo = ref(null);
 const loading = ref(false);
+const serverLogoSrc = computed(() => serverInfo.value?.logo || "");
+const {
+  isError: logoFailed,
+  revealed: logoRevealed,
+  imageAttrs: logoAttrs,
+  bindImageRef: bindLogoRef,
+  renderKey: logoRenderKey,
+} = useImageLoad(serverLogoSrc, {
+  responsive: false,
+  retryable: false,
+});
 
 const pasteFromClipboard = async () => {
   try {

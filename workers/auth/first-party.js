@@ -13,8 +13,8 @@ import { handlePendingOAuth, readPendingOAuth } from "./oauth-onboarding.js";
 import {
   AUTH_PROVIDERS,
   isValidOtpCode,
-  validatePassword,
 } from "../../shared/auth-providers.js";
+import { validatePassword } from "../../shared/password.js";
 import {
   isDisableExpired,
   normalizeEmail,

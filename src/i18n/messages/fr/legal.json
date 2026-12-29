@@ -1,0 +1,316 @@
+{
+  "legal": {
+    "common": {
+      "lastUpdated": "Dernière mise à jour :",
+      "governingLanguageNotice": "La version en chinois simplifié fait foi. Les traductions sont fournies par commodité ; en cas de divergence, la version en chinois simplifié prévaut.",
+      "colon": " : ",
+      "privacyEmail": "Confidentialité et sécurité",
+      "generalEmail": "Contact général",
+      "feedbackEmail": "Retours et recours",
+      "relatedPages": "Pages associées",
+      "accountPrivacy": "Confidentialité et données",
+      "accountSettings": "Paramètres du compte"
+    },
+    "privacy": {
+      "title": "Politique de confidentialité",
+      "sections": {
+        "overview": {
+          "title": "Champ d’application et principes",
+          "p1": "La présente politique de confidentialité s’applique au site personnel non commercial « 远方之森 » (`komori.cc`, `auth.komori.cc` et `raw.komori.cc`). Nous appliquons les principes de minimisation et de transparence : nous ne collectons que les données nécessaires aux fonctionnalités demandées, ne vendons aucune donnée personnelle et n’utilisons aucun traceur publicitaire tiers. Les règles d’utilisation figurent dans nos [Conditions d’utilisation](/terms).",
+          "p2": "La version en chinois simplifié constitue le texte de référence. Les autres versions linguistiques sont proposées pour faciliter la lecture ; en cas de divergence, la version en chinois simplifié prévaut."
+        },
+        "dataCollected": {
+          "title": "Données collectées et traitées",
+          "intro": "Vous pouvez lire le blog public et utiliser les outils locaux sans inscription. Selon les fonctionnalités utilisées, nous traitons les catégories suivantes :",
+          "items": {
+            "account": {
+              "label": "Compte et profil",
+              "text": "Lors de l’inscription ou de la mise à jour du compte, nous conservons votre identifiant interne, votre UID attribué, votre nom d’utilisateur, votre pseudonyme, votre adresse e-mail et son statut de vérification, votre mot de passe haché avec `scrypt` (jamais en clair), les métadonnées de vos clés d’accès (Passkeys WebAuthn), ainsi que les informations facultatives (biographie, site web, localisation, liens sociaux, visibilité de l’e-mail et avatar personnalisé stocké sur Cloudflare R2). En cas de liaison OAuth/OIDC, nous enregistrons l’identifiant du fournisseur ; seul GitHub conserve des jetons OAuth chiffrés pour publier des commentaires."
+            },
+            "cloudPreferences": {
+              "label": "Données synchronisées dans le cloud",
+              "text": "Lorsque vous êtes connecté et que la synchronisation cloud est activée sur cet appareil, votre langue d’interface, le thème et le suivi système, la mise en page de lecture, la chasse fixe des commentaires, l’audio et l’identité des jeux, la saisie cinghalaise, l’état de repli de l’interface ainsi que le choix de statistiques anonymes sont synchronisés avec votre profil. Votre progression de lecture (articles et roman), les annonces lues, ainsi que les jetons de reconnexion et notes Avalon des salles actives sont également synchronisés (les jetons de salle sont chiffrés sur le serveur et purgés après 24 heures). Vous pouvez désactiver cette synchronisation par appareil à tout moment dans Paramètres des cookies ou [Préférences du compte](/account/preferences)."
+            },
+            "sessionsSecurity": {
+              "label": "Sessions, sécurité et lutte contre les abus",
+              "text": "Pendant votre connexion, nos serveurs conservent le hachage des jetons de session, leur famille et expiration (jusqu’à 30 jours) ainsi que le User-Agent du navigateur (affiché dans [Sécurité du compte](/account/security) pour les appareils actifs et les 10 dernières connexions). Le centre d’authentification gère jusqu’à 5 comptes actifs par navigateur. L’adresse IP périphérique (`CF-Connecting-IP`) est traitée de manière transitoire pour la limitation de débit et la sécurité, sans être stockée dans votre profil. Les actions d’administration sont consignées dans un journal d’audit."
+            },
+            "comments": {
+              "label": "Commentaires et pièces jointes",
+              "text": "Les commentaires du blog et du roman reposent sur GitHub Discussions et nécessitent une adresse e-mail vérifiée ainsi qu’un compte GitHub associé. Les commentaires publiés, réponses, réactions, historiques de modification et pièces jointes sont hébergés par GitHub selon ses propres conditions. Les brouillons non publiés restent temporairement dans le `sessionStorage` du navigateur."
+            },
+            "games": {
+              "label": "Salles de jeux de société multijoueurs",
+              "text": "Lorsque vous créez ou rejoignez une salle, son état, les places, les messages prédéfinis et l’identité affichée (profil du compte ou pseudonyme anonyme aléatoire) sont conservés temporairement dans Cloudflare Durable Objects. Pour les joueurs connectés, le serveur conserve en interne le lien de compte durant la vie de la salle afin d’empêcher plusieurs places pour un même compte et d’assurer la modération ; les autres joueurs ne voient que l’identité choisie. Les salles expirent après 24 heures d’inactivité ou dès leur dissolution."
+            },
+            "localTools": {
+              "label": "Outils locaux et polices système",
+              "text": "Le convertisseur d’images et le convertisseur de polices/documents cinghalais (texte, DOCX, PPTX, PDF) traitent vos données à 100 % localement dans le navigateur via WebAssembly et Web Workers ; aucun fichier n’est envoyé à nos serveurs. Les polices locales chargées restent dans votre navigateur. L’outil d’état de serveur Minecraft transmet uniquement l’adresse saisie à une API tierce pour consulter son statut."
+            },
+            "analytics": {
+              "label": "Statistiques anonymes (consentement préalable)",
+              "text": "Les statistiques anonymes de visites et de lectures sont désactivées par défaut. Si vous les activez, le navigateur crée un identifiant aléatoire UUIDv4 renouvelé après 30 minutes d’inactivité et transmet uniquement le type d’événement (visite ou lecture), le type de contenu (article ou roman), son identifiant et la date, sans lien avec votre compte ni votre IP. Les événements bruts de déduplication sont supprimés automatiquement après 48 heures afin de ne conserver que des compteurs agrégés. La désactivation supprime immédiatement l’identifiant local et arrête tout envoi."
+            }
+          }
+        },
+        "cookiesStorage": {
+          "title": "Détail des cookies et du stockage navigateur",
+          "intro": "Ce site utilise uniquement des cookies de sécurité propriétaires et le stockage local du navigateur (`localStorage` / `sessionStorage`) pour maintenir la connexion, mémoriser vos réglages et mesurer, avec votre accord, des statistiques anonymes. Aucun cookie publicitaire ou de suivi inter-sites n’est déposé :",
+          "cloudNote": "Hors connexion, toutes les préférences et progressions restent locales. Une fois connecté, les éléments synchronisables (préférences, progression de lecture, annonces lues et sessions de jeux actives sous 24 h) suivent le réglage de synchronisation de cet appareil, tandis que le cache de chapitres et l’état temporaire d’onglet restent locaux."
+        },
+        "thirdParties": {
+          "title": "Services tiers et transferts internationaux",
+          "intro": "Pour assurer l’hébergement, les commentaires, les e-mails de vérification et certains outils, ce site s’appuie sur les prestataires suivants, chacun soumis à sa propre politique de confidentialité :",
+          "crossBorder": "Le site fonctionnant sur le réseau mondial Cloudflare et intégrant des services tels que GitHub, l’envoi d’e-mails transactionnels et des fournisseurs OAuth optionnels répartis dans plusieurs régions, vos requêtes et données peuvent être traitées hors de votre pays ou région de résidence. Nous protégeons ces échanges par chiffrement en transit et des infrastructures éprouvées."
+        },
+        "retentionSecurity": {
+          "title": "Durée de conservation et sécurité",
+          "intro": "Nous ne conservons les données que pendant la durée nécessaire à chaque service et appliquons des mesures techniques adaptées :",
+          "items": {
+            "retention": {
+              "label": "Durées de conservation",
+              "text": "Les profils, identités associées, Passkeys, préférences synchronisées, progressions de lecture et annonces lues sont conservés jusqu’à modification, effacement ou suppression du compte. Les jetons de reconnexion et notes des salles de jeux actives sont conservés au maximum 24 heures (ou supprimés dès le départ ou la dissolution). Les sessions actives durent au maximum 30 jours. Les jetons de transition expirent après 60 secondes ; les codes par e-mail après 10 minutes. Les événements bruts de statistiques sont purgés après 48 heures. Les avatars personnalisés sont effacés lors d’un remplacement ou de la suppression du compte."
+            },
+            "security": {
+              "label": "Mesures de sécurité",
+              "text": "Tout le trafic utilise HTTPS. Les cookies d’authentification utilisent le préfixe `__Host-`, `HttpOnly`, `Secure` et `SameSite`. Les mots de passe sont hachés avec `scrypt`, les jetons de session sont stockés sous forme de hachage, les jetons GitHub et les jetons de salle synchronisés sont chiffrés au repos en AES-GCM, et les points d’écriture appliquent vérification d’origine, limitation de débit et contrôle d’accès par rôle."
+            }
+          }
+        },
+        "yourRights": {
+          "title": "Vos droits et moyens de contrôle",
+          "intro": "Quel que soit votre lieu de résidence, vous disposez d’outils directs en libre-service ainsi que d’un contact par e-mail :",
+          "items": {
+            "accessEdit": {
+              "label": "Accès et rectification",
+              "text": "Consultez et modifiez votre profil, avatar, e-mail, mot de passe, Passkeys et comptes liés à tout moment dans [Paramètres du compte](/account)."
+            },
+            "exportBackup": {
+              "label": "Exportation et sauvegarde locale",
+              "text": "Téléchargez une copie JSON de votre compte, préférences, progression de lecture et annonces lues synchronisées, identités liées, métadonnées Passkey et sessions actives depuis [Confidentialité et données](/account/privacy) (hors jetons temporaires de salles de jeux), ou exportez/importez votre sauvegarde locale de lecture."
+            },
+            "syncAnalytics": {
+              "label": "Retrait du consentement et synchronisation",
+              "text": "Activez ou désactivez à tout moment la synchronisation cloud de cet appareil et les statistiques anonymes depuis Paramètres des cookies, [Préférences](/account/preferences) ou [Confidentialité et données](/account/privacy), sans effet rétroactif sur les traitements déjà effectués."
+            },
+            "localClearSessions": {
+              "label": "Effacement local et révocation de sessions",
+              "text": "Effacez les données locales par catégorie ou en bloc dans [Confidentialité et données](/account/privacy) ; déconnectez d’autres appareils ou révoquez l’autorisation GitHub dans [Sécurité du compte](/account/security)."
+            },
+            "deleteAccount": {
+              "label": "Suppression définitive du compte",
+              "text": "Supprimez définitivement votre compte à tout moment depuis [Sécurité du compte](/account/security). Votre profil, vos données synchronisées, vos sessions, Passkeys, liaisons OAuth et avatars téléversés sont effacés immédiatement et de façon irréversible. Les commentaires et pièces jointes publiés sur GitHub Discussions restent hébergés par GitHub et doivent être gérés directement sur GitHub."
+            }
+          }
+        },
+        "updatesContact": {
+          "title": "Mineurs, mises à jour et contact",
+          "minors": "Ce site s’adresse à un public général et n’est pas destiné aux enfants. Si vous êtes mineur selon la réglementation applicable dans votre région, veuillez n’utiliser les fonctions de compte qu’avec l’accord et l’accompagnement d’un responsable légal.",
+          "changes": "Nous pouvons mettre à jour cette politique au fil des évolutions du site en actualisant la date en haut de page. Les changements importants seront signalés via les [annonces du site](/announcements) ou le [journal des modifications](/changelog).",
+          "contact": "Pour toute question relative à cette politique, à l’exercice de vos droits ou à un signalement de sécurité, contactez-nous par e-mail :"
+        }
+      },
+      "storageTable": {
+        "headers": {
+          "key": "Clé de stockage",
+          "type": "Mécanisme",
+          "category": "Catégorie",
+          "purpose": "Finalité",
+          "sync": "Portée de sync",
+          "retention": "Conservation"
+        },
+        "types": {
+          "httpOnlyCookie": "Cookie HttpOnly",
+          "localStorage": "localStorage",
+          "localAndSession": "localStorage / sessionStorage"
+        },
+        "categories": {
+          "essential": "Essentiel",
+          "functional": "Fonctionnel",
+          "analyticsOptIn": "Statistiques (optionnel)"
+        },
+        "sync": {
+          "deviceOnly": "Cet appareil uniquement",
+          "cloudSyncable": "Local + sync cloud optionnelle",
+          "analyticsConsentSync": "Local ; choix stat. synchronisable",
+          "idLocalOnly": "ID local ; choix synchronisable"
+        },
+        "retention": {
+          "days30": "Jusqu’à 30 jours ou déconnexion",
+          "shortLived": "Supprimé à la fin de la connexion",
+          "untilCleared": "Jusqu’à suppression manuelle",
+          "hours24": "Jusqu’à 24 h ou départ/dissolution",
+          "browserTabOrCleared": "Onglet courant ou suppression manuelle",
+          "idle30m": "Renouvelé après 30 min ; effacé si désactivé"
+        },
+        "rows": {
+          "session": "Maintient la session principale du site et les contrôles d’accès",
+          "center": "Maintient la session du centre d’authentification et le sélecteur multi-comptes (jusqu’à 5 comptes)",
+          "authFlows": "Protection CSRF, vérification PKCE et validation lors d’une première connexion OAuth",
+          "cookieConsent": "Mémorise la confirmation du bandeau et votre accord pour les statistiques anonymes",
+          "preferenceSync": "Enregistre l’activation ou non de la synchronisation cloud sur cet appareil",
+          "syncedPreferences": "Enregistre thème, langue, lecture, chasse fixe des commentaires, réglages des jeux, saisie cinghalaise et état de repli",
+          "syncedActivity": "Enregistre la progression de lecture (articles et roman), les chapitres lus et les annonces lues",
+          "syncedGames": "Enregistre les jetons de reconnexion, derniers codes de salle et notes Avalon (chiffrés sur le serveur)",
+          "sessionTransient": "Met en cache les chapitres et stocke par onglet les messages du site masqués, les brouillons, le chemin de retour et le défilement",
+          "analyticsSession": "Stocke un UUID aléatoire après consentement pour dédupliquer visites et lectures sur une session de 30 minutes"
+        }
+      },
+      "thirdPartyTable": {
+        "headers": {
+          "provider": "Prestataire",
+          "purpose": "Usage",
+          "data": "Données concernées"
+        },
+        "rows": {
+          "cloudflare": {
+            "purpose": "Hébergement périphérique mondial, Workers, D1, R2, KV, Durable Objects et envoi d’e-mails optionnel",
+            "data": "Métadonnées réseau standard, données applicatives du site et contrôles anti-abus"
+          },
+          "github": {
+            "purpose": "Commentaires et pièces jointes (GitHub Discussions), connexion optionnelle et présentation des dépôts publics",
+            "data": "Identité GitHub autorisée, commentaires, réactions et pièces jointes téléversées"
+          },
+          "resend": {
+            "purpose": "Envoi des codes à 6 chiffres de vérification, changement d’e-mail et réinitialisation de mot de passe lorsque configuré",
+            "data": "Adresse e-mail destinataire et contenu localisé de l’e-mail de code"
+          },
+          "oauthProviders": {
+            "purpose": "Authentification facultative uniquement lorsque vous choisissez ce fournisseur",
+            "data": "Identifiant fournisseur, nom d’affichage, avatar et e-mail facultatif pour vérification ou pré-remplissage"
+          },
+          "zeoseven": {
+            "purpose": "Chargement des polices chinoises optionnelles de lecture et graisses italiques (`fontsapi.zeoseven.com`)",
+            "data": "En-têtes HTTP standard envoyés par le navigateur lors du chargement des polices"
+          },
+          "pixabay": {
+            "purpose": "Fourniture d’images d’arrière-plan aléatoires ou de secours relayées par notre serveur",
+            "data": "Requêtes relayées par notre Worker ; aucune donnée de compte n’est transmise à Pixabay"
+          },
+          "mczfw": {
+            "purpose": "Interrogation de l’état d’un serveur Minecraft uniquement lorsque vous soumettez une adresse",
+            "data": "Adresse du serveur saisie et en-têtes standard du navigateur"
+          },
+          "favicone": {
+            "purpose": "Affichage des icônes de sites à côté des liens externes dans les articles Markdown",
+            "data": "Nom d’hôte du lien externe et en-têtes standard de requête d’image"
+          }
+        }
+      }
+    },
+    "terms": {
+      "title": "Conditions d’utilisation",
+      "sections": {
+        "acceptance": {
+          "title": "Acceptation et portée",
+          "p1": "Bienvenue sur « 远方之森 » (`komori.cc`, `auth.komori.cc` et `raw.komori.cc`). Avec notre [Politique de confidentialité](/privacy) et nos [Licences open source et mentions tierces](/licenses), ces conditions régissent votre accès et votre utilisation du site. En accédant au site, en utilisant ses outils ou en créant un compte, vous acceptez ces conditions.",
+          "p2": "La version en chinois simplifié fait foi ; les autres traductions sont fournies à titre indicatif."
+        },
+        "services": {
+          "title": "Services et évolutions",
+          "p1": "Ce site est un projet personnel non commercial proposant des articles de blog et essais, la lecture en ligne du roman original 《向远方》, des outils locaux dans le navigateur (conversion d’images, conversion de polices et documents cinghalais, état de serveur Minecraft), des jeux de société multijoueurs ainsi que des fonctionnalités optionnelles de compte et de commentaires.",
+          "p2": "Nous pouvons mettre à jour, modifier, placer en maintenance ou interrompre tout ou partie des fonctionnalités. Les maintenances ou changements notables sont communiqués via les avis de maintenance, les [annonces du site](/announcements) ou le [journal des modifications](/changelog)."
+        },
+        "accounts": {
+          "title": "Comptes, autorisations et sécurité",
+          "intro": "La lecture du blog public et la majorité des outils ne nécessitent pas de compte. Si vous créez un compte pour la synchronisation cloud, les commentaires ou la lecture protégée :",
+          "items": {
+            "registration": {
+              "label": "Inscription et vérification",
+              "text": "Vous pouvez vous connecter par e-mail et mot de passe, clé d’accès (Passkey) ou fournisseur tiers activé. Une adresse e-mail vérifiée est requise pour définir un mot de passe, commenter ou accéder à l’administration."
+            },
+            "usernameUid": {
+              "label": "Noms d’utilisateur et UID",
+              "text": "Les noms d’utilisateur sont uniques et soumis à un délai entre deux modifications. N’utilisez pas de nom trompeur, n’usurpez pas l’identité du propriétaire ou d’autrui et ne portez pas atteinte aux droits de tiers. Les UID numériques sont attribués par le site (1 réservé au propriétaire, 2–50 réservés, attribution automatique au-delà)."
+            },
+            "accessControl": {
+              "label": "Rôles et contenus protégés",
+              "text": "Certaines sections privées ou de fiction originale (chapitres du roman et index de recherche privé) requièrent une connexion et des droits adaptés, que nous pouvons accorder ou ajuster selon les besoins du site."
+            },
+            "securityResponsibility": {
+              "label": "Sécurité du compte",
+              "text": "Vous êtes responsable de la confidentialité de vos mots de passe, Passkeys, adresse e-mail et comptes liés ainsi que des activités effectuées depuis votre compte. En cas d’accès suspect, révoquez les appareils inconnus dans [Sécurité du compte](/account/security) et contactez-nous."
+            }
+          }
+        },
+        "conduct": {
+          "title": "Règles de conduite",
+          "intro": "Lors de l’utilisation des fonctions interactives, vous vous engagez à respecter les lois applicables et à vous abstenir de tout comportement abusif :",
+          "items": {
+            "comments": {
+              "label": "Commentaires et discussions",
+              "text": "Il est interdit de publier des contenus illicites, haineux, harcelants, publicitaires, malveillants, portant atteinte à la vie privée d’autrui ou aux droits d’auteur. Les commentaires reposant sur GitHub Discussions, les conditions de GitHub s’appliquent également. Les modérateurs peuvent masquer des commentaires inappropriés ou verrouiller une discussion."
+            },
+            "games": {
+              "label": "Jeux de société multijoueurs",
+              "text": "Jouez de façon loyale et courtoise. L’envoi automatisé de requêtes, la perturbation volontaire ou le contournement de la limite d’une place par compte dans une salle sont interdits. Les administrateurs peuvent expulser un joueur, réinitialiser le salon ou dissoudre la salle."
+            },
+            "technicalAbuse": {
+              "label": "Interdiction d’abus techniques",
+              "text": "Ne procédez pas à une collecte automatisée excessive, à des attaques par force brute ou par déni de service, ne tentez pas de contourner les contrôles d’accès ou limites de débit, et ne téléversez pas de fichiers malveillants déguisés en avatars ou pièces jointes."
+            }
+          }
+        },
+        "moderation": {
+          "title": "Modération, restrictions et résiliation",
+          "intro": "Afin de préserver la sécurité du site et la qualité des échanges, nous appliquons une modération transparente :",
+          "items": {
+            "restrictions": {
+              "label": "Restrictions temporaires et définitives",
+              "text": "En cas de violation grave, d’abus ou de risque de sécurité, un compte peut être désactivé temporairement ou définitivement. La date, le motif et, le cas échéant, la date de rétablissement automatique sont affichés clairement."
+            },
+            "appeal": {
+              "label": "Recours",
+              "text": "Si vous estimez qu’une restriction ou mesure de modération résulte d’une erreur, vous pouvez écrire à l’adresse de contact ci-dessous pour demander un réexamen."
+            },
+            "selfDeletion": {
+              "label": "Suppression volontaire du compte",
+              "text": "Vous pouvez supprimer définitivement votre compte à tout moment dans [Sécurité du compte](/account/security). Les données de profil et avatars du site sont supprimés immédiatement ; les commentaires publics sur GitHub Discussions restent gérés sur GitHub."
+            }
+          }
+        },
+        "intellectualProperty": {
+          "title": "Propriété intellectuelle et licences",
+          "intro": "Chaque catégorie de code, de texte ou de média relève de sa propre licence ; veuillez vérifier la mention applicable avant toute réutilisation :",
+          "items": {
+            "sourceCode": {
+              "label": "Code source original du site",
+              "text": "Sauf indication contraire, le code source original de ce dépôt est distribué sous licence MIT. Cette licence ne s’étend pas aux articles, romans, photos personnelles, polices, icônes ni contenus tiers."
+            },
+            "blogContent": {
+              "label": "Articles de blog originaux",
+              "text": "Sauf mention différente sur l’article (comme CC0 1.0 ou Tous droits réservés), les articles originaux sont publiés sous licence CC BY-NC-SA 4.0 (Attribution - Pas d’utilisation commerciale - Partage dans les mêmes conditions)."
+            },
+            "novelAndMedia": {
+              "label": "Roman original et médias personnels",
+              "text": "Le roman original 《向远方》, les photographies personnelles, avatars et illustrations originales sont protégés (Tous droits réservés). Toute reproduction, collecte massive, redistribution ou utilisation commerciale sans accord écrit est interdite."
+            },
+            "thirdParty": {
+              "label": "Bibliothèques, polices, icônes et images tierces",
+              "text": "Les dépendances open source, polices, icônes, données linguistiques et images tierces restent régies par leurs licences respectives listées sur [Licences open source et mentions tierces](/licenses)."
+            },
+            "userContent": {
+              "label": "Contenus soumis par les utilisateurs",
+              "text": "Vous conservez vos droits sur les commentaires, biographies et avatars que vous soumettez et garantissez disposer des autorisations nécessaires. Vous nous accordez une licence non exclusive et gratuite strictement limitée à leur affichage et transmission pour faire fonctionner le site."
+            }
+          }
+        },
+        "toolsThirdParty": {
+          "title": "Outils en ligne et services tiers",
+          "tools": "Les outils en ligne (conversion d’images, conversion de polices/documents cinghalais, état de serveur Minecraft) sont fournis « en l’état » pour votre confort. Conservez toujours une copie de vos fichiers importants et vérifiez les résultats obtenus.",
+          "thirdParty": "Les liens externes et intégrations tierces (GitHub, fournisseurs OAuth, Pixabay, API externes) relèvent des conditions propres à chaque tiers. Nous ne sommes pas responsables de leur disponibilité ni de leur contenu."
+        },
+        "disclaimer": {
+          "title": "Exclusion de garantie et limitation de responsabilité",
+          "asIs": "Le site ainsi que l’ensemble des contenus, outils et fonctionnalités interactives sont fournis « en l’état » et « selon disponibilité », sans garantie expresse ou implicite de fonctionnement ininterrompu, d’absence d’erreur ou d’adéquation à un usage commercial particulier.",
+          "liability": "Dans toute la mesure permise par la loi applicable, nous déclinons toute responsabilité pour les dommages indirects ou accessoires résultant de pannes réseau, cas de force majeure, interruptions de services ou quotas tiers (Cloudflare, GitHub, prestataires e-mail) ou effacement du stockage local du navigateur. Rien dans ces conditions ne restreint les droits impératifs prévus par la loi applicable."
+        },
+        "updatesContact": {
+          "title": "Modifications et contact",
+          "updates": "Nous pouvons réviser ces conditions lorsque le site évolue en mettant à jour la date en haut de page. Les changements importants sont signalés dans les [annonces](/announcements) ou le [journal des modifications](/changelog) ; la poursuite de l’utilisation vaut acceptation.",
+          "contact": "Pour toute question relative à ces conditions, aux autorisations de droits d’auteur ou à un recours de compte, contactez-nous par e-mail :"
+        }
+      }
+    }
+  }
+}

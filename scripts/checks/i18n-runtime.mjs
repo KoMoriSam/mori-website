@@ -76,7 +76,18 @@ try {
     if (previousNavigator) Object.defineProperty(globalThis, 'navigator', previousNavigator);
     else delete globalThis.navigator;
   }
-  const router = createRouter({ history: createMemoryHistory(), routes: ['home','blog','novel','tools','test','image-converter','server-status','sinhala-font-converter','changelog','licenses','games','avalon','fogport'].map(name => ({ path: name === 'home' ? '/' : '/'+name, name, component: { render: () => null } })) });
+  const router = createRouter({ history: createMemoryHistory(), routes: [
+    ...['home','blog','novel','tools','test','server-status','sinhala-font-converter','changelog','announcements','licenses','terms','games','fogport'].map(name => ({ path: name === 'home' ? '/' : '/'+name, name, component: { render: () => null }, ...(name === 'blog' && { meta: { blogList: true } }) })),
+    { path: '/games/avalon', name: 'avalon', component: { render: () => null } },
+    { path: '/tools/image-converter', name: 'image-converter', component: { render: () => null } },
+    { path: '/blog/page/:page(\\d+)', name: 'blog-page', component: { render: () => null }, meta: { blogList: true } },
+    { path: '/announcements/:announcementId', name: 'announcement-detail', component: { render: () => null } },
+    { path: '/account', name: 'account', component: { render: () => null }, meta: { sectionNav: true } },
+    { path: '/account/preferences', name: 'account-preferences', component: { render: () => null }, meta: { sectionNav: true } },
+    { path: '/account/privacy', name: 'privacy', component: { render: () => null }, meta: { sectionNav: true } },
+    { path: '/account/security', name: 'account-security', component: { render: () => null }, meta: { sectionNav: true } },
+    { path: '/privacy', name: 'privacy-policy', component: { render: () => null } },
+  ] });
   await router.push('/');
   await router.isReady();
   const tablePlayers = [];
@@ -172,6 +183,20 @@ try {
     ['/src/features/tools/sinhala/components/Info.vue', {}, 'About Sinhala', 'සිංහල පැරණි'],
     ['/src/features/tools/views/SinhalaFontConverter.vue', {}, 'Standard Unicode Sinhala text', 'සම්මත Unicode සිංහල පෙළ'],
     ['/src/features/tools/views/ImageConverter.vue', {}, 'Image converter', 'රූප පරිවර්තකය'],
+    ['/src/features/legal/views/PrivacyPolicy.vue', {}, 'Cookies &amp; browser storage inventory', 'Cookie සහ බ්‍රවුසර ගබඩා විස්තර ලැයිස්තුව'],
+    ['/src/features/legal/views/TermsOfService.vue', {}, 'Intellectual property &amp; content licenses', 'බුද්ධිමය දේපළ සහ අන්තර්ගත බලපත්‍ර'],
+    ['/src/features/legal/views/Licenses.vue', {}, 'Production dependency licenses', 'නිෂ්පාදන යැපීම් බලපත්‍ර'],
+    ['/src/features/announcements/views/Announcements.vue', {}, 'Current announcements', 'වත්මන් නිවේදන'],
+    ['/src/features/announcements/components/Form.vue', { modelValue: { id: '', title: 'Title', summary: 'Summary', body: 'Body', tone: 'info', priority: 'normal', pinned: false, startsAt: '2026-12-28T21:00', endsAt: '', bumpRevision: false } }, 'Notice type', 'දැනුම්දීම් වර්ගය'],
+    ['/src/features/announcements/components/InlineEditor.vue', { modelValue: { id: '', title: 'Title', summary: 'Summary', body: 'Body', tone: 'info', priority: 'normal', pinned: false, startsAt: '2026-12-28T21:00', endsAt: '', bumpRevision: false }, mode: 'detail' }, 'Formatting tools', 'හැඩතල මෙවලම්'],
+    ['/src/features/announcements/components/InlineEditor.vue', { modelValue: null, item: { id: 'demo', title: 'Title', summary: 'Summary', body: 'Body', tone: 'info', priority: 'normal', pinned: false, startsAt: '2026-12-28T21:00:00.000Z', endsAt: null, status: 'active' }, readonly: true, mode: 'detail' }, 'Summary &amp; settings', 'සාරාංශය සහ සැකසුම්'],
+    ['/src/features/announcements/components/SettingsModal.vue', { visible: true, showSummary: true, modelValue: { id: '', title: 'Title', summary: 'Summary', body: 'Body', tone: 'info', priority: 'normal', pinned: false, startsAt: '2026-12-28T21:00', endsAt: '', bumpRevision: false } }, 'Summary &amp; settings', 'සාරාංශය සහ සැකසුම්'],
+    ['/src/features/announcements/components/Conflict.vue', { latest: null, draft: { id: 'x', title: 'Title', summary: 'Summary', body: 'Body', tone: 'info', priority: 'normal', pinned: false, startsAt: '2026-12-28T21:00', endsAt: '', bumpRevision: false }, message: 'Removed' }, 'Save as new announcement', 'නව නිවේදනයක් ලෙස සුරකින්න'],
+    ['/src/features/announcements/components/ActionLink.vue', { action: { href: '/tools/image-converter' } }, 'Open', 'විවෘත කරන්න'],
+    ['/src/features/announcements/components/NoticeDialog.vue', { mode: 'detail', selectedAnnouncement: { id: 'cta-demo', revision: 1, title: 'Try tool', summary: 'Summary', body: 'Body', tone: 'info', priority: 'important', pinned: false, startsAt: '2026-12-28T21:00:00.000Z', endsAt: null, active: true, action: { href: 'https://example.com', label: 'Visit' } } }, 'Visit', 'Visit'],
+    ['/src/features/markdown/components/Editor.vue', { modelValue: '**bold**' }, 'Formatting tools', 'හැඩතල මෙවලම්'],
+    ['/src/features/comments/components/CommentEditorForm.vue', { modelValue: 'hello', authenticated: true }, 'Formatting tools', 'හැඩතල මෙවලම්'],
+    ['/src/features/admin/components/SiteMessageEditor.vue', { modelValue: 'notice', label: 'Banner' }, 'Formatting tools', 'හැඩතල මෙවලම්'],
   ];
   for (const [file, props, en, si] of cases) {
     const localeGroups = file.includes('/games/fogport/') ? ['games', 'fogport']
@@ -179,7 +204,11 @@ try {
       : file.endsWith('/Games.vue') ? ['games']
       : file.endsWith('/Tools.vue') ? ['tools']
       : file.includes('/tools/sinhala/') || file.endsWith('/SinhalaFontConverter.vue') ? ['sinhala-font-converter']
-      : file.endsWith('/ImageConverter.vue') ? ['image-converter'] : [];
+      : file.endsWith('/ImageConverter.vue') ? ['image-converter']
+      : file.includes('/features/announcements/') ? ['announcements']
+      : file.includes('/features/admin/') ? ['admin']
+      : file.endsWith('/PrivacyPolicy.vue') || file.endsWith('/TermsOfService.vue') ? ['legal', 'reader']
+      : file.endsWith('/Licenses.vue') ? ['licenses', 'legal', 'reader'] : [];
     await a.loadRoute({ meta: { localeGroups } });
     const { default: component } = await server.ssrLoadModule(file);
     const renderProps = file.endsWith('/BallotCards.vue')
@@ -188,6 +217,7 @@ try {
     for (const [code, expected] of [['en', en], ['si', si]]) {
       const app = createSSRApp({ render: () => h(component, renderProps) });
       app.use(createPinia()); app.use(router); a.install(app);
+      app.component("ClientOnly", { setup: (_, { slots }) => () => slots.default?.() });
       await a.switchLocale(code, { save: false });
       const html = await renderToString(app);
       assert.ok(html.includes(expected), `${file}: ${code} render missing ${expected}`);
@@ -214,6 +244,17 @@ try {
         }
       }
       if (file.endsWith('/RoundTable.vue') && props.room === historyView) assert.equal((html.match(/aria-expanded="false" aria-haspopup="dialog"/g) ?? []).length, 5, 'Every quest has details');
+      if (file.endsWith('/NoticeDialog.vue') && props.selectedAnnouncement?.action) {
+        assert.ok(html.includes('target="_blank"') && html.includes('rel="noopener noreferrer"'), 'External announcement CTA opens safely in a new tab');
+        assert.ok(html.includes('btn-primary') && html.includes('btn-ghost'), 'Announcement modal elevates CTA as primary and dismiss as secondary');
+      }
+      if (file.endsWith('/Editor.vue')) {
+        assert.ok(!html.includes('role="tablist"'), 'Markdown editor omits mode tabs and keeps format bar + overflow menu');
+      }
+      if (file.endsWith('/CommentEditorForm.vue')) {
+        assert.ok(!html.includes('role="tablist"'), 'Comment editor omits mode tabs and keeps format bar + overflow menu');
+        assert.ok(html.includes('textarea'), 'Comment editor preserves native textarea box styling');
+      }
     }
   }
   // Exercise the shared card interactions without starting a browser.
@@ -306,6 +347,57 @@ try {
     if (noteWindow) Object.defineProperty(globalThis, 'window', noteWindow);
     else delete globalThis.window;
   }
+  // Verify ContentPage parent navigation rules across nested, paginated, section-nav, and room routes.
+  const { default: ContentPage } = await server.ssrLoadModule('/src/features/site/components/ContentPage.vue');
+  const renderContentPage = async (target, extraProps = {}) => {
+    await router.push(target);
+    await router.isReady();
+    const app = createSSRApp({ render: () => h(ContentPage, { title: 'Demo', ...extraProps }) });
+    app.use(createPinia()); app.use(router); a.install(app);
+    await a.switchLocale('en', { save: false });
+    return renderToString(app);
+  };
+  const noticeDetailHtml = await renderContentPage('/announcements/demo-id');
+  assert.ok(noticeDetailHtml.includes('Back to parent') && noticeDetailHtml.includes('href="/announcements"'), 'Announcement detail links back to list');
+  const toolDetailHtml = await renderContentPage('/tools/image-converter');
+  assert.ok(toolDetailHtml.includes('Back to parent') && toolDetailHtml.includes('href="/tools"'), 'Tool detail links back to tools');
+  const blogPageHtml = await renderContentPage('/blog/page/2?tag=vue');
+  assert.ok(blogPageHtml.includes('Back to parent') && blogPageHtml.includes('href="/blog?tag=vue"'), 'Blog pagination keeps back button and filter query');
+  const accountSubHtml = await renderContentPage('/account/security');
+  assert.ok(!accountSubHtml.includes('Back to parent'), 'Account subpages keep section navigation without parent back button');
+  const roomInGameHtml = await renderContentPage('/games/avalon', { hideNav: true });
+  assert.ok(!roomInGameHtml.includes('Back to parent') && !roomInGameHtml.includes('breadcrumbs'), 'Active game room hides ContentPage nav to protect leave flow');
+  await router.push('/');
+
+  // Verify announcement store isolates scheduled items from public state and blocks stale updates.
+  const { useAnnouncementStore } = await server.ssrLoadModule('/src/features/announcements/store.js');
+  const storePinia = createPinia();
+  const announcementStore = useAnnouncementStore(storePinia);
+  const t1 = '2026-12-28T10:00:00.000Z';
+  const t2 = '2026-12-28T12:00:00.000Z';
+  announcementStore.applyManagedAnnouncements({
+    schemaVersion: 1,
+    updatedAt: t2,
+    items: [
+      { id: 'pub-1', revision: 1, title: 'Live', summary: 'S', body: 'B', tone: 'info', priority: 'normal', pinned: false, startsAt: t1, endsAt: null, status: 'active' },
+      { id: 'sched-1', revision: 1, title: 'Future', summary: 'S', body: 'B', tone: 'info', priority: 'normal', pinned: false, startsAt: '2099-01-01T00:00:00.000Z', endsAt: null, status: 'scheduled' },
+    ],
+  });
+  assert.deepEqual(announcementStore.items.map((entry) => entry.id), ['pub-1']);
+  assert.equal(announcementStore.findAnnouncement('sched-1'), undefined);
+  assert.equal(announcementStore.findPageAnnouncement('sched-1')?.status, 'scheduled');
+  // An older response must not overwrite newer managed state.
+  announcementStore.applyManagedAnnouncements({
+    schemaVersion: 1,
+    updatedAt: t1,
+    items: [
+      { id: 'stale-1', revision: 1, title: 'Old', summary: 'S', body: 'B', tone: 'info', priority: 'normal', pinned: false, startsAt: t1, endsAt: null, status: 'active' },
+    ],
+  });
+  assert.deepEqual(announcementStore.items.map((entry) => entry.id), ['pub-1']);
+  announcementStore.applyManagedAnnouncements(null);
+  assert.equal(announcementStore.findPageAnnouncement('sched-1'), undefined);
+
   mainApp.unmount();
   console.log(`检查通过：语言偏好、输入保留与交互状态，共 ${cases.length} 个组件场景。`);
 } finally { await server.close(); }

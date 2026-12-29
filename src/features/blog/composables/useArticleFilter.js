@@ -59,6 +59,9 @@ const compareNewest = (a, b) => {
   return b.timestamp - a.timestamp || a.index - b.index;
 };
 
+const matchesArticleTag = (articleTag, selectedTag) =>
+  articleTag === selectedTag || articleTag.startsWith(`${selectedTag}/`);
+
 export function useArticleFilter(
   articles,
   { syncUrl = true, pageSize = 0, loading = false } = {},
@@ -165,6 +168,59 @@ export function useArticleFilter(
     );
   });
 
+  const topLevelTags = computed(() => {
+    const counts = new Map();
+
+    for (const { tags } of indexedArticles.value) {
+      const topSet = new Set(
+        tags.map((tag) => tag.split("/")[0]).filter(Boolean),
+      );
+      for (const top of topSet) {
+        counts.set(top, (counts.get(top) || 0) + 1);
+      }
+    }
+
+    return [...counts.entries()]
+      .map(([value, count]) => ({ value, count }))
+      .sort(
+        (a, b) =>
+          b.count - a.count || a.value.localeCompare(b.value, "zh-Hans-CN"),
+      );
+  });
+
+  const subTagsByTopLevel = computed(() => {
+    const map = new Map();
+
+    for (const tag of allTags.value) {
+      const segments = tag.split("/").filter(Boolean);
+      if (segments.length < 2) continue;
+      const parent = segments[0];
+      if (!map.has(parent)) map.set(parent, []);
+      map.get(parent).push({
+        value: tag,
+        label: segments.slice(1).join(" / "),
+        count: tagCounts.value.get(tag) || 0,
+      });
+    }
+
+    for (const list of map.values()) {
+      list.sort(
+        (a, b) =>
+          b.count - a.count || a.label.localeCompare(b.label, "zh-Hans-CN"),
+      );
+    }
+
+    return map;
+  });
+
+  const validTagSet = computed(
+    () =>
+      new Set([
+        ...allTags.value,
+        ...topLevelTags.value.map((entry) => entry.value),
+      ]),
+  );
+
   const yearCounts = computed(() => {
     const counts = new Map();
 
@@ -207,7 +263,11 @@ export function useArticleFilter(
           indexedArticle.searchScore !== Number.NEGATIVE_INFINITY;
         const matchesTags =
           selectedTagSet.size === 0 ||
-          indexedArticle.tags.some((tag) => selectedTagSet.has(tag));
+          indexedArticle.tags.some((tag) =>
+            [...selectedTagSet].some((selected) =>
+              matchesArticleTag(tag, selected),
+            ),
+          );
         const matchesYear =
           selectedYearSet.size === 0 ||
           selectedYearSet.has(indexedArticle.year);
@@ -277,11 +337,10 @@ export function useArticleFilter(
   };
 
   watch(
-    allTags,
-    (availableTags) => {
+    validTagSet,
+    (availableTagSet) => {
       if (!indexedArticles.value.length) return;
 
-      const availableTagSet = new Set(availableTags);
       const validTags = selectedTags.value.filter((tag) =>
         availableTagSet.has(tag),
       );
@@ -323,7 +382,7 @@ export function useArticleFilter(
       const nextKeyword = getQueryText(route.query.q);
       const routeTags = getQueryList(route.query.tag);
       const canValidateTags = indexedArticles.value.length > 0;
-      const availableTagSet = new Set(allTags.value);
+      const availableTagSet = validTagSet.value;
       const nextTags = canValidateTags
         ? routeTags.filter((tag) => availableTagSet.has(tag))
         : routeTags;
@@ -423,6 +482,8 @@ export function useArticleFilter(
     selectedYears,
     tagCounts,
     allTags,
+    topLevelTags,
+    subTagsByTopLevel,
     yearCounts,
     allYears,
     advancedFilterCount,

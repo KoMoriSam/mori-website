@@ -2,7 +2,7 @@
   <div class="flex min-h-dvh flex-col font-sans">
     <header
       ref="navbar"
-      class="navbar sticky top-0 z-nav h-(--navbar-height) min-h-(--navbar-height) bg-base-100/90 shadow-sm backdrop-blur-md max-lg:transition-transform max-lg:duration-200 motion-reduce:transition-none"
+      class="navbar sticky top-0 z-nav h-(--navbar-height) min-h-(--navbar-height) bg-base-100/95 shadow-sm backdrop-blur-md max-lg:transition-transform max-lg:duration-200 motion-reduce:transition-none"
       :class="
         navbarHidden
           ? 'max-lg:pointer-events-none max-lg:-translate-y-full'

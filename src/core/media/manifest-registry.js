@@ -42,6 +42,7 @@ export function createManifestRegistry({
   timeout = 5000,
 }) {
   const requests = new Map();
+  const registeredBases = new Set();
 
   const isValidManifest = (manifest) =>
     manifest?.version === 1 &&
@@ -74,16 +75,18 @@ export function createManifestRegistry({
       }
     };
     applyManifest({ base, records: manifest[field], resolveAsset });
+    registeredBases.add(base);
     return true;
   };
 
   const register = (contentBase, manifest) =>
     registerResolved(resolveImageBase(contentBase), manifest);
 
-  const load = (contentBase) => {
+  const load = (contentBase, { force = false } = {}) => {
     const base = resolveImageBase(contentBase);
     if (!base) return Promise.resolve();
-    if (requests.has(base)) return requests.get(base);
+    if (!force && registeredBases.has(base)) return Promise.resolve();
+    if (!force && requests.has(base)) return requests.get(base);
     const request = Promise.resolve()
       .then(() => fetchJson(`${base}${manifestPath}`, { timeout }))
       .then((manifest) => {

@@ -1,4 +1,5 @@
 import { searchDirectory } from "./novel-release.mjs";
+import { readFileSync } from "node:fs";
 import { readdir, rm, stat } from "node:fs/promises";
 import dotenv from "dotenv";
 import fm from "front-matter";
@@ -9,6 +10,11 @@ import licenseData from "../../src/router/license-data.generated.js";
 import ssgData from "../../src/router/ssg-data.generated.js";
 import { createLicenseAnchor } from "../../src/features/site/utils/create-license-anchor.js";
 import { createMarkdownSearchBlocks } from "../../src/features/markdown/utils/search-anchors.js";
+import {
+  buildPrivacyMarkdown,
+  buildTermsMarkdown,
+  LEGAL_UPDATED_AT,
+} from "../../src/features/legal/utils/build-legal-markdown.js";
 import { fetchContent } from "../lib/content-source.mjs";
 import { buildCache, digest } from "../lib/build-cache.mjs";
 import { buildEvent, observeBuild } from "../lib/build-report.mjs";
@@ -19,11 +25,26 @@ const OUTPUT_PATH = resolve("dist", "pagefind");
 const NOVEL_BASE = String(process.env.VITE_NOVEL_RAW || "").replace(/\/+$/, "");
 
 const TYPE_META = {
+  pages: { label: "页面", icon: "ri-compass-3-line" },
   blog: { label: "博客", icon: "ri-article-line" },
   novel: { label: "小说", icon: "ri-book-open-line" },
   changelog: { label: "更新日志", icon: "ri-history-line" },
   licenses: { label: "开源许可", icon: "ri-file-shield-2-line" },
 };
+
+const zhCommonMessages = JSON.parse(
+  readFileSync(resolve("src/i18n/messages/zh-CN/common.json"), "utf8"),
+);
+const zhLegalMessages = JSON.parse(
+  readFileSync(resolve("src/i18n/messages/zh-CN/legal.json"), "utf8"),
+);
+const zhMessages = { ...zhCommonMessages, ...zhLegalMessages };
+const translateZh = (key) =>
+  String(key)
+    .split(".")
+    .reduce((node, segment) => (node && typeof node === "object" ? node[segment] : undefined), zhMessages) || key;
+
+const LEGAL_HEADING_RE = /<h2\s+id="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/gu;
 
 const CHANGE_TYPE_LABELS = {
   feature: "功能",
@@ -107,10 +128,14 @@ const createRecord = ({
   summary = "",
   content = "",
   type,
+  typeIcon = "",
   tags = [],
+  tagValues = null,
   metadata = [],
   date = "",
   catalogOrder = 0,
+  contextLabel = "",
+  isSecondary = false,
   searchTitle = title,
   indexContext = true,
   language = "zh-CN",
@@ -121,7 +146,7 @@ const createRecord = ({
   const filters = {
     type: [type],
   };
-  const tagFilters = normalizedTags
+  const tagFilters = uniqueStrings(tagValues || normalizedTags)
     .map((tag) => tagFilter(type, tag))
     .filter(Boolean);
 
@@ -153,12 +178,14 @@ const createRecord = ({
       summary: String(summary || ""),
       type,
       typeLabel: typeMeta.label,
-      typeIcon: typeMeta.icon,
+      typeIcon: typeIcon || typeMeta.icon,
       tags: JSON.stringify(normalizedTags),
       metadata: JSON.stringify(metadata),
       date: normalizedDate,
       year: normalizedDate.slice(0, 4),
       catalogOrder: String(catalogOrder),
+      ...(contextLabel ? { contextLabel } : {}),
+      ...(isSecondary ? { isSecondary: "true" } : {}),
     },
     sort: normalizedDate ? { date: normalizedDate } : undefined,
   };
@@ -420,6 +447,79 @@ const changelogRecords = (ssgData.changelog?.items || []).map(
   },
 );
 
+const createLegalPolicyRecords = ({
+  baseUrl,
+  title,
+  description,
+  markdown,
+  icon,
+  catalogOrder,
+}) => {
+  const matches = [...String(markdown || "").matchAll(LEGAL_HEADING_RE)];
+  const records = [
+    createRecord({
+      url: baseUrl,
+      title,
+      summary: description,
+      content: markdown,
+      type: "pages",
+      typeIcon: icon,
+      tags: ["法律"],
+      tagValues: ["legal"],
+      date: LEGAL_UPDATED_AT,
+      catalogOrder,
+      contextLabel: "法律",
+    }),
+  ];
+
+  matches.forEach((match, index) => {
+    const id = match[1];
+    const heading = stripMarkdown(match[2]);
+    const bodyStart = match.index + match[0].length;
+    const bodyEnd =
+      index + 1 < matches.length ? matches[index + 1].index : markdown.length;
+    const body = stripMarkdown(markdown.slice(bodyStart, bodyEnd));
+
+    records.push(
+      createRecord({
+        url: `${baseUrl}#${id}`,
+        title: heading ? `${title} · ${heading}` : title,
+        summary: body.slice(0, 220) || description,
+        content: `${heading}\n${body}`,
+        type: "pages",
+        typeIcon: icon,
+        tags: ["法律"],
+        tagValues: ["legal"],
+        date: LEGAL_UPDATED_AT,
+        catalogOrder,
+        contextLabel: "法律",
+        searchTitle: `${title} ${heading}`,
+      }),
+    );
+  });
+
+  return records;
+};
+
+const pageRecords = [
+  ...createLegalPolicyRecords({
+    baseUrl: "/privacy",
+    title: translateZh("common.legal.privacy"),
+    description: translateZh("site.privacyDescription"),
+    markdown: buildPrivacyMarkdown({ t: translateZh, locale: "zh-CN" }),
+    icon: "ri-shield-check-line",
+    catalogOrder: 0,
+  }),
+  ...createLegalPolicyRecords({
+    baseUrl: "/terms",
+    title: translateZh("common.legal.terms"),
+    description: translateZh("site.termsDescription"),
+    markdown: buildTermsMarkdown({ t: translateZh, locale: "zh-CN" }),
+    icon: "ri-file-text-line",
+    catalogOrder: 1,
+  }),
+];
+
 const licenseRecords = [
   createRecord({
     url: "/licenses#notices",
@@ -427,8 +527,10 @@ const licenseRecords = [
     summary: "第三方库、字体、图标、图片与其他内容的许可范围和权利声明。",
     content: `${licenseData.noticesMarkdownZh}\n\n${licenseData.noticesMarkdownEn}`,
     type: "licenses",
+    typeIcon: "ri-scales-3-line",
     tags: ["第三方声明"],
     catalogOrder: 0,
+    contextLabel: "第三方声明",
   }),
   createRecord({
     url: "/licenses#project-license",
@@ -436,8 +538,10 @@ const licenseRecords = [
     summary: "本仓库原创软件源代码适用的 MIT License。",
     content: licenseData.projectLicense,
     type: "licenses",
+    typeIcon: "ri-certificate-2-line",
     tags: ["MIT"],
     catalogOrder: 1,
+    contextLabel: "MIT",
   }),
 ];
 
@@ -463,9 +567,11 @@ for (const [index, dependency] of (
         .flatMap((license) => [license.name, license.text])
         .join("\n\n"),
       type: "licenses",
+      typeIcon: "ri-file-shield-2-line",
       tags: declaredLicense === "not declared" ? [] : [declaredLicense],
       metadata,
       catalogOrder: index + 2,
+      contextLabel: declaredLicense,
     }),
   );
 }
@@ -480,20 +586,27 @@ for (const [index, license] of (
       summary: "字体、图标或其他第三方内容的补充许可证文件。",
       content: license.text,
       type: "licenses",
+      typeIcon: "ri-file-shield-2-line",
       tags: ["补充许可"],
       catalogOrder: (licenseData.dependencyNotices || []).length + index + 2,
+      contextLabel: "补充许可",
     }),
   );
 }
 
 const novelRecords = buildNovel ? await loadNovelRecords() : [];
-const publicRecords = [...blogRecords, ...changelogRecords, ...licenseRecords];
+const publicRecords = [
+  ...blogRecords,
+  ...changelogRecords,
+  ...pageRecords,
+  ...licenseRecords,
+];
 async function writeIndex(records, outputPath, novel) {
   if (
     records.some(
       (record) =>
         (record.meta.type === "novel") !== novel ||
-        !["blog", "novel", "changelog", "licenses"].includes(
+        !["pages", "blog", "novel", "changelog", "licenses"].includes(
           record.meta.type,
         ) ||
         record.filters.type.length !== 1 ||
@@ -533,8 +646,16 @@ async function writeIndex(records, outputPath, novel) {
 if (buildPublic) {
   buildEvent("pagefind", "public records", "summary", {
     ...publicStats,
-    documents: publicStats.completed + changelogRecords.length + licenseRecords.length,
-    generatedRecords: publicStats.generatedRecords + changelogRecords.length + licenseRecords.length,
+    documents:
+      publicStats.completed +
+      changelogRecords.length +
+      pageRecords.length +
+      licenseRecords.length,
+    generatedRecords:
+      publicStats.generatedRecords +
+      changelogRecords.length +
+      pageRecords.length +
+      licenseRecords.length,
     records: publicRecords.length,
   });
   await writeIndex(publicRecords, OUTPUT_PATH, false);

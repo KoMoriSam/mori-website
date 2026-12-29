@@ -1,7 +1,7 @@
 <template>
   <footer data-site-footer>
     <div
-      class="footer sm:footer-horizontal bg-base-200 text-base-content p-10"
+      class="footer sm:grid-cols-2 lg:grid-cols-none lg:footer-horizontal bg-base-200 text-base-content p-10"
     >
       <nav v-if="analyticsAvailable">
         <h6 class="footer-title">{{ translate("common.footer.statistics") }}</h6>
@@ -54,6 +54,7 @@
       <nav>
         <h6 class="footer-title">{{ translate("common.footer.about") }}</h6>
         <router-link class="link link-hover" to="/changelog">
+          <i class="ri-history-line" aria-hidden="true"></i>
           {{ translate("changelog.title") }}
         </router-link>
         <a
@@ -62,28 +63,18 @@
           target="_blank"
           rel="noopener noreferrer"
         >
+          <i class="ri-code-s-slash-line" aria-hidden="true"></i>
           {{ translate("common.footer.source") }}
           <i class="ri-external-link-line" aria-hidden="true"></i>
         </a>
         <a
+          id="rss-feed"
           class="link link-hover"
-          href="https://github.com/KoMoriSam/mori-website/blob/main/LICENSE"
+          href="/rss.xml"
+          type="application/rss+xml"
         >
-          {{ translate("licenses.projectLicense") }}
-          <i class="ri-external-link-line" aria-hidden="true"></i>
-        </a>
-        <router-link class="link link-hover" to="/licenses">
-          {{ translate("licenses.title") }}
-        </router-link>
-        <button
-          type="button"
-          class="link link-hover text-left"
-          @click="cookieConsent.openModal()"
-        >
-          {{ translate("common.cookies.footerLink") }}
-        </button>
-        <a v-if="securityHref" class="link link-hover" :href="securityHref">
-          {{ translate("common.footer.security") }}
+          <i class="ri-rss-line" aria-hidden="true"></i>
+          {{ translate("home.rss") }}
         </a>
         <small class="mt-1 text-xs text-base-content/50">
           {{ translate("common.footer.oldSiteHint") }}
@@ -98,18 +89,42 @@
         </small>
       </nav>
       <nav>
+        <h6 class="footer-title">{{ translate("common.footer.legal") }}</h6>
+        <router-link class="link link-hover" to="/privacy">
+          <i class="ri-shield-check-line" aria-hidden="true"></i>
+          {{ translate("common.legal.privacy") }}
+        </router-link>
+        <router-link class="link link-hover" to="/terms">
+          <i class="ri-file-text-line" aria-hidden="true"></i>
+          {{ translate("common.legal.terms") }}
+        </router-link>
+        <router-link class="link link-hover" to="/licenses">
+          <i class="ri-scales-3-line" aria-hidden="true"></i>
+          {{ translate("licenses.title") }}
+        </router-link>
+        <a
+          class="link link-hover"
+          href="https://github.com/KoMoriSam/mori-website/blob/main/LICENSE"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <i class="ri-certificate-2-line" aria-hidden="true"></i>
+          {{ translate("licenses.projectLicense") }}
+          <i class="ri-external-link-line" aria-hidden="true"></i>
+        </a>
+        <button
+          type="button"
+          class="link link-hover text-left"
+          @click="cookieConsent.openModal()"
+        >
+          <i class="ri-cookie-line" aria-hidden="true"></i>
+          {{ translate("common.cookies.footerLink") }}
+        </button>
+      </nav>
+      <nav>
         <h6 class="footer-title">
           {{ translate("common.footer.other") }}
         </h6>
-        <a
-          id="rss-feed"
-          class="link link-hover"
-          href="/rss.xml"
-          type="application/rss+xml"
-        >
-          <i class="ri-rss-fill" aria-hidden="true"></i>
-          {{ translate("home.rss") }}
-        </a>
         <a
           class="link link-hover"
           href="https://github.com/KoMoriSam/mori-website/issues"
@@ -137,6 +152,10 @@
         <a v-if="feedbackHref" class="link link-hover" :href="feedbackHref">
           <i class="ri-feedback-line" aria-hidden="true"></i>
           {{ translate("common.footer.feedbackEmail") }}
+        </a>
+        <a v-if="securityHref" class="link link-hover" :href="securityHref">
+          <i class="ri-shield-keyhole-line" aria-hidden="true"></i>
+          {{ translate("common.footer.security") }}
         </a>
         <a v-if="contactHref" class="link link-hover" :href="contactHref">
           <i class="ri-mail-line" aria-hidden="true"></i>

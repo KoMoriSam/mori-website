@@ -185,6 +185,7 @@ const RUN_STYLE_KEYS = [
   "linkIconSrc",
   "linkHref",
   "externalLinkIcon",
+  "iconPath",
   "inlineImageSrc",
   "inlineImageSvg",
   "inlineImageAlt",
@@ -228,6 +229,7 @@ const appendRun = (runs, text, style = {}) => {
     linkIconSrc: style.linkIconSrc || "",
     linkHref: style.linkHref || "",
     externalLinkIcon: Boolean(style.externalLinkIcon),
+    iconPath: style.iconPath || "",
     inlineImageSrc: style.inlineImageSrc || "",
     inlineImageSvg: Boolean(style.inlineImageSvg),
     inlineImageAlt: style.inlineImageAlt || "",
@@ -380,6 +382,7 @@ function serializeInlineNode(
       const icon = getGeneratedIcon(externalIcon);
       appendRun(runs, icon?.glyph || "↗", {
         externalLinkIcon: true,
+        iconPath: icon?.svgPath || "",
         linkHref: style.linkHref,
         fontFamily: icon?.fontFamily || style.fontFamily,
       });
@@ -506,8 +509,25 @@ const getUnorderedMarker = (item) => {
   return "•";
 };
 
+const extractSvgMaskPath = (value = "") => {
+  const raw = String(value || "").trim();
+  if (!raw || !raw.includes("data:image/svg+xml")) return "";
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    /* Keep raw string if only partially percent-encoded. */
+  }
+  const match = decoded.match(/<path\b[^>]*\bd=['"]([^'"]+)['"]/i);
+  return match ? match[1] : "";
+};
+
 const getGeneratedIcon = (element) => {
   if (!(element instanceof Element)) return null;
+  const svgPath = extractSvgMaskPath(
+    getComputedStyle(element).getPropertyValue("--ri-svg"),
+  );
+  if (svgPath) return { svgPath };
   const computed = getComputedStyle(element, "::before");
   const content = String(computed.content || "").trim();
   if (!content || content === "none" || content === "normal") return null;
@@ -538,6 +558,7 @@ const getTaskMeta = (item) => {
     status,
     tone: statusElement?.dataset.taskTone || "muted",
     marker: TASK_STATUS_MARKERS[status] || "•",
+    markerSvgPath: icon?.svgPath || "",
     markerGlyph: icon?.glyph || "",
     markerFontFamily: icon?.fontFamily || "",
   };
@@ -612,6 +633,7 @@ const getContextMeta = (block) => {
       marker: task?.marker || getListMarker(block),
       taskStatus: task?.status ?? null,
       taskTone: task?.tone || "",
+      markerSvgPath: task?.markerSvgPath || "",
       markerGlyph: task?.markerGlyph || "",
       markerFontFamily: task?.markerFontFamily || "",
     };
@@ -813,7 +835,7 @@ const getImageDimensions = (image) => {
 };
 
 const serializeImageBlock = (figure, range) => {
-  const image = figure.matches("img[src]") ? figure : figure.querySelector(":scope > img[src]");
+  const image = figure.matches("img[src]") ? figure : figure.querySelector("img[src]");
   if (!image) return null;
 
   const caption = figure.querySelector(":scope > figcaption");
@@ -855,7 +877,7 @@ const serializeBlock = (block, range) => {
     return { ...getContextMeta(block), snapshot: captureReaderShareSnapshot(block, range), runs: serializeNodes(Array.from(block.childNodes), { range }) };
   }
   if (block.tagName === 'HR') return { type: 'separator', runs: [] };
-  if (block.matches("figure.markdown-figure, .moments-images > img[src]")) {
+  if (block.matches("figure.markdown-figure, .moments-images img[src]")) {
     return serializeImageBlock(block, range);
   }
   const blockFormula = getLatexFormula(block);
@@ -933,7 +955,7 @@ const getSemanticBlock = (node, fallback) => {
     element.closest('[data-markdown-chat], [data-markdown-moment]') ||
     element.closest(".markdown-link-card") ||
     element.closest("figure.markdown-figure") ||
-    element.closest(".moments-images > img[src]") ||
+    element.closest(".moments-images img[src]") ||
     element.closest("[data-markdown-code-block]") ||
     element.closest("[data-markdown-alert]") ||
     priorityListItem ||
@@ -973,7 +995,7 @@ const collectRangeBlocks = (range, fallback) => {
     blocks.push(viewer);
   };
   const addImage = (element) => {
-    const figure = element.closest?.("figure.markdown-figure, .moments-images > img[src]");
+    const figure = element.closest?.("figure.markdown-figure, .moments-images img[src]");
     if (!figure || !rangeIntersectsNode(range, figure) || seen.has(figure)) {
       return;
     }
@@ -996,7 +1018,7 @@ const collectRangeBlocks = (range, fallback) => {
   if (containingMermaid) addMermaid(containingMermaid);
   common.querySelectorAll?.("[data-mermaid-viewer]").forEach(addMermaid);
   addImage(common);
-  common.querySelectorAll?.("figure.markdown-figure, .moments-images > img[src]").forEach(addImage);
+  common.querySelectorAll?.("figure.markdown-figure, .moments-images img[src]").forEach(addImage);
   const addRule = rule => {
     if (rangeIntersectsNode(range, rule) && !seen.has(rule)) { seen.add(rule); blocks.push(rule); }
   };

@@ -5,25 +5,21 @@
       :articles="localizedArticles"
       :loading="loadingList"
     />
-    <Suspense v-else>
-      <ArticleDetail
-        :article="currentArticle"
-        :articles="localizedArticles"
-        :source-articles="articles"
-        :content="articleContent"
-        :list-route="lastListRoute"
-        :loading="loadingContent"
-        :error="localizeText(errorContent)"
-        @navigate="prepareArticleNavigation"
-        @ready="handleArticleReady"
-        @refresh="refreshCurrentArticle"
-        @back="goToList"
-        @language="switchArticleLanguage"
-      />
-      <template #fallback>
-        <LoadingPlaceholder />
-      </template>
-    </Suspense>
+    <ArticleDetail
+      v-else
+      :article="currentArticle"
+      :articles="localizedArticles"
+      :source-articles="articles"
+      :content="articleContent"
+      :list-route="lastListRoute"
+      :loading="loadingContent"
+      :error="localizeText(errorContent)"
+      @navigate="prepareArticleNavigation"
+      @ready="handleArticleReady"
+      @refresh="refreshCurrentArticle"
+      @back="goToList"
+      @language="switchArticleLanguage"
+    />
   </KeepAlive>
 </template>
 
@@ -396,8 +392,8 @@ onMounted(async () => {
   mounted = true;
   const listRequest = loadArticles();
 
-  // 静态页面已有文章元数据时，正文刷新不必等待整个索引。
-  if (!currentArticle.value?.path) await listRequest;
+  // 静态页面已有文章元数据或内置索引时，重定向与正文刷新不必等待远端全量搜索索引。
+  if (!currentArticle.value?.path && !getRouteArticle()?.path) await listRequest;
 
   const articleId = getRouteArticleId();
   if (!articleId) return;

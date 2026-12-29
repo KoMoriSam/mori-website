@@ -37,11 +37,15 @@
     </div>
 
     <ActionMenu
-      v-if="overflowGroups.length"
+      v-if="allMenuGroups.length"
       :label="label('more')"
-      :disabled="disabled"
-      :groups="overflowGroups"
-      trigger-class="btn btn-ghost btn-xs btn-square rounded-inner ms-auto"
+      :disabled="menuDisabled ?? disabled"
+      :groups="allMenuGroups"
+      :trigger-class="
+        extraMenuGroups.length
+          ? 'btn btn-ghost btn-xs btn-square rounded-inner ms-auto'
+          : 'btn btn-ghost btn-xs btn-square rounded-inner'
+      "
       @select="choose"
     >
       <template #trigger>
@@ -60,21 +64,27 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useLocale } from "@/i18n";
 import ActionMenu from "@/ui/display/ActionMenu.vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
 
-const monospace = defineModel({ type: Boolean, required: true });
+const monospace = defineModel({ type: Boolean, default: false });
 const props = defineProps({
   disabled: Boolean,
-  label: { type: Function, required: true },
+  menuDisabled: { type: Boolean, default: undefined },
+  label: { type: Function, default: null },
   exclude: { type: Array, default: () => [] },
+  menuGroups: { type: Array, default: () => [] },
 });
-const emit = defineEmits(["format"]);
+const emit = defineEmits(["format", "menu-select"]);
+const { t } = useLocale();
 const toolbar = ref(null);
 const buttonSize = ref(null);
 const dividerSize = ref(null);
-const label = (action) => props.label(action);
+const label = (action) =>
+  props.label ? props.label(action) : t("markdown.editor.toolbar." + action);
+
 const allFormatGroups = [
   [
     ["heading", "ri-h-2"],
@@ -139,6 +149,17 @@ const groupByAction = computed(
       ),
     ),
 );
+const extraMenuGroups = computed(() =>
+  props.menuGroups.filter((group) => group.items?.length),
+);
+const extraMenuIds = computed(
+  () =>
+    new Set(
+      extraMenuGroups.value.flatMap((group) =>
+        group.items.map((item) => item.id),
+      ),
+    ),
+);
 const visible = ref(new Set());
 const visibleGroups = computed(() =>
   formatGroups.value
@@ -154,11 +175,16 @@ const overflowGroups = computed(() =>
           id: action,
           icon,
           label: label(action),
+          disabled: props.disabled,
           checked: action === "monospace" ? monospace.value : undefined,
         })),
     }))
     .filter((group) => group.items.length),
 );
+const allMenuGroups = computed(() => [
+  ...overflowGroups.value,
+  ...extraMenuGroups.value,
+]);
 let observer;
 
 function showActions(next) {
@@ -183,16 +209,17 @@ function updateToolbar() {
   const groupSpace = dividerSize.value.getBoundingClientRect().width + gap;
   if (!button) return;
 
-  if (
+  const hasExtraMenu = extraMenuGroups.value.length > 0;
+  const allWidth =
     actions.value.length * button +
-      (formatGroups.value.length - 1) * groupSpace <=
-    width
-  ) {
+    Math.max(0, formatGroups.value.length - 1) * groupSpace +
+    (hasExtraMenu ? button + gap : 0);
+
+  if (allWidth <= width) {
     showActions(new Set(priority.value));
     return;
   }
 
-  // 先留出省略号的宽度，新分组第一次出现时再计入分隔线和间距。
   let used = button + gap;
   const groups = new Set();
   const fitted = new Set();
@@ -208,6 +235,11 @@ function updateToolbar() {
   showActions(fitted);
 }
 
+watch(
+  () => [props.exclude.join(","), extraMenuGroups.value.length],
+  updateToolbar,
+);
+
 onMounted(() => {
   updateToolbar();
   observer = new ResizeObserver(updateToolbar);
@@ -218,6 +250,11 @@ onMounted(() => {
 onBeforeUnmount(() => observer?.disconnect());
 
 function choose(action) {
+  if (extraMenuIds.value.has(action)) {
+    if (props.menuDisabled ?? props.disabled) return;
+    emit("menu-select", action);
+    return;
+  }
   if (props.disabled) return;
   if (action === "monospace") {
     monospace.value = !monospace.value;

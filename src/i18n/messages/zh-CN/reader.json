@@ -3,9 +3,7 @@
     "navigation": {
       "label": "章节导航",
       "previous": "上一章",
-      "next": "下一章",
-      "pagedProgress": "总阅读进度 {p0}，本章第 {p1} 页，共 {p2} 页，点击打开阅读控制",
-      "scrollProgress": "总阅读进度 {p0}，当前为上下滚动阅读，点击打开阅读控制"
+      "next": "下一章"
     },
     "header": {
       "label": "章节信息",
@@ -25,7 +23,21 @@
       "unread": "未读",
       "loadingReads": "正在读取《{p0}》的阅读量",
       "loadingComments": "正在读取《{p0}》的评论量",
-      "summary": "{volumes} 卷 · {chapters} 章"
+      "summary": "{volumes} 卷 · {chapters} 章",
+      "searchLabel": "章节目录检索",
+      "searchPlaceholder": "搜索章节标题、卷名或发布日期",
+      "filterHint": "按卷或阅读状态筛选。",
+      "filterLabel": "按卷或阅读状态筛选",
+      "filteredSummary": "找到 {count} 章",
+      "noMatches": "未找到匹配的章节",
+      "noMatchesHint": "尝试修改关键词或清除当前筛选条件",
+      "clearFilters": "清除筛选",
+      "recent": "近期更新",
+      "filterDimensions": {
+        "status": "阅读状态",
+        "volume": "分卷",
+        "update": "章节状态"
+      }
     },
     "badges": {
       "revisedHint": "该章节有过修订",

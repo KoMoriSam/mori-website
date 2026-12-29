@@ -346,12 +346,6 @@ const links = [
     capability: "admin.siteConfig",
   },
   {
-    label: "admin.editHomeNote",
-    icon: "ri-sticky-note-line",
-    to: { name: "admin-site-config", hash: "#site" },
-    capability: "admin.siteConfig",
-  },
-  {
     label: "admin.sections.users",
     icon: "ri-user-settings-line",
     to: { name: "admin-users" },

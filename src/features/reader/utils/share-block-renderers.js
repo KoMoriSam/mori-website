@@ -33,7 +33,7 @@ const drawTokenBackgrounds = (
   let group = null;
   const flush = () => {
     if (!group) return;
-    context.fillStyle = withAlpha(appearance.warning, 0.88);
+    context.fillStyle = withAlpha(appearance.accent, 0.75);
     drawRoundedRect(
       context,
       group.x - 3,
@@ -140,10 +140,11 @@ const drawRichLine = (context, line, baseline, layout, appearance) => {
       );
       return;
     }
-    setCanvasFont(context, getRunFont(token.style, config, appearance));
+    const runFont = getRunFont(token.style, config, appearance);
+    setCanvasFont(context, runFont);
     const syntaxColor = resolveSyntaxColor(token.style.syntax, appearance);
     context.fillStyle = token.style.mark
-      ? appearance.warningContent
+      ? appearance.primaryContent
       : token.style.link
         ? appearance.accent
         : syntaxColor || appearance.foreground;
@@ -156,7 +157,21 @@ const drawRichLine = (context, line, baseline, layout, appearance) => {
         : token.style.baseline === "sub"
           ? baseline + config.fontSize * 0.2
           : baseline;
-    context.fillText(token.text, textX, textY);
+    if (
+      !(
+        token.style.externalLinkIcon &&
+        drawSvgIconPath(
+          context,
+          token.style.iconPath,
+          textX,
+          textY - runFont.size * 0.85,
+          runFont.size,
+          context.fillStyle,
+        )
+      )
+    ) {
+      context.fillText(token.text, textX, textY);
+    }
 
     if (token.style.ruby) {
       setCanvasFont(
@@ -206,6 +221,17 @@ const drawRichLine = (context, line, baseline, layout, appearance) => {
   });
 };
 
+const drawSvgIconPath = (context, svgPath, x, y, size, color) => {
+  if (!svgPath || typeof Path2D !== "function") return false;
+  context.save();
+  context.translate(x, y);
+  context.scale(size / 24, size / 24);
+  context.fillStyle = color;
+  context.fill(new Path2D(svgPath));
+  context.restore();
+  return true;
+};
+
 const getTaskMarkerColor = (block, appearance) =>
   block.taskTone === "muted"
     ? appearance.foreground
@@ -221,6 +247,22 @@ const drawTaskMarker = (context, block, config, baseline, appearance) => {
   const opacity = block.taskTone === "muted" ? 0.58 : 1;
 
   context.save();
+  if (block.markerSvgPath) {
+    const iconSize = Math.round(config.fontSize * 0.82);
+    if (
+      drawSvgIconPath(
+        context,
+        block.markerSvgPath,
+        config.markerX + 3,
+        centerY - iconSize / 2 + 1,
+        iconSize,
+        withAlpha(color, opacity),
+      )
+    ) {
+      context.restore();
+      return;
+    }
+  }
   if (block.markerGlyph && block.markerFontFamily) {
     setCanvasFont(context, {
       size: Math.round(config.fontSize * 0.82),
@@ -366,6 +408,16 @@ const drawLinkCardCover = (context, block, config, y, appearance) => {
       top + (size - asset.height * scale) / 2,
       asset.width * scale,
       asset.height * scale,
+    );
+  } else if (block.coverIcon?.svgPath) {
+    const iconSize = size * 0.45;
+    drawSvgIconPath(
+      context,
+      block.coverIcon.svgPath,
+      left + (size - iconSize) / 2,
+      top + (size - iconSize) / 2,
+      iconSize,
+      appearance.accent,
     );
   } else if (block.coverIcon?.glyph) {
     setCanvasFont(context, {

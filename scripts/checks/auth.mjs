@@ -4,11 +4,13 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import {
   AUTH_PROVIDERS,
+  findAuthProvider,
+} from "../../shared/auth-providers.js";
+import {
   PASSWORD_MAX_LENGTH,
   evaluatePasswordStrength,
-  findAuthProvider,
   validatePassword,
-} from "../../shared/auth-providers.js";
+} from "../../shared/password.js";
 import {
   isAuthGuardedPath,
   resolveSafeReturnPath,
@@ -30,6 +32,8 @@ import {
   DISABLED_DURATION_MAX_MS,
   DISABLED_DURATION_MIN_MS,
   normalizeDisabledUntil,
+  parseStoredProfileMeta,
+  validateProfilePatch,
 } from "../../shared/users.js";
 import { discussionScopes } from "../../shared/discussions.js";
 import { getEmailDeliveryStatus } from "../../workers/auth/email.js";
@@ -73,6 +77,7 @@ const MIGRATIONS = [
   "migrations/auth/0006_first_party_auth.sql",
   "migrations/auth/0007_user_disabled_metadata.sql",
   "migrations/auth/0008_user_disabled_until.sql",
+  "migrations/auth/0009_user_sync_state.sql",
 ];
 
 async function createAuthEnv(extra = {}) {
@@ -791,9 +796,64 @@ test("first-party register (verify-before-create), pending email change, login, 
     // Change back via SQL so rest of Alice test uses alice@example.com
     db.sqlite
       .prepare(
-        "UPDATE users SET email = 'alice@example.com' WHERE lower(email) = 'alice2@example.com'",
+        "UPDATE users SET email = 'alice@example.com', email_verified_at = NULL WHERE lower(email) = 'alice2@example.com'",
       )
       .run();
+
+    // Sending verification for an existing unverified email exposes pendingVerifyExpiresAt until confirmed
+    const sendCurrentRes = await website.fetch(
+      new Request(`${SITE}/api/account/email/verify/send`, {
+        method: "POST",
+        headers: {
+          Origin: SITE,
+          Cookie: siteCookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ target: "current" }),
+      }),
+      env,
+    );
+    assert.equal(sendCurrentRes.status, 200);
+    const sendCurrentPayload = await sendCurrentRes.json();
+    assert.ok(sendCurrentPayload.expiresAt);
+    const acctPendingVerify = await (
+      await website.fetch(
+        new Request(`${SITE}/api/account`, { headers: { Cookie: siteCookie } }),
+        env,
+      )
+    ).json();
+    assert.equal(
+      acctPendingVerify.security.pendingVerifyExpiresAt,
+      sendCurrentPayload.expiresAt,
+    );
+    const verifyOutbox = (
+      await (await auth.fetch(new Request(`${AUTH}/dev/outbox`), env)).json()
+    ).items;
+    const currentCode = verifyOutbox.find(
+      (item) => item.kind === "email_verify" && !item.used,
+    )?.code;
+    assert.ok(currentCode);
+    const confirmCurrentRes = await website.fetch(
+      new Request(`${SITE}/api/account/email/verify/confirm`, {
+        method: "POST",
+        headers: {
+          Origin: SITE,
+          Cookie: siteCookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ code: currentCode, target: "current" }),
+      }),
+      env,
+    );
+    assert.equal(confirmCurrentRes.status, 200);
+    const acctVerifiedAgain = await (
+      await website.fetch(
+        new Request(`${SITE}/api/account`, { headers: { Cookie: siteCookie } }),
+        env,
+      )
+    ).json();
+    assert.ok(acctVerifiedAgain.security.emailVerifiedAt);
+    assert.equal(acctVerifiedAgain.security.pendingVerifyExpiresAt, null);
 
     // Clearing an existing username via /api/account/profile is rejected
     const clearUsernameRes = await website.fetch(
@@ -859,6 +919,282 @@ test("first-party register (verify-before-create), pending email change, login, 
       )
     ).json();
     assert.equal(refreshedSession.profile.emailPublic, true);
+
+    // Sync analyticsConsent via /api/account/profile and verify session + export + validation
+    const invalidAnalyticsRes = await website.fetch(
+      new Request(`${SITE}/api/account/profile`, {
+        method: "PATCH",
+        headers: {
+          Origin: SITE,
+          Cookie: siteCookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          profileMeta: { preferences: { analyticsConsent: "yes" } },
+        }),
+      }),
+      env,
+    );
+    assert.equal(invalidAnalyticsRes.status, 400);
+    assert.equal((await invalidAnalyticsRes.json()).error, "INVALID_PROFILE");
+
+    const analyticsPrefRes = await website.fetch(
+      new Request(`${SITE}/api/account/profile`, {
+        method: "PATCH",
+        headers: {
+          Origin: SITE,
+          Cookie: siteCookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          profileMeta: {
+            preferences: {
+              theme: "forest",
+              analyticsConsent: true,
+              adminSidebarCollapsed: true,
+              sinhalaIme: {
+                unicodeMode: "singlish",
+                legacyMode: "wijesekara",
+                fuzzy: false,
+              },
+            },
+          },
+        }),
+      }),
+      env,
+    );
+    assert.equal(analyticsPrefRes.status, 200);
+    const analyticsUpdated = await analyticsPrefRes.json();
+    assert.equal(analyticsUpdated.user.emailPublic, true);
+    assert.equal(
+      analyticsUpdated.user.profileMeta.preferences.analyticsConsent,
+      true,
+    );
+    assert.equal(
+      analyticsUpdated.user.profileMeta.preferences.adminSidebarCollapsed,
+      true,
+    );
+    assert.deepEqual(analyticsUpdated.user.profileMeta.preferences.sinhalaIme, {
+      unicodeMode: "singlish",
+      legacyMode: "wijesekara",
+      fuzzy: false,
+    });
+
+    const sessionAfterAnalytics = await (
+      await website.fetch(
+        new Request(`${SITE}/api/auth/session`, {
+          headers: { Cookie: siteCookie },
+        }),
+        env,
+      )
+    ).json();
+    assert.equal(
+      sessionAfterAnalytics.profile.preferences.analyticsConsent,
+      true,
+    );
+    assert.equal(
+      sessionAfterAnalytics.profile.preferences.adminSidebarCollapsed,
+      true,
+    );
+    assert.equal(
+      sessionAfterAnalytics.profile.preferences.sinhalaIme.unicodeMode,
+      "singlish",
+    );
+
+    // Sync reading progress, announcement reads, and encrypted game room credentials/notes via /api/account/sync
+    const nowTs = Date.now();
+    const roomToken = "a".repeat(64);
+    const initialSync = await (
+      await website.fetch(
+        new Request(`${SITE}/api/account/sync`, {
+          headers: { Cookie: siteCookie },
+        }),
+        env,
+      )
+    ).json();
+    assert.deepEqual(initialSync.reading.novel.readChapters, []);
+    assert.deepEqual(initialSync.games.rooms, {});
+
+    const invalidSyncRes = await website.fetch(
+      new Request(`${SITE}/api/account/sync`, {
+        method: "PATCH",
+        headers: {
+          Origin: SITE,
+          Cookie: siteCookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          games: { rooms: { BAD: { code: "BAD", token: "short" } } },
+        }),
+      }),
+      env,
+    );
+    assert.equal(invalidSyncRes.status, 400);
+    assert.equal((await invalidSyncRes.json()).error, "INVALID_SYNC_STATE");
+
+    const patchSyncRes = await website.fetch(
+      new Request(`${SITE}/api/account/sync`, {
+        method: "PATCH",
+        headers: {
+          Origin: SITE,
+          Cookie: siteCookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          reading: {
+            clearedAt: 0,
+            novel: {
+              chapterUuid: "ch-2",
+              page: 3,
+              pos: "ch-2-12",
+              posUpdatedAt: nowTs,
+              readChapters: ["ch-1", "ch-2"],
+              chaptersUpdatedAt: nowTs,
+            },
+            blog: {
+              "2026-09-25": { pos: "sec-1", updatedAt: nowTs },
+            },
+          },
+          announcements: {
+            clearedAt: 0,
+            readRevisions: {
+              "notice-1": { rev: 2, at: nowTs },
+            },
+          },
+          games: {
+            rooms: {
+              ABCD2345: {
+                code: "ABCD2345",
+                gameType: "avalon",
+                token: roomToken,
+                playerId: "p1",
+                updatedAt: nowTs,
+              },
+            },
+            lastRooms: {
+              avalon: { code: "ABCD2345", updatedAt: nowTs },
+            },
+            avalonNotes: {
+              "ABCD2345:p1": {
+                round: 1,
+                marks: { p2: "merlin" },
+                updatedAt: nowTs,
+              },
+            },
+          },
+        }),
+      }),
+      env,
+    );
+    assert.equal(patchSyncRes.status, 200);
+    const patchedSync = await patchSyncRes.json();
+    assert.deepEqual(patchedSync.reading.novel.readChapters, ["ch-1", "ch-2"]);
+    assert.equal(patchedSync.games.rooms.ABCD2345.token, roomToken);
+
+    // Verify game room tokens are encrypted at rest in D1 when TOKEN_ENCRYPTION_KEY is set
+    const syncDbRow = db.sqlite
+      .prepare("SELECT games_json FROM user_sync_state")
+      .get();
+    assert.ok(syncDbRow.games_json.startsWith("enc:"));
+    assert.ok(!syncDbRow.games_json.includes(roomToken));
+
+    // Verify merge from a second device unions readChapters, keeps higher announcement rev, and respects room tombstones
+    const mergeSyncRes = await website.fetch(
+      new Request(`${SITE}/api/account/sync`, {
+        method: "PATCH",
+        headers: {
+          Origin: SITE,
+          Cookie: siteCookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          reading: {
+            clearedAt: 0,
+            novel: {
+              chapterUuid: "ch-1",
+              page: 1,
+              pos: "ch-1-1",
+              posUpdatedAt: nowTs - 10_000,
+              readChapters: ["ch-3"],
+              chaptersUpdatedAt: nowTs + 1000,
+            },
+            blog: {
+              "2026-10-01": { pos: "sec-2", updatedAt: nowTs + 1000 },
+            },
+          },
+          announcements: {
+            clearedAt: 0,
+            readRevisions: {
+              "notice-1": { rev: 1, at: nowTs - 1000 },
+              "notice-2": { rev: 3, at: nowTs + 1000 },
+            },
+          },
+          games: {
+            rooms: {
+              ABCD2345: {
+                code: "ABCD2345",
+                deleted: true,
+                updatedAt: nowTs + 2000,
+              },
+            },
+            lastRooms: {},
+            avalonNotes: {},
+          },
+        }),
+      }),
+      env,
+    );
+    assert.equal(mergeSyncRes.status, 200);
+    const mergedSync = await mergeSyncRes.json();
+    assert.equal(mergedSync.reading.novel.chapterUuid, "ch-2");
+    assert.deepEqual(mergedSync.reading.novel.readChapters.sort(), [
+      "ch-1",
+      "ch-2",
+      "ch-3",
+    ]);
+    assert.equal(mergedSync.reading.blog["2026-09-25"].pos, "sec-1");
+    assert.equal(mergedSync.reading.blog["2026-10-01"].pos, "sec-2");
+    assert.equal(mergedSync.announcements.readRevisions["notice-1"].rev, 2);
+    assert.equal(mergedSync.announcements.readRevisions["notice-2"].rev, 3);
+    assert.equal(mergedSync.games.rooms.ABCD2345.deleted, true);
+    assert.equal(mergedSync.games.lastRooms.avalon.code, "");
+    assert.equal(mergedSync.games.avalonNotes["ABCD2345:p1"], undefined);
+
+    const exportedAccount = await (
+      await website.fetch(
+        new Request(`${SITE}/api/account/export`, {
+          headers: { Cookie: siteCookie },
+        }),
+        env,
+      )
+    ).json();
+    assert.equal(
+      exportedAccount.account.profileMeta.preferences.analyticsConsent,
+      true,
+    );
+    assert.deepEqual(exportedAccount.syncState.reading.novel.readChapters.sort(), [
+      "ch-1",
+      "ch-2",
+      "ch-3",
+    ]);
+    assert.equal(
+      exportedAccount.syncState.announcements.readRevisions["notice-2"].rev,
+      3,
+    );
+    assert.equal(exportedAccount.syncState.games, undefined);
+
+    assert.equal(
+      validateProfilePatch({
+        profileMeta: { preferences: { analyticsConsent: false } },
+      }).fields.profileMeta.preferences.analyticsConsent,
+      false,
+    );
+    assert.equal(
+      parseStoredProfileMeta(
+        JSON.stringify({ preferences: { theme: "forest" } }),
+      ).preferences.analyticsConsent,
+      undefined,
+    );
 
     // Unknown identifier returns uniform 401 INVALID_CREDENTIALS
     const unknownRes = await auth.fetch(

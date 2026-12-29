@@ -9,6 +9,10 @@ import {
 import { hasEnglishWordForm, hasSinhalaLexeme } from "./lexicon.js";
 import {
   SINHALA_BLOCK_RE,
+  countSinhalaConsonants,
+  hasBareAspiratedHalantCluster,
+  hasInvalidReducedFormVirama,
+  hasSinhalaVocalicSyllable,
   isAsciiAssignmentToken,
   isDottedTechOrDomainToken,
   isNonSinhalaNumericOrCodeToken,
@@ -16,6 +20,7 @@ import {
   isSnakeCaseToken,
   isStrictSinhalaWord,
   isUrlOrEmailToken,
+  splitLatinCamelParts,
 } from "./legacy-orthography.js";
 
 export const ZERO_WIDTH_JOINER = "\u200d";
@@ -36,8 +41,9 @@ const OPEN_QUOTE_CONTEXT_RE = /(?:^|[\s^z—([{‘“])$/u;
 const LEADING_PUNCT_RE = /^["'‘’“”[{]+/u;
 const TRAILING_PUNCT_RE = /["'‘’“”\]}.,!?;:]+$/u;
 const CLUSTER_WINDOW_LIMIT = 24;
-const SINGLISH_UPPERCASE_GRAPHEMES = new Set(["AA", "KN", "GN", "RR", "LL"]);
-const SINGLISH_CAMEL_PART_RE = /[A-Z]+(?=[A-Z][a-z]|$)|[A-Z]?[a-z]+/gu;
+const SINGLISH_UPPERCASE_GRAPHEMES = new Set(["AA", "KN", "GN"]);
+const SINGLISH_INFLECTION_CONSONANTS = new Set(Array.from("කගටතදනමයලවසහ"));
+const SINGLISH_INFLECTION_SIGNS = new Set(Array.from("ාැෑිීුූෙේොෝ්ං"));
 
 const IME_ENCODE_OPTIONS = Object.freeze({
   preserveConjuncts: true,
@@ -446,26 +452,76 @@ function classifyNeighborWord(word, target, options) {
   return "none";
 }
 
-function isEnglishCamelCase(token) {
-  if (!/[a-z][A-Z]/u.test(token)) return false;
-  if (/(?:[A-Z]{2,})/u.test(token)) {
-    const upperRuns = token.match(/[A-Z]{2,}/gu) ?? [];
-    if (upperRuns.some((run) => !SINGLISH_UPPERCASE_GRAPHEMES.has(run))) {
+function isValidSinglishUpperRun(token, run, matchIndex) {
+  if (SINGLISH_UPPERCASE_GRAPHEMES.has(run)) return true;
+  // Repaya `R` before a Singlish capitalized digraph (`aRDha`, `kaRTha`).
+  if (
+    /^R[DTCS]$/u.test(run) &&
+    token[matchIndex + run.length] === "h"
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function hasNonGraphemeUpperRun(token) {
+  for (const match of token.matchAll(/[A-Z]{2,}/gu)) {
+    if (!isValidSinglishUpperRun(token, match[0], match.index)) {
       return true;
     }
   }
-  const parts = token.match(SINGLISH_CAMEL_PART_RE) ?? [];
+  return false;
+}
+
+function isSinglishMixedCaseLatinToken(
+  token,
+  { allowIncompleteCluster = false } = {},
+) {
+  if (!/^[A-Za-z]+$/u.test(token)) return false;
+  if (!/[A-Z]/u.test(token) || !/[a-z]/u.test(token)) return false;
+
+  // Any consecutive 2+ uppercase run outside Singlish's valid graphemes
+  // (`BSc`, `BEd`, `BArch`, `ESLint`, `APIs`, `GPUs`, `iOS`, `cDNA`, `vLLM`).
+  if (hasNonGraphemeUpperRun(token)) return true;
+
+  // Capital-initial words with a second uppercase unit (`PhD`, `SaaS`, `KiB`,
+  // `NaCl`, `PyTorch`, `TikTok`, `DevOps`, `BibTeX`, `PoCs`).
+  const collapsed = token.replace(/AA|KN|GN/gu, "X");
+  const logicalUpperCount = (collapsed.match(/[A-Z]/gu) ?? []).length;
+  if (/^[A-Z]/u.test(collapsed) && logicalUpperCount >= 2) {
+    // Allow mid-word typing of Repaya forms such as `DhaRm` on the way to `DhaRma`.
+    if (
+      allowIncompleteCluster &&
+      /[A-Z][a-z]+R[a-z]+$/u.test(token)
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  // Lowercase-initial CamelCase (`iPhone`, `iPad`, `eBay`, `camelCase`).
+  // Require real English word components (avoid treating Singlish clusters
+  // like `aaRyYa` -> `["aa", "Ry", "Ya"]` as English CamelCase).
+  const parts = splitLatinCamelParts(token);
+  const isEnglishCamelPart = (part, index) =>
+    (/^[A-Z]{2,}$/u.test(part) && !SINGLISH_UPPERCASE_GRAPHEMES.has(part)) ||
+    (part.length >= 3 && hasEnglishWordForm(part)) ||
+    (index === 0 && /^[ie]$/u.test(part)) ||
+    (part.length === 2 &&
+      hasEnglishWordForm(part) &&
+      parts.some((other) => other.length >= 3 && hasEnglishWordForm(other)));
   return (
     parts.length >= 2 &&
-    parts.every(
+    parts.some(
       (part) =>
-        hasEnglishWordForm(part) ||
+        (part.length >= 3 && hasEnglishWordForm(part)) ||
         (/^[A-Z]{2,}$/u.test(part) && !SINGLISH_UPPERCASE_GRAPHEMES.has(part)),
-    )
+    ) &&
+    parts.every(isEnglishCamelPart)
   );
 }
 
-function isStandardEnglishCasing(token) {
+export function isStandardEnglishCasing(token) {
   return /^[a-z]+$/u.test(token) || /^[A-Z][a-z]+$/u.test(token);
 }
 
@@ -475,6 +531,25 @@ function isKnownSinhalaWord(unicode) {
     unicode.includes(ZERO_WIDTH_JOINER) &&
     hasSinhalaLexeme(unicode.replaceAll(ZERO_WIDTH_JOINER, ""))
   );
+}
+
+function isInflectedSinhalaWord(unicode) {
+  const characters = Array.from(unicode);
+  for (let index = characters.length - 1; index > 0; index -= 1) {
+    const stem = characters.slice(0, index).join("");
+    const ending = characters.slice(index);
+    const stemBaseCount = stem.match(/[\u0d85-\u0dc6]/gu)?.length ?? 0;
+    if (stemBaseCount < 3) break;
+    let cursor = 0;
+    if (SINGLISH_INFLECTION_CONSONANTS.has(ending[0])) cursor = 1;
+    const validEnding =
+      ending.length > 0 &&
+      ending
+        .slice(cursor)
+        .every((character) => SINGLISH_INFLECTION_SIGNS.has(character));
+    if (validEnding && isKnownSinhalaWord(stem)) return true;
+  }
+  return false;
 }
 
 function hasStrongSinglishStructure(coreRaw) {
@@ -548,14 +623,31 @@ export function isSinglishRawWordNonSinhala(
   const isEnglishDict =
     isStandardEnglishCasing(coreRaw) && hasEnglishWordForm(coreRaw);
 
-  if (!isSinhalaDict && isEnglishCamelCase(coreRaw)) {
+  if (
+    !isSinhalaDict &&
+    !isInflectedSinhalaWord(coreUnicode) &&
+    isSinglishMixedCaseLatinToken(coreRaw, {
+      allowIncompleteCluster: Boolean(options.allowIncompleteCluster),
+    })
+  ) {
     return true;
   }
 
-  // Invalid Sinhala orthographic result (e.g. medial independent vowel or virama on rakar/yansaya).
+  // Invalid Sinhala orthographic or phonotactic result:
+  // - malformed vowel/halant state machine
+  // - virama on rakar/yansaya (`්‍ය්`/`්‍ර්`, mid-word always invalid; trailing on commit)
+  // - bare aspirated halant consonant cluster (`[ඛඝඡඣඨඪථධඵභ]්C`, 0/20k in Sinhala)
+  // - vowelless multi-consonant cluster on commit (`භ්ෂ්ච්`, `ඝ්බ්ප්ස්`)
   if (
     !isStrictSinhalaWord(coreUnicode) ||
-    (!options.allowIncompleteCluster && /(?:්‍ය|්‍ර)්$/u.test(coreUnicode))
+    hasInvalidReducedFormVirama(coreUnicode, {
+      allowTrailing: Boolean(options.allowIncompleteCluster),
+    }) ||
+    (!isSinhalaDict &&
+      (hasBareAspiratedHalantCluster(coreUnicode) ||
+        (!options.allowIncompleteCluster &&
+          countSinhalaConsonants(coreUnicode) >= 2 &&
+          !hasSinhalaVocalicSyllable(coreUnicode))))
   ) {
     return true;
   }

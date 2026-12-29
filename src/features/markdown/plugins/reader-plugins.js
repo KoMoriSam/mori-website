@@ -1,7 +1,7 @@
 import MarkdownItAbbr from "markdown-it-abbr";
 import MarkdownItAttrs from "markdown-it-attrs";
 import MarkdownItBracketedSpans from "markdown-it-bracketed-spans";
-import { full as emojiPlugin } from "markdown-it-emoji";
+import { light as lightEmojiPlugin } from "markdown-it-emoji";
 import MarkdownItMark from "markdown-it-mark";
 import MarkdownItSub from "markdown-it-sub";
 import MarkdownItSup from "markdown-it-sup";
@@ -50,6 +50,7 @@ export function buildReaderMarkdownPlugins({
   allowedAttributes,
   translateTitle,
   mathJaxPlugin,
+  emojiPlugin,
 }) {
   return [
     ["abbreviations", MarkdownItAbbr],
@@ -69,7 +70,7 @@ export function buildReaderMarkdownPlugins({
     ["social", chatContainerPlugin],
     ["social", momentsPlugin],
     ["code", codePlugin],
-    ["emoji", emojiPlugin],
+    ["emoji", emojiPlugin || lightEmojiPlugin],
     ["footnotes", footnotePlugin],
     ["ruby", [rubyPlugin, { rp: ["（", "）"] }]],
     ["subscript", MarkdownItSub],

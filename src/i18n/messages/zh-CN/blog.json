@@ -24,7 +24,9 @@
       "tag": "标签 {p0}",
       "summary": "共 {count} 篇文章。 | 共 {count} 篇文章（当前展示第 {start} 篇） | 共 {count} 篇文章（当前展示第 {start}–{end} 篇）",
       "filteredSummary": "找到 {count} 篇文章。 | 找到 {count} 篇文章（当前展示第 {start} 篇） | 找到 {count} 篇文章（当前展示第 {start}–{end} 篇）",
-      "keywordSummary": "关键词：{keyword}"
+      "keywordSummary": "关键词：{keyword}",
+      "primaryCategoryFilter": "按一级分类筛选",
+      "subTagFilter": "按二级标签筛选"
     },
     "article": {
       "language": "文章语言",

@@ -12,6 +12,20 @@
     "releaseNotes": "版本说明",
     "releasesCount": "{count} 个版本",
     "versionsCount": "{count} 个版本",
-    "changesCount": "{count} 项变更"
+    "changesCount": "{count} 项变更",
+    "lastUpdated": "最近更新 {date}",
+    "searchLabel": "更新日志检索",
+    "searchPlaceholder": "搜索版本号、更新摘要或变更内容",
+    "typeHint": "筛选变更类型，输入",
+    "filteredSummary": "找到 {count} 个版本",
+    "noMatches": "未找到匹配的版本记录",
+    "noMatchesHint": "尝试修改关键词、变更类型或年份",
+    "clearFilters": "清除筛选",
+    "upgradeNoticeTag": "升级提示",
+    "filterDimensions": {
+      "label": "按维度筛选更新日志",
+      "year": "发布年份",
+      "notice": "版本附注"
+    }
   }
 }

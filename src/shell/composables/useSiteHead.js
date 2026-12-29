@@ -6,8 +6,9 @@ import { storeToRefs } from "pinia";
 import { getBlogPagePath } from "@/features/blog/pagination";
 import { findRouteGame } from "@/features/games/catalog";
 import { useLocale } from "@/i18n";
+import { useAnnouncementStore } from "@/features/announcements/store";
 import { useArticlePageStore } from "@/features/blog/store";
-import { useNovelStore } from "@/features/novel/store";
+import { useNovelPageTitleStore } from "@/features/novel/page-title";
 import {
   getArticleLocales,
   getArticlePath,
@@ -30,9 +31,10 @@ const OG_LOCALE_BY_CODE = {
 export function useSiteHead() {
   const route = useRoute();
   const { t: translate, locale, text: localizeText } = useLocale();
-  const novelStore = useNovelStore();
-  const { title: novelTitle } = storeToRefs(novelStore);
+  const novelPageTitleStore = useNovelPageTitleStore();
+  const { title: novelTitle } = storeToRefs(novelPageTitleStore);
   const articlePageStore = useArticlePageStore();
+  const announcementStore = useAnnouncementStore();
 
   const pageDescriptions = {
     get games() {
@@ -40,6 +42,12 @@ export function useSiteHead() {
     },
     get licenses() {
       return translate("site.licensesDescription");
+    },
+    get "privacy-policy"() {
+      return translate("site.privacyDescription");
+    },
+    get terms() {
+      return translate("site.termsDescription");
     },
     get blog() {
       return translate("site.blogDescription");
@@ -110,7 +118,7 @@ export function useSiteHead() {
     () =>
       !routeName.value.startsWith("admin") &&
       !routeName.value.startsWith("account") &&
-      !["NotFound", "test", "novel-reader"].includes(routeName.value) &&
+      !["NotFound", "test", "novel-reader", "announcement-detail"].includes(routeName.value) &&
       !articlePage.value?.unavailable &&
       (!/^\/blog\/[^/]+(?:\/[^/]+)?$/.test(route.path) ||
         route.meta.blogList ||
@@ -126,6 +134,10 @@ export function useSiteHead() {
       return `${translate("account.title")} | ${SITE_NAME}`;
     if (routeName.value === "home") return localizeText(DEFAULT_TITLE);
     if (routeName.value === "novel-reader") return novelTitle.value;
+    if (routeName.value === "announcement-detail") {
+      const announcement = announcementStore.findPageAnnouncement(route.params.announcementId);
+      if (announcement) return `${announcement.title} | ${SITE_NAME}`;
+    }
     if (route.meta.blogList) {
       return translate("site.blogPageTitle", { p0: blogPageNumber.value });
     }

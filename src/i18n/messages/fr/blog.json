@@ -24,7 +24,9 @@
       "tag": "Étiquette {p0}",
       "summary": "{count} article. | {count} article (article {start} affiché). | {count} articles (articles {start}–{end} affichés).",
       "filteredSummary": "{count} article trouvé. | {count} article trouvé (article {start} affiché). | {count} articles trouvés (articles {start}–{end} affichés).",
-      "keywordSummary": "Mots-clés : {keyword}"
+      "keywordSummary": "Mots-clés : {keyword}",
+      "primaryCategoryFilter": "Filtrer par catégorie principale",
+      "subTagFilter": "Filtrer par sous-étiquette"
     },
     "article": {
       "language": "Langue de l’article",

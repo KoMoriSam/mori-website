@@ -8,12 +8,14 @@
         <ContentImage
           :src="definition.cover"
           alt=""
-          :width="1280"
-          :height="720"
           sizes="(min-width: 1829px) 1024px, (min-width: 1024px) 56vw, 100vw"
+          layout="fill"
+          fit="contain"
+          loading="eager"
+          fallback="silent"
+          placeholder="none"
           class="size-full"
-          contain
-          eager
+          :img-attrs="{ width: 1280, height: 720 }"
         />
       </div>
     </template>

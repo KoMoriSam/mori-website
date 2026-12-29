@@ -53,7 +53,7 @@ export function writeNotes(storage, room, marks) {
     else
       storage?.setItem(
         notesKey(room),
-        JSON.stringify({ round: room.game, marks }),
+        JSON.stringify({ round: room.game, marks, updatedAt: Date.now() }),
       );
   } catch {
     /* Denied storage still allows notes for the current page. */

@@ -1,6 +1,11 @@
 @import "./font/index.css";
 
 @import "tailwindcss";
+@source not "../../scripts";
+@source not "../../mock";
+@source not "../../changelog";
+@source not "../../licenses";
+@source not "../../workers";
 
 @theme {
   /* 全站全局视口层级唯一数据源（Zone 2，步长 10，最高 90）；局部层请配合 isolate 使用小整数 */
@@ -20,7 +25,6 @@
 
 @plugin "@tailwindcss/typography";
 
-@import "../features/markdown/styles/markdown.css";
 @import "./animate.css";
 @import "./font/remixicon.generated.css";
 
@@ -36,40 +40,6 @@
   min-height: calc(
     100dvh - var(--viewport-section-offset, var(--navbar-height))
   );
-}
-
-@utility fade-in-background {
-  @apply isolate bg-none
-
-    before:content-['']
-    before:row-start-1
-    before:col-start-1
-    before:self-stretch
-    before:justify-self-stretch
-    before:size-full
-    before:pointer-events-none
-
-    before:[background-image:var(--fade-in-background-image,none)]
-    before:[background-position:inherit]
-    before:[background-size:inherit]
-    before:[background-repeat:inherit]
-    before:[background-attachment:inherit]
-    before:[background-origin:inherit]
-    before:[background-clip:inherit]
-
-    before:z-0
-    before:opacity-0
-    before:transition-opacity
-    before:duration-500
-
-    motion-reduce:before:transition-none
-
-    [&>.hero-overlay]:z-1
-    [&>.hero-content]:z-2;
-}
-
-@utility fade-in-background-loaded {
-  @apply before:opacity-100;
 }
 
 @utility drag-none {
@@ -93,6 +63,39 @@
 
   img {
     @apply drag-none select-none;
+  }
+
+  /* 极端弱网下预水合点击反馈：顶部非阻塞细进度条，不推挤布局 */
+  html[data-hydrating-pending="true"]::after {
+    content: "";
+    position: fixed;
+    inset-inline: 0;
+    top: 0;
+    height: 2px;
+    z-index: var(--z-index-progress);
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--color-primary) 45%,
+      transparent 100%
+    );
+    background-size: 50% 100%;
+    animation: mori-hydrating-bar 1.1s ease-in-out infinite;
+  }
+
+  [data-hydrate-waiting="true"] {
+    cursor: progress;
+    opacity: 0.72;
+  }
+
+  @keyframes mori-hydrating-bar {
+    0% {
+      background-position: -50% 0;
+    }
+    100% {
+      background-position: 150% 0;
+    }
   }
 }
 
@@ -122,6 +125,11 @@
 
   /* 移动端组件默认信息密度：保持桌面端（>=768px）原生留白，仅在窄屏收紧表单、列表、提示与统计块内边距。 */
   @layer daisyui.l1.l2 {
+    /* Tooltip 挂载到 DaisyUI 弹性组件自身时，避免 .tooltip 的 display: inline-block 覆盖原有 flex 居中布局 */
+    [data-tooltip-trigger]:is(.btn, .tab, .badge, .label, .kbd) {
+      display: inline-flex;
+    }
+
     @media (width < 48rem) {
       .fieldset {
         padding-block: 0.125rem;

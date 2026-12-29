@@ -2,10 +2,18 @@
   <section
     class="not-prose min-w-0 w-full max-w-full"
     :class="[
-      page ? (mobileNovel ? MOBILE_READER_PAGE_CLASS : READER_PAGE_CLASS) : '',
+      page
+        ? mobileNovel
+          ? preview
+            ? ['h-full', MOBILE_READER_SURFACE_CLASS]
+            : MOBILE_READER_PAGE_CLASS
+          : READER_PAGE_CLASS
+        : '',
       !page && mobileNovel ? 'flex h-full min-h-0 flex-1 flex-col overflow-hidden' : '',
       preview ? '[&_.skeleton]:animate-none' : '',
     ]"
+    :style="mobilePageStyle"
+    :data-theme="mobilePageTheme || undefined"
     :role="preview ? undefined : 'status'"
     :aria-live="preview ? undefined : 'polite'"
     :aria-busy="preview ? undefined : true"
@@ -22,8 +30,8 @@
       :show-toc="!mobileNovel"
       :show-aside="!mobileNovel"
       :aside-class="kind === 'novel'
-        ? 'lg:[&>aside]:flex lg:[&>aside]:flex-col'
-        : 'lg:[&>aside]:flex lg:[&>aside]:h-[calc(100dvh-2*var(--reader-sticky-top))] lg:[&>aside]:max-h-none lg:[&>aside]:flex-col lg:[&>aside]:overflow-hidden'"
+        ? 'lg:[&>aside]:flex lg:[&>aside]:flex-col xl:[&>aside]:h-(--reader-rail-height) xl:[&>aside]:max-h-none xl:[&>aside]:overflow-hidden'
+        : 'lg:[&>aside]:flex lg:[&>aside]:h-(--reader-rail-height) lg:[&>aside]:max-h-none lg:[&>aside]:flex-col lg:[&>aside]:overflow-hidden'"
       sticky-top="2rem"
     >
       <template #mobile-toc><TocPlaceholder mobile :novel="kind === 'novel'" /></template>
@@ -37,21 +45,26 @@
 
 <script setup>
 import { useLocale } from "@/i18n";
-import { computed } from 'vue';
-import { useMediaQuery } from '@vueuse/core';
-import ContentGrid from '@/features/reader/components/ContentGrid.vue';
-import ContentPlaceholder from './ContentPlaceholder.vue';
-import TocPlaceholder from './TocPlaceholder.vue';
+import { computed } from "vue";
+import { useMediaQuery } from "@vueuse/core";
+import ContentGrid from "@/features/reader/components/ContentGrid.vue";
+import ContentPlaceholder from "./ContentPlaceholder.vue";
+import TocPlaceholder from "./TocPlaceholder.vue";
 import CommentsPlaceholder from "@/features/comments/components/CommentsPlaceholder.vue";
+import { useReaderStore } from "@/features/reader/store";
 import {
-  READER_PAGE_CLASS, READER_GRID_CLASS, MOBILE_READER_PAGE_CLASS,
+  getReaderSurfaceStyle,
+  resolveReaderAppearance,
+} from "@/features/reader/utils/reader-appearance";
+import {
+  READER_PAGE_CLASS, READER_GRID_CLASS, MOBILE_READER_SURFACE_CLASS, MOBILE_READER_PAGE_CLASS,
   MOBILE_READER_CONTAINER_CLASS, MOBILE_READER_GRID_CLASS, MOBILE_READER_CONTENT_CLASS,
-} from '@/features/reader/layout';
+} from "@/features/reader/layout";
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps({
   page: { type: Boolean, default: true },
-  kind: { type: String, default: 'article' },
+  kind: { type: String, default: "article" },
   article: { type: Object, default: null },
   chapter: { type: Object, default: null },
   showHeader: { type: Boolean, default: true },
@@ -59,6 +72,18 @@ const props = defineProps({
 });
 
 const { t: translate } = useLocale();
-const mobile = useMediaQuery('(max-width: 1023px)');
-const mobileNovel = computed(() => props.kind === 'novel' && mobile.value);
+const reader = useReaderStore();
+const mobile = useMediaQuery("(max-width: 1023px)");
+const mobileNovel = computed(() => props.kind === "novel" && mobile.value);
+const mobileAppearance = computed(() =>
+  props.page && mobileNovel.value
+    ? resolveReaderAppearance(reader.styleConfigs)
+    : null,
+);
+const mobilePageTheme = computed(() => mobileAppearance.value?.semanticTheme ?? "");
+const mobilePageStyle = computed(() =>
+  props.page && mobileNovel.value
+    ? getReaderSurfaceStyle(reader.styleConfigs, { includeThemeVars: true })
+    : undefined,
+);
 </script>

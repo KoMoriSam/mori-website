@@ -94,7 +94,7 @@
       >
         <i
           :class="submitted ? 'ri-check-double-line' : 'ri-hand-coin-line'"
-          class="hidden text-xl sm:inline"
+          class="hidden text-xl sm:inline-block"
           aria-hidden="true"
         ></i>
         <span>{{

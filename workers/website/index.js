@@ -56,13 +56,23 @@ export default {
     if (publicContent && !["GET", "HEAD"].includes(request.method))
       return json({ error: "NOT_FOUND" }, 404);
     if (!/^\/(?:api|auth)(?:\/|$)/.test(path)) {
-      const response = await env.ASSETS.fetch(request);
+      // 公告 ID 来自运行时数据，直达链接复用公告列表的预渲染页面。
+      const assetRequest = /^\/announcements\/[^/]+\/?$/i.test(path)
+        ? new Request(new URL("/announcements", url), request)
+        : request;
+      const response = await env.ASSETS.fetch(assetRequest);
       if (!publicContent && !preview && env.MORI_ENV !== "test") return response;
       const headers = new Headers(response.headers);
       if (publicContent) {
         // Public attachments now share the site's origin. A direct navigation must not execute them as site code.
         headers.set("Content-Security-Policy", "sandbox; default-src 'none'");
         headers.set("X-Content-Type-Options", "nosniff");
+        if (path.startsWith("/content/kaiming/")) {
+          headers.set(
+            "Cache-Control",
+            "public, max-age=604800, stale-while-revalidate=86400",
+          );
+        }
       }
       if (preview || env.MORI_ENV === "test") headers.set("X-Robots-Tag", "noindex, nofollow");
       return new Response(response.body, { status: response.status, headers });
@@ -305,6 +315,7 @@ export default {
         const requiresJsonBody =
           !read &&
           (path === "/api/account/profile" ||
+            path === "/api/account/sync" ||
             path === "/api/account/password" ||
             (request.method === "POST" && path === "/api/account/email/change") ||
             path === "/api/account/email/verify/confirm" ||
@@ -318,7 +329,10 @@ export default {
           (request.headers.get("Content-Type") || "").toLowerCase().includes("application/json");
         if (requiresJsonBody || optionalJsonBody) {
           try {
-            input = await readJsonObject(request, { maxBytes: 16_384, requireJsonContentType: true });
+            input = await readJsonObject(request, {
+              maxBytes: path === "/api/account/sync" ? 65_536 : 16_384,
+              requireJsonContentType: true,
+            });
           } catch (error) {
             if (error.status && error.status < 500) {
               if (optionalJsonBody && error.code === "INVALID_JSON") input = {};

@@ -1,6 +1,11 @@
 <template>
   <section
-    class="min-w-0 space-y-2 overflow-hidden max-sm:sticky max-sm:top-2 max-sm:z-sticky max-sm:rounded-box max-sm:border max-sm:border-base-300 max-sm:bg-base-100/95 max-sm:p-2 max-sm:shadow-sm max-sm:backdrop-blur"
+    class="min-w-0 space-y-2 overflow-hidden max-sm:sticky max-sm:z-sticky max-sm:rounded-box max-sm:border max-sm:border-base-300 max-sm:bg-base-100/95 max-sm:p-2 max-sm:shadow-sm max-sm:backdrop-blur max-sm:transition-[top] max-sm:duration-200 motion-reduce:transition-none"
+    :class="
+      stickyNavbarVisible
+        ? 'max-sm:top-[calc(var(--navbar-height)+0.5rem)]'
+        : 'max-sm:top-2'
+    "
   >
     <header class="flex flex-wrap items-center justify-between gap-2 min-h-9">
       <h2 class="card-title font-serif">
@@ -99,6 +104,7 @@
 
 <script setup>
 import "@/features/tools/image/image-checker.css";
+import { stickyNavbarVisible } from "@/core/composables/layout/useScrollHideNavbar";
 import ImagePreview from "@/ui/overlay/ImagePreview.vue";
 import { useLocale } from "@/i18n";
 

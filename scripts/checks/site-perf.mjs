@@ -24,10 +24,17 @@ import {
   useRoute,
 } from "vue-router";
 import {
-  createIconStyles,
   createWoff2FontStyles,
   listFogportArt,
+  validateSourceRemixIcons,
 } from "../build/static-assets.mjs";
+import {
+  createFullRemixIconSvgStyles,
+  createRemixIconBaseStyles,
+  loadRemixIconCatalog,
+} from "../lib/remixicon-svg.mjs";
+import { remixiconSvgPlugin } from "../lib/vite-remixicon-svg.mjs";
+import { getSeasonalLogoVariant } from "../../src/core/utils/layout/seasonal-logo.js";
 import {
   createArticleMetadata,
   createPageData,
@@ -76,83 +83,136 @@ try {
     "/assets/images/games/fogport/card-back.avif",
   ]);
 
-  const official = await readFile(
-    require.resolve("remixicon/fonts/remixicon.css"),
-    "utf8",
-  );
-  const generated = createIconStyles(official);
-  const rules = (source) => {
-    const result = [];
-    postcss.parse(source).walkRules((rule) => result.push(rule.toString()));
-    return result;
-  };
+  const catalog = loadRemixIconCatalog();
+  assert.ok(catalog.size > 3000, "Official Remix Icon SVG catalog loaded");
+  const { used: usedIcons, invalid: invalidIcons } =
+    await validateSourceRemixIcons();
   assert.deepEqual(
-    rules(generated),
-    rules(official),
-    "All icon selectors and declarations are preserved",
+    invalidIcons,
+    [],
+    `Invalid Remix Icon class names found: ${JSON.stringify(invalidIcons)}`,
   );
-  assert.equal((generated.match(/url\(/g) || []).length, 1);
-  const iconFontUrl = generated.match(/url\("([^"]+)"\)/)[1];
-  const iconFont = await readFile(
-    require.resolve("remixicon/fonts/remixicon.woff2"),
+  for (const required of [
+    "ri-home-9-line",
+    "ri-home-9-fill",
+    "ri-book-3-line",
+    "ri-book-3-fill",
+    "ri-thumb-up-fill",
+    "ri-thumb-down-fill",
+    "ri-github-fill",
+  ]) {
+    assert.ok(
+      usedIcons.has(required),
+      `Dynamic/prefix Remix Icon "${required}" must be expanded by scanner`,
+    );
+  }
+
+  const generatedBase = createRemixIconBaseStyles();
+  const generatedFull = createFullRemixIconSvgStyles(catalog);
+  assert.ok(!/@font-face/i.test(generatedBase), "Base Remix Icon CSS uses SVG mask, not @font-face");
+  assert.ok(!/@font-face/i.test(generatedFull), "Full Remix Icon CSS uses SVG mask, not @font-face");
+  assert.ok(!/remixicon\.woff2/i.test(generatedBase) && !/remixicon\.woff2/i.test(generatedFull));
+  assert.ok(generatedBase.includes("Copyright RemixIcon.com"));
+  assert.ok(generatedBase.includes("--ri-svg"));
+  assert.ok(
+    !/\[class\^="ri-"\],\s*\[class\*=" ri-"\]\s*\{[^}]*line-height:\s*1/.test(
+      generatedBase,
+    ),
+    "Remix Icon host must inherit line-height so flex items-start aligns icons to the first line of text",
   );
-  assert.deepEqual(
-    await readFile(path.resolve("src/assets/font", iconFontUrl)),
-    iconFont,
+  assert.match(
+    generatedBase,
+    /\[class\^="ri-"\],\s*\[class\*=" ri-"\]\s*\{[^}]*vertical-align:\s*middle;/,
+    "Remix Icon host must use vertical-align: middle so non-flex inline or line-height: 1 icons never pin to the top of the line box",
   );
-  assert.ok(generated.includes("Copyright RemixIcon.com"));
-  assert.throws(() =>
-    createIconStyles(official.replaceAll("remixicon.woff2", "missing.woff2")),
+  assert.match(
+    generatedBase,
+    /\[class\^="ri-"\]::before,\s*\[class\*=" ri-"\]::before\s*\{[^}]*display:\s*block;[^}]*height:\s*max\(1em,\s*1lh\);[^}]*margin-inline:\s*auto;[^}]*mask:[^;]*center\s*\/\s*1em\s+1em;/,
+    "Remix Icon ::before must center a 1em x 1em SVG mask inside max(1em, 1lh) so both flex items-start and items-center stay optically aligned",
   );
-  assert.throws(() =>
-    createIconStyles(`${official}\n@font-face {font-family: other}`),
-  );
+  assert.ok(generatedFull.includes('.ri-home-9-fill { --ri-svg:url("data:image/svg+xml,'));
   assert.equal(
     await readFile("src/assets/font/remixicon.generated.css", "utf8"),
-    generated,
+    generatedBase,
+  );
+  assert.equal(
+    await readFile("src/assets/font/remixicon-full.generated.css", "utf8"),
+    generatedFull,
   );
 
-  // Exercise Tailwind's URL rebasing and Vite's asset emission together.
+  // Exercise Vite per-module SVG mask plugin + Tailwind CSS together.
+  const bundleEntry = path.join(fixture, "entry.js");
+  await writeFile(
+    bundleEntry,
+    `import ${JSON.stringify(path.resolve("src/assets/main.css"))};\nimport { NAV_LINKS } from ${JSON.stringify(path.resolve("src/core/constants/navigation.js"))};\nexport { NAV_LINKS };\n`,
+  );
   const bundle = await build({
     configFile: false,
     publicDir: false,
-    plugins: [tailwindcss()],
+    plugins: [remixiconSvgPlugin(), tailwindcss()],
     logLevel: "error",
-    build: { write: false, rollupOptions: { input: "src/assets/main.css" } },
+    build: { write: false, rollupOptions: { input: bundleEntry } },
   });
-  const bundledIcons = bundle.output.filter(
-    (file) =>
-      file.type === "asset" &&
-      /^assets\/remixicon-[^/]+\.woff2$/.test(file.fileName),
-  );
-  assert.equal(
-    bundledIcons.length,
-    1,
-    "Exactly one Remix Icon WOFF2 is emitted",
-  );
-  assert.deepEqual(Buffer.from(bundledIcons[0].source), iconFont);
-  const bundledCss = bundle.output.find(
-    (file) => file.type === "asset" && file.fileName.endsWith(".css"),
-  );
-  const iconFace = String(bundledCss.source).match(
-    /@font-face\{[^}]*font-family:remixicon[;}][^}]*\}/,
-  )?.[0];
-  assert.ok(
-    iconFace?.includes(`/${bundledIcons[0].fileName}`),
-    "The final icon CSS references the emitted font",
-  );
   assert.ok(
     !bundle.output.some(
       (file) =>
         file.type === "asset" &&
-        /^assets\/remixicon-.*\.(?:eot|ttf|woff|svg)$/.test(file.fileName),
+        /remixicon-.*\.(?:eot|ttf|woff2?|svg)$/.test(file.fileName),
     ),
+    "Zero Remix Icon font files are emitted in SVG mask mode",
+  );
+  const bundledCss = bundle.output
+    .filter((file) => file.type === "asset" && file.fileName.endsWith(".css"))
+    .map((file) => String(file.source))
+    .join("\n");
+  assert.ok(!/@font-face\{[^}]*remixicon/i.test(bundledCss));
+  for (const icon of ["ri-home-9-line", "ri-home-9-fill", "ri-book-3-line", "ri-book-3-fill"]) {
+    assert.match(
+      bundledCss,
+      new RegExp(`\\.${icon}\\s*\\{[^}]*--ri-svg:\\s*url\\(["']?data:image/svg\\+xml,`),
+      `Bundled CSS includes SVG mask rule for ${icon}`,
+    );
+  }
+  // Verify DaisyUI 5 base modules, themes, and key component rules survive bundling.
+  for (const needle of [
+    "--root-bg",
+    "--page-scroll-lock",
+    "data-theme=lemonade",
+    "data-theme=forest",
+    "data-theme=corporate",
+    "data-theme=dim",
+    ".dock{",
+    ".dock-sm{",
+    ".dock-active:after{",
+    ".fab{",
+    ".modal{",
+    ".drawer{",
+    ".tabs{",
+    ".btn{",
+    ".card{",
+    ".badge{",
+    ".alert{",
+    ".toast{",
+    ".tooltip{",
+    ".input{",
+    ".select{",
+  ]) {
+    assert.ok(
+      bundledCss.includes(needle),
+      `Bundled main CSS missing expected DaisyUI rule/token: ${needle}`,
+    );
+  }
+
+  assert.match(
+    bundledCss,
+    /\[data-tooltip-trigger\]:is\(\.btn,\.tab,\.badge,\.label,\.kbd\)\{display:inline-flex\}/,
+    "Bundled main CSS must preserve inline-flex on DaisyUI flex components used directly as Tooltip triggers",
   );
 
   const server = await createServer({
     configFile: false,
     publicDir: false,
-    plugins: [tailwindcss()],
+    plugins: [remixiconSvgPlugin(), tailwindcss()],
     optimizeDeps: { noDiscovery: true, include: [] },
     logLevel: "error",
     server: { middlewareMode: true, hmr: false },
@@ -166,28 +226,24 @@ try {
     const origin = `http://127.0.0.1:${httpServer.address().port}`;
     const cssResponse = await fetch(`${origin}/src/assets/main.css?direct`);
     assert.equal(cssResponse.status, 200);
-    let devFontUrl;
-    postcss.parse(await cssResponse.text()).walkAtRules("font-face", (face) => {
-      if (
-        face.nodes.some(
-          (node) =>
-            node.prop === "font-family" &&
-            node.value.replace(/["']/g, "") === "remixicon",
-        )
-      ) {
-        devFontUrl = face.nodes
-          .find((node) => node.prop === "src")
-          ?.value.match(/url\(["']?([^"')]+)["']?\)/)?.[1];
-      }
-    });
-    assert.ok(devFontUrl, "Development CSS includes the icon font URL");
-    const fontResponse = await fetch(new URL(devFontUrl, origin));
-    assert.equal(
-      fontResponse.status,
-      200,
-      "The development font URL is served successfully",
+    const devCss = await cssResponse.text();
+    assert.ok(devCss.includes("--ri-svg"), "Development CSS includes SVG mask base rules");
+    assert.ok(!/remixicon\.woff2/i.test(devCss), "Development CSS does not load remixicon.woff2");
+
+    const navTransformed = await server.transformRequest("/src/core/constants/navigation.js");
+    const devVirtualMatch = navTransformed?.code.match(
+      /virtual:remixicon-dev\/[a-f0-9]+\.css/,
     );
-    assert.deepEqual(Buffer.from(await fontResponse.arrayBuffer()), iconFont);
+    assert.ok(
+      devVirtualMatch,
+      "Dev transform injects virtual SVG CSS import for prefix-expanded icons",
+    );
+    const iconTransformed = await server.transformRequest(devVirtualMatch[0]);
+    assert.ok(
+      iconTransformed?.code.includes("ri-home-9-fill") &&
+        iconTransformed?.code.includes("data:image/svg+xml"),
+      "Virtual Remix Icon CSS resolves to inline SVG data URI in dev",
+    );
   } finally {
     await server.close();
     if (httpServer.listening)
@@ -427,20 +483,55 @@ assert.deepEqual(serializer.d(JSON.parse(serialized)), serverA.initialState);
 
 const { parse, compileScript, compileTemplate } = require("vue/compiler-sfc");
 const components = [
+  "src/App.vue",
+  "src/shell/components/AccountControl.vue",
   "src/ui/display/AmbientCanvas.vue",
   "src/features/home/components/Entrance.vue",
   "src/ui/feedback/GreetingMessage.vue",
   "src/ui/navigation/CatalogCard.vue",
   "src/features/home/views/Home.vue",
+  "src/features/home/components/WritingDesk.vue",
   "src/features/blog/views/ArticleList.vue",
   "src/features/home/components/Profile.vue",
   "src/features/announcements/components/NoticeDialog.vue",
+  "src/features/admin/components/AnnouncementDrawer.vue",
+  "src/features/admin/components/CommentDrawer.vue",
+  "src/features/admin/views/Admin.vue",
+  "src/features/account/views/Account.vue",
+  "src/features/comments/components/CommentEditorForm.vue",
+  "src/features/comments/components/CommentsPlaceholder.vue",
+  "src/features/reader/components/ContentPlaceholder.vue",
+  "src/features/reader/components/TocPlaceholder.vue",
+  "src/features/reader/components/LoadingPlaceholder.vue",
+  "src/features/reader/components/Toc.vue",
+  "src/features/reader/components/ReadingLayout.vue",
+  "src/features/reader/components/ShareCard.vue",
+  "src/features/novel/components/ChapterToc.vue",
+  "src/features/novel/components/ContentSearch.vue",
+  "src/features/novel/views/NovelDetail.vue",
+  "src/features/tools/components/StatusPanel.vue",
   "src/ui/controls/FontSelect.vue",
   "src/features/markdown/components/Renderer.vue",
   "src/features/blog/views/Blog.vue",
   "src/features/site/views/Changelog.vue",
-  "src/features/site/views/Licenses.vue",
+  "src/features/legal/views/Licenses.vue",
+  "src/ui/controls/FloatingActionButton.vue",
+  "src/shell/components/NavLinks.vue",
+  "src/features/auth/components/Avatar.vue",
+  "src/features/games/avalon/components/BallotCards.vue",
+  "src/features/reader/components/FormatSetting.vue",
+  "src/features/novel/mobile/ReaderControls.vue",
+  "src/features/blog/views/ArticleReader.vue",
+  "src/features/novel/views/NovelReader.vue",
   "src/features/tools/views/SinhalaFontConverter.vue",
+  "src/features/markdown/components/Mermaid.vue",
+  "src/features/tools/image/components/FileQueuePanel.vue",
+  "src/features/admin/views/Users.vue",
+  "src/features/admin/components/GameRoomDetail.vue",
+  "src/features/games/room/components/ProfileForm.vue",
+  "src/features/tools/sinhala/components/ExampleGroup.vue",
+  "src/shell/components/AccountMenuPanel.vue",
+  "src/features/tools/sinhala/components/ImeToolMenu.vue",
 ];
 for (const file of components) {
   const { descriptor, errors } = parse(await readFile(file, "utf8"), {
@@ -657,39 +748,71 @@ try {
   probe.unmount();
   assert.equal(scrollVisibility.targets.size, 0);
 
-  const { fadeIn } = await runtime.ssrLoadModule("/src/core/utils/dom/directives.js");
-  const classes = new Set();
-  const image = Object.assign(target(), {
-    tagName: "IMG", complete: true,
-    getAttribute: () => "image.webp",
-    classList: {
-      add: (...values) => values.forEach((value) => classes.add(value)),
-      remove: (...values) => values.forEach((value) => classes.delete(value)),
-      contains: (value) => classes.has(value),
-    },
-    style: { removeProperty() {} },
-    computedStyle: { transitionProperty: "opacity", transitionDuration: "0.5s" },
+  const { useImageLoad } = await runtime.ssrLoadModule("/src/core/composables/useImageLoad.js");
+  const createMockImg = (overrides = {}) => {
+    const img = Object.assign(target(), {
+      tagName: "IMG",
+      complete: true,
+      naturalWidth: 640,
+      currentSrc: "image.webp",
+      getAttribute: (name) => (name === "src" ? "image.webp" : null),
+      ...overrides,
+    });
+    Object.defineProperty(img, "offsetWidth", {
+      get() { throw new Error("Image reveal must not force layout"); },
+    });
+    return img;
+  };
+
+  let imgState;
+  probe = mount(() => {
+    imgState = useImageLoad("image.webp", { preserveHydration: false });
   });
-  Object.defineProperty(image, "offsetWidth", {
-    get() { throw new Error("Image reveal must not force layout"); },
-  });
-  fadeIn.mounted(image, {});
+  const cachedImage = createMockImg();
+  imgState.bindImageRef(cachedImage);
   flushFrame();
-  assert.ok(classes.has("opacity-0"), "Cached images retain their initial hidden frame");
+  assert.equal(imgState.revealed.value, false, "Client-navigated cached images retain their initial hidden frame");
   flushFrame();
-  assert.ok(classes.has("opacity-100"));
-  image.listeners.get("load")();
-  fadeIn.unmounted(image);
+  assert.equal(imgState.revealed.value, true);
+  imgState.imageAttrs.value.onLoad({ currentTarget: cachedImage });
+  probe.unmount();
   assert.equal(frames.size, 0, "Unmount cancels pending image reveals");
 
-  classes.clear();
-  image.isConnected = true;
-  fadeIn.beforeMount(image);
-  fadeIn.mounted(image, {});
-  assert.ok(classes.has("opacity-100"), "Hydration preserves visible SSG images");
-  assert.ok(!classes.has("opacity-0"), "Hydration must not hide painted images");
+  // Unstarted srcset/lazy images (complete=true, naturalWidth=0, currentSrc="")
+  // must stay in loading state and hidden until load fires.
+  probe = mount(() => {
+    imgState = useImageLoad("image.webp", { preserveHydration: false });
+  });
+  imgState.bindImageRef(createMockImg({ naturalWidth: 0, currentSrc: "" }));
+  flushFrame();
+  flushFrame();
+  assert.equal(imgState.status.value, "loading");
+  assert.equal(imgState.revealed.value, false, "Unstarted srcset/lazy images remain hidden before load");
+  probe.unmount();
+
+  // Pre-hydration / completed failures must transition to error and never reveal broken <img>.
+  probe = mount(() => {
+    imgState = useImageLoad("broken.webp");
+  });
+  imgState.bindImageRef(createMockImg({ naturalWidth: 0, currentSrc: "broken.webp" }));
+  flushFrame();
+  flushFrame();
+  assert.equal(imgState.status.value, "error");
+  assert.equal(imgState.revealed.value, false, "Failed images must never reveal broken img element");
+  assert.equal(await imgState.retry(), true, "First manual retry from error state should start cleanly");
+  assert.equal(imgState.status.value, "loading");
+  assert.match(imgState.imageAttrs.value.src, /_retry=1/);
+  probe.unmount();
+
+  // Hydration preserves visible SSG images without delayed reveal or flicker.
+  probe = mount(() => {
+    imgState = useImageLoad("image.webp", { preserveHydration: true });
+  });
+  imgState.bindImageRef(createMockImg());
+  assert.equal(imgState.status.value, "loaded");
+  assert.equal(imgState.revealed.value, true, "Hydration preserves visible SSG images");
   assert.equal(frames.size, 0, "Hydrated images need no delayed reveal");
-  fadeIn.unmounted(image);
+  probe.unmount();
 } finally {
   probe?.unmount();
   await runtime.close();
@@ -698,4 +821,331 @@ try {
     else delete globalThis[key];
   }
 }
-console.log(`检查通过：网站资源加载、首屏显示、运行时调度与 ${components.length} 个组件。`);
+// Verify zero-dependency seasonal logo dates against authoritative CST solar terms.
+const expectedSolarTerms = [
+  [2000, 1, 6, "iced"],
+  [2000, 1, 21, "iced"],
+  [2024, 1, 6, "iced"],
+  [2025, 2, 3, "spring"],
+  [2026, 2, 4, "spring"],
+  [2026, 5, 5, "summer"],
+  [2026, 8, 7, "autumn"],
+  [2026, 11, 7, "winter"],
+  [2027, 5, 6, "summer"],
+  [2027, 8, 8, "autumn"],
+  [2060, 11, 6, "winter"],
+  [2082, 1, 20, "iced"],
+  [2100, 2, 4, "spring"],
+];
+for (const [year, month, day, variant] of expectedSolarTerms) {
+  assert.equal(
+    getSeasonalLogoVariant(new Date(year, month - 1, day)),
+    variant,
+    `Seasonal logo term mismatch for ${year}-${month}-${day}`,
+  );
+}
+assert.equal(getSeasonalLogoVariant(new Date(2026, 5, 15)), undefined);
+
+// Guardrail: keep heavy subsystems out of the initial entry JS static import graph.
+{
+  const rootDir = path.resolve(".");
+  const resolveStatic = async (fromFile, spec) => {
+    let base;
+    if (spec.startsWith("@/")) base = path.join(rootDir, "src", spec.slice(2));
+    else if (spec.startsWith(".")) base = path.resolve(path.dirname(fromFile), spec);
+    else return { pkg: spec };
+    for (const candidate of [
+      base,
+      `${base}.js`,
+      `${base}.mjs`,
+      `${base}.vue`,
+      `${base}.json`,
+      path.join(base, "index.js"),
+      path.join(base, "index.vue"),
+    ]) {
+      try {
+        await readFile(candidate);
+        return { file: candidate };
+      } catch {
+        /* Try next extension. */
+      }
+    }
+    return {};
+  };
+  const forbiddenPackages = new Set([
+    "markdown-it",
+    "highlight.js",
+    "parse5",
+    "isomorphic-dompurify",
+    "front-matter",
+    "lunar-javascript",
+    "pdfjs-dist",
+    "apexcharts",
+  ]);
+  const visitedFiles = new Set([path.join(rootDir, "src/main.js")]);
+  const queue = [path.join(rootDir, "src/main.js")];
+  while (queue.length) {
+    const file = queue.shift();
+    if (!/\.(?:js|mjs|vue)$/.test(file)) continue;
+    let source = await readFile(file, "utf8");
+    if (file.endsWith(".vue")) {
+      source = [...source.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)]
+        .map((match) => match[1])
+        .join("\n");
+    }
+    const specs = [
+      ...[...source.matchAll(/(?:^|[\n;])\s*import\s+(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']/g)].map((m) => m[1]),
+      ...[...source.matchAll(/(?:^|[\n;])\s*export\s+[\s\S]*?\s+from\s+["']([^"']+)["']/g)].map((m) => m[1]),
+    ];
+    for (const spec of specs) {
+      if (/\.(?:css|svg|png|webp|woff2?)$/.test(spec)) continue;
+      const resolved = await resolveStatic(file, spec);
+      if (resolved.pkg) {
+        const pkg = resolved.pkg.startsWith("@")
+          ? resolved.pkg.split("/").slice(0, 2).join("/")
+          : resolved.pkg.split("/")[0];
+        assert.ok(
+          !forbiddenPackages.has(pkg),
+          `Forbidden heavy package "${pkg}" statically imported in entry via ${path.relative(rootDir, file)}`,
+        );
+      } else if (resolved.file && !visitedFiles.has(resolved.file)) {
+        const rel = path.relative(rootDir, resolved.file).replace(/\\/g, "/");
+        assert.ok(
+          !rel.startsWith("src/features/markdown/") &&
+            !rel.startsWith("src/features/comments/") &&
+            !rel.startsWith("src/features/novel/store/"),
+          `Forbidden heavy feature "${rel}" statically imported in entry via ${path.relative(rootDir, file)}`,
+        );
+        visitedFiles.add(resolved.file);
+        queue.push(resolved.file);
+      }
+    }
+  }
+}
+
+// Guardrail: prevent mobile dock icon margin regression and deprecated DaisyUI v4 classes.
+{
+  const fabSource = await readFile(
+    "src/ui/controls/FloatingActionButton.vue",
+    "utf8",
+  );
+  assert.ok(
+    !/['"]m-4['"]/.test(fabSource),
+    "FloatingActionButton.vue must not put m-4 on Remix Icon elements inside dock/FAB buttons",
+  );
+
+  const deprecatedDaisyV4 = [
+    "btm-nav",
+    "btn-group",
+    "input-group",
+    "input-bordered",
+    "select-bordered",
+    "textarea-bordered",
+    "file-input-bordered",
+    "card-bordered",
+    "card-compact",
+    "card-normal",
+    "tabs-bordered",
+    "tabs-lifted",
+    "tabs-boxed",
+    "tab-bordered",
+    "tab-lifted",
+    "form-control",
+    "label-text",
+    "label-text-alt",
+  ];
+  const deprecatedRe = new RegExp(
+    `(?:^|[\\s'":])(${deprecatedDaisyV4.join("|")})(?=[\\s'"]|$)`,
+  );
+  const walkVue = async (dir, out = []) => {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) await walkVue(full, out);
+      else if (entry.name.endsWith(".vue")) out.push(full);
+    }
+    return out;
+  };
+  for (const file of await walkVue("src")) {
+    const content = await readFile(file, "utf8");
+    const tpl = content.match(/<template[\s\S]*<\/template>/)?.[0];
+    if (!tpl) continue;
+    const activeTpl = tpl.replace(/<!--[\s\S]*?-->/g, "");
+    assert.ok(
+      !/<KeepAlive\b[^>]*>[\s\S]*<Suspense\b/i.test(activeTpl),
+      `<Suspense> must not be nested inside <KeepAlive> in ${file} (breaks child defineAsyncComponent on reactivation)`,
+    );
+    for (const attr of activeTpl.matchAll(/(?:^|\s):?class="([^"]*)"/g)) {
+      const hit = attr[1].match(deprecatedRe);
+      assert.ok(
+        !hit,
+        `Deprecated DaisyUI v4 class "${hit?.[1]}" found in ${file}`,
+      );
+    }
+    for (const tooltipMatch of activeTpl.matchAll(/<Tooltip\b[^>]*>/g)) {
+      const tag = tooltipMatch[0];
+      const tc = tag.match(/trigger-?[Cc]lass="([^"]*)"/)?.[1];
+      if (tc === undefined) continue;
+      const cls = tag.match(/(?<![-\w])class="([^"]*)"/)?.[1] || "";
+      const tcTokens = tc.split(/\s+/).filter(Boolean);
+      const allTokens = [...tcTokens, ...cls.split(/\s+/).filter(Boolean)];
+      const hasDaisyFlex = allTokens.some((token) =>
+        /^(btn|tab|badge|label|kbd)$/.test(token),
+      );
+      if (!hasDaisyFlex) continue;
+      const nonFlexOverride = tcTokens.find((token) =>
+        /^(block|inline|inline-block|contents)$/.test(token),
+      );
+      assert.ok(
+        !nonFlexOverride,
+        `<Tooltip> in ${file} must not pass trigger-class="${nonFlexOverride}" on DaisyUI flex component (.btn/.tab/.badge/.label/.kbd)`,
+      );
+      const hasFlexDisplay = allTokens.some((token) =>
+        /^(?:.*:)?(?:flex|inline-flex|grid|inline-grid)$/.test(token),
+      );
+      assert.ok(
+        hasFlexDisplay,
+        `<Tooltip> in ${file} overrides trigger-class on a DaisyUI flex component without preserving flex/inline-flex`,
+      );
+    }
+  }
+
+  const readerShellSource = await readFile(
+    "src/features/reader/composables/useReaderShell.js",
+    "utf8",
+  );
+  assert.ok(
+    !/ReaderContextMenu\s*=\s*defineAsyncComponent/.test(readerShellSource),
+    "ReaderContextMenu must be statically imported inside the lazy reader shell for instant opening on slow networks",
+  );
+  const contextMenuSource = await readFile(
+    "src/features/reader/components/ContextMenu.vue",
+    "utf8",
+  );
+  assert.ok(
+    /import\(["']@\/features\/reader\/components\/ShareCard\.vue["']\)/.test(
+      contextMenuSource,
+    ),
+    "ShareCard.vue must remain lazily imported inside ContextMenu.vue",
+  );
+  const popoverSource = await readFile("src/ui/display/Popover.vue", "utf8");
+  assert.ok(
+    popoverSource.includes("if (open.value && panel.value && listeners)") &&
+      popoverSource.includes("if (!mounted.value) mounted.value = true;"),
+    "Popover.vue show() must guard mounted state and listeners before early return",
+  );
+  const imagePreviewSource = await readFile(
+    "src/ui/overlay/ImagePreview.vue",
+    "utf8",
+  );
+  assert.ok(
+    /import\s+PhotoSwipe\s+from\s+["']photoswipe["']/.test(imagePreviewSource) &&
+      !/import\(["']photoswipe["']\)/.test(imagePreviewSource),
+    "ImagePreview.vue must statically import photoswipe so opening does not trigger a second serial waterfall",
+  );
+  const markdownPreviewSource = await readFile(
+    "src/features/markdown/composables/useMarkdownImagePreview.js",
+    "utf8",
+  );
+  assert.ok(
+    markdownPreviewSource.includes("scheduleIdlePrefetch") &&
+      markdownPreviewSource.includes("handleArticlePointerIntent"),
+    "useMarkdownImagePreview.js must warm the lazy ImagePreview chunk on idle and pointer intent",
+  );
+  const novelReaderSource = await readFile(
+    "src/features/novel/views/NovelReader.vue",
+    "utf8",
+  );
+  assert.ok(
+    novelReaderSource.includes(':show-loading="false"') &&
+      novelReaderSource.includes("<template #loading>") &&
+      novelReaderSource.includes("<template #mobile-toc") &&
+      novelReaderSource.includes("mobileHasRenderedChapter"),
+    "NovelReader.vue must use skeleton loading for desktop body and initial mobile entry, provide #mobile-toc, and reserve the spinner overlay for mobile chapter switches",
+  );
+  const chapterTocSource = await readFile(
+    "src/features/novel/components/ChapterToc.vue",
+    "utf8",
+  );
+  assert.ok(
+    !chapterTocSource.includes("loading-spinner") &&
+      chapterTocSource.includes("<TocPlaceholder"),
+    "ChapterToc.vue must reuse TocPlaceholder instead of a spinner or duplicated skeleton markup",
+  );
+  const tocSource = await readFile("src/features/reader/components/Toc.vue", "utf8");
+  assert.ok(
+    tocSource.includes("<TocPlaceholder"),
+    "Toc.vue must reuse TocPlaceholder while article headings are still loading",
+  );
+  const contentPlaceholderSource = await readFile(
+    "src/features/reader/components/ContentPlaceholder.vue",
+    "utf8",
+  );
+  assert.ok(
+    contentPlaceholderSource.includes("mt-(--para-margin-inline)") &&
+      !contentPlaceholderSource.includes("--placeholder-header-gap"),
+    "ContentPlaceholder.vue must align novel skeleton paragraph top margin with --para-margin-inline to avoid Stage 1/2 header jumps",
+  );
+  const appSource = await readFile("src/App.vue", "utf8");
+  assert.ok(
+    appSource.includes("noticeDialogMounted") &&
+      appSource.includes("cookieModalMounted") &&
+      !/<NoticeDialog\b[^>]*v-if="[^"]*overlayMode/.test(appSource) &&
+      !/<CookieConsentModal\b[^>]*v-if="[^"]*modalOpen/.test(appSource),
+    "App.vue async modals must latch mount state instead of tying v-if to open state (preserves Modal exit transitions)",
+  );
+  const announcementDrawerSource = await readFile(
+    "src/features/admin/components/AnnouncementDrawer.vue",
+    "utf8",
+  );
+  assert.ok(
+    announcementDrawerSource.includes("noticeMounted") &&
+      !/<NoticeDialog\b[^>]*v-if="notice"/.test(announcementDrawerSource),
+    "AnnouncementDrawer.vue NoticeDialog preview must latch mount state to preserve exit transitions",
+  );
+  const accountControlSource = await readFile(
+    "src/shell/components/AccountControl.vue",
+    "utf8",
+  );
+  assert.ok(
+    !accountControlSource.includes("defineAsyncComponent") &&
+      !accountControlSource.includes("LoadingIndicator") &&
+      accountControlSource.includes('import("./AccountMenuPanel.vue")'),
+    "AccountControl.vue must lazily prefetch and await AccountMenuPanel before opening Popover without spinner flash",
+  );
+  const paragraphCommentModalSource = await readFile(
+    "src/features/reader/composables/useParagraphCommentModal.js",
+    "utf8",
+  );
+  assert.ok(
+    !paragraphCommentModalSource.includes("defineAsyncComponent") &&
+      !paragraphCommentModalSource.includes("LoadingIndicator") &&
+      paragraphCommentModalSource.includes('import("../components/ParagraphComments.vue")'),
+    "useParagraphCommentModal.js must await lazy comment components before opening Modal without layout jump",
+  );
+  const noticeDialogSource = await readFile(
+    "src/features/announcements/components/NoticeDialog.vue",
+    "utf8",
+  );
+  assert.ok(
+    !noticeDialogSource.includes("LoadingIndicator") &&
+      noticeDialogSource.includes("NoticeBodyPlaceholder"),
+    "NoticeDialog.vue must use a sized prose skeleton instead of bare LoadingIndicator",
+  );
+  const statusPanelSource = await readFile(
+    "src/features/tools/components/StatusPanel.vue",
+    "utf8",
+  );
+  assert.ok(
+    !statusPanelSource.includes("LoadingIndicator"),
+    "StatusPanel.vue must render a matching 4-card skeleton grid instead of LoadingIndicator",
+  );
+}
+
+// Verify immutable static asset caching rules exist in public/_headers.
+const headersFile = await readFile("public/_headers", "utf8");
+for (const pattern of ["/js/*", "/css/*", "/assets/fonts/*", "/site-data/articles-*.json", "/site-data/images-*.json"]) {
+  assert.ok(headersFile.includes(pattern), `public/_headers missing rule for ${pattern}`);
+}
+assert.ok(headersFile.includes("immutable"), "public/_headers must set immutable cache control");
+
+console.log(`检查通过：网站资源加载、首屏显示、运行时调度、入口体积门禁与 ${components.length} 个组件。`);

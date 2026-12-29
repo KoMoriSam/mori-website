@@ -1,15 +1,30 @@
 <template>
   <ReadingLayout
     ref="readerRef"
-    toc
+    :toc="{ loading, mobileFooter: false }"
     :aside="showReaderAside"
     :classes="readerLayoutClasses"
   >
+    <template v-if="relatedArticles.length" #toc-footer>
+      <RelatedArticles
+        variant="sidebar"
+        :articles="relatedArticles"
+        @navigate="handleArticleNavigation"
+      />
+    </template>
+    <template v-if="showSidebarNavigation" #toc-bottom>
+      <ArticleNavigation
+        variant="sidebar"
+        :previous-article="previousArticle"
+        :next-article="nextArticle"
+        @navigate="handleArticleNavigation"
+      />
+    </template>
     <!-- 文章内容 -->
     <Renderer
       layout="reading"
       v-if="article && (loading || content)"
-      :ref="scrollRef"
+      ref="scrollRef"
       :content="content"
       :lang="article.lang || article.sourceLocale || 'zh-CN'"
       :is-loading="loading"
@@ -28,7 +43,7 @@
           :id="`article-title-${articleId}`"
           data-reader-top-anchor
           aria-hidden="true"
-          class="pointer-events-none absolute top-0 left-0 size-0"
+          class="pointer-events-none absolute top-0 left-0 size-0 scroll-mt-(--navbar-scroll-offset)"
         ></span>
         <header
           id="blog-reading-start"
@@ -41,26 +56,19 @@
             ></div>
 
             <img
-              v-fade-in
-              :key="bannerUrl"
-              :ref="setBannerImageRef"
-              v-bind="
-                getImageAttrs(
-                  bannerUrl,
-                  '(min-width: 1024px) 960px, calc(100vw - 2rem)',
-                )
-              "
+              :key="bannerRenderKey"
+              :ref="bindBannerRef"
+              v-bind="bannerImageAttrs"
               :alt="article.title"
               loading="eager"
               decoding="async"
               draggable="false"
-              class="absolute inset-0 size-full object-cover object-center transition-opacity duration-700"
-              @load="handleBannerLoad"
-              @error="handleBannerError"
+              class="absolute inset-0 size-full object-cover object-center transition-opacity duration-700 motion-reduce:transition-none"
+              :class="bannerRevealed ? 'opacity-100' : 'opacity-0'"
             />
 
             <div
-              class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/10 transition-opacity duration-700"
+              class="absolute inset-0 bg-linear-to-t from-black/85 via-black/40 to-black/10 transition-opacity duration-700"
               :class="bannerLoaded ? 'opacity-100' : 'opacity-0'"
             ></div>
           </template>
@@ -359,6 +367,7 @@
       </template>
 
       <template #after>
+        <span ref="endMarker" class="block h-0" aria-hidden="true"></span>
         <ContentRights
           kind="blog"
           :license="article.license"
@@ -373,91 +382,23 @@
           :modified-at="article.modified || article.modifiedDate"
           :notice-after-days="timelinessNoticeAfterDays"
         />
-        <div class="divider" aria-hidden="true"></div>
-        <nav
+        <div
+          v-if="previousArticle || nextArticle || relatedArticles.length"
+          class="divider xl:hidden"
+          aria-hidden="true"
+        ></div>
+        <ArticleNavigation
           v-if="previousArticle || nextArticle"
-          class="not-prose font-sans flex min-w-0 flex-col items-start gap-2 md:flex-row md:items-stretch md:justify-between"
-          :aria-label="translate('blog.article.navigation')"
-        >
-          <RouterLink
-            v-if="previousArticle"
-            :to="getArticleRoute(previousArticle)"
-            class="btn btn-sm h-fit min-w-0 max-w-full justify-start gap-2 py-1 md:btn-md md:max-w-[calc(50%-0.25rem)] lg:gap-3"
-            :aria-label="
-              translate('blog.article.previousTitle', {
-                p0: previousArticle.title,
-              })
-            "
-            @click="handleArticleNavigation(previousArticle, $event)"
-          >
-            <i class="ri-arrow-left-s-line shrink-0 text-lg md:text-xl"></i>
-
-            <div
-              class="flex min-w-0 flex-1 flex-col items-start gap-0.5 leading-[1.1]"
-            >
-              <span
-                class="text-base-content/50 hidden text-[0.5625rem] font-semibold tracking-wide md:block"
-              >
-                {{ translate("blog.article.previous") }}
-              </span>
-
-              <span class="max-w-full truncate text-left">
-                {{ previousArticle.title }}
-              </span>
-
-              <time
-                v-if="getArticleDate(previousArticle)"
-                :datetime="getArticleDate(previousArticle)"
-                class="text-base-content/50 text-[0.5625rem] font-semibold tracking-wide"
-              >
-                {{ translate("blog.article.published") }}
-                {{ formatArticleDate(previousArticle) }}
-              </time>
-            </div>
-          </RouterLink>
-
-          <RouterLink
-            v-if="nextArticle"
-            :to="getArticleRoute(nextArticle)"
-            class="btn btn-neutral btn-sm h-fit min-w-0 max-w-full self-end justify-end gap-2 py-1 md:btn-md md:ml-auto md:max-w-[calc(50%-0.25rem)] md:self-auto lg:gap-3"
-            :aria-label="
-              translate('blog.article.nextTitle', {
-                p0: nextArticle.title,
-              })
-            "
-            @click="handleArticleNavigation(nextArticle, $event)"
-          >
-            <div
-              class="flex min-w-0 flex-1 flex-col items-end gap-0.5 leading-[1.1]"
-            >
-              <span
-                class="text-neutral-content/50 hidden text-[0.5625rem] font-semibold tracking-wide md:block"
-              >
-                {{ translate("blog.article.next") }}
-              </span>
-
-              <span class="max-w-full truncate text-right">
-                {{ nextArticle.title }}
-              </span>
-
-              <time
-                v-if="getArticleDate(nextArticle)"
-                :datetime="getArticleDate(nextArticle)"
-                class="text-neutral-content/50 text-[0.5625rem] font-semibold tracking-wide"
-              >
-                {{ translate("blog.article.published") }}
-                {{ formatArticleDate(nextArticle) }}
-              </time>
-            </div>
-
-            <i class="ri-arrow-right-s-line shrink-0 text-lg md:text-xl"></i>
-          </RouterLink>
-        </nav>
+          class="xl:hidden"
+          :previous-article="previousArticle"
+          :next-article="nextArticle"
+          @navigate="handleArticleNavigation"
+        />
         <RelatedArticles
-          v-if="!loading"
-          :article="article"
-          :articles="sourceArticles"
-          :content="content"
+          v-if="relatedArticles.length"
+          class="xl:hidden"
+          :articles="relatedArticles"
+          :reset-key="relatedResetKey"
           @navigate="handleArticleNavigation"
         />
       </template>
@@ -494,9 +435,7 @@
     />
 
     <template #floating>
-      <aside class="max-lg:dock max-lg:z-float shadow-sm">
-        <FloatingActionButton :actions="fabActions" main-icon="ri-menu-line" />
-      </aside>
+      <FloatingActionButton :actions="fabActions" />
     </template>
 
     <template #format-setting>
@@ -504,7 +443,11 @@
     </template>
 
     <template #aside v-if="loading || (content && article?.id != null)">
-      <CommentsPlaceholder v-if="loading" sidebar :compact-editor="mobile" />
+      <CommentsPlaceholder
+        v-if="loading || !commentsReady"
+        sidebar
+        :compact-editor="mobile"
+      />
       <Thread
         v-else
         :key="article.id"
@@ -515,24 +458,70 @@
       />
     </template>
   </ReadingLayout>
+
+  <Modal
+    :visible="mobile && commentsModalOpen"
+    :title="translate('comments.title')"
+    button-mode="close"
+    scroll-content="nested"
+    :panel-class="RESPONSIVE_COMMENT_DIALOG_SIZE_CLASS"
+    @close="commentsModalOpen = false"
+  >
+    <template #description>
+      <Thread
+        v-if="mobile && article?.id != null"
+        :key="`article-comments-dialog-${article.id}`"
+        scroll-mode="dialog"
+        compact-editor
+        scope="article"
+        :target="String(article.id)"
+      />
+    </template>
+  </Modal>
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from "vue";
+import {
+  computed,
+  defineAsyncComponent,
+  h,
+  nextTick,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { storeToRefs } from "pinia";
 import { useMediaQuery } from "@vueuse/core";
 import { Translation as I18nT } from "vue-i18n";
 import { useRoute } from "vue-router";
 
+import ArticleNavigation from "@/features/blog/components/ArticleNavigation.vue";
 import ModificationAge from "@/features/blog/components/ModificationAge.vue";
 import RelatedArticles from "@/features/blog/components/RelatedArticles.vue";
-import Thread from "@/features/comments/components/Thread.vue";
 import CoverBackdrop from "@/ui/display/CoverBackdrop.vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
 import FloatingActionButton from "@/ui/controls/FloatingActionButton.vue";
+import Modal from "@/ui/overlay/Modal.vue";
 import Renderer from "@/features/markdown/components/Renderer.vue";
 import ContentRights from "@/features/site/components/ContentRights.vue";
+import { isAppHydrated } from "@/core/utils/dom/hydration-bridge";
 import CommentsPlaceholder from "@/features/comments/components/CommentsPlaceholder.vue";
+
+const Thread = defineAsyncComponent({
+  loader: () => import("@/features/comments/components/Thread.vue"),
+  loadingComponent: {
+    setup: (_, { attrs }) => () =>
+      h(CommentsPlaceholder, {
+        sidebar: attrs["scroll-mode"] === "sidebar",
+        compactEditor: attrs["compact-editor"] != null && attrs["compact-editor"] !== false,
+      }),
+  },
+  delay: 0,
+});
+const commentsReady = ref(isAppHydrated());
+onMounted(() => {
+  commentsReady.value = true;
+});
 import LoadingPlaceholder from "@/features/reader/components/LoadingPlaceholder.vue";
 import FormatSetting from "@/features/reader/components/FormatSetting.vue";
 import ReadingLayout from "@/features/reader/components/ReadingLayout.vue";
@@ -542,6 +531,7 @@ import {
   buildReaderShareMeta,
   useReaderShell,
 } from "@/features/reader/composables/useReaderShell";
+import { RESPONSIVE_COMMENT_DIALOG_SIZE_CLASS } from "@/features/reader/layout";
 import { useLocale } from "@/i18n";
 import { useReaderStore } from "@/features/reader/store";
 import { normalizeArticleDate } from "@/features/blog/utils/article-fields";
@@ -553,7 +543,8 @@ import {
   getSourceLocale,
 } from "@/features/blog/utils/article-versions";
 import { estimateReadingTime } from "@/features/blog/utils/reading-time";
-import { getImageAttrs } from "@/core/media/responsive-images";
+import { getRelatedArticles } from "@/features/blog/utils/related-articles";
+import { useImageLoad } from "@/core/composables/useImageLoad";
 
 provideMarkdownAvatars(import.meta.env.VITE_BLOG_RAW);
 
@@ -568,7 +559,7 @@ const {
 const readerRef = ref(null);
 const readerLayoutClasses = {
   aside:
-    "lg:[&>aside]:flex lg:[&>aside]:h-[calc(100dvh-2*var(--reader-sticky-top))] lg:[&>aside]:max-h-none lg:[&>aside]:flex-col lg:[&>aside]:overflow-hidden",
+    "lg:[&>aside]:flex lg:[&>aside]:h-(--reader-rail-height) lg:[&>aside]:max-h-none lg:[&>aside]:flex-col lg:[&>aside]:overflow-hidden",
 };
 
 const props = defineProps({
@@ -645,8 +636,26 @@ const handleBack = () => {
   emit("back");
 };
 
+const mobile = useMediaQuery("(width < 1024px)");
+const commentsModalOpen = ref(false);
+const canOpenCommentsModal = computed(
+  () => !props.loading && Boolean(props.content) && props.article?.id != null,
+);
+
+const openCommentsModal = () => {
+  if (!mobile.value || !canOpenCommentsModal.value) return;
+  commentsModalOpen.value = true;
+};
+
+watch([articleId, mobile], ([id, isMobile], [prevId]) => {
+  if (!isMobile || id !== prevId) {
+    commentsModalOpen.value = false;
+  }
+});
+
 const {
   scrollRef,
+  endMarker,
   contextMenuMounted,
   contextMenuOpen,
   textContext,
@@ -676,63 +685,30 @@ const {
   backKey: "back",
   backLabelKey: "blog.article.back",
   onBack: handleBack,
+  showCommentsAction: mobile,
+  commentsDisabled: () => !canOpenCommentsModal.value,
+  onOpenComments: openCommentsModal,
 });
 
-const mobile = useMediaQuery("(width < 1024px)");
 const showReaderAside = computed(
   () => props.loading || (Boolean(props.content) && props.article?.id != null),
 );
 
 const bannerUrl = computed(() => String(props.article?.banner || "").trim());
-const bannerImageRef = ref(null);
-// Keep the prerendered overlay visible during hydration, including cached images.
-const bannerLoaded = ref(true);
-const bannerFailed = ref(false);
+const {
+  isLoading: bannerLoading,
+  isError: bannerFailed,
+  revealed: bannerRevealed,
+  imageAttrs: bannerImageAttrs,
+  bindImageRef: bindBannerRef,
+  renderKey: bannerRenderKey,
+} = useImageLoad(bannerUrl, {
+  sizes: "(min-width: 1024px) 960px, calc(100vw - 2rem)",
+  retryable: false,
+});
+const bannerLoaded = computed(() => !bannerLoading.value && !bannerFailed.value);
 const hasVisibleBanner = computed(
   () => Boolean(bannerUrl.value) && !bannerFailed.value,
-);
-
-function handleBannerLoad() {
-  bannerFailed.value = false;
-  bannerLoaded.value = true;
-}
-
-function handleBannerError() {
-  bannerFailed.value = true;
-  bannerLoaded.value = false;
-}
-
-function syncBannerImageState() {
-  if (!bannerImageRef.value) return;
-
-  const image = bannerImageRef.value;
-
-  if (!image?.complete) return;
-
-  if (image.naturalWidth > 0) {
-    handleBannerLoad();
-  } else {
-    handleBannerError();
-  }
-}
-
-// 函数式 ref：图片绑定到 DOM 时立即同步加载状态，
-// 覆盖预渲染/缓存图片不再触发 load 事件的情况
-function setBannerImageRef(element) {
-  bannerImageRef.value = element;
-  syncBannerImageState();
-}
-
-watch(
-  bannerUrl,
-  async () => {
-    bannerLoaded.value = false;
-    bannerFailed.value = false;
-
-    await nextTick();
-    syncBannerImageState();
-  },
-  { flush: "post" },
 );
 
 const aliasList = computed(() => {
@@ -830,8 +806,6 @@ const publicationYear = computed(() => {
   return publicationDate.value.slice(0, 4);
 });
 
-const getArticleDate = (article) => normalizeArticleDate(article?.date);
-
 const chronologicalArticles = computed(() =>
   sortArticleNavigation(
     Array.isArray(props.articles) ? props.articles : [],
@@ -859,6 +833,24 @@ const nextArticle = computed(() => {
   return chronologicalArticles.value[nextIndex] || null;
 });
 
+const relatedArticles = computed(() =>
+  !props.loading && props.article && props.content
+    ? getRelatedArticles(props.article, props.sourceArticles, props.content)
+    : [],
+);
+
+const relatedResetKey = computed(
+  () => `${props.article?.id ?? ""}:${props.article?.lang ?? ""}`,
+);
+
+const showSidebarNavigation = computed(
+  () =>
+    !props.loading &&
+    Boolean(props.article) &&
+    Boolean(props.content) &&
+    Boolean(previousArticle.value || nextArticle.value),
+);
+
 const getArticleRoute = (article) => {
   const generatedPath = String(article?.routePath || "").trim();
   if (generatedPath) return generatedPath;
@@ -867,10 +859,6 @@ const getArticleRoute = (article) => {
   return articleId
     ? getArticlePath(article, article.lang || article.sourceLocale || "zh-CN")
     : "/blog";
-};
-
-const formatArticleDate = (article) => {
-  return formatLocalizedDate(getArticleDate(article));
 };
 
 const handleArticleNavigation = (article, event) => {

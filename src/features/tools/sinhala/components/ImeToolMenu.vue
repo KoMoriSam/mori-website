@@ -41,7 +41,7 @@
   >
     <button
       type="button"
-      class="cursor-pointer"
+      class="inline-flex cursor-pointer items-center justify-center"
       :disabled="disabled"
       :aria-label="translate('sinhala.ime.helpButton')"
       @click="emit('open-help', mode)"

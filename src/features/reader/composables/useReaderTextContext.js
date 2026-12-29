@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted } from "vue";
+import { onActivated, onBeforeUnmount, onDeactivated, onMounted } from "vue";
 import {
   createReaderPointTargetContext,
   createReaderSelectionContext,
@@ -24,7 +24,7 @@ const isReaderImageEvent = (event) =>
     (node) =>
       node instanceof Element &&
       node.matches(
-        "figure.markdown-figure > img[src], img.markdown-inline-image[src]",
+        "figure.markdown-figure img[src], img.markdown-inline-image[src]",
       ),
   );
 
@@ -178,6 +178,8 @@ export const useReaderTextContext = ({ getRoot, emit }) => {
 
     activeRoot = root;
     event.preventDefault();
+    window.clearTimeout(longPressTimer);
+    longPressTimer = 0;
     if (
       event.pointerType !== "touch" &&
       (event.button === 2 || event.pointerType === "mouse" || !isTouchContext)
@@ -207,9 +209,17 @@ export const useReaderTextContext = ({ getRoot, emit }) => {
       }
       return;
     }
+    if (isTouchContext && pointTargetContextActive) return;
+    const useTouchCoords =
+      event.clientX === 0 && event.clientY === 0 && touchPointer.id !== null;
+    const pointEvent = {
+      target: event.target,
+      clientX: useTouchCoords ? touchPointer.x : event.clientX,
+      clientY: useTouchCoords ? touchPointer.y : event.clientY,
+    };
     window.requestAnimationFrame(() => {
       if (explicitContextMenu) return;
-      if ((isLink || isTouchContext) && emitPointTargetContext(event, root)) {
+      if ((isLink || isTouchContext) && emitPointTargetContext(pointEvent, root)) {
         releasePointTargetContext();
         return;
       }
@@ -218,14 +228,14 @@ export const useReaderTextContext = ({ getRoot, emit }) => {
         isTouchContext &&
         selectTextAndOpen({
           root,
-          target: event.target,
-          clientX: event.clientX,
-          clientY: event.clientY,
+          target: pointEvent.target,
+          clientX: pointEvent.clientX,
+          clientY: pointEvent.clientY,
         })
       ) {
         return;
       }
-      emitPointContext(event, root);
+      emitPointContext(pointEvent, root);
     });
   };
 
@@ -372,22 +382,44 @@ export const useReaderTextContext = ({ getRoot, emit }) => {
     if (pointTargetContextActive) releasePointTargetContext();
   };
 
-  onMounted(() => {
+  let listenersAttached = false;
+
+  const attachListeners = () => {
+    if (listenersAttached) return;
+    listenersAttached = true;
     document.addEventListener("selectionchange", syncSelectionContext);
     window.addEventListener("pointerup", finishMouseSelection, true);
     window.addEventListener("pointercancel", cancelMouseSelection, true);
     window.addEventListener("blur", cancelMouseSelection);
-  });
-  onBeforeUnmount(() => {
-    document.removeEventListener("selectionchange", syncSelectionContext);
-    window.removeEventListener("pointerup", finishMouseSelection, true);
-    window.removeEventListener("pointercancel", cancelMouseSelection, true);
-    window.removeEventListener("blur", cancelMouseSelection);
-    if (selectionFrame) window.cancelAnimationFrame(selectionFrame);
-    if (positionFrame) window.cancelAnimationFrame(positionFrame);
+  };
+
+  const detachListeners = () => {
+    if (listenersAttached) {
+      listenersAttached = false;
+      document.removeEventListener("selectionchange", syncSelectionContext);
+      window.removeEventListener("pointerup", finishMouseSelection, true);
+      window.removeEventListener("pointercancel", cancelMouseSelection, true);
+      window.removeEventListener("blur", cancelMouseSelection);
+    }
+    if (selectionFrame) {
+      window.cancelAnimationFrame(selectionFrame);
+      selectionFrame = 0;
+    }
+    if (positionFrame) {
+      window.cancelAnimationFrame(positionFrame);
+      positionFrame = 0;
+    }
+    selectionPointerId = null;
+    selectionMenuActive = false;
+    explicitContextMenu = false;
     resetTouchPointer();
     clearPointTargetContext();
-  });
+  };
+
+  onMounted(attachListeners);
+  onActivated(attachListeners);
+  onDeactivated(detachListeners);
+  onBeforeUnmount(detachListeners);
 
   return {
     getSelectionContext: () =>

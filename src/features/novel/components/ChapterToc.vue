@@ -54,13 +54,14 @@
     <div
       v-if="isLoadingList"
       :class="[
-        'flex items-center justify-center',
-        mobile ? 'min-h-32' : 'min-h-0 flex-1',
+        'flex flex-col',
+        mobile ? 'min-h-32' : 'min-h-0 flex-1 overflow-hidden',
       ]"
       role="status"
       :aria-label="translate('reader.chapters.loading')"
     >
-      <span class="loading loading-spinner loading-sm text-primary"></span>
+      <span class="sr-only">{{ translate("reader.chapters.loading") }}</span>
+      <TocPlaceholder novel list-only :mobile="mobile" />
     </div>
 
     <ScrollableContainer v-else-if="chapterVolumes.length" :class="embedded || mobile ? '' : 'flex-1'">
@@ -167,6 +168,9 @@
     >
       {{ translate('reader.chapters.empty') }}
     </p>
+    <template v-if="$slots.bottom" #bottom="slotProps">
+      <slot name="bottom" v-bind="slotProps" />
+    </template>
   </TocFrame>
 </template>
 
@@ -182,6 +186,7 @@ import { computed, ref, useId, watch } from "vue";
 
 import ChapterStatusBadges from "@/features/novel/components/ChapterStatusBadges.vue";
 import TocFrame from "@/features/reader/components/TocFrame.vue";
+import TocPlaceholder from "@/features/reader/components/TocPlaceholder.vue";
 import { useChapters } from "@/features/novel/composables/useChapters";
 import { useClickLimit } from "@/core/composables/useClickLimit";
 import { useRevealCurrentItem } from "@/core/composables/useRevealCurrentItem";

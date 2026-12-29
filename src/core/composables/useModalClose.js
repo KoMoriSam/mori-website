@@ -2,7 +2,7 @@ import { onBeforeUnmount } from "vue";
 import {
   captureTrackedPosition,
   restoreTrackedPosition,
-} from "@/core/composables/usePosTracker";
+} from "@/core/utils/layout/position-tracker-registry";
 import {
   beginModalFallback,
   createModalHistoryFallback,

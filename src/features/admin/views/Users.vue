@@ -507,7 +507,7 @@
                       :text="t('admin.userDetail')"
                       :aria-label="t('admin.userDetail')"
                       :disabled="busy || (!user.manageable && !user.current)"
-                      trigger-class="btn btn-square btn-ghost btn-sm"
+                      class="btn btn-square btn-ghost btn-sm"
                       placement="top"
                       @click="openDetail(user.id, 'profile')"
                     >
@@ -534,7 +534,7 @@
                         )
                       "
                       :disabled="!user.manageable || busy"
-                      trigger-class="btn btn-square btn-ghost btn-sm"
+                      class="btn btn-square btn-ghost btn-sm"
                       placement="top"
                       @click="
                         openDisableModal(user, user.status === 'disabled')
@@ -558,7 +558,7 @@
                       :text="t('admin.revoke')"
                       :aria-label="t('admin.revoke')"
                       :disabled="!user.manageable || busy"
-                      trigger-class="btn btn-square btn-ghost btn-sm"
+                      class="btn btn-square btn-ghost btn-sm"
                       placement="top"
                       @click="confirm(user, 'revoke')"
                     >

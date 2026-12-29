@@ -2,18 +2,7 @@ import { onBeforeUnmount, ref, shallowRef } from "vue";
 import { useLocale } from "@/i18n";
 import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
 import { useToast } from "@/core/composables/useToast";
-import { fetchJson } from "@/core/api/http";
-import { adminPath } from "../../../../shared/admin.js";
-
-function adminRequest(path, { method = "GET", data, signal } = {}) {
-  return fetchJson(adminPath + "/" + path, {
-    method, cache: "no-store", signal,
-    ...(data !== undefined && {
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    }),
-  });
-}
+import { adminRequest } from "@/core/api/admin";
 
 export function useAdminRequest() {
   const busy = ref(false);

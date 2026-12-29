@@ -4,6 +4,8 @@
     "description": "Le site personnel de KoMori : technologie, essais, notes de lecture, fiction et outils pratiques dans le navigateur.",
     "keywords": "远方之森,blog personnel,technologie,développement indépendant,roman original,向远方",
     "licensesDescription": "Licences et mentions de droits du logiciel original, des dépendances, polices, icônes et contenus tiers.",
+    "privacyDescription": "Découvrez comment komori.cc collecte, stocke, synchronise et protège votre compte, vos préférences, vos cookies et les statistiques anonymes.",
+    "termsDescription": "Consultez les conditions d’utilisation, règles de compte, conduite communautaire, licences de contenu et avertissements de komori.cc.",
     "blogDescription": "Découvrez les explorations techniques, essais et notes de lecture de KoMori.",
     "articleDescription": "Lisez les articles du blog de KoMori.",
     "changelogDescription": "Fonctionnalités, corrections et versions du site de KoMori.",
@@ -23,7 +25,8 @@
     "reload": "Recharger",
     "refreshFailed": "Échec de l’actualisation. Les annonces déjà chargées sont affichées.",
     "retry": "Réessayer",
-    "requestFailed": "Échec de la requête des annonces : {p0}"
+    "requestFailed": "Échec de la requête des annonces : {p0}",
+    "actionDefaultLabel": "Ouvrir"
   },
   "changelog": {
     "title": "Journal des modifications",
@@ -81,8 +84,6 @@
   },
   "blog": {
     "article": {
-      "toBottom": "Aller en bas",
-      "toTop": "Aller en haut",
       "publishDate": "Publié le {p0}"
     },
     "errors": {
@@ -136,6 +137,16 @@
       "cancel": "Annuler",
       "back": "Retour"
     },
+    "banner": {
+      "title": "Message du site",
+      "updated": "Nouveau message du site",
+      "dismiss": "Masquer pour cette session",
+      "expand": "Développer",
+      "collapse": "Réduire",
+      "information": "Information",
+      "reminder": "Rappel",
+      "incident": "Incident"
+    },
     "notices": {
       "title": "Notifications",
       "loading": "Chargement des annonces",
@@ -155,12 +166,15 @@
       "nextItem": "Élément suivant",
       "position": "Page {p0} sur {p1}"
     },
-    "toTop": {
-      "label": "Retour en haut"
+    "scroll": {
+      "top": "Aller en haut",
+      "bottom": "Aller en bas",
+      "end": "Fin du texte"
     },
     "page": {
       "breadcrumb": "Fil d’Ariane",
-      "actions": "Actions de la page"
+      "actions": "Actions de la page",
+      "backToParent": "Retour au niveau supérieur"
     },
     "footer": {
       "about": "À propos du site",
@@ -171,7 +185,8 @@
       "trackedSince": "Suivi depuis",
       "unavailable": "Statistiques indisponibles",
       "source": "Dépôt du code du site",
-      "other": "Abonnements et retours",
+      "legal": "Mentions légales et confidentialité",
+      "other": "Retours et contact",
       "issues": "GitHub Issues",
       "discussions": "GitHub Discussions",
       "issueEmail": "Signaler un bug par e-mail",
@@ -237,7 +252,45 @@
       "year": "Année {p0}",
       "type": "Type de contenu {p0}",
       "noOptions": "Aucune option ne correspond à « {p0} »",
-      "noFilters": "Aucun autre filtre disponible"
+      "noFilters": "Aucun autre filtre disponible",
+      "resetFilter": "Effacer le filtre",
+      "filterByTag": "Filtrer par étiquette",
+      "filterByCategory": "Filtrer par catégorie",
+      "tagOnlyHint": "pour filtrer par catégorie avec des mots-clés.",
+      "keywordSummary": "Mots-clés : {keyword}",
+      "allTypes": "Tout",
+      "categoryBarLabel": "Filtrer les résultats par catégorie",
+      "overviewLabel": "Accès rapide et contenus récents",
+      "viewAllGroup": "Voir les {count}",
+      "pageSections": "Groupes de pages",
+      "types": {
+        "pages": "Pages",
+        "blog": "Blog",
+        "novel": "Roman",
+        "changelog": "Journal",
+        "licenses": "Licences"
+      },
+      "pageGroups": {
+        "account": "Compte & admin",
+        "legal": "Mentions"
+      },
+      "pageTitles": {
+        "preferences": "Préférences",
+        "security": "Sécurité et compte",
+        "admin": "Administration"
+      },
+      "pageDescriptions": {
+        "account": "Gérer votre profil public, pseudonyme, bio et avatar.",
+        "preferences": "Configurer le thème, la langue, la mise en page et la synchronisation.",
+        "accountPrivacy": "Exporter vos données, gérer la synchronisation, les statistiques et le stockage local.",
+        "security": "Gérer l’e-mail, le mot de passe, les clés d’accès, les comptes liés et les sessions.",
+        "admin": "Gérer les annonces, la configuration du site, les utilisateurs, les commentaires et les statistiques."
+      },
+      "overviewGroups": {
+        "apps": "Outils et jeux",
+        "site": "Site et mentions",
+        "recentArticles": "Articles récents"
+      }
     },
     "sidebar": {
       "close": "Fermer le panneau latéral",
@@ -290,6 +343,17 @@
       "openFailed": "Impossible d’ouvrir l’aperçu de l’image",
       "position": "Image {p0} sur {p1}",
       "zoomHint": "Zoom {p0} %. Cliquez pour adapter à l’écran."
+    },
+    "imageLoad": {
+      "failed": "Échec du chargement de l’image",
+      "reload": "Recharger",
+      "retry": "Réessayer",
+      "reloadCountdown": "Recharger ({p0}s)",
+      "retryCountdown": "{p0}s",
+      "offline": "Vous êtes hors ligne",
+      "limitReached": "Impossible de charger pour le moment, réessayez plus tard",
+      "inlineTooltip": "Échec du chargement de l’image, cliquez pour réessayer",
+      "inlineCooldown": "Réessayez dans {p0}s"
     },
     "fab": {
       "actions": "Actions"
@@ -368,16 +432,15 @@
       "readFailed": "Impossible de lire le contenu DOCX",
       "unsupportedFormat": "Seuls les fichiers DOCX, PPTX et PDF sont pris en charge"
     },
-    "announcements": {
-      "information": "Information",
-      "reminder": "Rappel",
-      "incident": "Incident"
-    },
     "language": "Langue",
     "languageLoadFailed": "Impossible de charger la langue. Réessayez.",
+    "legal": {
+      "privacy": "Politique de confidentialité",
+      "terms": "Conditions d’utilisation"
+    },
     "cookies": {
       "title": "Cookies et stockage",
-      "bannerText": "Ce site utilise les cookies nécessaires à la connexion et au fonctionnement ; les statistiques anonymes ne sont activées qu’avec votre accord.",
+      "bannerText": "Ce site utilise les cookies nécessaires à la connexion et au fonctionnement ; les statistiques anonymes ne sont activées qu’avec votre accord. Consultez notre {privacy} et nos {terms} pour en savoir plus.",
       "customize": "Préférences",
       "essentialOnly": "Essentiels uniquement",
       "acceptAll": "Tout accepter",
@@ -385,25 +448,17 @@
       "footerLink": "Paramètres des cookies",
       "modalTitle": "Paramètres des cookies et du stockage",
       "essentialTitle": "Stockage essentiel",
-      "essentialDesc": "Maintient votre connexion, sécurise l’authentification et enregistre ce choix.",
+      "essentialDesc": "Maintient votre connexion, sécurise l’authentification et enregistre ces choix.",
       "alwaysActive": "Toujours actif",
       "functionalTitle": "Préférences fonctionnelles",
-      "functionalDesc": "Mémorise le thème, la langue, la mise en page de lecture et vos préférences d’interaction.",
-      "localOnlyBadge": "Local uniquement",
+      "functionalDesc": "Enregistre le thème, la langue, la lecture et vos préférences ; connectez-vous pour la synchronisation cloud.",
+      "functionalBaseDesc": "Enregistre localement le thème, la langue, la lecture et vos préférences.",
+      "localOnlyBadge": "Sur cet appareil",
+      "cloudSyncTitle": "Synchronisation cloud",
+      "cloudSyncDesc": "Synchronise préférences, progression de lecture, annonces lues, sessions de jeux actives et choix statistique ; désactivez pour rester en local.",
       "analyticsTitle": "Statistiques anonymes",
       "analyticsDesc": "Compte les visites et lectures sans lien avec votre compte.",
-      "viewStorageList": "Voir les clés stockées",
-      "items": {
-        "session": "Session de connexion du site",
-        "center": "Session de connexion inter-sites",
-        "oauthFlow": "Vérification de sécurité de connexion",
-        "consent": "Préférences de cookies",
-        "globalInfo": "Thème et langue",
-        "reader": "Mise en page et progression de lecture",
-        "announcements": "État de lecture des annonces",
-        "interaction": "Préférences de commentaires et de jeux",
-        "analytics": "Session statistique anonyme"
-      }
+      "policyHint": "Consultez notre {privacy} et nos {terms} pour les détails complets."
     },
     "preferencesSync": {
       "conflict": "Préférences locales et cloud différentes",
@@ -474,6 +529,8 @@
       "changelog": "Journal des modifications",
       "announcements": "Annonces",
       "licenses": "Licences",
+      "privacy-policy": "Politique de confidentialité",
+      "terms": "Conditions d’utilisation",
       "kaiming": "Ponctuation Kaiming",
       "NotFound": "Page introuvable"
     },
@@ -491,7 +548,10 @@
       "items": "{count} élément | {count} éléments",
       "results": "{count} résultat | {count} résultats",
       "frames": "{count} image | {count} images",
-      "aboutCharacters": "Environ {count} caractère | Environ {count} caractères"
+      "aboutCharacters": "Environ {count} caractère | Environ {count} caractères",
+      "categories": "{count} catégorie | {count} catégories",
+      "localTools": "{count} outil local | {count} outils locaux",
+      "maintenance": "{count} en maintenance"
     },
     "contentRights": {
       "author": "Auteur",
@@ -655,11 +715,93 @@
     "codeBlock": {
       "copied": "Copié avec succès",
       "copy": "Copier dans le presse-papiers"
+    },
+    "editor": {
+      "liveLabel": "Rédiger (aperçu en direct)",
+      "sourceMode": "Mode source",
+      "preview": "Aperçu",
+      "exitPreview": "Retour à l’édition",
+      "emptyPreview": "Aucun contenu à prévisualiser.",
+      "toolbar": {
+        "label": "Outils de mise en forme",
+        "more": "Plus de formats",
+        "heading": "Titre",
+        "bold": "Gras",
+        "italic": "Italique",
+        "strike": "Barré",
+        "quote": "Citation",
+        "code": "Code en ligne",
+        "link": "Lien",
+        "bullet": "Liste à puces",
+        "ordered": "Liste numérotée",
+        "task": "Liste de tâches",
+        "mention": "Mentionner une personne",
+        "image": "Image",
+        "table": "Tableau",
+        "codeBlock": "Bloc de code",
+        "details": "Bloc repliable",
+        "math": "Formule mathématique",
+        "monospace": "Police à chasse fixe"
+      },
+      "table": {
+        "rowGroup": "Lignes",
+        "colGroup": "Colonnes",
+        "align": "Alignement de colonne",
+        "alignLeft": "Aligner à gauche",
+        "alignCenter": "Centrer",
+        "alignRight": "Aligner à droite",
+        "insertRowAbove": "Insérer une ligne au-dessus",
+        "insertRowBelow": "Insérer une ligne en dessous",
+        "moveRowUp": "Déplacer la ligne vers le haut",
+        "moveRowDown": "Déplacer la ligne vers le bas",
+        "duplicateRow": "Dupliquer la ligne",
+        "deleteRow": "Supprimer la ligne",
+        "insertColLeft": "Insérer une colonne à gauche",
+        "insertColRight": "Insérer une colonne à droite",
+        "moveColLeft": "Déplacer la colonne à gauche",
+        "moveColRight": "Déplacer la colonne à droite",
+        "deleteCol": "Supprimer la colonne",
+        "sourceMode": "Modifier le source du tableau",
+        "visualMode": "Revenir au tableau visuel",
+        "deleteTable": "Supprimer le tableau"
+      },
+      "contextMenu": {
+        "label": "Actions d’édition",
+        "cut": "Couper",
+        "copy": "Copier",
+        "paste": "Coller",
+        "selectAll": "Tout sélectionner",
+        "undo": "Annuler",
+        "redo": "Rétablir",
+        "highlight": "Surligner",
+        "clearFormat": "Effacer la mise en forme",
+        "toParagraph": "Convertir en paragraphe",
+        "hr": "Ligne horizontale",
+        "copyLink": "Copier l’adresse du lien",
+        "unlink": "Supprimer le lien",
+        "copyImageUrl": "Copier l’adresse de l’image",
+        "imageAlign": "Alignement de l’image",
+        "alignDefault": "Alignement par défaut",
+        "copyCode": "Copier le code",
+        "editCodeHeader": "Modifier le langage et le titre",
+        "editTitle": "Modifier le titre",
+        "editSource": "Modifier le source",
+        "calloutFold": "État de pliage",
+        "foldNone": "Toujours ouvert",
+        "foldOpen": "Déplié par défaut",
+        "foldCollapsed": "Replié par défaut",
+        "calloutToQuote": "Convertir en citation",
+        "mathToInline": "Convertir en formule en ligne",
+        "mathToBlock": "Convertir en bloc mathématique",
+        "checkTask": "Marquer comme terminée",
+        "uncheckTask": "Marquer comme non terminée",
+        "deleteBlock": "Supprimer ce bloc",
+        "pasteShortcutHint": "Lecture du presse-papiers refusée. Utilisez Ctrl+V pour coller."
+      }
     }
   },
   "comments": {
     "title": "Commentaires",
-    "write": "Écrire",
     "reply": "Répondre",
     "loginToComment": "Se connecter pour commenter",
     "loginToReply": "Se connecter pour répondre",
@@ -671,28 +813,6 @@
     "dislike": "Je n’aime pas",
     "undislike": "Retirer la mention Je n’aime pas",
     "rankingTooLarge": "Cette discussion contient trop de commentaires pour les trier par popularité. Triez-les du plus ancien ou du plus récent.",
-    "toolbar": {
-      "label": "Outils de mise en forme",
-      "more": "Plus de formats",
-      "heading": "Ajouter un titre",
-      "bold": "Mettre en gras",
-      "italic": "Mettre en italique",
-      "strike": "Barrer le texte",
-      "quote": "Insérer une citation",
-      "code": "Insérer du code",
-      "link": "Ajouter un lien",
-      "bullet": "Ajouter une liste à puces",
-      "ordered": "Ajouter une liste numérotée",
-      "task": "Ajouter une liste de tâches",
-      "mention": "Mentionner une personne",
-      "image": "Insérer une image depuis une URL",
-      "table": "Insérer un tableau",
-      "codeBlock": "Bloc de code",
-      "details": "Note repliable",
-      "math": "Formule mathématique",
-      "monospace": "Police à chasse fixe"
-    },
-    "emptyPreview": "Aucun contenu à prévisualiser.",
     "copyLink": "Copier le lien",
     "linkCopied": "Lien copié",
     "copyLinkFailed": "Impossible de copier le lien.",
@@ -735,7 +855,6 @@
     "edit": "Modifier",
     "delete": "Supprimer",
     "confirmDelete": "Supprimer ce commentaire ?",
-    "preview": "Aperçu",
     "expandEditor": "Agrandir l’éditeur de commentaire",
     "collapseEditor": "Réduire l’éditeur de commentaire",
     "markdownHelp": "Le Markdown est pris en charge",
@@ -851,6 +970,7 @@
     },
     "retry": "Revérifier",
     "guest": "Invité",
+    "guestSubtitle": "Synchronisez vos préférences",
     "loadingProfile": "Chargement du profil",
     "checking": "Vérification de la session…",
     "novelGate": "Connectez-vous pour lire les chapitres et rechercher dans le roman.",

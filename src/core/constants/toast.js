@@ -18,6 +18,7 @@ export const TOAST_POSITIONS = {
 };
 
 export const DEFAULT_POSITION = "toast-center toast-bottom lg:toast-top";
+export const CORNER_POSITION = "toast-center toast-bottom lg:toast-end";
 
 export const TOAST_ICONS = {
   info: "ri-information-fill",

@@ -394,3 +394,11 @@ export const preloadHighlightLanguages = async (languages = []) => {
     Array.from(new Set(languages.map(normalizeLanguage))).map(registerLanguage),
   );
 };
+
+export const highlightCodeHtml = (code = "", rawLanguage = "") => {
+  const language = normalizeLanguage(rawLanguage);
+  if (!language || !hljs.getLanguage(language)) {
+    return null;
+  }
+  return hljs.highlight(String(code), { language, ignoreIllegals: true }).value;
+};

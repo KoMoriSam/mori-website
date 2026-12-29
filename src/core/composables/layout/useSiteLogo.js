@@ -1,4 +1,5 @@
 import { onBeforeUnmount, onMounted, ref } from "vue";
+import { getSeasonalLogoVariant } from "@/core/utils/layout/seasonal-logo";
 
 const TITLE_DIRECTORY = "/assets/images/titles/";
 const DEFAULT_TITLE = `${TITLE_DIRECTORY}title.webp`;
@@ -28,16 +29,18 @@ export function useSiteLogo() {
   onMounted(() => {
     let timer;
     let active = true;
-    let getSeasonalLogoVariant;
 
     function syncTitle() {
       clearTimeout(timer);
       if (!active || document.hidden) return;
       const now = new Date();
       const month = now.getMonth();
-      const variant = DATE_VARIANTS[`${month + 1}-${now.getDate()}`]
-        ?? getSeasonalLogoVariant?.(now);
-      titleSrc.value = variant ? `${TITLE_DIRECTORY}title_${variant}.webp` : DEFAULT_TITLE;
+      const variant =
+        DATE_VARIANTS[`${month + 1}-${now.getDate()}`] ??
+        getSeasonalLogoVariant(now);
+      titleSrc.value = variant
+        ? `${TITLE_DIRECTORY}title_${variant}.webp`
+        : DEFAULT_TITLE;
 
       const midnight = new Date(now.getFullYear(), month, now.getDate() + 1);
       timer = setTimeout(syncTitle, midnight.getTime() - now.getTime());
@@ -46,17 +49,6 @@ export function useSiteLogo() {
     document.addEventListener("visibilitychange", syncTitle);
     window.addEventListener("focus", syncTitle);
     syncTitle();
-
-    // Load the astronomical calendar separately from the navigation bundle.
-    import("@/core/utils/layout/seasonal-logo")
-      .then((calendar) => {
-        if (!active) return;
-        getSeasonalLogoVariant = calendar.getSeasonalLogoVariant;
-        syncTitle();
-      })
-      .catch(() => {
-        // Keep the base title or fixed-date variant if the calendar cannot load.
-      });
 
     dispose = () => {
       active = false;

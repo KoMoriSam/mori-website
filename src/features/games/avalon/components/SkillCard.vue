@@ -8,10 +8,15 @@
       <article
         class="card card-border relative h-full w-full overflow-hidden border-base-300 bg-base-200"
       >
-        <img
-          v-bind="getImageAttrs(card.image, '192px')"
+        <ContentImage
+          :src="card.image"
           alt=""
-          class="absolute inset-0 h-full w-full object-cover object-[center_20%]"
+          sizes="192px"
+          layout="fill"
+          fallback="silent"
+          placeholder="none"
+          class="absolute inset-0 size-full"
+          :img-attrs="{ class: 'object-[center_20%]' }"
         />
         <div
           class="absolute inset-x-0 bottom-0 flex max-h-full flex-col items-center bg-gradient-to-t from-black/95 via-black/85 to-transparent text-center text-white"
@@ -52,8 +57,8 @@
   </div>
 </template>
 <script setup>
-import { getImageAttrs } from "@/core/media/responsive-images";
 import { computed } from "vue";
+import ContentImage from "@/ui/display/ContentImage.vue";
 import { useLocale } from "@/i18n";
 import { SKILL_CARDS } from "@/features/games/avalon/utils/presentation";
 const props = defineProps({

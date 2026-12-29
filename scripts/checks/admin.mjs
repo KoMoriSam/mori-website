@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { database, registerWorkerHooks } from "../lib/check-workers.mjs";
 import { formatAnnouncementMarkdown } from "../../shared/announcements.js";
 import { parseAnnouncementMarkdown } from "../release/announcement.mjs";
-import { validateSiteConfig } from "../../shared/site-config.js";
+import { mergeSiteConfig, siteMessageLimit, validateSiteConfig } from "../../shared/site-config.js";
 import { formatUid, parseUidQuery } from "../../shared/users.js";
 import { isAdminIdentity } from "../../workers/auth/session.js";
 import { createUserWithUid } from "../../workers/auth/uid.js";
@@ -115,6 +115,7 @@ async function fixture() {
     ["auth/0006_first_party_auth.sql", authDb],
     ["auth/0007_user_disabled_metadata.sql", authDb],
     ["auth/0008_user_disabled_until.sql", authDb],
+    ["auth/0009_user_sync_state.sql", authDb],
     ["analytics/0001_create_analytics.sql", stats],
   ]) {
     db.sqlite.exec(await readFile(new URL("../../migrations/" + file, import.meta.url), "utf8"));
@@ -154,7 +155,7 @@ async function fixture() {
   const objects = new Map();
   env.ADMIN_CONTENT = { getByName(resource) {
     if (!objects.has(resource)) objects.set(resource,
-      new AdminContent({ storage: memory(), waitUntil(pending) { void pending; } }, env));
+      new AdminContent({ storage: memory(), getWebSockets: () => [], waitUntil(pending) { void pending; } }, env));
     return objects.get(resource);
   } };
   const roomObjects = new Map();
@@ -255,6 +256,7 @@ test("公告排程、并发保护、Markdown 导出与快照恢复", async () =>
     id: "测试", title: "公告 | 冒号: 示例", summary: "两行\n摘要", body: "公告正文",
     tone: "info", priority: "important", pinned: true,
     startsAt: new Date(Date.now() + 3_600_000).toISOString(),
+    action: { href: "/tools/image-converter", label: "立即体验" },
   };
   const { updatedAt } = await request(path).then((response) => response.json());
   const options = { method: "POST", data: { expectedUpdatedAt: updatedAt, item: announcement } };
@@ -263,6 +265,13 @@ test("公告排程、并发保护、Markdown 导出与快照恢复", async () =>
   const created = await attempts.find((response) => response.ok).json();
   assert.equal(created.counts.scheduled, 1);
   assert.equal(created.items[0].revision, 1);
+  assert.deepEqual(created.items[0].action, announcement.action);
+  const badAction = await request(path, {
+    method: "POST",
+    data: { expectedUpdatedAt: created.updatedAt, item: { ...announcement, id: "bad-action", action: { href: "javascript:alert(1)" } } },
+  });
+  assert.equal(badAction.status, 400);
+  assert.equal((await badAction.json()).error, "INVALID_ANNOUNCEMENT");
   const duplicate = await request(path, { method: "POST", data: { expectedUpdatedAt: created.updatedAt, item: announcement } });
   assert.equal(duplicate.status, 409);
   assert.equal((await duplicate.json()).error, "DUPLICATE_ANNOUNCEMENT_ID");
@@ -273,14 +282,18 @@ test("公告排程、并发保护、Markdown 导出与快照恢复", async () =>
   }
   const markdown = parseAnnouncementMarkdown(formatAnnouncementMarkdown(created.items[0]));
   assert.equal(markdown.summary, announcement.summary);
+  assert.deepEqual(markdown.action, announcement.action);
+  assert.equal(await request("/announcements/" + encodeURIComponent(announcement.id)).then((response) => response.text()), "/announcements");
   assert.deepEqual((await request("/api/announcements?refresh=now").then((response) => response.json())).items, []);
+  assert.deepEqual((await request("/api/announcements?refresh=now", { user: "reader" }).then((response) => response.json())).items, []);
   const entry = path + "/" + encodeURIComponent(announcement.id);
   assert.equal((await request(entry + "/expire", { method: "POST", data: { expectedUpdatedAt: created.updatedAt } })).status, 400);
   const changed = await request(entry, { method: "PUT", data: {
-    expectedUpdatedAt: created.updatedAt, item: { startsAt: new Date(Date.now() - 10_000).toISOString() },
+    expectedUpdatedAt: created.updatedAt, item: { startsAt: new Date(Date.now() - 10_000).toISOString(), action: null },
     bumpRevision: true,
   } }).then((response) => response.json());
   assert.equal(changed.items[0].revision, 2);
+  assert.equal(changed.items[0].action, null);
   assert.equal(changed.counts.active, 1);
   const expired = await request(entry + "/expire", { method: "POST", data: { expectedUpdatedAt: changed.updatedAt } }).then((response) => response.json());
   assert.equal(expired.counts.expired, 1);
@@ -595,7 +608,89 @@ test("站点扩展配置校验：顶部横幅、微信展示与模块开关", as
   assert.throws(() => validateSiteConfig({ modules: { unknownModule: { enabled: false, notice: "" } } }));
   const saved = await request("/api/admin/site-config", { method: "PUT", data: { expectedUpdatedAt: null, overrides } });
   assert.equal(saved.status, 200);
-  assert.deepEqual((await request("/api/site-config").then((r) => r.json())).overrides, overrides);
+  const published = await saved.json();
+  assert.ok(published.overrides.site.topBanner.reminderId);
+  assert.deepEqual((await request("/api/site-config").then((r) => r.json())).overrides, published.overrides);
+  assert.deepEqual(published.overrides.site.topBanner, {
+    ...overrides.site.topBanner, reminderId: published.overrides.site.topBanner.reminderId,
+  });
+});
+
+test("横幅只推送已保存内容，普通修订和还原保留提醒版本", async () => {
+  const { request, rawFetch, env } = await fixture();
+  const path = "/api/admin/site-config";
+  const updates = "/api/site-config/updates";
+  const messages = [];
+  env.ADMIN_CONTENT.getByName("site-config").ctx.getWebSockets = () => [{
+    readyState: 1, send: (data) => messages.push(JSON.parse(data)),
+  }];
+  const site = {
+    topBanner: { enabled: true, markdown: "**维护** [详情](/announcements)", tone: "info", dismissible: true },
+    footerCopyright: "Copyright",
+  };
+  const save = (expectedUpdatedAt, remindBanner = false) => request(path, {
+    method: "PUT", data: { expectedUpdatedAt, remindBanner, overrides: { site } },
+  });
+  const first = await (await save(null)).json();
+  const initialId = first.overrides.site.topBanner.reminderId;
+  assert.ok(initialId);
+  assert.deepEqual(messages, [{
+    updatedAt: first.updatedAt,
+    site: { topBanner: first.overrides.site.topBanner },
+  }]);
+  assert.equal((await save(null, true)).status, 409);
+  assert.equal((await save(first.updatedAt, "true")).status, 400);
+  assert.equal(messages.length, 1);
+  site.topBanner.markdown = "维护结束";
+  const edit = await (await save(first.updatedAt)).json();
+  assert.equal(edit.overrides.site.topBanner.reminderId, initialId);
+  const reminder = await (await save(edit.updatedAt, true)).json();
+  const reminderId = reminder.overrides.site.topBanner.reminderId;
+  assert.notEqual(reminderId, initialId);
+  const { backups } = await (await request(path + "/backups")).json();
+  const restored = await (await request(path + "/backups/" + backups[1].id + "/restore", {
+    method: "POST", data: { expectedUpdatedAt: reminder.updatedAt },
+  })).json();
+  assert.equal(restored.overrides.site.topBanner.reminderId, reminderId);
+  assert.equal(restored.overrides.site.topBanner.markdown, first.overrides.site.topBanner.markdown);
+  assert.deepEqual(await (await request(updates)).json(), messages.at(-1));
+  assert.deepEqual(await (await request(updates + "?since=" + restored.updatedAt)).json(), {
+    updatedAt: restored.updatedAt,
+  });
+  assert.equal((await rawFetch(updates, { headers: { Origin: "https://example.org" } })).status, 403);
+});
+
+test("旧站点配置和历史快照移除近况便签，保留横幅原文和长链接", async () => {
+  const href = "https://example.com/" + "x".repeat(2028);
+  const legacy = { site: {
+    topBanner: { enabled: true, text: "原文 [*注*]", href },
+    homeStatusNote: { enabled: true, text: "a_b", label: "近况" },
+  } };
+  const overrides = validateSiteConfig(legacy);
+  assert.deepEqual(overrides.site, { topBanner: legacy.site.topBanner });
+  const defaults = { site: { topBanner: {} }, modules: {}, socials: {}, emails: {}, homeSlides: {} };
+  const { site } = mergeSiteConfig(defaults, overrides);
+  assert.equal(site.topBanner.markdown, "[原文 \\[\\*注\\*\\]](<" + href + ">)");
+  assert.doesNotThrow(() => validateSiteConfig({ site }));
+  assert.throws(() => validateSiteConfig({ site: { topBanner: { markdown: "x".repeat(siteMessageLimit + 1) } } }));
+  assert.throws(() => validateSiteConfig({ site: { topBanner: { markdown: "a", href } } }));
+
+  const { request, env } = await fixture();
+  const path = "/api/admin/site-config";
+  const state = env.ADMIN_CONTENT.getByName("site-config").ctx.storage;
+  const value = { schemaVersion: 1, updatedAt: "2026-01-01T00:00:00.000Z", overrides: legacy };
+  await env.SITE_CONFIG_KV.put("site-config:v1", JSON.stringify(value));
+  await state.put({ latest: value, index: [{ id: "old" }], "backup:old": { value } });
+  for (const endpoint of ["/api/site-config", path, path + "/backups/old"]) {
+    assert.deepEqual((await (await request(endpoint)).json()).overrides, overrides);
+  }
+  const restored = await request(path + "/backups/old/restore", {
+    method: "POST", data: { expectedUpdatedAt: value.updatedAt },
+  });
+  assert.equal(restored.status, 200);
+  const { site: restoredSite } = (await restored.json()).overrides;
+  assert.equal(restoredSite.topBanner.href, href);
+  assert.equal(Object.hasOwn(restoredSite, "homeStatusNote"), false);
 });
 
 test("评论治理中心聚合列表、筛选与锁定折叠", async () => {

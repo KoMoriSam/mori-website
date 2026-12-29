@@ -12,6 +12,20 @@
     "releaseNotes": "Release notes",
     "releasesCount": "{count} release | {count} releases",
     "versionsCount": "{count} version | {count} versions",
-    "changesCount": "{count} change | {count} changes"
+    "changesCount": "{count} change | {count} changes",
+    "lastUpdated": "Updated {date}",
+    "searchLabel": "Search changelog",
+    "searchPlaceholder": "Search version, summary, or release notes",
+    "typeHint": "to filter change types, or",
+    "filteredSummary": "Found {count} release | Found {count} releases",
+    "noMatches": "No matching releases found",
+    "noMatchesHint": "Try adjusting keywords, change types, or years",
+    "clearFilters": "Clear filters",
+    "upgradeNoticeTag": "Upgrade notes",
+    "filterDimensions": {
+      "label": "Filter changelog by dimension",
+      "year": "Release year",
+      "notice": "Release notices"
+    }
   }
 }

@@ -12,7 +12,7 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent } from "vue";
+import { computed, defineAsyncComponent, h } from "vue";
 import { useRoute } from "vue-router";
 import Gate from "@/features/admin/components/Gate.vue";
 import Shell from "@/features/admin/components/Shell.vue";
@@ -23,16 +23,44 @@ import { useLocale } from "@/i18n";
 const route = useRoute();
 const { can } = useMoriAuth();
 const { t } = useLocale();
+const AdminPanelLoading = {
+  name: "AdminPanelLoading",
+  setup() {
+    return () =>
+      h(
+        "div",
+        {
+          class:
+            "flex min-h-[50dvh] items-center justify-center gap-2 text-sm text-base-content/65",
+          role: "status",
+          "aria-busy": "true",
+        },
+        [
+          h("span", {
+            class: "loading loading-spinner loading-sm",
+            "aria-hidden": "true",
+          }),
+          h("span", t("admin.loading")),
+        ],
+      );
+  },
+};
+const defineAdminPanel = (loader) =>
+  defineAsyncComponent({
+    loader,
+    loadingComponent: AdminPanelLoading,
+    delay: 150,
+  });
 const panels = {
-  admin: defineAsyncComponent(() => import("@/features/admin/views/Overview.vue")),
-  "admin-announcements": defineAsyncComponent(() => import("@/features/admin/views/Announcements.vue")),
-  "admin-users": defineAsyncComponent(() => import("@/features/admin/views/Users.vue")),
-  "admin-site-config": defineAsyncComponent(() => import("@/features/admin/views/SiteConfig.vue")),
-  "admin-analytics": defineAsyncComponent(() => import("@/features/admin/views/Analytics.vue")),
-  "admin-comments": defineAsyncComponent(() => import("@/features/admin/views/Comments.vue")),
-  "admin-games": defineAsyncComponent(() => import("@/features/admin/views/Games.vue")),
-  "admin-system": defineAsyncComponent(() => import("@/features/admin/views/System.vue")),
-  "admin-audit": defineAsyncComponent(() => import("@/features/admin/views/AuditLog.vue")),
+  admin: defineAdminPanel(() => import("@/features/admin/views/Overview.vue")),
+  "admin-announcements": defineAdminPanel(() => import("@/features/admin/views/Announcements.vue")),
+  "admin-users": defineAdminPanel(() => import("@/features/admin/views/Users.vue")),
+  "admin-site-config": defineAdminPanel(() => import("@/features/admin/views/SiteConfig.vue")),
+  "admin-analytics": defineAdminPanel(() => import("@/features/admin/views/Analytics.vue")),
+  "admin-comments": defineAdminPanel(() => import("@/features/admin/views/Comments.vue")),
+  "admin-games": defineAdminPanel(() => import("@/features/admin/views/Games.vue")),
+  "admin-system": defineAdminPanel(() => import("@/features/admin/views/System.vue")),
+  "admin-audit": defineAdminPanel(() => import("@/features/admin/views/AuditLog.vue")),
 };
 const denied = computed(() => {
   const needed = adminRouteCapabilities[route.name];

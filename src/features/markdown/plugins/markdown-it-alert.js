@@ -87,7 +87,7 @@ function resolveCalloutMeta(rawType) {
   };
 }
 
-function parseCalloutHeader(content) {
+export function parseCalloutHeader(content) {
   const leadingSpacesLength = content.length - content.trimStart().length;
   const normalized = content.slice(leadingSpacesLength);
   const match = normalized.match(

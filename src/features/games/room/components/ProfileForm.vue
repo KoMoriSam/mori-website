@@ -40,7 +40,7 @@
               placement="top"
               :text="t('games.rerollAnonymous')"
               :aria-label="t('games.rerollAnonymous')"
-              trigger-class="btn btn-square join-item shrink-0"
+              class="btn btn-square join-item shrink-0"
               :disabled="disabled"
               @click="emit('reroll')"
             >

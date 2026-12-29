@@ -3,9 +3,7 @@
     "navigation": {
       "label": "Navigation entre les chapitres",
       "previous": "Chapitre précédent",
-      "next": "Chapitre suivant",
-      "pagedProgress": "Progression du livre {p0}, page du chapitre {p1} sur {p2}. Touchez pour ouvrir les commandes.",
-      "scrollProgress": "Progression du livre {p0}, mode défilement. Touchez pour ouvrir les commandes."
+      "next": "Chapitre suivant"
     },
     "header": {
       "label": "Informations du chapitre",
@@ -25,7 +23,21 @@
       "unread": "Non lu",
       "loadingReads": "Chargement des lectures de 《{p0}》",
       "loadingComments": "Chargement des commentaires de 《{p0}》",
-      "summary": "Volumes : {volumes} · Chapitres : {chapters}"
+      "summary": "Volumes : {volumes} · Chapitres : {chapters}",
+      "searchLabel": "Rechercher dans la table des matières",
+      "searchPlaceholder": "Rechercher un titre de chapitre, un volume ou une date",
+      "filterHint": "pour filtrer par volume ou état de lecture.",
+      "filterLabel": "Filtrer par volume ou état de lecture",
+      "filteredSummary": "{count} chapitre trouvé | {count} chapitres trouvés",
+      "noMatches": "Aucun chapitre correspondant",
+      "noMatchesHint": "Modifiez les mots-clés ou effacez les filtres",
+      "clearFilters": "Effacer les filtres",
+      "recent": "Mis à jour récemment",
+      "filterDimensions": {
+        "status": "Statut de lecture",
+        "volume": "Volume",
+        "update": "État du chapitre"
+      }
     },
     "badges": {
       "revisedHint": "Ce chapitre a été révisé",

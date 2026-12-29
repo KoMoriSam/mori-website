@@ -101,19 +101,66 @@
   }
 
   /* Atomic icon groups do not inherit the anchor's text decoration. */
-  .markdown.prose a.markdown-inline-link {
+  :is(.markdown.prose, .markdown-fragment) a.markdown-inline-link {
     @apply no-underline hover:no-underline;
   }
 
-  .markdown.prose a.markdown-inline-link:hover .markdown-link-text {
+  :is(.markdown.prose, .markdown-fragment)
+    a.markdown-inline-link:hover
+    .markdown-link-text {
     @apply underline;
+  }
+
+  /* Keep inline backticks attached to code content at line breaks. */
+  .markdown.prose
+    :where(code):not(:where(pre *, .not-prose, .not-prose *))::before {
+    content: "`\2060";
+  }
+
+  .markdown.prose
+    :where(code):not(:where(pre *, .not-prose, .not-prose *))::after {
+    content: "\2060`";
+  }
+
+  /* Keep edge icons attached to wrappable elements without splitting them. */
+  :is(.markdown.prose, .markdown-fragment)
+    a.markdown-inline-link
+    .markdown-link-icon-group {
+    white-space: nowrap;
+  }
+
+  :is(.markdown.prose, .markdown-fragment)
+    a.markdown-inline-link
+    .markdown-link-icon-group
+    :where(code, q, samp, abbr, ruby, mjx-container) {
+    white-space: normal;
+  }
+
+  .markdown.prose
+    a.markdown-inline-link
+    .markdown-link-icon-group:has([data-reader-link-icon])
+    code:not(:where(pre *, .not-prose, .not-prose *))::before {
+    content: "\2060`\2060";
+  }
+
+  .markdown.prose
+    a.markdown-inline-link
+    .markdown-link-icon-group:has(.ri-external-link-line)
+    code:not(:where(pre *, .not-prose, .not-prose *))::after {
+    content: "\2060`\2060";
   }
 
   .markdown.prose .markdown-figure {
     @apply clear-both grid w-fit max-w-full grid-cols-1 justify-items-center mx-auto my-2 text-center;
   }
 
-  .markdown.prose .markdown-figure > img {
+  .markdown.prose .markdown-figure > img,
+  .markdown.prose .markdown-figure > [data-content-image] {
+    @apply block mx-auto my-0;
+  }
+
+  .markdown.prose .markdown-figure [data-content-image] > img,
+  .markdown.prose .markdown-figure [data-content-image] > [data-content-image-sizer] {
     @apply block mx-auto my-0;
   }
 
@@ -133,16 +180,32 @@
     @apply clear-none float-left max-w-[50%] ms-0 me-4;
   }
 
-  .markdown.prose .markdown-figure-left > img {
+  .markdown.prose .markdown-figure-left > img,
+  .markdown.prose .markdown-figure-left > [data-content-image],
+  .markdown.prose .markdown-figure-left [data-content-image] > img,
+  .markdown.prose .markdown-figure-left [data-content-image] > [data-content-image-sizer] {
     margin-inline: 0 auto;
+  }
+
+  .markdown.prose .markdown-figure-left [data-content-image] > .content-image-overlay {
+    inset-inline: 0 auto;
+    margin-inline: 0;
   }
 
   .markdown.prose .markdown-figure-right {
     @apply clear-none float-right max-w-[50%] ms-4 me-0;
   }
 
-  .markdown.prose .markdown-figure-right > img {
+  .markdown.prose .markdown-figure-right > img,
+  .markdown.prose .markdown-figure-right > [data-content-image],
+  .markdown.prose .markdown-figure-right [data-content-image] > img,
+  .markdown.prose .markdown-figure-right [data-content-image] > [data-content-image-sizer] {
     margin-inline: auto 0;
+  }
+
+  .markdown.prose .markdown-figure-right [data-content-image] > .content-image-overlay {
+    inset-inline: auto 0;
+    margin-inline: 0;
   }
 
   .markdown.prose .markdown-figure > figcaption {
@@ -247,6 +310,29 @@
     @apply text-base-content/50 line-through decoration-base-content/40;
   }
 
+  /* 原生 HTML <details> 折叠块，基于 DaisyUI collapse 结构保留原生内边距 */
+  :is(.markdown, .markdown-fragment) details.markdown-collapse {
+    margin-block: var(--md-block-component-gap, 1rem);
+    text-align: start;
+  }
+
+  :is(.markdown, .markdown-fragment) details.markdown-collapse > summary.collapse-title {
+    font-weight: 500;
+  }
+
+  :is(.markdown, .markdown-fragment) details.markdown-collapse > .collapse-content {
+    --md-indent: 0px;
+    --md-list-offset: 0px;
+  }
+
+  :is(.markdown, .markdown-fragment) details.markdown-collapse > .collapse-content > :first-child {
+    margin-block-start: 0;
+  }
+
+  :is(.markdown, .markdown-fragment) details.markdown-collapse > .collapse-content > :last-child {
+    margin-block-end: 0;
+  }
+
   /* MathJax 输出自包含的 SVG path */
   .markdown.prose mjx-container[data-reader-latex-source] {
     @apply max-w-full text-[1em];
@@ -257,15 +343,23 @@
   }
 
   .markdown.prose mjx-container[data-reader-latex-source][display="true"] {
-    @apply block max-w-full overflow-x-auto overflow-y-hidden text-center;
+    @apply block max-w-full overflow-x-auto overflow-y-hidden text-center indent-0 scrollbar-thin;
     font-size: var(--md-math-size, 1em);
+    line-height: 0;
+    padding: 0.3em 2px;
   }
 
   .markdown.prose mjx-container[data-reader-latex-source] > svg {
-    @apply inline-block max-w-none;
+    @apply inline-block max-w-none overflow-visible;
   }
 
-  .markdown.prose p:has(mjx-container[display="true"]) {
+  .markdown.prose mjx-container[data-reader-latex-source][display="true"] > svg {
+    @apply block mx-auto;
+    vertical-align: 0 !important;
+  }
+
+  .markdown.prose .scrollable-container:has(> mjx-container[display="true"]) {
     @apply indent-0 text-center;
+    margin-block: 0.5em;
   }
 }

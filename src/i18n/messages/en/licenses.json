@@ -16,6 +16,23 @@
     "dependenciesCount": "{count} dependency version | {count} dependency versions",
     "additionalLicensesCount": "{count} additional license | {count} additional licenses",
     "missingLicensesCount": "{count} package without a top-level license file | {count} packages without a top-level license file",
-    "contentRights": "Blog and novel content rights"
+    "contentRights": "Blog and novel content rights",
+    "projectLicenseMeta": "Project license: MIT",
+    "searchLabel": "Search dependency licenses",
+    "searchPlaceholder": "Search package name, version, source, or license",
+    "licenseHint": "to filter by license type.",
+    "filteredSummary": "Found {count} dependency version | Found {count} dependency versions",
+    "noMatches": "No matching packages found",
+    "noMatchesHint": "Try adjusting the package keyword or license filter",
+    "clearFilters": "Clear filters",
+    "families": {
+      "permissive": "Permissive",
+      "copyleft": "Copyleft",
+      "publicDomain": "Public domain",
+      "fontContent": "Fonts & content",
+      "other": "Other licenses",
+      "missing": "Missing license file"
+    },
+    "exactLicenseFilter": "Filter by exact license"
   }
 }

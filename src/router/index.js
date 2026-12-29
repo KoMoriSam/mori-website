@@ -1,4 +1,5 @@
 import { gameRoutes } from "./game-routes";
+import { getAnnouncementListScroll } from "@/features/announcements/utils/list-state";
 import { getBlogListScroll } from "@/features/blog/utils/list-scroll";
 import {
   installModalHistoryDispatcher,
@@ -11,6 +12,11 @@ const testRoutes = import.meta.env.DEV
   : [];
 
 installModalHistoryDispatcher();
+
+const announcementsPage = {
+  component: () => import("@/features/announcements/views/Announcements.vue"),
+  meta: { title: "站点公告 | 远方之森", localeGroups: ["announcements"] },
+};
 
 export const routes = [
   {
@@ -37,6 +43,7 @@ export const routes = [
       title: "博客 | 远方之森",
       navName: "blog",
       blogList: true,
+      catalogSearch: true,
       localeGroups: ["blog", "reader"],
     },
   },
@@ -48,6 +55,7 @@ export const routes = [
       title: "博客 | 远方之森",
       navName: "blog",
       blogList: true,
+      catalogSearch: true,
       localeGroups: ["blog", "reader"],
     },
   },
@@ -55,13 +63,22 @@ export const routes = [
     path: "/changelog",
     name: "changelog",
     component: () => import("@/features/site/views/Changelog.vue"),
-    meta: { title: "更新日志 | 远方之森", localeGroups: ["changelog"] },
+    meta: {
+      title: "更新日志 | 远方之森",
+      catalogSearch: true,
+      localeGroups: ["changelog"],
+    },
   },
   {
     path: "/announcements",
     name: "announcements",
-    component: () => import("@/features/announcements/views/Announcements.vue"),
-    meta: { title: "站点公告 | 远方之森", localeGroups: ["announcements"] },
+    ...announcementsPage,
+    meta: { ...announcementsPage.meta, catalogSearch: true },
+  },
+  {
+    path: "/announcements/:announcementId",
+    name: "announcement-detail",
+    ...announcementsPage,
   },
   {
     path: "/admin",
@@ -90,6 +107,7 @@ export const routes = [
     meta: {
       title: "账户设置 | 远方之森",
       hideToTop: true,
+      sectionNav: true,
       localeGroups: ["account", "reader"],
     },
     children: [
@@ -102,10 +120,28 @@ export const routes = [
   {
     path: "/licenses",
     name: "licenses",
-    component: () => import("@/features/site/views/Licenses.vue"),
+    component: () => import("@/features/legal/views/Licenses.vue"),
     meta: {
       title: "开源许可与第三方声明 | 远方之森",
-      localeGroups: ["licenses"],
+      localeGroups: ["licenses", "legal", "reader"],
+    },
+  },
+  {
+    path: "/privacy",
+    name: "privacy-policy",
+    component: () => import("@/features/legal/views/PrivacyPolicy.vue"),
+    meta: {
+      title: "隐私政策 | 远方之森",
+      localeGroups: ["legal", "reader"],
+    },
+  },
+  {
+    path: "/terms",
+    name: "terms",
+    component: () => import("@/features/legal/views/TermsOfService.vue"),
+    meta: {
+      title: "用户条款 | 远方之森",
+      localeGroups: ["legal", "reader"],
     },
   },
   {
@@ -115,7 +151,6 @@ export const routes = [
     meta: {
       title: "博客 | 远方之森",
       navName: "blog",
-      hideToTop: true,
       localeGroups: ["blog", "reader"],
     },
   },
@@ -126,7 +161,6 @@ export const routes = [
     meta: {
       title: "博客 | 远方之森",
       navName: "blog",
-      hideToTop: true,
       localeGroups: ["blog", "reader"],
     },
   },
@@ -148,7 +182,6 @@ export const routes = [
       title: "《向远方》 | 远方之森",
       navName: "novel",
       localeGroups: ["novel", "reader"],
-      hideToTop: true,
     },
   },
   {
@@ -158,6 +191,7 @@ export const routes = [
     meta: {
       title: "工具集 | 远方之森",
       navName: "tools",
+      catalogSearch: true,
       localeGroups: ["tools"],
     },
   },
@@ -168,6 +202,7 @@ export const routes = [
     meta: {
       title: "游戏 | 远方之森",
       navName: "games",
+      catalogSearch: true,
       localeGroups: ["games"],
     },
   },
@@ -230,6 +265,14 @@ export function scrollBehavior(to, from, savedPosition) {
     (from.params.articleId || from.meta.article)
   ) {
     const position = getBlogListScroll(to);
+    if (position) return position;
+  }
+  if (
+    to.name === "announcements" &&
+    !to.hash &&
+    from.name === "announcement-detail"
+  ) {
+    const position = getAnnouncementListScroll();
     if (position) return position;
   }
   if (to.hash && !import.meta.env.SSR) {

@@ -164,23 +164,22 @@ export function useDocumentConversion({
     });
   });
 
-  const fileStatus = computed(() =>
-    translate(
+  const fileStatus = computed(() => {
+    if (reading.value) return "";
+    return translate(
       `sinhala.${
-        reading.value
-          ? "reading"
-          : converting.value
-            ? "converting"
-            : error.value
-              ? text.value
-                ? "conversionFailed"
-                : "readFailed"
-              : result.value
-                ? "success"
-                : "fileReady"
+        converting.value
+          ? "converting"
+          : error.value
+            ? text.value
+              ? "conversionFailed"
+              : "readFailed"
+            : result.value
+              ? "success"
+              : "fileReady"
       }`,
-    ),
-  );
+    );
+  });
 
   const documentView = computed(() => ({
     file: file.value,

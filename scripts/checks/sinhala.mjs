@@ -854,6 +854,37 @@ assert.equal(
   "ඳො ඳෙැ ඳෙි ඳෙී ඳෙු ඳෙූ",
   "prebase vowels must remain outside every dedicated braided Nda slot",
 );
+for (const [legacy, unicode] of [
+  ["`M", "ළු"],
+  ["`ME", "ළූ"],
+  ["f`M", "ළෙු"],
+  ["f`ME", "ළෙූ"],
+  ["l`M", "කළු"],
+  ["l`ME", "කළූ"],
+  ["`MKq", "ළුණු"],
+  ["p`M", "චළු"],
+  ["^`M&", "(ළු)"],
+  ["z`MZ", "‘ළු’"],
+]) {
+  assert.equal(
+    fmToUnicode(legacy),
+    unicode,
+    `${legacy}: braided ළු/ළූ alias pure decode`,
+  );
+  assert.equal(
+    fmToUnicodePreservingNonSinhala(legacy),
+    unicode,
+    `${legacy}: braided ළු/ළූ alias mixed-text decode`,
+  );
+  assert.equal(
+    detectSinhalaEncoding(legacy),
+    "legacy",
+    `${legacy}: braided ළු/ළූ alias encoding detection`,
+  );
+}
+assert.equal(unicodeToFm("ළු"), "¿");
+assert.equal(unicodeToFm("ළූ"), "¿E");
+assert.equal(unicodeToFm("ළෙු"), "f¿");
 assert.equal(
   fmToUnicode("Ÿ ¤ ¡ ¶ · ∙ » ¼ ½ ¸ ¹ º Ã ” • \u00a0"),
   "° _ ﹒ ¶ § § Ⅰ Ⅴ Ⅹ ⅰ ⅴ ⅹ ▲ ❏ ■ ▪",
@@ -1596,6 +1627,9 @@ for (const preserved of [
   "Please check pnpm and nginx",
   "nihao shijie zhongguo laoshi xuesheng",
   "Using vercel and supabase with docker",
+  "BSc MSc PhD DSc MBA MBBS BCom BTech BEd BEng DPhil MPhil PgD BMus MMus ThD ThM MDiv",
+  "PhD. MSc. BSc. GPU. LLM. APIs GPUs LLMs KPIs VPNs MoUs PhDs MScs",
+  "GeLU cDNA tvOS GoSL VoIP NaOH McDonald RMSNorm MLOps vLLM MoU ToS GeV MeV MPa GPa pH",
 ]) {
   assert.equal(
     fmToUnicodePreservingNonSinhala(preserved),
@@ -1610,6 +1644,9 @@ for (const [legacy, unicode] of [
   ],
   ["œ", "්‍යර්‍"],
   ["isxy, + English = Sinhala 100% _test_", "සිංහල + English = Sinhala 100% _test_"],
+  ["isxy, BSc MBA MBBS PhD", "සිංහල BSc MBA MBBS PhD"],
+  ['isxy, BSc" MBA" MBBS" PhD\'', "සිංහල BSc, MBA, MBBS, PhD."],
+  ["isxy, ^PhD& (PhD) zPhDZ —MSc˜ GPU' PhD@", "සිංහල (PhD) (PhD) ‘PhD’ “MSc” GPU. PhD?"],
   [
     "w;awvx.=jg tlatla wkawfhla uyweu;s u,aWhk rkawdNrK fjk;awh",
     "අත්අඩංගුවට එක්එක් අන්අයෙක් මහඇමති මල්උයන රන්ආභරණ වෙනත්අය",
@@ -1628,7 +1665,7 @@ for (const [legacy, unicode] of [
 assert.equal(detectSinhalaEncoding("w;awvx.=jg"), "legacy");
 assert.equal(
   detectSinhalaEncoding(
-    "Cloudflare FMAbhaya deepseek antigravity crazy quiz 3.14 10km UTF-8 Vue.js foo_bar",
+    "Cloudflare FMAbhaya deepseek antigravity crazy quiz 3.14 10km UTF-8 Vue.js foo_bar BSc MBA MBBS PhD MSc GeLU cDNA tvOS GoSL APIs GPUs",
   ),
   null,
 );
@@ -2960,12 +2997,50 @@ for (const options of [
         "foo_bar",
         "https://example.com/a-b",
         "user@mail.com",
+        "BSc",
+        "MSc",
+        "PhD",
+        "DSc",
+        "MBA",
+        "MBBS",
+        "BCom",
+        "BTech",
+        "BEd",
+        "BEng",
+        "DPhil",
+        "BArch",
+        "BSc.",
+        "APIs",
+        "GPUs",
+        "CPUs",
+        "IDs",
+        "LEDs",
+        "PyTorch",
+        "DevOps",
+        "SaaS",
+        "TikTok",
+        "Cloudflare",
+        "ESLint",
+        "NaCl",
       ]) {
         const actual = typeSinglish(nonSinhalaWord, target);
         assert.equal(
           actual,
           nonSinhalaWord,
           `${target} Singlish must preserve non-Sinhala ${JSON.stringify(nonSinhalaWord)}`,
+        );
+      }
+
+      // Live Singlish preview must display acronyms directly instead of flashing invalid clusters
+      for (const liveAcronym of ["BSc", "PhD", "BEd", "APIs", "PyTorch"]) {
+        const preview = simulateSinglish([...liveAcronym], {
+          target,
+          fuzzyEnabled: true,
+        });
+        assert.equal(
+          preview.composition?.composedText,
+          liveAcronym,
+          `${target} Singlish live preview must preserve ${liveAcronym}`,
         );
       }
 

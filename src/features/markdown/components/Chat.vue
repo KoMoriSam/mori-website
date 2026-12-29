@@ -252,10 +252,12 @@ section[data-markdown-chat].message-only {
   font-size: var(--md-component-meta-size);
 }
 
+.chat-bubble :deep([data-content-image]),
 .chat-bubble :deep(img) {
   @apply rounded-lg max-w-24 min-w-8;
 }
 
+.chat-bubble:has([data-content-image]),
 .chat-bubble:has(img) {
   padding: calc(var(--md-component-gap) * 0.5);
 }

@@ -131,7 +131,11 @@
             <h2 class="font-serif text-xl font-bold">{{ t("admin.site") }}</h2>
           </header>
           <div class="min-w-0">
-            <DisplayEditor v-model="draft.site" />
+            <DisplayEditor
+              v-model="draft.site"
+              v-model:remind="remindBanner"
+              :published="result.overrides.site?.topBanner?.enabled"
+            />
           </div>
         </section>
         <section
@@ -303,6 +307,7 @@ const siteConfig = useSiteConfigStore();
 const { busy, error, result, run } = useAdminRequest();
 const resource = "site-config";
 const draft = ref(null);
+const remindBanner = ref(false);
 const history = ref(false);
 const pending = shallowRef(null);
 const baseline = shallowRef(null);
@@ -342,7 +347,6 @@ const getOverrides = () => {
 };
 const tabSlices = (overrides) => ({
   site: {
-    homeStatusNote: overrides.site.homeStatusNote,
     topBanner: overrides.site.topBanner,
     footerCopyright: overrides.site.footerCopyright,
   },
@@ -359,7 +363,7 @@ const changedTabs = computed(() => {
   if (!draft.value) return [];
   const slices = tabSlices(getOverrides());
   return tabs.filter(
-    (tab) => JSON.stringify(slices[tab]) !== baseline.value[tab],
+    (tab) => (tab === "site" && remindBanner.value) || JSON.stringify(slices[tab]) !== baseline.value[tab],
   );
 });
 const dirty = computed(() => changedTabs.value.length > 0);
@@ -410,6 +414,7 @@ async function onTabKey(event) {
 }
 
 function apply(value) {
+  remindBanner.value = false;
   const merged = mergeSiteConfig(siteConfigDefaults, value.overrides);
   draft.value = {
     ...merged,
@@ -525,7 +530,7 @@ async function mutate(path, method, data = {}) {
   });
   if (!value) return;
   apply(value);
-  siteConfig.apply(value.overrides);
+  siteConfig.apply(value.overrides, value.updatedAt);
   slidesEditor.value?.refreshLibrary();
 }
 
@@ -539,7 +544,7 @@ async function save() {
     toast.error(error.value, { duration: 4000 });
     return;
   }
-  void mutate(resource, "PUT", { overrides });
+  void mutate(resource, "PUT", { overrides, remindBanner: remindBanner.value });
 }
 
 function confirm(action, id) {

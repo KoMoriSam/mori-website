@@ -9,7 +9,11 @@ import {
   renderAnnouncementMarkdown as renderAnnouncementSource,
   validateAnnouncement as validateAnnouncementSource,
 } from "../release/announcement.mjs";
-import { normalizeAnnouncementsPayload } from "../../shared/announcements.js";
+import {
+  isExternalAnnouncementHref,
+  isValidAnnouncementHref,
+  normalizeAnnouncementsPayload,
+} from "../../shared/announcements.js";
 import {
   announcementKey,
   getPrioritizedActiveAnnouncements,
@@ -18,6 +22,18 @@ import {
   isAnnouncementRead,
   withAnnouncementRead,
 } from "../../src/features/announcements/utils/state.js";
+import {
+  announcementChanges,
+  createAnnouncementDraft,
+  hasDraftChanges,
+  localDate,
+  mergeDraftWithLatest,
+  previewAnnouncementFromDraft,
+  sameAnnouncementRecord,
+  validateAnnouncementDraft,
+} from "../../src/features/announcements/utils/draft.js";
+import { formatAnnouncementDate } from "../../src/features/announcements/utils/format.js";
+import { editMarkdown } from "../../src/features/markdown/utils/edit-markdown.js";
 import {
   MARKDOWN_MODE_STANDARD,
   renderMarkdown,
@@ -431,6 +447,195 @@ const responseJson = async (request, env) => {
   assert.deepEqual(parseAnnouncementsJson(`\uFEFF${JSON.stringify({ ok: true })}`), {
     ok: true,
   });
+}
+
+{
+  // 草稿校验、差异计算、时间保精度与多语言日期格式
+  assert.equal(localDate(""), "");
+  assert.equal(localDate("not-a-date"), "");
+
+  const original = {
+    id: "keep-seconds",
+    revision: 2,
+    title: "原标题",
+    summary: "原摘要",
+    body: "原正文",
+    tone: "info",
+    priority: "normal",
+    pinned: false,
+    startsAt: "2026-09-12T16:05:37.456Z",
+    endsAt: "2026-09-20T16:05:37.456Z",
+    status: "active",
+  };
+  const draft = createAnnouncementDraft(original);
+  assert.equal(hasDraftChanges(draft, original), false);
+  assert.equal(validateAnnouncementDraft(draft).valid, true);
+
+  // 仅改正文时不得截断原始发布/结束时间的秒数与毫秒
+  draft.body = "更新后的正文";
+  assert.equal(hasDraftChanges(draft, original), true);
+  assert.deepEqual(announcementChanges(draft, original), { body: "更新后的正文" });
+
+  // 恢复原值后不再被视为脏草稿
+  draft.body = original.body;
+  assert.equal(hasDraftChanges(draft, original), false);
+
+  // 清空结束时间输出 null
+  draft.endsAt = "";
+  assert.deepEqual(announcementChanges(draft, original), { endsAt: null });
+
+  // 起止时间相等、空白标题/摘要、保留 ID 必须判为无效
+  assert.equal(
+    validateAnnouncementDraft({ ...draft, endsAt: draft.startsAt }).endsBeforeStart,
+    true,
+  );
+  assert.equal(
+    validateAnnouncementDraft({ ...draft, endsAt: draft.startsAt }).valid,
+    false,
+  );
+  assert.equal(
+    validateAnnouncementDraft({ ...draft, title: "   \n  " }).valid,
+    false,
+  );
+  assert.equal(
+    validateAnnouncementDraft({ ...draft, summary: "  " }).valid,
+    false,
+  );
+  assert.equal(
+    validateAnnouncementDraft(
+      { ...createAnnouncementDraft(null), id: "backups", title: "t", summary: "s", body: "b" },
+      { isNew: true },
+    ).idInvalid,
+    true,
+  );
+
+  // 规范字段对比忽略派生 status，合并保留本地修改字段
+  assert.equal(sameAnnouncementRecord(original, { ...original, status: "expired" }), true);
+  const remote = { ...original, revision: 3, summary: "远端摘要" };
+  assert.equal(sameAnnouncementRecord(original, remote), false);
+  const localDraft = { ...createAnnouncementDraft(original), body: "本地正文", bumpRevision: true };
+  const merged = mergeDraftWithLatest(localDraft, original, remote);
+  assert.equal(merged.summary, "远端摘要");
+  assert.equal(merged.body, "本地正文");
+  assert.equal(merged.bumpRevision, true);
+
+  // 实时预览推导待发布状态与递增修订号
+  const futureStart = new Date(Date.now() + 86_400_000).toISOString();
+  const preview = previewAnnouncementFromDraft(
+    { ...createAnnouncementDraft(original), startsAt: localDate(futureStart), endsAt: "", bumpRevision: true },
+    original,
+  );
+  assert.equal(preview.status, "scheduled");
+  assert.equal(preview.active, false);
+  assert.equal(preview.revision, 3);
+
+  // 4 种语言日期格式均保留完整年份与 24 小时时刻，且僧伽罗语带本地月份
+  const sampleIso = "2026-12-28T13:00:00.000Z";
+  for (const code of ["zh-CN", "en", "fr", "si"]) {
+    const formatted = formatAnnouncementDate(sampleIso, true, code);
+    assert.match(formatted, /2026/);
+    assert.match(formatted, /21[:.]00/);
+  }
+  assert.match(formatAnnouncementDate(sampleIso, true, "si"), /දෙසැම්බර්/);
+
+  // 跳转链接（action）校验、规范化、Markdown 往返、草稿差异与冲突合并
+  assert.equal(isValidAnnouncementHref("/tools/image-converter"), true);
+  assert.equal(isValidAnnouncementHref("https://example.com/path?a=1"), true);
+  assert.equal(isValidAnnouncementHref("javascript:alert(1)"), false);
+  assert.equal(isValidAnnouncementHref("//evil.example"), false);
+  assert.equal(isValidAnnouncementHref("https://user:pass@example.com"), false);
+  assert.equal(isExternalAnnouncementHref("/tools"), false);
+  assert.equal(isExternalAnnouncementHref("https://example.com"), true);
+
+  const withAction = {
+    ...original,
+    action: { href: "/tools/image-converter", label: "立即体验" },
+  };
+  const actionMd = renderAnnouncementSource(withAction);
+  const parsedWithAction = parseAnnouncementSource(actionMd, "action.md");
+  assert.deepEqual(parsedWithAction.action, {
+    href: "/tools/image-converter",
+    label: "立即体验",
+  });
+  const actionWithoutLabel = validateAnnouncementSource({
+    ...original,
+    action: { href: "https://example.com", label: "   " },
+  });
+  assert.deepEqual(actionWithoutLabel.action, { href: "https://example.com" });
+  assert.throws(
+    () =>
+      validateAnnouncementSource({
+        ...original,
+        action: { href: "javascript:void(0)" },
+      }),
+    /action/,
+  );
+  assert.throws(
+    () =>
+      validateAnnouncementSource({
+        ...original,
+        action: { href: "/tools", label: "多行\n文案" },
+      }),
+    /action/,
+  );
+
+  const actionOriginal = {
+    ...original,
+    action: { href: "/tools/image-converter", label: "立即体验" },
+  };
+  const actionDraft = createAnnouncementDraft(actionOriginal);
+  assert.equal(hasDraftChanges(actionDraft, actionOriginal), false);
+  assert.equal(validateAnnouncementDraft(actionDraft).valid, true);
+  assert.equal(
+    sameAnnouncementRecord(actionOriginal, {
+      ...actionOriginal,
+      action: { href: "/tools/image-converter", label: "立即体验" },
+    }),
+    true,
+  );
+  assert.equal(
+    sameAnnouncementRecord(actionOriginal, {
+      ...actionOriginal,
+      action: { href: "/tools/other", label: "立即体验" },
+    }),
+    false,
+  );
+  actionDraft.actionHref = "";
+  actionDraft.actionLabel = "";
+  assert.deepEqual(announcementChanges(actionDraft, actionOriginal), {
+    action: null,
+  });
+  assert.equal(
+    validateAnnouncementDraft({
+      ...actionDraft,
+      actionHref: "javascript:alert(1)",
+    }).actionInvalid,
+    true,
+  );
+  assert.equal(
+    validateAnnouncementDraft({
+      ...actionDraft,
+      actionHref: "",
+      actionLabel: "只有文案",
+    }).actionInvalid,
+    true,
+  );
+  const actionMerged = mergeDraftWithLatest(
+    { ...createAnnouncementDraft(actionOriginal), actionHref: "https://example.com", actionLabel: "访问官网" },
+    actionOriginal,
+    { ...actionOriginal, revision: 3, summary: "远端更新" },
+  );
+  assert.equal(actionMerged.summary, "远端更新");
+  assert.equal(actionMerged.actionHref, "https://example.com");
+  assert.equal(actionMerged.actionLabel, "访问官网");
+
+  // 统一 Markdown 格式化纯函数校验
+  assert.equal(editMarkdown("bold", "hello world", 6, 11).text, "**world**");
+  assert.equal(editMarkdown("italic", "hello", 0, 5).text, "_hello_");
+  assert.equal(editMarkdown("code", "a`b", 0, 3).text, "`` a`b ``");
+  assert.equal(editMarkdown("link", "docs", 0, 4).text, "[docs](https://)");
+  assert.equal(editMarkdown("task", "one\ntwo", 0, 7).text, "- [ ] one\n- [ ] two");
+  assert.match(editMarkdown("details", "hint", 0, 4).text, /> \[!NOTE\]-\n> hint/);
 }
 
 console.log("检查通过：公告内容、展示时间与发布流程。");

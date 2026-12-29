@@ -1,5 +1,6 @@
 <template>
   <Modal
+    ref="modalRef"
     :visible="Boolean(mode)"
     :button-mode="buttonMode"
     :button-text="buttonText"
@@ -131,6 +132,20 @@
         class="max-w-none min-w-0 wrap-break-word"
       />
     </template>
+
+    <template
+      v-if="showsAnnouncementDetail && displayAnnouncement.action"
+      #actions
+    >
+      <button type="button" class="btn btn-ghost" @click="dismissDetail">
+        {{ translate("common.modal.gotIt") }}
+      </button>
+      <ActionLink
+        :action="displayAnnouncement.action"
+        :preview="preview"
+        @activate="activateAction"
+      />
+    </template>
   </Modal>
 </template>
 
@@ -138,20 +153,45 @@
 import { useLocale } from '@/i18n';
 const { t: translate, locale: uiLocale } = useLocale();
 
-import { computed, defineAsyncComponent, ref, watch } from "vue";
+import { computed, defineAsyncComponent, h, onMounted, ref, watch } from "vue";
 
+import ActionLink from "@/features/announcements/components/ActionLink.vue";
 import NoticeBadges from "@/features/announcements/components/NoticeBadges.vue";
 import NoticeTitle from "@/features/announcements/components/NoticeTitle.vue";
 import Modal from "@/ui/overlay/Modal.vue";
-import LoadingIndicator from "@/ui/feedback/LoadingIndicator.vue";
 import { useAnnouncementStore } from "@/features/announcements/store";
 import { formatAnnouncementDate } from "@/features/announcements/utils/format";
+
+const loadRenderer = () => import("@/features/markdown/components/Renderer.vue");
+const NoticeBodyPlaceholder = {
+  name: "NoticeBodyPlaceholder",
+  setup() {
+    return () =>
+      h(
+        "div",
+        {
+          class:
+            "min-h-40 space-y-3 py-1 motion-reduce:[&_.skeleton]:animate-none",
+          role: "status",
+          "aria-busy": "true",
+        },
+        [
+          h("span", { class: "sr-only" }, translate("common.notices.loading")),
+          h("div", { class: "skeleton h-4 w-2/5" }),
+          h("div", { class: "skeleton h-3.5 w-full" }),
+          h("div", { class: "skeleton h-3.5 w-11/12" }),
+          h("div", { class: "skeleton h-3.5 w-4/5" }),
+          h("div", { class: "skeleton h-3.5 w-3/5" }),
+        ],
+      );
+  },
+};
 
 const rendererFailed = ref(false);
 let retryLoad = null;
 const Renderer = defineAsyncComponent({
-  loader: () => import("@/features/markdown/components/Renderer.vue"),
-  loadingComponent: LoadingIndicator,
+  loader: loadRenderer,
+  loadingComponent: NoticeBodyPlaceholder,
   delay: 0,
   onError(error, retry) {
     retryLoad = retry;
@@ -163,6 +203,12 @@ const retryRenderer = () => {
   retryLoad?.();
   retryLoad = null;
 };
+
+onMounted(() => {
+  void loadRenderer().catch((error) => {
+    console.warn("公告正文渲染器预加载失败", error);
+  });
+});
 
 const props = defineProps({
   mode: {
@@ -182,9 +228,14 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  preview: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const announcementStore = useAnnouncementStore();
+const modalRef = ref(null);
 
 const emit = defineEmits([
   "acknowledge",
@@ -246,5 +297,24 @@ const submit = () => {
   emit("acknowledge-detail");
 
   if (props.canGoBack) return false;
+};
+
+const dismissDetail = () => {
+  if (submit() !== false) modalRef.value?.close();
+};
+
+const activateAction = (event) => {
+  if (!props.preview && displayAnnouncement.value?.active) {
+    announcementStore.markRead(displayAnnouncement.value);
+  }
+  const modified =
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey ||
+    event.button !== 0;
+  if (!modified) {
+    emit("close");
+  }
 };
 </script>

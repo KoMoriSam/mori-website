@@ -135,7 +135,36 @@
     },
     "lobbyHint": "需要 {min}–{max} 名玩家全部在线并准备，5 秒后自动开始。",
     "prepare": "准备",
-    "confirmEnd": "确认终止本局？不计胜负。"
+    "confirmEnd": "确认终止本局？不计胜负。",
+    "realtimeOnline": "多人实时联机",
+    "searchLabel": "游戏检索",
+    "searchPlaceholder": "搜索游戏名称、玩法或人数",
+    "chooseGenre": "选择游戏类型",
+    "genreSuggestions": "游戏类型筛选建议",
+    "removeGenre": "移除类型 {p0}",
+    "summary": "共 {count} 款游戏",
+    "filteredSummary": "找到 {count} 款游戏",
+    "noMatches": "未找到匹配的游戏",
+    "noMatchesHint": "尝试修改关键词或切换类型筛选",
+    "clearFilters": "清除筛选",
+    "playerTiers": {
+      "solo": "单人",
+      "duo": "双人",
+      "small": "3–4 人",
+      "medium": "5–6 人",
+      "party": "7 人及以上"
+    },
+    "filterTags": {
+      "strategy": "策略",
+      "economic": "经济建设",
+      "deduction": "身份推理",
+      "party": "聚会派对"
+    },
+    "filterDimensions": {
+      "label": "按维度筛选游戏",
+      "players": "按人数",
+      "genre": "按玩法"
+    }
   },
   "fogport": {
     "title": "雾港商纪",

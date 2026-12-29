@@ -1,0 +1,26 @@
+/js/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/css/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/images/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/site-data/articles-*.json
+  Cache-Control: public, max-age=31536000, immutable
+
+/site-data/images-*.json
+  Cache-Control: public, max-age=31536000, immutable
+
+/site-data/articles.json
+  Cache-Control: public, max-age=0, must-revalidate
+
+/site-data/images.json
+  Cache-Control: public, max-age=0, must-revalidate
+
+/*.html
+  Cache-Control: public, max-age=0, must-revalidate

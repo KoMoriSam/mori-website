@@ -71,6 +71,56 @@ test("failed live verification restores the previous version", async () => {
     [`${candidateId}@100%`], [`${oldId}@100%`]]);
 });
 
+test("live verification tolerates edge propagation past 8 attempts and reports API diagnostics on exhaustion", async () => {
+  const createDelayed = (convergeOn) => {
+    const changes = [];
+    let active = { id: 0, versions: [{ version_id: oldId, percentage: 100 }] };
+    let liveChecks = 0;
+    const command = async (args) => {
+      if (args[1] === "deployments") return JSON.stringify(active);
+      const specs = args.slice(3, args.indexOf("--config"));
+      changes.push(specs);
+      active = { id: changes.length, versions: specs.map((spec) => {
+        const [version_id, share] = spec.split("@");
+        return { version_id, percentage: parseInt(share) };
+      }) };
+    };
+    const request = async (url, { headers }) => {
+      const overridden = "Cloudflare-Workers-Version-Overrides" in headers;
+      const id = overridden
+        ? active.versions.find(({ percentage }) => percentage === 0)?.version_id
+        : active.versions.find(({ percentage }) => percentage === 100)?.version_id;
+      if (!overridden && url.pathname === "/api/version") liveChecks++;
+      if (url.pathname === "/api/version") return Response.json({ version: id });
+      if (url.pathname === "/changelog.json") return Response.json(id === candidateId ? changelog : oldChangelog);
+      if (url.pathname === "/api/changelog")
+        return Response.json(liveChecks >= convergeOn ? changelog : oldChangelog);
+      if (url.pathname === "/") return new Response('<script type="module" crossorigin src="/js/index-abc.js"></script>',
+        { headers: { "content-type": "text/html" } });
+      return new Response(null, { headers: { "content-type": "application/javascript" } });
+    };
+    return {
+      changes,
+      get liveChecks() { return liveChecks; },
+      run: () => deployWebsiteVersion(candidateId,
+        { env: {}, assertCurrent: async () => {}, changelog }, { command, request, delay: async () => {} }),
+    };
+  };
+
+  const slow = createDelayed(12);
+  await slow.run();
+  assert.equal(slow.liveChecks, 12);
+  assert.deepEqual(slow.changes, [[`${oldId}@100%`, `${candidateId}@0%`], [`${candidateId}@100%`]]);
+
+  const stuck = createDelayed(Infinity);
+  await assert.rejects(
+    stuck.run(),
+    new RegExp(`HTTP 200, expected ${changelog.items[0].version}.*got ${oldChangelog.items[0].version}`),
+  );
+  assert.equal(stuck.liveChecks, 18);
+  assert.deepEqual(stuck.changes, [[`${oldId}@100%`, `${candidateId}@0%`], [`${candidateId}@100%`], [`${oldId}@100%`]]);
+});
+
 test("a newer production commit prevents a staged version from taking traffic", async () => {
   const build = deployment();
   let checks = 0;

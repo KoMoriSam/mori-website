@@ -114,17 +114,20 @@ try {
     optimizeDeps: { noDiscovery: true, include: [] },
   });
   try {
-    const { default: LicensePage } = await server.ssrLoadModule("/src/features/site/views/Licenses.vue");
+    const { default: LicensePage } = await server.ssrLoadModule("/src/features/legal/views/Licenses.vue");
     const { LOCALE_SERVICE } = await server.ssrLoadModule("/src/i18n/index.js");
     const { default: data } = await server.ssrLoadModule("/src/router/license-data.js");
     const app = createSSRApp(LicensePage);
     const router = createRouter({ history: createMemoryHistory(), routes: [
       { path: "/", name: "home", component: {} },
       { path: "/licenses", name: "licenses", component: LicensePage },
+      { path: "/privacy", name: "privacy-policy", component: {} },
+      { path: "/terms", name: "terms", component: {} },
       { path: "/changelog", name: "changelog", component: {} },
     ] });
     app.use(createPinia());
     app.use(router);
+    app.component("ClientOnly", { setup: (_, { slots }) => () => slots.default?.() });
     app.provide(LOCALE_SERVICE, { locale: ref("zh-CN"), t: (key) => key, text: (value) => value });
     await router.push("/licenses");
     await router.isReady();

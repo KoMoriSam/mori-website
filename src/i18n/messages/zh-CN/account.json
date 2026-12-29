@@ -70,6 +70,8 @@
       "emailPublic": "在公开资料中显示邮箱"
     },
     "preferences": {
+      "syncLabel": "云同步",
+      "syncDesc": "跨设备同步本设备偏好、阅读进度、公告已读与活跃桌游状态",
       "appearanceAndLanguage": "外观与语言",
       "themeMode": "主题模式",
       "singleTheme": "固定主题",
@@ -83,8 +85,8 @@
       "gameAnonymous": "默认匿名参与"
     },
     "privacy": {
-      "cookiesTitle": "Cookie 与本地存储",
-      "manageCookies": "查看条款与清单",
+      "cookiesTitle": "隐私与同步",
+      "legalTitle": "政策与条款",
       "dataTitle": "数据导出与备份",
       "exportTitle": "导出个人数据",
       "exportDesc": "包含个人资料、社交链接与当前登录设备",
@@ -107,7 +109,7 @@
       "announcementReadsCount": "{count} 条已读",
       "gameCache": "桌游本地记录",
       "gameCacheCount": "{count} 项记录",
-      "topBanner": "顶部横幅提示",
+      "topBanner": "站点提示",
       "topBannerHidden": "当前已关闭",
       "topBannerVisible": "正常显示",
       "restoreBanner": "恢复显示",
@@ -115,7 +117,7 @@
       "clear": "清除",
       "cleared": "已清除",
       "clearAll": "全部清除",
-      "clearAllConfirm": "将清除本机的小说阅读进度、公告已读状态、桌游记录与横幅状态，不影响登录与 Cookie 偏好。",
+      "clearAllConfirm": "将清除本机的小说阅读进度、公告已读状态、桌游记录与站点提示的关闭记录，不影响登录与 Cookie 偏好。",
       "clearedAll": "已清除全部本地记录"
     },
     "security": {
@@ -138,12 +140,12 @@
         "viewLinkedAccounts": "管理关联账号"
       },
       "emailTitle": "登录邮箱",
-      "emailUnset": "未设置邮箱",
+      "emailUnset": "未设置",
       "emailVerified": "已验证",
       "emailUnverified": "未验证",
-      "emailQuotaPausedBadge": "邮箱验证暂停中",
-      "emailUnavailableBadge": "邮箱验证未开启",
-      "pendingEmailBadge": "待验证新邮箱",
+      "emailQuotaPausedBadge": "验证已暂停",
+      "emailUnavailableBadge": "验证未开启",
+      "pendingEmailBadge": "待验证",
       "verifyEmail": "验证邮箱",
       "changeEmail": "修改邮箱",
       "setEmail": "设置邮箱",
@@ -160,8 +162,9 @@
       "emailChangeCodeSent": "验证码已发送至新邮箱，验证通过后生效",
       "emailChangeCancelled": "已取消更换邮箱",
       "passwordTitle": "登录密码",
-      "passwordEnabled": "已设置",
-      "passwordUnset": "尚未设置",
+      "passwordSignInLabel": "邮箱或用户名登录",
+      "passwordNeedsEmail": "需先绑定并验证登录邮箱",
+      "passwordNeedsVerifiedEmail": "需先验证登录邮箱",
       "configured": "已启用",
       "notConfigured": "未设置",
       "passwordUpdatedAt": "最近修改于 {date}",
@@ -242,7 +245,9 @@
       "deleteConfirmPrompt": "请输入 {handle} 以确认注销",
       "deleteConfirmButton": "确认永久注销",
       "verifyEmailForPassword": "设置登录密码前，请先绑定并验证登录邮箱。",
-      "enterCode": "输入验证码"
+      "enterCode": "输入验证码",
+      "verifyCodeSubtitle": "已向 {email} 发送 6 位验证码",
+      "verifyLater": "暂不验证"
     },
     "errors": {
       "failed": "操作失败，请稍后重试。",

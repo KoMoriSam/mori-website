@@ -23,7 +23,6 @@ export const unicodeWebsiteFonts = [
     cssVariable: "--font-noto-sans-sinhala",
     inputFontFamily:
       '"Noto Sans Sinhala Variable", "Noto Sans Sinhala Input Latin"',
-    previewFontFamily: '"Noto Sans Sinhala Preview", sans-serif',
     supportsFontWeight: true,
   },
   {
@@ -32,7 +31,6 @@ export const unicodeWebsiteFonts = [
     cssVariable: "--font-noto-serif-sinhala",
     inputFontFamily:
       '"Noto Serif Sinhala Variable", "Noto Serif Sinhala Input Latin"',
-    previewFontFamily: '"Noto Serif Sinhala Preview", serif',
     supportsFontWeight: true,
   },
   {
@@ -40,7 +38,6 @@ export const unicodeWebsiteFonts = [
     label: "Maname",
     cssVariable: "--font-maname",
     inputFontFamily: '"Maname", "Maname Input Latin"',
-    previewFontFamily: '"Maname Preview", serif',
   },
 ].map((font) => ({
   ...font,

@@ -54,20 +54,10 @@
                   t(item.labelKey)
                 }}</span>
                 <span
-                  class="badge badge-sm"
-                  :class="
-                    modules[item.id].enabled
-                      ? 'badge-soft badge-success'
-                      : 'badge-soft badge-warning'
-                  "
+                  v-if="!modules[item.id].enabled"
+                  class="badge badge-soft badge-warning badge-sm"
                 >
-                  {{
-                    t(
-                      modules[item.id].enabled
-                        ? "admin.moduleRunning"
-                        : "admin.modulePaused",
-                    )
-                  }}
+                  {{ t("admin.modulePaused") }}
                 </span>
               </div>
             </div>

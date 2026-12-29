@@ -200,7 +200,12 @@ export function useAccount() {
     } catch (failure) {
       const message = resolveError(failure);
       toast.error(message, { duration: 4000 });
-      return { ok: false, error: message, retryAfter: failure?.payload?.retryAfter };
+      return {
+        ok: false,
+        error: message,
+        code: failure?.payload?.error || "",
+        retryAfter: failure?.payload?.retryAfter,
+      };
     } finally {
       busySecurity.value = false;
     }
@@ -230,18 +235,37 @@ export function useAccount() {
     if (busySecurity.value) return { ok: false };
     busySecurity.value = true;
     try {
-      await fetchJson("/api/account/email/verify/send", {
+      const data = await fetchJson("/api/account/email/verify/send", {
         method: "POST",
         cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ locale: locale.value, target }),
       });
+      if (data?.alreadyVerified) {
+        await load();
+        void auth.retry();
+        toast.success(t("account.security.emailVerifySuccess"));
+        return { ok: true, alreadyVerified: true };
+      }
+      if (account.value?.security && data?.expiresAt) {
+        account.value = {
+          ...account.value,
+          security: {
+            ...account.value.security,
+            ...(target === "current"
+              ? { pendingVerifyExpiresAt: data.expiresAt }
+              : { pendingEmailExpiresAt: data.expiresAt }),
+          },
+        };
+      }
       toast.success(t("account.security.otpSent"));
-      return { ok: true };
+      return { ok: true, expiresAt: data?.expiresAt || null };
     } catch (failure) {
+      const code = failure?.payload?.error || "";
+      if (code === "OTP_EXPIRED") void load();
       const message = resolveError(failure);
       toast.error(message, { duration: 4000 });
-      return { ok: false, retryAfter: failure?.payload?.retryAfter };
+      return { ok: false, retryAfter: failure?.payload?.retryAfter, code };
     } finally {
       busySecurity.value = false;
     }
@@ -264,9 +288,11 @@ export function useAccount() {
       );
       return { ok: true };
     } catch (failure) {
+      const errorCode = failure?.payload?.error || "";
+      if (errorCode === "OTP_EXPIRED") void load();
       const message = resolveError(failure);
       toast.error(message, { duration: 4000 });
-      return { ok: false, error: message };
+      return { ok: false, error: message, code: errorCode };
     } finally {
       busySecurity.value = false;
     }

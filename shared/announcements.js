@@ -7,7 +7,62 @@ export const ANNOUNCEMENT_TEXT_LIMITS = Object.freeze({
   title: 160,
   summary: 320,
   body: 20000,
+  actionLabel: 48,
+  actionPath: 512,
+  actionUrl: 2048,
 });
+
+const INTERNAL_HREF_RE = /^\/(?!\/)[^\s\\]*$/;
+const EXTERNAL_HREF_RE = /^https?:\/\/[^\s\\]+$/i;
+
+export function isExternalAnnouncementHref(href) {
+  return typeof href === "string" && EXTERNAL_HREF_RE.test(href.trim());
+}
+
+export function isValidAnnouncementHref(href) {
+  if (typeof href !== "string") return false;
+  const trimmed = href.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith("/")) {
+    return (
+      trimmed.length <= ANNOUNCEMENT_TEXT_LIMITS.actionPath &&
+      INTERNAL_HREF_RE.test(trimmed)
+    );
+  }
+  if (
+    trimmed.length > ANNOUNCEMENT_TEXT_LIMITS.actionUrl ||
+    !EXTERNAL_HREF_RE.test(trimmed)
+  ) {
+    return false;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return Boolean(parsed.hostname) && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
+}
+
+const normalizeAnnouncementAction = (value) => {
+  if (value == null) return { valid: true, action: null };
+  if (typeof value !== "object" || Array.isArray(value)) {
+    return { valid: false, action: null };
+  }
+  const href = typeof value.href === "string" ? value.href.trim() : "";
+  if (!isValidAnnouncementHref(href)) return { valid: false, action: null };
+  const rawLabel = value.label;
+  if (rawLabel != null && typeof rawLabel !== "string") {
+    return { valid: false, action: null };
+  }
+  const label = typeof rawLabel === "string" ? rawLabel.trim() : "";
+  if (
+    label.length > ANNOUNCEMENT_TEXT_LIMITS.actionLabel ||
+    /[\r\n]/.test(label)
+  ) {
+    return { valid: false, action: null };
+  }
+  return { valid: true, action: label ? { href, label } : { href } };
+};
 
 const normalizeBoundedText = (value, maxLength) => {
   if (typeof value !== "string") return "";
@@ -43,6 +98,7 @@ const normalizeAnnouncement = (value, { now, onInvalid } = {}) => {
         ? value.endsAt.trim()
         : "";
   const endsAtTimestamp = endsAt === null ? null : Date.parse(endsAt);
+  const actionResult = normalizeAnnouncementAction(value.action);
   const evaluateAtNow = Number.isFinite(now);
 
   const invalid = [
@@ -57,6 +113,7 @@ const normalizeAnnouncement = (value, { now, onInvalid } = {}) => {
     ["startsAt", !Number.isFinite(startsAtTimestamp)],
     ["endsAt", endsAtTimestamp !== null && !Number.isFinite(endsAtTimestamp)],
     ["endBeforeStart", endsAtTimestamp !== null && endsAtTimestamp <= startsAtTimestamp],
+    ["action", !actionResult.valid],
     ["active", !evaluateAtNow && typeof value.active !== "boolean"],
   ].find(([, invalid]) => invalid);
   if (invalid) {
@@ -81,6 +138,7 @@ const normalizeAnnouncement = (value, { now, onInvalid } = {}) => {
     startsAt: new Date(startsAtTimestamp).toISOString(),
     endsAt:
       endsAtTimestamp === null ? null : new Date(endsAtTimestamp).toISOString(),
+    action: actionResult.action,
     active: evaluateAtNow
       ? endsAtTimestamp === null || endsAtTimestamp > now
       : value.active,
@@ -172,10 +230,10 @@ export function validateAnnouncementInput(value) {
 }
 
 export function formatAnnouncementMarkdown(item) {
-  const { id, revision, title, summary, tone, priority, pinned, startsAt, endsAt, body } =
+  const { id, revision, title, summary, tone, priority, pinned, startsAt, endsAt, action, body } =
     validateAnnouncementInput(item);
   const metadata = { id, revision, title, summary, tone, priority, pinned, startsAt,
-    ...(endsAt && { endsAt }) };
+    ...(endsAt && { endsAt }), ...(action && { action }) };
   const lines = Object.entries(metadata).map(([key, value]) => `${key}: ${JSON.stringify(value)}`);
   return `---\n${lines.join("\n")}\n---\n\n${body}\n`;
 }

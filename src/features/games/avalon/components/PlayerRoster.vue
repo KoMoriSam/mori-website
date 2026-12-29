@@ -179,34 +179,33 @@
                               : 'ring-base-300'
                       "
                     >
-                      <img
+                      <ContentImage
                         v-if="portraits[player.id]"
-                        v-bind="
-                          getImageAttrs(
-                            roleImage(portraits[player.id].role),
-                            '96px',
-                          )
-                        "
-                        @error="$event.currentTarget.style.opacity = '0'"
-                        @load="$event.currentTarget.style.opacity = ''"
+                        :src="roleImage(portraits[player.id].role)"
                         alt=""
-                        class="absolute inset-0 h-full w-full origin-top scale-150 object-cover object-top"
-                        :class="
-                          portraits[player.id].guessed
-                            ? 'grayscale opacity-70'
-                            : ''
-                        "
+                        sizes="96px"
+                        layout="fill"
+                        fallback="silent"
+                        placeholder="none"
+                        class="absolute inset-0 size-full"
+                        :img-attrs="{
+                          class: [
+                            'origin-top scale-150 object-top',
+                            portraits[player.id].guessed
+                              ? 'grayscale opacity-70'
+                              : '',
+                          ],
+                        }"
                       />
-                      <img
+                      <ContentImage
                         v-else
-                        v-bind="
-                          getImageAttrs(
-                            '/assets/images/games/avalon/card.webp',
-                            '96px',
-                          )
-                        "
+                        src="/assets/images/games/avalon/card.webp"
                         alt=""
-                        class="h-full w-full object-cover"
+                        sizes="96px"
+                        layout="fill"
+                        fallback="silent"
+                        placeholder="none"
+                        class="size-full"
                       />
                     </div>
                   </div>
@@ -330,10 +329,15 @@
                       "
                       @click="skillPopover?.open()"
                     >
-                      <img
-                        v-bind="getImageAttrs(SKILL_CARDS.lady.image, '96px')"
+                      <ContentImage
+                        :src="SKILL_CARDS.lady.image"
                         alt=""
-                        class="size-4 shrink-0 rounded-full object-cover object-top"
+                        sizes="96px"
+                        layout="fill"
+                        fallback="silent"
+                        placeholder="none"
+                        class="size-4 shrink-0 rounded-full"
+                        :img-attrs="{ class: 'object-top' }"
                       />
                       {{ t("avalon.lady.holder") }}
                     </button>
@@ -396,13 +400,13 @@
 <script setup>
 import { computed, h, ref, watch } from "vue";
 import { useMediaQuery } from "@vueuse/core";
+import ContentImage from "@/ui/display/ContentImage.vue";
 import ScrollableContainer from "@/ui/display/ScrollableContainer.vue";
 import { useLocale } from "@/i18n";
 import { useModal } from "@/core/composables/useModal";
 import { useAvalonNotes } from "@/features/games/avalon/composables/useAvalonNotes";
 import { AVALON_MID_DESKTOP_QUERY } from "@/features/games/avalon/composables/useAvalonLayout";
 import { useAvalonRoom } from "@/features/games/avalon/composables/useAvalonRoom";
-import { getImageAttrs } from "@/core/media/responsive-images";
 import {
   LANCELOTS,
   ladyTargetIds,

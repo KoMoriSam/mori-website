@@ -7,6 +7,23 @@
     "imageDescription": "在浏览器内批量转换图片，并支持压缩、尺寸调整、动画与水印。",
     "imageProcessing": "图片处理",
     "serverLookup": "服务器查询",
-    "textEncoding": "文本编码转换"
+    "textEncoding": "文本编码转换",
+    "searchLabel": "工具检索",
+    "searchPlaceholder": "搜索工具名称、功能或支持格式",
+    "chooseCategory": "选择工具分类",
+    "categorySuggestions": "工具分类筛选建议",
+    "removeCategory": "移除分类 {p0}",
+    "summary": "共 {count} 个工具",
+    "filteredSummary": "找到 {count} 个工具",
+    "noMatches": "未找到匹配的工具",
+    "noMatchesHint": "尝试修改关键词或切换分类筛选",
+    "clearFilters": "清除筛选",
+    "filterLocal": "本地运行",
+    "filterOnline": "联网服务",
+    "filterDimensions": {
+      "label": "按维度筛选工具",
+      "category": "按分类",
+      "runtime": "按运行方式"
+    }
   }
 }

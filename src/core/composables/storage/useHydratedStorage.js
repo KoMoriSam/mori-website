@@ -5,7 +5,7 @@ import { migrateStorage } from "./useStorageMigration";
 const isPlainObject = (value) =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-export function useHydratedStorage(key, defaults) {
+export function useHydratedStorage(key, defaults, { session = false } = {}) {
   const instance = getCurrentInstance();
   const ready = ref(
     !import.meta.env.SSR && (!instance || instance.isMounted),
@@ -19,7 +19,17 @@ export function useHydratedStorage(key, defaults) {
     });
   }
   const objectDefaults = isPlainObject(defaults);
-  const storage = useStorage(key, defaults, undefined, {
+  let area;
+  if (session && !import.meta.env.SSR) {
+    try {
+      area = window.sessionStorage;
+    } catch (error) {
+      console.warn("Session storage unavailable", error);
+      return { storage: ref(defaults), ready };
+    }
+  }
+  const storage = useStorage(key, defaults, area, {
+    writeDefaults: !session,
     initOnMounted: !ready.value,
     // Setup-time defaults must not overwrite saved preferences before hydration.
     eventFilter: (invoke) => { if (ready.value) invoke(); },

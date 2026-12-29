@@ -1,6 +1,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { fetchJson, normalizeEndpoint } from "@/core/api/http";
+import { useOptionalActivitySyncStore } from "@/features/account/activity-sync";
 import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
 import { isValidRoomCode } from "@/features/games/room/utils/validation";
 
@@ -18,6 +19,7 @@ export function useGameRoom(gameType) {
   const lastKey = `mori:games:last:${gameType}`;
   const route = useRoute();
   const router = useRouter();
+  const activitySync = useOptionalActivitySyncStore();
   const room = ref(null);
   const code = ref("");
   const error = ref("");
@@ -48,13 +50,15 @@ export function useGameRoom(gameType) {
       return null;
     }
   }
-  function saveCredentials(value) {
+  function saveCredentials(value, { sync = true } = {}) {
     try {
-      localStorage.setItem(key(value.code), JSON.stringify(value));
+      const payload = { ...value, savedAt: value.savedAt || Date.now() };
+      localStorage.setItem(key(value.code), JSON.stringify(payload));
       sessionStorage.setItem(lastKey, value.code);
     } catch {
       storageAvailable.value = false;
     }
+    if (sync) activitySync?.recordGameRoom(value);
   }
   function forget(roomCode) {
     try {
@@ -64,6 +68,7 @@ export function useGameRoom(gameType) {
     } catch {
       /* The in-memory seat remains usable. */
     }
+    activitySync?.forgetGameRoom(roomCode, gameType);
   }
   async function request(path, body, token) {
     try {
@@ -271,7 +276,7 @@ export function useGameRoom(gameType) {
       } else scheduleReconnect(generation);
     }
   }
-  async function enter(value) {
+  async function enter(value, { sync = true } = {}) {
     epoch++;
     cleanupConnection();
     rejectPending("NETWORK");
@@ -280,7 +285,7 @@ export function useGameRoom(gameType) {
     code.value = value.code;
     room.value = null;
     attempt = 0;
-    saveCredentials(value);
+    saveCredentials(value, { sync });
     await router.replace({
       path: route.path,
       query: { ...route.query, room: value.code },
@@ -297,7 +302,7 @@ export function useGameRoom(gameType) {
       if (join) {
         const saved = readCredentials(roomCode);
         if (saved) {
-          await enter(saved);
+          await enter(saved, { sync: false });
           return;
         }
       }
@@ -404,7 +409,8 @@ export function useGameRoom(gameType) {
     error.value = "";
     void connect(epoch);
   }
-  onMounted(() => {
+  function tryAutoEnterFromSaved() {
+    if (stopped || credentials || busy.value) return;
     let roomCode =
       typeof route.query.room === "string"
         ? route.query.room.toUpperCase()
@@ -416,11 +422,25 @@ export function useGameRoom(gameType) {
         /* Optional convenience. */
       }
     }
+    if (!roomCode) {
+      roomCode = activitySync?.getSyncedLastRoomCode(gameType) || "";
+    }
     if (!isValidRoomCode(roomCode)) return;
     code.value = roomCode;
     const saved = readCredentials(roomCode);
-    if (saved) void enter(saved);
+    if (saved) void enter(saved, { sync: false });
+  }
+  onMounted(() => {
+    tryAutoEnterFromSaved();
   });
+  if (activitySync) {
+    watch(
+      () => activitySync.gamesRevision,
+      () => {
+        tryAutoEnterFromSaved();
+      },
+    );
+  }
   watch(
     () => route.query.room,
     (value) => {

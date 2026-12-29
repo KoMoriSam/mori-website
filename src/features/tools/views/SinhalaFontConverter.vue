@@ -344,6 +344,7 @@
 </template>
 
 <script setup>
+import "@/assets/font/sinhala-converter.css";
 import {
   computed,
   nextTick,

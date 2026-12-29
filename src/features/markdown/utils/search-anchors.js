@@ -25,6 +25,7 @@ const splitIntoBlocks = (source) => {
   let current = [];
   let fence = null;
   let inCustomContainer = false;
+  let mathFence = null;
 
   const flush = () => {
     const content = current.join("\n").trim();
@@ -35,7 +36,7 @@ const splitIntoBlocks = (source) => {
   for (const line of lines) {
     const fenceMatch = line.match(/^\s{0,3}(`{3,}|~{3,})/u);
 
-    if (fenceMatch) {
+    if (fenceMatch && !mathFence) {
       const marker = fenceMatch[1];
       if (!fence) {
         fence = { character: marker[0], length: marker.length };
@@ -50,10 +51,40 @@ const splitIntoBlocks = (source) => {
       continue;
     }
 
-    if (!fence && /^\s*:{3,}/u.test(line)) {
+    if (!fence && !mathFence && /^\s*:{3,}/u.test(line)) {
       inCustomContainer = !inCustomContainer;
       current.push(line);
       continue;
+    }
+
+    if (!fence && !inCustomContainer) {
+      const trimmed = line.trim();
+      if (mathFence) {
+        current.push(line);
+        if (
+          (mathFence === "$$" && trimmed.endsWith("$$")) ||
+          (mathFence === "\\[" && trimmed.endsWith("\\]"))
+        ) {
+          mathFence = null;
+        }
+        continue;
+      }
+      if (
+        trimmed === "$$" ||
+        (trimmed.startsWith("$$") && !trimmed.slice(2).includes("$$"))
+      ) {
+        mathFence = "$$";
+        current.push(line);
+        continue;
+      }
+      if (
+        trimmed === "\\[" ||
+        (trimmed.startsWith("\\[") && !trimmed.includes("\\]"))
+      ) {
+        mathFence = "\\[";
+        current.push(line);
+        continue;
+      }
     }
 
     if (!fence && !inCustomContainer && !line.trim()) {

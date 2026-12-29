@@ -8,12 +8,17 @@ import {
   extractTrailingUnicodeCluster,
   formatTargetSinhalaText,
   isSinglishRawWordNonSinhala,
+  isStandardEnglishCasing,
   makeEdit,
   resolveSmartQuote,
   splitWrappedToken,
   stripLastLogicalInputStep,
 } from "./ime-shared.js";
-import { isStrictSinhalaWord } from "./legacy-orthography.js";
+import {
+  hasBareAspiratedHalantCluster,
+  hasInvalidReducedFormVirama,
+  isStrictSinhalaWord,
+} from "./legacy-orthography.js";
 import { hasEnglishWordForm } from "./lexicon.js";
 import { extractPrecedingSinhalaContext } from "./sinhala-next-word.js";
 import {
@@ -483,7 +488,15 @@ export function buildSinglishCandidates(
 
   const sinhalaCandidates = [];
   const appendSinhalaCandidate = (u) => {
-    if (!u || /[A-Za-z]/u.test(u) || !isStrictSinhalaWord(u)) return;
+    if (
+      !u ||
+      /[A-Za-z]/u.test(u) ||
+      !isStrictSinhalaWord(u) ||
+      hasBareAspiratedHalantCluster(u) ||
+      hasInvalidReducedFormVirama(u, { allowTrailing: !finalize })
+    ) {
+      return;
+    }
     const wrapped = `${leading}${u}${trailing}`;
     sinhalaCandidates.push({
       id: `si:${wrapped}`,
@@ -626,10 +639,13 @@ export function buildSinglishCandidates(
   const top = candidates[0];
   // Avoid mid-word Sinhala -> Latin -> Sinhala flicker when a valid Sinhala
   // prefix happens to match an English word (e.g. `shri` on the way to `shrii`,
-  // `he` on the way to `heta`), while still showing Latin directly for tokens
-  // that cannot form Sinhala (`Zoom`, `v2.0`, `https://...`).
+  // `he` on the way to `heta`), while showing Latin directly for acronyms,
+  // mixed-case identifiers, and tokens that cannot form Sinhala (`BSc`, `PDF`, `Zoom`, `v2.0`).
   const livePreview =
-    top?.kind === "latin" && sinhalaCandidates.length > 0
+    !finalize &&
+    top?.kind === "latin" &&
+    isStandardEnglishCasing(core) &&
+    sinhalaCandidates.length > 0
       ? sinhalaCandidates[0]
       : top;
   return {

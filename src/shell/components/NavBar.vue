@@ -1,8 +1,9 @@
 <template>
   <header
     ref="navbar"
-    class="navbar relative z-nav h-(--navbar-height) min-h-(--navbar-height) bg-base-100/90 shadow-sm backdrop-blur-md"
-    :class="
+    class="navbar relative z-nav h-(--navbar-height) min-h-(--navbar-height) bg-base-100/95 shadow-sm backdrop-blur-md"
+    :class="[
+      !gameNavbarMode && 'lg:sticky lg:top-0',
       overlayNavbar
         ? [
             'max-lg:fixed max-lg:inset-x-0 max-lg:top-0 max-lg:z-overlay max-lg:transition-transform max-lg:duration-200 motion-reduce:transition-none',
@@ -10,15 +11,13 @@
               ? 'max-lg:translate-y-0'
               : 'max-lg:pointer-events-none max-lg:-translate-y-full',
           ]
-        : scrollHideEnabled
-          ? [
-              'max-lg:sticky max-lg:top-0 max-lg:transition-transform max-lg:duration-200 motion-reduce:transition-none',
-              scrollNavbarHidden
-                ? 'max-lg:pointer-events-none max-lg:-translate-y-full'
-                : 'max-lg:translate-y-0',
-            ]
-          : ''
-    "
+        : [
+            'max-lg:sticky max-lg:top-0 max-lg:transition-transform max-lg:duration-200 motion-reduce:transition-none',
+            scrollNavbarHidden
+              ? 'max-lg:pointer-events-none max-lg:-translate-y-full'
+              : 'max-lg:translate-y-0',
+          ],
+    ]"
     :inert="
       (mobileViewport && overlayNavbar && !overlayNavbarVisible) ||
       (scrollHideActive && scrollNavbarHidden)
@@ -77,14 +76,6 @@ import { closePopoversOwnedBy } from "@/core/utils/layout/popover-registry";
 import { moriSession } from "@/features/auth/composables/useMoriAuth";
 const { t: translate } = useLocale();
 
-const STATIC_MOBILE_NAVBAR_ROUTES = new Set([
-  "home",
-  "novel",
-  "kaiming",
-  "novel-reader",
-  "image-converter",
-]);
-
 import {
   computed,
   nextTick,
@@ -112,17 +103,12 @@ import SiteLogo from "./SiteLogo.vue";
 const navbar = ref(null);
 const readerNavbarVisible = ref(false);
 const isNovelReaderRoute = computed(
-  () => route.name === "novel-reader" && moriSession.authenticated,
+  () => route.name === "novel-reader" && moriSession.canReadNovel,
 );
 const overlayNavbar = computed(
   () => gameNavbarMode.value || isNovelReaderRoute.value,
 );
-const scrollHideEnabled = computed(
-  () =>
-    !overlayNavbar.value &&
-    !route.meta.gameType &&
-    !STATIC_MOBILE_NAVBAR_ROUTES.has(route.name),
-);
+const scrollHideEnabled = computed(() => !overlayNavbar.value);
 const {
   active: scrollHideActive,
   hidden: scrollNavbarHidden,

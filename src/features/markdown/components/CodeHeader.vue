@@ -24,7 +24,7 @@
 
 <script setup>
 import { computed } from "vue";
-import { getLanguageDisplayName } from "@/features/markdown/utils/load-markdown-features";
+import { resolveCodeHeaderMeta } from "@/features/markdown/utils/code-header-meta";
 
 const props = defineProps({
   type: {
@@ -42,57 +42,13 @@ const props = defineProps({
   },
 });
 
-const LANGUAGE_ICONS = {
-  JavaScript: "ri-javascript-line",
-  Java: "ri-java-line",
-  PHP: "ri-php-line",
-  HTML: "ri-html5-line",
-  CSS: "ri-css3-line",
-  Markdown: "ri-markdown-line",
-  Vue: "ri-vuejs-line",
-  React: "ri-reactjs-line",
-  Angular: "ri-angularjs-line",
-  SQL: "ri-database-2-line",
-  GraphQL: "ri-node-tree",
-  Bash: "ri-terminal-line",
-  Shell: "ri-terminal-line",
-  Zsh: "ri-terminal-line",
-  PowerShell: "ri-terminal-line",
-  Fish: "ri-terminal-line",
-  Batch: "ri-terminal-line",
-  JSON: "ri-braces-line",
-  JSON5: "ri-braces-line",
-  "JSON with Comments": "ri-braces-line",
-  YAML: "ri-braces-line",
-  TOML: "ri-settings-3-line",
-  INI: "ri-settings-3-line",
-  Properties: "ri-settings-3-line",
-  XML: "ri-code-s-line",
-  Dockerfile: "ri-code-box-line",
-  Makefile: "ri-tools-line",
-  NGINX: "ri-file-settings-line",
-  LaTeX: "ri-file-text-line",
-  "Plain Text": "ri-file-text-line",
-  txt: "ri-file-text-line",
-  Diff: "ri-git-commit-line",
-  Mermaid: "ri-flow-chart",
-  "Protocol Buffers": "ri-file-code-line",
-};
-
-const header = computed(() => {
-  if (props.type === "mermaid") {
-    return {
-      label: "Mermaid",
-      icon: "ri-flow-chart",
-    };
-  }
-
-  const label = getLanguageDisplayName(props.language);
-  return {
-    label,
-    icon: LANGUAGE_ICONS[label] || "ri-code-s-slash-line",
-  };
-});
+const header = computed(() =>
+  resolveCodeHeaderMeta({
+    type: props.type,
+    language: props.language,
+    title: props.title,
+  }),
+);
 </script>
 
 <style scoped>

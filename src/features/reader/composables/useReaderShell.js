@@ -1,16 +1,26 @@
-import { computed, defineAsyncComponent, ref, toValue, watch } from "vue";
+import {
+  computed,
+  inject,
+  onActivated,
+  onBeforeUnmount,
+  onDeactivated,
+  onMounted,
+  ref,
+  toValue,
+  watch,
+} from "vue";
 import { storeToRefs } from "pinia";
 import { useRoute, useRouter } from "vue-router";
 
+import ContextMenu from "@/features/reader/components/ContextMenu.vue";
 import { useContentReadTracking } from "@/features/reader/composables/useContentReadTracking";
+import { prefetchParagraphCommentModal } from "@/features/reader/composables/useParagraphCommentModal";
 import { useReaderTextContext } from "@/features/reader/composables/useReaderTextContext";
-import { useScrollTo } from "@/core/composables/useScrollTo";
+import { PAGE_SCROLL_TARGET } from "@/core/composables/useScrollTo";
 import { useLocale } from "@/i18n";
 import { useCommentCountsStore } from "@/features/comments/counts-store";
 
-export const ReaderContextMenu = defineAsyncComponent(
-  () => import("@/features/reader/components/ContextMenu.vue"),
-);
+export const ReaderContextMenu = ContextMenu;
 
 export function buildReaderShareMeta({
   sourceLabel = "",
@@ -88,6 +98,11 @@ export function useReaderContextMenu({ getRoot, enabled, onSearch } = {}) {
     rawHandlers.handlePointerCancel();
   };
 
+  onDeactivated(() => {
+    handlePointerCancel();
+    openContextMenu(null);
+  });
+
   const openContextSearch = (keyword) => {
     if (onSearch?.(keyword) === true) return;
 
@@ -128,9 +143,47 @@ export function useReaderShell({
   backKey = "back",
   backLabelKey,
   onBack,
+  showCommentsAction = false,
+  commentsDisabled = false,
+  onOpenComments,
 }) {
   const { t: translate, number: formatNumber } = useLocale();
-  const { scrollRef, scrollToTop, scrollToBottom } = useScrollTo();
+  const scrollRef = ref(null);
+  const endMarker = ref(null);
+  const scrollTarget = inject(PAGE_SCROLL_TARGET);
+  const getEndMarker = () => (toValue(ready) ? endMarker.value : null);
+
+  function activateScrollTarget() {
+    scrollTarget.value = getEndMarker;
+  }
+
+  function deactivateScrollTarget() {
+    if (scrollTarget.value === getEndMarker) scrollTarget.value = null;
+  }
+
+  onActivated(activateScrollTarget);
+  onDeactivated(deactivateScrollTarget);
+  let cancelParagraphPrefetch = null;
+
+  onMounted(() => {
+    activateScrollTarget();
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(
+        () => prefetchParagraphCommentModal(),
+        { timeout: 2000 },
+      );
+      cancelParagraphPrefetch = () => window.cancelIdleCallback(id);
+    } else {
+      const id = window.setTimeout(() => prefetchParagraphCommentModal(), 250);
+      cancelParagraphPrefetch = () => window.clearTimeout(id);
+    }
+  });
+
+  onBeforeUnmount(() => {
+    deactivateScrollTarget();
+    cancelParagraphPrefetch?.();
+    cancelParagraphPrefetch = null;
+  });
 
   const contextMenu = useReaderContextMenu({
     getRoot: () => scrollRef.value,
@@ -190,31 +243,27 @@ export function useReaderShell({
   );
 
   const fabActions = computed(() => [
-    {
-      key: "bottom",
-      get label() {
-        return translate("blog.article.toBottom");
-      },
-      icon: "ri-skip-down-line",
-      buttonClass: "btn-info btn-soft",
-      onClick: () => scrollToBottom(),
-    },
-    {
-      key: "top",
-      get label() {
-        return translate("blog.article.toTop");
-      },
-      icon: "ri-skip-up-line",
-      buttonClass: "btn-info btn-soft",
-      onClick: () => scrollToTop(),
-    },
+    ...(toValue(showCommentsAction) && onOpenComments
+      ? [
+          {
+            key: "comments",
+            get label() {
+              return translate("comments.title");
+            },
+            icon: "ri-chat-3-line",
+            buttonClass: "btn-accent btn-dash text-accent bg-base-100",
+            disabled: Boolean(toValue(commentsDisabled)),
+            onClick: onOpenComments,
+          },
+        ]
+      : []),
     {
       key: "settings",
       get label() {
         return translate("reader.format.title");
       },
       icon: "ri-settings-3-line",
-      buttonClass: "btn-primary btn-soft",
+      buttonClass: "btn-primary btn-dash text-primary bg-base-100",
       onClick: () => readerRef.value?.openFormatSetting(),
     },
     {
@@ -225,7 +274,7 @@ export function useReaderShell({
       icon: toValue(loading)
         ? "ri-loader-4-line animate-spin"
         : "ri-refresh-line",
-      buttonClass: "btn-success btn-soft",
+      buttonClass: "btn-success btn-dash text-success bg-base-100",
       onClick: onRefresh,
     },
     {
@@ -234,15 +283,14 @@ export function useReaderShell({
         return translate(backLabelKey);
       },
       icon: "ri-arrow-go-back-line",
-      buttonClass: "btn-secondary btn-soft",
+      buttonClass: "btn-secondary btn-dash text-secondary bg-base-100",
       onClick: onBack,
     },
   ]);
 
   return {
     scrollRef,
-    scrollToTop,
-    scrollToBottom,
+    endMarker,
     ...contextMenu,
     analyticsAvailable,
     contentReads,

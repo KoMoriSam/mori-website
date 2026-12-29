@@ -1,10 +1,17 @@
 import assert from "node:assert/strict";
 
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { renderToString } from "@vue/server-renderer";
 import MarkdownIt from "markdown-it";
 import MarkdownItAttrs from "markdown-it-attrs";
 import MarkdownItBracketedSpans from "markdown-it-bracketed-spans";
 import { createSSRApp, h } from "vue";
+import {
+  parseDomFragmentToAst,
+  parseHtmlToAst as parseBrowserHtmlToAst,
+  serializeAstToHtml as serializeBrowserAstToHtml,
+} from "../../src/features/markdown/utils/html-parser-browser.js";
 
 import { projectMarkdownComponentProps } from "../../src/features/markdown/utils/markdown-component-props.js";
 import { alertPlugin } from "../../src/features/markdown/plugins/markdown-it-alert.js";
@@ -528,5 +535,154 @@ assert.match(ssrHtml, /<mjx-container/u);
 assert.match(ssrHtml, /<details open/u);
 assert.match(ssrHtml, /data-tip="Tooltip text"/u);
 assert.match(ssrHtml, /<span class="tooltip-content">标准 Unicode 文本 <code>Abhaya Libre<\/code><\/span>/u);
+
+const renderLinkCase = (html, resolver = null) =>
+  renderToString(
+    createSSRApp({
+      render: () => h("div", renderHtmlFragment(parseHtmlFragment(html), resolver)),
+    }),
+  );
+
+// External link with multi-segment inline code must keep a single <code> element.
+const codeLinkStandardHtml = await renderLinkCase(
+  standard("[`kasunw22/sinhala-para-dict`](https://github.com/kasunw22/sinhala-para-dict)"),
+);
+assert.equal((codeLinkStandardHtml.match(/<code\b/gu) || []).length, 1);
+assert.match(
+  codeLinkStandardHtml,
+  /<a href="https:\/\/github\.com\/kasunw22\/sinhala-para-dict"[^>]*class="markdown-inline-link"><span class="markdown-link-icon-group"><code><span class="markdown-link-text">kasunw22\/sinhala-para-dict<\/span><\/code><i class="ri-external-link-line[^"]*indent-0" aria-hidden="true"><\/i><\/span><\/a>/u,
+);
+
+// Reader links with both favicon and external icon must also keep a single <code> element.
+const linkIconMarkdown = new MarkdownIt({ html: true })
+  .use(MarkdownItBracketedSpans)
+  .use(MarkdownItAttrs, { allowedAttributes: ["id", "class", "data-tip"] })
+  .use(rubyPlugin, { rp: ["（", "）"] })
+  .use(linkIconPlugin);
+const mockLinkIconResolver = ({ tagName, key }) =>
+  tagName === "markdown-link-icon"
+    ? h("span", { key, "data-reader-link-icon": "", "aria-hidden": "true" })
+    : undefined;
+
+const codeLinkReaderHtml = await renderLinkCase(
+  linkIconMarkdown.render("[`kasunw22/sinhala-para-dict`](https://github.com/kasunw22/sinhala-para-dict)"),
+  mockLinkIconResolver,
+);
+assert.equal((codeLinkReaderHtml.match(/<code\b/gu) || []).length, 1);
+assert.match(
+  codeLinkReaderHtml,
+  /<span class="markdown-link-icon-group"><span data-reader-link-icon aria-hidden="true"><\/span><code><span class="markdown-link-text">kasunw22\/sinhala-para-dict<\/span><\/code><i class="ri-external-link-line/u,
+);
+
+// Mixed text, formatting, punctuation, and boundary spaces around inline code.
+for (const [source, expectedCodeCount] of [
+  ["[参考仓库 `kasunw22/sinhala-para-dict`](https://github.com/kasunw22/sinhala-para-dict)", 1],
+  ["[`kasunw22/sinhala-para-dict` 仓库](https://github.com/kasunw22/sinhala-para-dict)", 1],
+  ["[**`kasunw22/sinhala-para-dict`**](https://github.com/kasunw22/sinhala-para-dict)", 1],
+  ["[(`kasunw22/sinhala-para-dict`)](https://github.com/kasunw22/sinhala-para-dict)", 1],
+  ["[ `kasunw22/sinhala-para-dict` ](https://github.com/kasunw22/sinhala-para-dict)", 1],
+  ["[`foo-bar` 和 `baz-qux`](https://example.com)", 2],
+]) {
+  const rendered = await renderLinkCase(linkIconMarkdown.render(source), mockLinkIconResolver);
+  assert.equal((rendered.match(/<code\b/gu) || []).length, expectedCodeCount, source);
+}
+
+const spacedCodeHtml = await renderLinkCase(
+  '<a href="https://example.com"><code>  foo bar  </code></a>',
+);
+assert.equal((spacedCodeHtml.match(/<code\b/gu) || []).length, 1);
+assert.match(spacedCodeHtml, /<code><span class="markdown-link-text">  foo bar  <\/span><\/code>/u);
+
+const outerSpacedCodeHtml = await renderLinkCase(
+  linkIconMarkdown.render("[ `kasunw22/sinhala-para-dict` ](https://github.com/kasunw22/sinhala-para-dict)"),
+  mockLinkIconResolver,
+);
+assert.match(
+  outerSpacedCodeHtml,
+  /class="markdown-inline-link"> <span class="markdown-link-icon-group">.*<\/span> <\/a>/u,
+);
+
+const parenCodeHtml = await renderLinkCase(
+  linkIconMarkdown.render("[(`kasunw22/sinhala-para-dict`)](https://github.com/kasunw22/sinhala-para-dict)"),
+  mockLinkIconResolver,
+);
+assert.match(
+  parenCodeHtml,
+  /<span class="markdown-link-icon-group"><span data-reader-link-icon aria-hidden="true"><\/span><span class="markdown-link-text">\(<\/span><code><span class="markdown-link-text">kasunw22\/sinhala-para-dict<\/span><\/code><span class="markdown-link-text">\)<\/span><i class="ri-external-link-line/u,
+);
+
+// Other atomic/edge-decorated inline elements must not be split inside links.
+const kbdLinkHtml = await renderLinkCase(
+  linkIconMarkdown.render("[<kbd>Ctrl + Shift + P</kbd>](https://example.com)"),
+  mockLinkIconResolver,
+);
+assert.equal((kbdLinkHtml.match(/<kbd\b/gu) || []).length, 1);
+assert.match(kbdLinkHtml, /<span class="inline-block whitespace-nowrap[^"]*">.*<kbd><span class="markdown-link-text">Ctrl \+ Shift \+ P<\/span><\/kbd>.*<\/span>/u);
+
+const rubyLinkHtml = await renderLinkCase(
+  linkIconMarkdown.render("[{小森|コモリ}](https://example.com)"),
+  mockLinkIconResolver,
+);
+assert.equal((rubyLinkHtml.match(/<ruby\b/gu) || []).length, 1);
+assert.match(
+  rubyLinkHtml,
+  /<ruby><span class="markdown-link-text">小森<\/span><rp>（<\/rp><rt>コモリ<\/rt><rp>）<\/rp><\/ruby>/u,
+);
+
+const quoteLinkHtml = await renderLinkCase(
+  linkIconMarkdown.render("[<q>hello world</q>](https://example.com)"),
+  mockLinkIconResolver,
+);
+assert.equal((quoteLinkHtml.match(/<q\b/gu) || []).length, 1);
+assert.match(quoteLinkHtml, /<span class="markdown-link-icon-group">.*<q><span class="markdown-link-text">hello world<\/span><\/q>/u);
+
+const badgeLinkHtml = await renderLinkCase(
+  linkIconMarkdown.render("[[Beta v2]{.badge}](https://example.com)"),
+  mockLinkIconResolver,
+);
+assert.equal((badgeLinkHtml.match(/class="badge"/gu) || []).length, 1);
+
+const mathLinkHtml = await renderLinkCase(
+  mathMarkdown.render("[$a + b = c$](https://example.com)"),
+);
+assert.equal((mathLinkHtml.match(/<mjx-container\b/gu) || []).length, 1);
+assert.doesNotMatch(mathLinkHtml, /<mjx-container[\s\S]*markdown-link-text[\s\S]*<\/mjx-container>/u);
+
+// Plain & formatted text links keep existing atomic icon grouping and boundary spaces.
+const formattedLinkHtml = await renderLinkCase(
+  linkIconMarkdown.render("[ **Git**Hub 文档 ](https://github.com)"),
+  mockLinkIconResolver,
+);
+assert.match(
+  formattedLinkHtml,
+  /class="markdown-inline-link"> <span class="inline-block whitespace-nowrap[^"]*"><span data-reader-link-icon aria-hidden="true"><\/span><strong><span class="markdown-link-text">Git<\/span><\/strong><span class="markdown-link-text">Hub<\/span><\/span><span class="markdown-link-text"> 文<\/span><span class="inline-block whitespace-nowrap[^"]*"><span class="markdown-link-text">档<\/span><i class="ri-external-link-line/u,
+);
+
+// Verify browser HTML parser adapter produces the same AST/serialization as parse5.
+{
+  const require = createRequire(import.meta.url);
+  const ssgRequire = createRequire(require.resolve("vite-ssg/node"));
+  const { JSDOM } = await import(pathToFileURL(ssgRequire.resolve("jsdom")).href);
+  const dom = new JSDOM("<!doctype html><html><body></body></html>");
+  const prevDocument = globalThis.document;
+  globalThis.document = dom.window.document;
+  try {
+    const sample =
+      '<div class="box"><a href="https://example.com" rel="noopener noreferrer">Link &amp; <code>x</code></a>' +
+      '<img src="/img.webp" alt="A &quot;B&quot;"><svg viewBox="0 0 10 10"><use xlink:href="#MJX-1"></use></svg></div>';
+    const ast = parseBrowserHtmlToAst(sample);
+    assert.equal(ast.nodeName, "#document-fragment");
+    const serialized = serializeBrowserAstToHtml(ast);
+    assert.match(serialized, /href="https:\/\/example\.com"/u);
+    assert.match(serialized, /xlink:href="#MJX-1"/u);
+    assert.match(serialized, /viewBox="0 0 10 10"/u);
+    assert.match(serialized, /alt="A &quot;B&quot;"/u);
+    const frag = dom.window.document.createRange().createContextualFragment("<p>ok</p>");
+    assert.equal(serializeBrowserAstToHtml(parseDomFragmentToAst(frag)), "<p>ok</p>");
+  } finally {
+    globalThis.document = prevDocument;
+    dom.window.close();
+  }
+}
 
 console.log("检查通过：正文中的不安全内容已被拦截，常规内容可正常渲染。");

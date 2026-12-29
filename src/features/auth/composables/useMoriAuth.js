@@ -1,4 +1,4 @@
-import { computed, reactive, readonly } from "vue";
+import { computed, reactive, readonly, ref } from "vue";
 import { authFailureMessage } from "../utils/notice.js";
 import { isAuthGuardedPath, resolveSafeReturnPath } from "../../../../shared/auth-routes.js";
 import { capabilitiesForRole, hasCapability, normalizeRole } from "../../../../shared/roles.js";
@@ -16,6 +16,8 @@ function createMoriAuth() {
     status: "unknown", profile: null, error: "", checking: true, revision: 0,
     disabledInfo: null, restriction: null,
   });
+  const devOverrideActive = ref(false);
+  let devRealSnapshot = null;
   let request = 0;
   let checkedAt = 0;
   let expiryTimer;
@@ -116,6 +118,7 @@ function createMoriAuth() {
 
   function retry({ broadcast = true } = {}) {
     if (typeof window === "undefined") return;
+    if (import.meta.env.DEV && devOverrideActive.value) return;
     if (pending) return pending;
     const id = ++request;
     if (!state.authenticated) state.checking = true;
@@ -335,10 +338,12 @@ function createMoriAuth() {
       }
     });
     const recheckIfStale = (maxAge) => {
+      if (import.meta.env.DEV && devOverrideActive.value) return;
       if (state.loggingOut || state.status === "disabled") return;
       if (Date.now() - checkedAt >= maxAge) void retry();
     };
     const reconnect = () => {
+      if (import.meta.env.DEV && devOverrideActive.value) return;
       if (state.loggingOut || state.status === "disabled") return;
       void retry();
     };
@@ -347,6 +352,7 @@ function createMoriAuth() {
       else recheckIfStale(periodicRecheckAfter);
     };
     const sync = (event) => {
+      if (import.meta.env.DEV && devOverrideActive.value) return;
       if (event.key !== signalKey) return;
       ++request;
       pending = null;
@@ -391,8 +397,75 @@ function createMoriAuth() {
     return stop;
   }
 
+  function setDevOverride(patch = {}) {
+    if (!import.meta.env.DEV) return;
+    if (!devOverrideActive.value) {
+      devRealSnapshot = {
+        ...state,
+        capabilities: [...state.capabilities],
+      };
+      devOverrideActive.value = true;
+    }
+    ++request;
+    pending = null;
+    clearTimeout(expiryTimer);
+    clearTimeout(unbanTimer);
+    const nextProfile = patch.profile ?? null;
+    const nextRestriction = nextProfile ? normalizeRestriction(patch.restriction) : null;
+    const nextAuthenticated = patch.authenticated ?? Boolean(nextProfile);
+    const nextRole = nextAuthenticated
+      ? (nextRestriction ? "user" : normalizeRole(patch.role || "user"))
+      : "user";
+    const nextCapabilities = nextAuthenticated && !nextRestriction
+      ? (Array.isArray(patch.capabilities) ? patch.capabilities : capabilitiesForRole(nextRole))
+      : [];
+    const nextIsAdmin = patch.isAdmin ?? Boolean(nextAuthenticated && !nextRestriction && hasCapability(nextRole, "admin.access"));
+    const nextIsOwner = patch.isOwner ?? Boolean(nextAuthenticated && !nextRestriction && nextRole === "owner");
+    const nextCanReadNovel = patch.canReadNovel ?? Boolean(nextAuthenticated && !nextRestriction && nextRole !== "user");
+    Object.assign(state, {
+      authenticated: nextAuthenticated,
+      canReadNovel: nextCanReadNovel,
+      isAdmin: nextIsAdmin,
+      isOwner: nextIsOwner,
+      role: nextRole,
+      capabilities: nextCapabilities,
+      hasSession: patch.hasSession ?? nextAuthenticated,
+      loggingOut: false,
+      status: patch.status ?? (nextAuthenticated ? "authenticated" : "anonymous"),
+      profile: nextProfile,
+      error: patch.error ?? "",
+      checking: Boolean(patch.checking),
+      disabledInfo: patch.disabledInfo ?? null,
+      restriction: nextRestriction,
+    });
+  }
+
+  function clearDevOverride() {
+    if (!import.meta.env.DEV || !devOverrideActive.value) return;
+    devOverrideActive.value = false;
+    if (devRealSnapshot) {
+      Object.assign(state, devRealSnapshot);
+      devRealSnapshot = null;
+    }
+    void retry({ broadcast: false });
+  }
+
   const can = (capability) => state.authenticated && state.capabilities.includes(capability);
-  return { state: readonly(state), can, login, completeProfile, linkProvider, logout, retry, invalidate, clearDisabledNotice, start };
+  return {
+    state: readonly(state),
+    devOverrideActive: readonly(devOverrideActive),
+    can,
+    login,
+    completeProfile,
+    linkProvider,
+    logout,
+    retry,
+    invalidate,
+    clearDisabledNotice,
+    setDevOverride,
+    clearDevOverride,
+    start,
+  };
 }
 
 const client = createMoriAuth();

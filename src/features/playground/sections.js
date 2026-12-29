@@ -1,5 +1,19 @@
 export const TEST_SECTIONS = [
   {
+    id: "auth-states",
+    label: "认证与门禁",
+    title: "认证状态与门禁",
+    description:
+      "冻结并连续切换登录态、账户中心 Popover、公告加载态、阅读与后台门禁及封禁/安全提示。",
+  },
+  {
+    id: "site-chrome",
+    label: "全局外壳",
+    title: "全局外壳与瞬态提示",
+    description:
+      "手动控制顶部提示条、Cookie 确认条、模块维护弹窗、认证回调通知与导航进度条。",
+  },
+  {
     id: "page-layout",
     label: "页面布局",
     title: "ContentPage 内容页",
@@ -36,6 +50,13 @@ export const TEST_SECTIONS = [
     description: "切换标准排版和阅读器排版，按需挂载扩展，并编辑同一份 Markdown 即时预览。",
   },
   {
+    id: "markdown-editor",
+    label: "编辑器",
+    title: "Markdown 编辑器",
+    description:
+      "预填全站支持的 Markdown 格式与参数，测试实时预览、源码模式、完整预览、形态切换与只读态衔接。",
+  },
+  {
     id: "comments",
     label: "评论区",
     title: "评论区",
@@ -63,8 +84,9 @@ export const TEST_SECTIONS = [
   {
     id: "loading",
     label: "Loading",
-    title: "Loading 状态",
-    description: "检查按钮与内容区域的加载反馈。",
+    title: "Loading 与骨架屏",
+    description:
+      "手动冻结或定时预览加载指示器、阅读器骨架屏、后台状态提示与移动端换章遮罩。",
   },
   {
     id: "pagination",
@@ -80,9 +102,9 @@ export const TEST_SECTIONS = [
   },
   {
     id: "to-top",
-    label: "ToTop",
-    title: "浮动按钮与回到顶部",
-    description: "检查长页面中的浮动操作与回到顶部行为。",
+    label: "双向跳转",
+    title: "悬浮按钮与双向跳转",
+    description: "比较不同页面长度和滚动速度下的跳转方向。",
   },
   {
     id: "click-limit",
@@ -93,8 +115,8 @@ export const TEST_SECTIONS = [
   {
     id: "image-load",
     label: "图片加载",
-    title: "useImageLoad",
-    description: "检查图片加载成功、失败、重试与占位状态反馈。",
+    title: "统一图片加载（ContentImage）",
+    description: "检查全站统一图片骨架屏、裂图反馈、自适应容器尺寸与防高频退避重载。",
   },
   {
     id: "reader-share",

@@ -250,12 +250,6 @@
 </template>
 
 <script setup>
-import {
-  browserSupportsWebAuthn,
-  browserSupportsWebAuthnAutofill,
-  startAuthentication,
-  WebAuthnAbortService,
-} from "@simplewebauthn/browser";
 import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from "vue";
 import { useRouter } from "vue-router";
 import { PASSWORD_MAX_LENGTH } from "../../../shared/password.js";
@@ -315,7 +309,19 @@ watch(
   },
 );
 
-const passkeySupported = browserSupportsWebAuthn();
+let webAuthnModule = null;
+const loadWebAuthn = () => {
+  webAuthnModule ??= import("@simplewebauthn/browser");
+  return webAuthnModule;
+};
+const cancelWebAuthnCeremony = () => {
+  if (!webAuthnModule) return;
+  void webAuthnModule.then((mod) => mod.WebAuthnAbortService.cancelCeremony());
+};
+
+const passkeySupported =
+  typeof window !== "undefined" &&
+  typeof window.PublicKeyCredential === "function";
 const existingSession = computed(() => props.bootstrap?.session || null);
 const accounts = computed(() => {
   if (Array.isArray(props.bootstrap?.accounts)) {
@@ -400,7 +406,7 @@ function enterSignInForm() {
 
 function backToAccountChooser() {
   if (busy.value) return;
-  WebAuthnAbortService.cancelCeremony();
+  cancelWebAuthnCeremony();
   choosingAnother.value = false;
   showingAllProviders.value = false;
   errorCode.value = "";
@@ -412,7 +418,7 @@ async function selectAccount(account) {
   switchingUserId.value = account.id;
   errorCode.value = "";
   errorReason.value = "";
-  WebAuthnAbortService.cancelCeremony();
+  cancelWebAuthnCeremony();
   try {
     if (account.current) {
       if (account.needsOnboarding && account.canCompleteOnboarding) {
@@ -499,7 +505,7 @@ async function submitPassword() {
   submitting.value = true;
   errorCode.value = "";
   errorReason.value = "";
-  WebAuthnAbortService.cancelCeremony();
+  cancelWebAuthnCeremony();
   try {
     const result = await authRequest("/login", {
       method: "POST",
@@ -531,15 +537,16 @@ async function signInWithPasskey() {
   passkeyBusy.value = true;
   errorCode.value = "";
   errorReason.value = "";
-  WebAuthnAbortService.cancelCeremony();
+  cancelWebAuthnCeremony();
   try {
-    const { challengeId, options } = await authRequest(
-      "/passkeys/login/options",
-      {
-        method: "POST",
-        body: { identifier: identifier.value || "" },
-      },
-    );
+    const [{ startAuthentication }, { challengeId, options }] =
+      await Promise.all([
+        loadWebAuthn(),
+        authRequest("/passkeys/login/options", {
+          method: "POST",
+          body: { identifier: identifier.value || "" },
+        }),
+      ]);
     const assertion = await startAuthentication({ optionsJSON: options });
     const result = await authRequest("/passkeys/login/verify", {
       method: "POST",
@@ -567,14 +574,22 @@ async function signInWithPasskey() {
 async function armConditionalUi() {
   if (!passkeySupported || showAccountChooser.value || navigating.value) return;
   try {
+    if (
+      typeof window.PublicKeyCredential?.isConditionalMediationAvailable !==
+        "function" ||
+      !(await window.PublicKeyCredential.isConditionalMediationAvailable())
+    ) {
+      return;
+    }
+    const [{ browserSupportsWebAuthnAutofill, startAuthentication }, { challengeId, options }] =
+      await Promise.all([
+        loadWebAuthn(),
+        authRequest("/passkeys/login/options", {
+          method: "POST",
+          body: {},
+        }),
+      ]);
     if (!(await browserSupportsWebAuthnAutofill())) return;
-    const { challengeId, options } = await authRequest(
-      "/passkeys/login/options",
-      {
-        method: "POST",
-        body: {},
-      },
-    );
     const assertion = await startAuthentication({
       optionsJSON: options,
       useBrowserAutofill: true,
@@ -627,6 +642,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   emit("title-change", "");
-  WebAuthnAbortService.cancelCeremony();
+  cancelWebAuthnCeremony();
 });
 </script>

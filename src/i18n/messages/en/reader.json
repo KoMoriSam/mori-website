@@ -3,9 +3,7 @@
     "navigation": {
       "label": "Chapter navigation",
       "previous": "Previous chapter",
-      "next": "Next chapter",
-      "pagedProgress": "Book progress {p0}, chapter page {p1} of {p2}. Tap for reading controls.",
-      "scrollProgress": "Book progress {p0}, scrolling mode. Tap for reading controls."
+      "next": "Next chapter"
     },
     "header": {
       "label": "Chapter information",
@@ -25,7 +23,21 @@
       "unread": "Unread",
       "loadingReads": "Loading reads for 《{p0}》",
       "loadingComments": "Loading comments for 《{p0}》",
-      "summary": "Volumes: {volumes} · Chapters: {chapters}"
+      "summary": "Volumes: {volumes} · Chapters: {chapters}",
+      "searchLabel": "Search chapter directory",
+      "searchPlaceholder": "Search chapter title, volume, or date",
+      "filterHint": "to filter by volume or reading status.",
+      "filterLabel": "Filter by volume or reading status",
+      "filteredSummary": "Found {count} chapter | Found {count} chapters",
+      "noMatches": "No matching chapters found",
+      "noMatchesHint": "Try adjusting your keywords or clearing filters",
+      "clearFilters": "Clear filters",
+      "recent": "Recently updated",
+      "filterDimensions": {
+        "status": "Reading status",
+        "volume": "Volume",
+        "update": "Chapter status"
+      }
     },
     "badges": {
       "revisedHint": "This chapter has been revised",

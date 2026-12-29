@@ -309,7 +309,12 @@ export function prepareReaderShareSnapshot(
           await image.decode().catch(() => {});
         }),
       );
-      await document.fonts.ready;
+      if (document.fonts?.ready) {
+        await Promise.race([
+          document.fonts.ready,
+          new Promise((resolve) => window.setTimeout(resolve, 1500)),
+        ]);
+      }
     })());
   const wrappers = [...stage.querySelectorAll(".markdown-table-wrapper")];
   const measure = (fontSize) => {

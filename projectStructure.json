@@ -103,7 +103,7 @@
           "name": "features",
           "children": [
             {
-              "name": "(account|admin|announcements|auth|blog|comments|home|kaiming|reader|search|site)",
+              "name": "(account|admin|announcements|auth|blog|comments|home|kaiming|legal|reader|search|site)",
               "ruleId": "featureDir"
             },
             {

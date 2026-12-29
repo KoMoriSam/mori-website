@@ -11,7 +11,12 @@
     font-weight: var(--md-heading-weight);
     margin-block: 0;
     padding-block: var(--md-heading-padding);
+    scroll-margin-top: var(--navbar-scroll-offset);
     text-wrap: balance;
+  }
+
+  .markdown-reading :where(p[id]):not(:where(.not-prose, .not-prose *)) {
+    scroll-margin-top: var(--navbar-scroll-offset);
   }
 
   .markdown-reading :where(h1, h2, h3, h4, h5, h6):not(:where(.not-prose, .not-prose *)) {
@@ -135,6 +140,17 @@
     --md-indent: 0px;
   }
 
+  .markdown :where(.tooltip):not(:where(.not-prose, .not-prose *)),
+  .markdown-fragment :where(.tooltip) {
+    text-indent: 0;
+  }
+
+  .markdown :where(.tooltip-content):not(:where(.not-prose, .not-prose *)),
+  .markdown-fragment :where(.tooltip-content) {
+    --md-indent: 0px;
+    text-indent: 0;
+  }
+
   .markdown :where(li .tooltip):not(:where(.not-prose, .not-prose *)) {
     /* The inline block's last baseline would pull the marker down. */
     vertical-align: top;
@@ -166,7 +182,7 @@
 
   .markdown :where(mark):not(:where(.not-prose, .not-prose *)),
   .markdown-fragment :where(mark) {
-    @apply bg-warning text-warning-content;
+    @apply rounded-sm bg-primary/75 px-0.5 text-primary-content;
   }
 
   .markdown :where(blockquote):not(:where(.not-prose, .not-prose *)),
@@ -196,8 +212,8 @@
     @apply kbd indent-0 font-mono;
   }
 
-  .markdown :where(img, svg, video, canvas, iframe):not(:where(.not-prose, .not-prose *)),
-  .markdown-fragment :where(img, svg, video, canvas) {
+  .markdown :where(img, svg, video, canvas, iframe):not(:where(.not-prose, .not-prose *, mjx-container *)),
+  .markdown-fragment :where(img, svg, video, canvas):not(:where(mjx-container *)) {
     max-inline-size: 100%;
     block-size: auto;
     margin-block: var(--md-media-margin, 0);

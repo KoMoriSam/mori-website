@@ -16,6 +16,23 @@
     "dependenciesCount": "{count} 个依赖版本",
     "additionalLicensesCount": "{count} 份补充许可",
     "missingLicensesCount": "{count} 个包未附顶层许可文件",
-    "contentRights": "博客与小说内容权利声明"
+    "contentRights": "博客与小说内容权利声明",
+    "projectLicenseMeta": "项目许可：MIT",
+    "searchLabel": "生产依赖许可检索",
+    "searchPlaceholder": "搜索依赖包名、版本、上游地址或许可证",
+    "licenseHint": "筛选许可证类型。",
+    "filteredSummary": "找到 {count} 个依赖版本",
+    "noMatches": "未找到匹配的依赖包",
+    "noMatchesHint": "尝试修改包名关键词或切换许可证筛选",
+    "clearFilters": "清除筛选",
+    "families": {
+      "permissive": "宽松许可",
+      "copyleft": "著佐权许可",
+      "publicDomain": "公有领域",
+      "fontContent": "字体与内容",
+      "other": "其他许可",
+      "missing": "缺少许可文件"
+    },
+    "exactLicenseFilter": "按具体许可证筛选"
   }
 }

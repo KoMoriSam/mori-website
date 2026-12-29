@@ -13,12 +13,24 @@
     @menu-open-change="emit('menu-open-change', $event)"
     @visibility-change="tocVisible = $event"
   >
-    <ScrollableContainer :class="mobile ? '' : 'h-full'">
+    <TocPlaceholder
+      v-if="loading && !resolvedHeadings.length"
+      list-only
+      :mobile="mobile"
+    />
+    <ScrollableContainer
+      v-else
+      :class="mobile ? '' : $slots.footer ? 'min-h-0' : 'h-full'"
+    >
       <ol
         ref="listElement"
         :class="[
           'space-y-0.5 overflow-y-auto overscroll-contain pr-1 scrollbar-none',
-          mobile ? 'max-h-[min(55vh,32rem)] min-h-0' : 'h-full min-h-0',
+          mobile
+            ? 'max-h-[min(55vh,32rem)] min-h-0'
+            : $slots.footer
+              ? 'min-h-0'
+              : 'h-full min-h-0',
         ]"
       >
         <li
@@ -56,6 +68,12 @@
         </li>
       </ol>
     </ScrollableContainer>
+    <template v-if="$slots.footer" #footer="slotProps">
+      <slot name="footer" v-bind="slotProps" />
+    </template>
+    <template v-if="$slots.bottom" #bottom="slotProps">
+      <slot name="bottom" v-bind="slotProps" />
+    </template>
   </TocFrame>
 </template>
 
@@ -65,6 +83,7 @@ import { computed, ref } from "vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
 import ScrollableContainer from "@/ui/display/ScrollableContainer.vue";
 import TocFrame from "@/features/reader/components/TocFrame.vue";
+import TocPlaceholder from "@/features/reader/components/TocPlaceholder.vue";
 import { useReadingLayoutContext } from "@/features/reader/composables/useReadingLayoutContext";
 import { useRevealCurrentItem } from "@/core/composables/useRevealCurrentItem";
 import { useLocale } from "@/i18n";
@@ -76,6 +95,7 @@ const props = defineProps({
   headings: { type: Array, default: undefined },
   activeId: { type: String, default: undefined },
   progress: { type: Number, default: undefined },
+  loading: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(["select", "toggle-compact", "menu-open-change"]);

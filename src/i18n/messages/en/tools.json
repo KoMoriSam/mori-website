@@ -7,6 +7,23 @@
     "imageDescription": "Batch-convert images in your browser with compression, resizing, animation, and watermarks.",
     "imageProcessing": "Image processing",
     "serverLookup": "Server lookup",
-    "textEncoding": "Text encoding conversion"
+    "textEncoding": "Text encoding conversion",
+    "searchLabel": "Search tools",
+    "searchPlaceholder": "Search tool name, feature, or format",
+    "chooseCategory": "Choose tool category",
+    "categorySuggestions": "Tool category suggestions",
+    "removeCategory": "Remove category {p0}",
+    "summary": "{count} tool in total | {count} tools in total",
+    "filteredSummary": "Found {count} tool | Found {count} tools",
+    "noMatches": "No matching tools found",
+    "noMatchesHint": "Try adjusting your keywords or category filter",
+    "clearFilters": "Clear filters",
+    "filterLocal": "Local only",
+    "filterOnline": "Online service",
+    "filterDimensions": {
+      "label": "Filter tools by dimension",
+      "category": "Category",
+      "runtime": "Runtime"
+    }
   }
 }

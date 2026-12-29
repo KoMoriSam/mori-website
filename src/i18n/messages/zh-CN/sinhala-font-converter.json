@@ -81,7 +81,6 @@
     "detectedMixedBalanced": "检测到混合编码（Unicode 与 Legacy），请手动确认转换方向",
     "unknownEncoding": "未能识别源编码，请手动确认转换方向",
     "converting": "转换中…",
-    "reading": "读取中…",
     "downloadDocx": "下载 DOCX",
     "dropHint": "拖放 DOCX、PPTX 或 PDF 文件到这里",
     "dropToDocumentMode": "松开进入文档模式",

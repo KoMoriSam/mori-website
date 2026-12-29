@@ -5,6 +5,13 @@ import { buildEvent, observeBuild } from "../lib/build-report.mjs";
 
 const config = ["--config", "wrangler.jsonc"];
 const origin = "https://komori.cc";
+const maxVerifyAttempts = 18;
+const verifyIntervalMs = 5000;
+
+const describeChangelog = (payload) =>
+  payload?.items?.[0]?.version
+    ? `${payload.items[0].version} (${payload.updatedAt ?? "unknown"})`
+    : "invalid payload";
 
 export async function deployWebsiteVersion(versionId, { env, assertCurrent, changelog },
   { command = run, request = fetch, delay = setTimeout } = {}) {
@@ -24,20 +31,33 @@ export async function deployWebsiteVersion(versionId, { env, assertCurrent, chan
     const get = (path, method = "GET") => request(new URL(path, origin), {
       method, headers, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(6000),
     });
+    const expectedChangelog = describeChangelog(changelog);
     for (let attempt = 1; ; attempt++) {
-      update({ attempt, maxAttempts: 8 });
+      update({ attempt, maxAttempts: maxVerifyAttempts });
       try {
         const [version, homepage, log] = await Promise.all([
           get("/api/version"), get("/"), get("/changelog.json"),
         ]);
-        if (!version.ok || (await version.json()).version !== versionId)
-          throw new Error("The production domain did not serve the expected Worker Version ID");
-        if (!log.ok || !sameChangelog(await log.json(), changelog))
-          throw new Error("The Worker changelog does not match the Markdown used to build it");
+        const actualVersion = version.ok ? (await version.json())?.version : null;
+        if (!version.ok || actualVersion !== versionId)
+          throw new Error(
+            `The production domain did not serve the expected Worker Version ID ` +
+            `(HTTP ${version.status}, expected ${versionId}, got ${actualVersion ?? "none"})`,
+          );
+        const actualLog = log.ok ? await log.json() : null;
+        if (!log.ok || !sameChangelog(actualLog, changelog))
+          throw new Error(
+            `The Worker changelog does not match the Markdown used to build it ` +
+            `(HTTP ${log.status}, expected ${expectedChangelog}, got ${log.ok ? describeChangelog(actualLog) : "non-OK"})`,
+          );
         if (!candidate) {
           const api = await get("/api/changelog");
-          if (!api.ok || !sameChangelog(await api.json(), changelog))
-            throw new Error("The website API does not match the deployed changelog");
+          const actualApi = api.ok ? await api.json() : null;
+          if (!api.ok || !sameChangelog(actualApi, changelog))
+            throw new Error(
+              `The website API does not match the deployed changelog ` +
+              `(HTTP ${api.status}, expected ${expectedChangelog}, got ${api.ok ? describeChangelog(actualApi) : "non-OK"})`,
+            );
         }
         if (!homepage.ok || !homepage.headers.get("content-type")?.includes("text/html"))
           throw new Error(`Homepage did not return HTML (HTTP ${homepage.status})`);
@@ -49,8 +69,8 @@ export async function deployWebsiteVersion(versionId, { env, assertCurrent, chan
           throw new Error(`Compiled JavaScript is unavailable (HTTP ${asset.status})`);
         return;
       } catch (error) {
-        if (attempt === 8) throw error;
-        await delay(5000);
+        if (attempt === maxVerifyAttempts) throw error;
+        await delay(verifyIntervalMs);
       }
     }
   }

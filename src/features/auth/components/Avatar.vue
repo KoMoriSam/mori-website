@@ -22,11 +22,13 @@
     >
       <img
         v-if="src && !failed"
-        :src="src"
+        :key="avatarRenderKey"
+        :ref="bindAvatarRef"
+        v-bind="avatarAttrs"
         :alt="name"
-        class="h-full w-full object-cover"
+        class="h-full w-full object-cover transition-opacity duration-200 motion-reduce:transition-none"
+        :class="avatarRevealed ? 'opacity-100' : 'opacity-0'"
         referrerpolicy="no-referrer"
-        @error="failed = true"
       />
       <i
         v-else-if="icon"
@@ -48,6 +50,7 @@
 import { computed, inject, ref, watch } from "vue";
 import { useLocale } from "@/i18n";
 import { useThemeStore } from "@/core/stores/theme";
+import { useImageLoad } from "@/core/composables/useImageLoad";
 import {
   avatarThemeColor,
   getAvatarImageColor,
@@ -66,7 +69,16 @@ const props = defineProps({
   ring: Boolean,
   ringDashed: Boolean,
 });
-const failed = ref(false);
+const {
+  isError: failed,
+  revealed: avatarRevealed,
+  imageAttrs: avatarAttrs,
+  bindImageRef: bindAvatarRef,
+  renderKey: avatarRenderKey,
+} = useImageLoad(() => props.src, {
+  responsive: false,
+  retryable: false,
+});
 const imageColor = ref(null);
 const avatar = ref(null);
 const imageRingColor = ref(null);
@@ -124,12 +136,6 @@ const initial = computed(() => {
       : Array.from(name)[0];
   return first.toLocaleUpperCase();
 });
-watch(
-  () => props.src,
-  () => {
-    failed.value = false;
-  },
-);
 watch(
   () => [props.src, props.ring, failed.value],
   async ([src, ring, failed], _, onCleanup) => {

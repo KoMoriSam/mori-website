@@ -252,7 +252,12 @@ export const createReaderShareCard = async (
     }
   }
 
-  await document.fonts?.ready;
+  if (document.fonts?.ready) {
+    await Promise.race([
+      document.fonts.ready,
+      new Promise((resolve) => window.setTimeout(resolve, 1500)),
+    ]);
+  }
   assertShareActive(signal);
   const appearance = resolveShareAppearance();
   const canvas = document.createElement("canvas");

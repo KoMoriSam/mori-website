@@ -1,6 +1,5 @@
 import { writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { siteConfigKey } from "../../shared/site-config.js";
 import { run } from "../lib/commands.mjs";
 import { apiConfig, authConfig, directory, persist } from "./config.mjs";
 import { LOCAL_NOVEL_CHAPTERS } from "./novel-fixtures.mjs";
@@ -25,43 +24,6 @@ const d1 = (name, config, file, env) =>
   );
 
 export async function seedAdminData(env, articles) {
-  const configFile = resolve(directory, "site-config.json");
-  await writeFile(
-    configFile,
-    JSON.stringify({
-      schemaVersion: 1,
-      updatedAt: new Date().toISOString(),
-      overrides: {
-        site: {
-          homeStatusNote: {
-            enabled: true,
-            label: "本地近况",
-            text: "这张便签来自本地站点配置。",
-          },
-        },
-      },
-    }),
-  );
-  await run(
-    [
-      "wrangler",
-      "kv",
-      "key",
-      "put",
-      siteConfigKey,
-      "--path",
-      configFile,
-      "--binding",
-      "SITE_CONFIG_KV",
-      "--local",
-      "--persist-to",
-      persist,
-      "--config",
-      apiConfig,
-    ],
-    { env },
-  );
-
   const users = resolve(directory, "admin-users.sql");
   const now = Date.now();
   const accounts = [

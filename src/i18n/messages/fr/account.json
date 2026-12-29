@@ -70,6 +70,8 @@
       "emailPublic": "Afficher l’e-mail sur le profil public"
     },
     "preferences": {
+      "syncLabel": "Synchronisation cloud",
+      "syncDesc": "Synchronise préférences, lecture, annonces lues et sessions de jeux actives entre vos appareils",
       "appearanceAndLanguage": "Apparence et langue",
       "themeMode": "Mode du thème",
       "singleTheme": "Thème fixe",
@@ -83,8 +85,8 @@
       "gameAnonymous": "Jouer anonymement par défaut"
     },
     "privacy": {
-      "cookiesTitle": "Cookies et stockage local",
-      "manageCookies": "Conditions et liste",
+      "cookiesTitle": "Confidentialité et synchronisation",
+      "legalTitle": "Politiques et conditions",
       "dataTitle": "Exportation et sauvegarde",
       "exportTitle": "Exporter vos données",
       "exportDesc": "Inclut votre profil, vos liens sociaux et vos appareils connectés",
@@ -107,7 +109,7 @@
       "announcementReadsCount": "{count} lue(s)",
       "gameCache": "Données locales des jeux",
       "gameCacheCount": "{count} élément(s)",
-      "topBanner": "Bannière supérieure",
+      "topBanner": "Message du site",
       "topBannerHidden": "Masquée",
       "topBannerVisible": "Affichée",
       "restoreBanner": "Rétablir",
@@ -115,7 +117,7 @@
       "clear": "Effacer",
       "cleared": "Effacé",
       "clearAll": "Tout effacer",
-      "clearAllConfirm": "Efface la progression locale, les annonces lues, les données de jeux et l’état de bannière. Votre connexion et vos cookies sont conservés.",
+      "clearAllConfirm": "Efface la progression locale, les annonces lues, les données de jeux et les messages du site masqués. Votre connexion et vos cookies sont conservés.",
       "clearedAll": "Toutes les données locales effacées"
     },
     "security": {
@@ -138,7 +140,7 @@
         "viewLinkedAccounts": "Gérer les comptes associés"
       },
       "emailTitle": "E-mail de connexion",
-      "emailUnset": "Aucun e-mail défini",
+      "emailUnset": "Non défini",
       "emailVerified": "Vérifié",
       "emailUnverified": "Non vérifié",
       "emailQuotaPausedBadge": "Vérification suspendue",
@@ -160,8 +162,9 @@
       "emailChangeCodeSent": "Code envoyé au nouvel e-mail ; confirmez pour appliquer",
       "emailChangeCancelled": "Changement d’e-mail annulé",
       "passwordTitle": "Mot de passe",
-      "passwordEnabled": "Mot de passe activé",
-      "passwordUnset": "Aucun mot de passe défini",
+      "passwordSignInLabel": "Connexion par e-mail ou identifiant",
+      "passwordNeedsEmail": "Ajoutez et vérifiez d’abord un e-mail de connexion",
+      "passwordNeedsVerifiedEmail": "Vérifiez d’abord votre e-mail de connexion",
       "configured": "Activé",
       "notConfigured": "Non défini",
       "passwordUpdatedAt": "Modifié le {date}",
@@ -242,7 +245,9 @@
       "deleteConfirmPrompt": "Saisissez {handle} pour confirmer",
       "deleteConfirmButton": "Supprimer définitivement",
       "verifyEmailForPassword": "Ajoutez et vérifiez une adresse e-mail de connexion avant de définir un mot de passe.",
-      "enterCode": "Saisir le code"
+      "enterCode": "Saisir le code",
+      "verifyCodeSubtitle": "Un code à 6 chiffres a été envoyé à {email}",
+      "verifyLater": "Vérifier plus tard"
     },
     "errors": {
       "failed": "L’opération a échoué. Réessayez plus tard.",

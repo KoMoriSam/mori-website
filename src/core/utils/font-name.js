@@ -385,6 +385,7 @@ export function shouldShowFontPreview(font) {
 
 export function getFontPreviewStyle(font, sample = false) {
   if (!font) return null;
+  if (font.inputFontFamily) return { fontFamily: font.inputFontFamily };
   if (sample && font.cssVariable) {
     return { fontFamily: `var(${font.cssVariable})` };
   }

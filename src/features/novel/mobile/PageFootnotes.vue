@@ -26,6 +26,7 @@
 </template>
 
 <script setup>
+import "@/features/markdown/styles/markdown.css";
 import { useLocale } from '@/i18n';
 const { t: translate } = useLocale();
 

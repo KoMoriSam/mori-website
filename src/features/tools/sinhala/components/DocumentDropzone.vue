@@ -105,6 +105,7 @@
               class="flex min-h-5 min-w-0 flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-base-content/55"
             >
               <span
+                v-if="!document.reading && document.fileStatus"
                 class="badge badge-soft badge-xs shrink-0"
                 :class="
                   document.error
@@ -142,7 +143,10 @@
               </span>
             </p>
             <p
-              v-if="document.error"
+              v-if="
+                document.error &&
+                localizeText(document.error) !== document.fileStatus
+              "
               role="alert"
               class="pt-1 text-sm text-error wrap-anywhere"
             >

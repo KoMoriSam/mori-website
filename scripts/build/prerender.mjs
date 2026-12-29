@@ -1,5 +1,12 @@
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  copyFile,
+  mkdir,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -7,6 +14,10 @@ import { renderDOMHead } from "@unhead/vue/client";
 import { renderToString } from "vue/server-renderer";
 import { build, mergeConfig } from "vite";
 import { buildEvent, observeBuild } from "../lib/build-report.mjs";
+import {
+  createRemixIconRule,
+  loadRemixIconCatalog,
+} from "../lib/remixicon-svg.mjs";
 import {
   ARTICLE_LOCALES,
   getArticleRedirects,
@@ -36,16 +47,23 @@ const hash = (value) =>
 
 if (full) {
   const { default: config } = await import("../../vite.config.js");
-  const compile = (options) =>
+  const compile = (baseConfig, options) =>
     build(
-      mergeConfig(config, {
+      mergeConfig(baseConfig, {
         configFile: false,
         mode: "production",
         ...options,
       }),
     );
-  await observeBuild("vite", "compile client bundle", () =>
-    compile({ build: { ssrManifest: true, emptyOutDir: true } }), {}, { mode: "passthrough" },
+  await observeBuild(
+    "vite",
+    "compile client bundle",
+    () =>
+      compile(config, {
+        build: { manifest: true, ssrManifest: true, emptyOutDir: true },
+      }),
+    {},
+    { mode: "passthrough" },
   );
   await mkdir(compiler, { recursive: true });
   await copyFile(
@@ -56,19 +74,42 @@ if (full) {
     resolve(output, ".vite/ssr-manifest.json"),
     resolve(compiler, "assets.json"),
   );
+  await copyFile(
+    resolve(output, ".vite/manifest.json"),
+    resolve(compiler, "manifest.json"),
+  );
   process.env.VITE_SSG = "true";
-  await observeBuild("vite", "compile SSR bundle", () => compile({
+  const { manualChunks: _ignored, ...ssrOutput } =
+    config.build?.rollupOptions?.output || {};
+  const ssrBaseConfig = {
+    ...config,
     build: {
-      ssr: "src/main.js",
-      outDir: resolve(compiler, "server"),
-      emptyOutDir: true,
-      copyPublicDir: false,
-      minify: false,
-      cssCodeSplit: false,
-      rollupOptions: { output: { entryFileNames: "main.mjs" } },
+      ...config.build,
+      rollupOptions: {
+        ...config.build?.rollupOptions,
+        output: ssrOutput,
+      },
     },
-    ssr: { noExternal: ["vite-ssg"] },
-  }), {}, { mode: "passthrough" });
+  };
+  await observeBuild(
+    "vite",
+    "compile SSR bundle",
+    () =>
+      compile(ssrBaseConfig, {
+        build: {
+          ssr: "src/main.js",
+          outDir: resolve(compiler, "server"),
+          emptyOutDir: true,
+          copyPublicDir: false,
+          minify: false,
+          cssCodeSplit: false,
+          rollupOptions: { output: { entryFileNames: "main.mjs" } },
+        },
+        ssr: { noExternal: ["vite-ssg"] },
+      }),
+    {},
+    { mode: "passthrough" },
+  );
 } else {
   buildEvent("vite", "client and SSR bundles", "skip", {
     reason: "incremental build uses snapshot bundles",
@@ -78,7 +119,11 @@ if (full) {
 const snapshot = (await import("../../src/router/ssg-data.generated.js"))
   .default;
 // Both the rendered page and this static fallback use the same Markdown snapshot.
-if (!dryRun) await writeFile(resolve(output, "changelog.json"), `${JSON.stringify(snapshot.changelog, null, 2)}\n`);
+if (!dryRun)
+  await writeFile(
+    resolve(output, "changelog.json"),
+    `${JSON.stringify(snapshot.changelog, null, 2)}\n`,
+  );
 const articles = (
   await import("../../src/router/article-metadata.generated.js")
 ).default;
@@ -86,11 +131,17 @@ const images = await readJson(
   "src/core/media/image-manifests.generated.json",
 );
 await mkdir(stateDir, { recursive: true });
-await Promise.all(
-  Object.entries({ snapshot, articles, images }).map(([key, value]) =>
-    writeJson(resolve(stateDir, `${key}.json`), value),
-  ),
-);
+const articlesSerialized = JSON.stringify(articles);
+const imagesSerialized = JSON.stringify(images);
+const articlesFile = `articles-${createHash("sha256").update(articlesSerialized).digest("hex").slice(0, 8)}.json`;
+const imagesFile = `images-${createHash("sha256").update(imagesSerialized).digest("hex").slice(0, 8)}.json`;
+const siteData = { articles: articlesFile, images: imagesFile };
+
+await Promise.all([
+  writeJson(resolve(stateDir, "snapshot.json"), snapshot),
+  writeFile(resolve(stateDir, "articles.json"), articlesSerialized),
+  writeFile(resolve(stateDir, "images.json"), imagesSerialized),
+]);
 process.env.SSG_DATA_DIR = stateDir;
 
 const {
@@ -101,11 +152,19 @@ const {
   stopTrackingImageReads,
   imageDependency,
   normalizeArticleDate,
-} = await observeBuild("ssg", "load SSR bundle", () =>
-  import(pathToFileURL(resolve(compiler, "server/main.mjs")).href), {}, { mode: "silent" },
+} = await observeBuild(
+  "ssg",
+  "load SSR bundle",
+  () => import(pathToFileURL(resolve(compiler, "server/main.mjs")).href),
+  {},
+  { mode: "silent" },
 );
-const { app, routes } = await observeBuild("ssg", "load application routes", () =>
-  createApp("/novel"), {}, { mode: "silent" },
+const { app, routes } = await observeBuild(
+  "ssg",
+  "load application routes",
+  () => createApp("/novel"),
+  {},
+  { mode: "silent" },
 );
 const previous = full ? {} : await readJson(manifestFile);
 const entries = new Map(snapshot.articles.map((entry) => [entry.path, entry]));
@@ -122,10 +181,12 @@ const resolveArticleWikiLink = createArticleWikiLinkResolver(
 );
 const homeArticles = list
   .filter(({ article }) => article.public !== false)
-  .map(({ article }) => {
+  .map((entry) => {
+    const { article } = entry;
     const date = normalizeArticleDate(article.date);
     const timestamp = new Date(article.date).getTime();
     return {
+      entry,
       article,
       publishedTime: Number.isFinite(timestamp)
         ? timestamp
@@ -134,6 +195,7 @@ const homeArticles = list
   })
   .sort((left, right) => right.publishedTime - left.publishedTime)
   .slice(0, 4);
+const homeArticleEntries = homeArticles.map(({ entry }) => entry);
 const homeBlogHash = hash(
   homeArticles.map(({ article, publishedTime }) => [
     publishedTime,
@@ -146,7 +208,8 @@ const homeBlogHash = hash(
 );
 // The converter's guide only depends on the available routes for its linked article.
 const guideId = "2026-09-25";
-const guide = list.find(({ id }) => id === guideId)?.article || { id: guideId };
+const guideEntry = list.find(({ id }) => id === guideId) || null;
+const guide = guideEntry?.article || { id: guideId };
 const guideRoutes = ARTICLE_LOCALES.map(
   (locale) => resolveArticleVersion(guide, locale).routePath,
 );
@@ -172,10 +235,9 @@ const neighbors = new Map(
 );
 const novelsHash = hash(snapshot.novelChapters);
 const novelRoutes = new Map(
-  novelSsgRoutes(app, snapshot.novelChapters).map(({ path, chapter }) => [
-    path,
-    chapter,
-  ]),
+  (await novelSsgRoutes(app, snapshot.novelChapters)).map(
+    ({ path, chapter }) => [path, chapter],
+  ),
 );
 const paths = [
   ...new Set([
@@ -193,7 +255,10 @@ const kaimingDirectory = resolve(
   process.env.CONTENT_BUILD_DIR || ".output/content-build",
   "kaiming",
 );
-let openingFontStyles = await readFile(resolve(kaimingDirectory, "index.css"), "utf8");
+let openingFontStyles = await readFile(
+  resolve(kaimingDirectory, "index.css"),
+  "utf8",
+);
 for (const name of ["Sans-VF.woff2", "Serif-VF.woff2"]) {
   const font = await readFile(resolve(kaimingDirectory, name));
   openingFontStyles = openingFontStyles.replaceAll(
@@ -202,6 +267,19 @@ for (const name of ["Sans-VF.woff2", "Serif-VF.woff2"]) {
   );
 }
 const openingFontHash = hash(openingFontStyles);
+const cssFiles = await readdir(resolve(output, "css")).catch(() => []);
+const coreFontsFile = cssFiles.find((name) =>
+  /^core-fonts-[^.]+\.css$/u.test(name),
+);
+const coreFontsCss = coreFontsFile ? `/css/${coreFontsFile}` : "";
+const sinhalaConverterFile = cssFiles.find((name) =>
+  /^sinhala-converter-[^.]+\.css$/u.test(name),
+);
+const sinhalaConverterCss = sinhalaConverterFile
+  ? `/css/${sinhalaConverterFile}`
+  : "";
+const SINHALA_CONVERTER_FONT_CLASS_RE =
+  /\bfont-(?:abhaya|gemunu|stix|maname)(?:-legacy)?\b/u;
 const pages = Object.fromEntries(
   paths.map((route) => {
     if (
@@ -224,10 +302,19 @@ const pages = Object.fromEntries(
       route,
       {
         input: hash([
+          siteData,
+          coreFontsCss,
+          sinhalaConverterCss,
           article,
           article && neighbors.get(article.id),
-          article && wikiLinkDependencies(article.content, resolveArticleWikiLink),
-          article && getRelatedArticles(article.article, list.map(({ article }) => article), article.content),
+          article &&
+            wikiLinkDependencies(article.content, resolveArticleWikiLink),
+          article &&
+            getRelatedArticles(
+              article.article,
+              list.map(({ article }) => article),
+              article.content,
+            ),
           blogList && listHash,
           home && homeBlogHash,
           route === "/tools/sinhala-font-converter" && guideRoutes,
@@ -267,17 +354,82 @@ buildEvent("ssg", "page invalidation", "summary", {
 });
 if (process.env.SSG_RENDER_REPORT)
   await writeJson(process.env.SSG_RENDER_REPORT, report);
+
+function appendAsyncStylesheet(document, href, extraAttrs = {}) {
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = href;
+  link.media = "print";
+  link.setAttribute("onload", "this.onload=null;this.media='all'");
+  link.setAttribute("data-async-style", "");
+  for (const [key, value] of Object.entries(extraAttrs)) {
+    link.setAttribute(key, value);
+  }
+  document.head.append(link);
+
+  const noscript = document.createElement("noscript");
+  const fallback = document.createElement("link");
+  fallback.rel = "stylesheet";
+  fallback.href = href;
+  noscript.append(fallback);
+  document.head.append(noscript);
+}
+
 if (!dryRun) {
   let JSDOM;
   if (changed.length) {
     const require = createRequire(import.meta.url);
     const ssgRequire = createRequire(require.resolve("vite-ssg/node"));
-    ({ JSDOM } = await observeBuild("ssg", "load rendering dependencies", () =>
-      import(pathToFileURL(ssgRequire.resolve("jsdom")).href), {}, { mode: "silent" },
+    ({ JSDOM } = await observeBuild(
+      "ssg",
+      "load rendering dependencies",
+      () => import(pathToFileURL(ssgRequire.resolve("jsdom")).href),
+      {},
+      { mode: "silent" },
     ));
   }
   const template = await readFile(resolve(compiler, "template.html"), "utf8");
   const assets = await readJson(resolve(compiler, "assets.json"));
+  const clientManifest = await readJson(resolve(compiler, "manifest.json"));
+  const manifestByFile = new Map(
+    Object.values(clientManifest)
+      .filter((entry) => entry?.file)
+      .map((entry) => [`/${entry.file}`, entry]),
+  );
+  const collectTransitiveCss = (resources) => {
+    const visited = new Set();
+    const walkEntry = (entry) => {
+      if (!entry || visited.has(entry)) return;
+      visited.add(entry);
+      for (const cssFile of entry.css || []) {
+        resources.add(`/${cssFile}`);
+      }
+      for (const importedKey of entry.imports || []) {
+        walkEntry(clientManifest[importedKey]);
+      }
+    };
+    for (const href of [...resources]) {
+      if (href.endsWith(".js")) {
+        walkEntry(manifestByFile.get(href));
+      }
+    }
+  };
+  const remixIconCatalog = loadRemixIconCatalog();
+  const cssIconsByHref = new Map();
+  await Promise.all(
+    cssFiles
+      .filter((name) => name.endsWith(".css"))
+      .map(async (name) => {
+        const source = await readFile(resolve(output, "css", name), "utf8");
+        const icons = new Set();
+        for (const match of source.matchAll(
+          /\.(ri-[a-z0-9-]+)\s*\{[^}]*--ri-svg:/g,
+        )) {
+          icons.add(match[1]);
+        }
+        if (icons.size) cssIconsByHref.set(`/css/${name}`, icons);
+      }),
+  );
   const fileFor = (route) => {
     const segments = route.slice(1).split("/").map(decodeURIComponent);
     if (
@@ -297,96 +449,229 @@ if (!dryRun) {
       throw new Error("Unsafe removed route");
     await rm(file);
   }
-  await observeBuild("ssg", "render pages and write HTML", async (update) => {
-    let completed = 0;
-    let writeMs = 0;
-    for (const route of changed) {
-      const imageReads = trackImageReads();
-      const { app, head, initialState, triggerOnSSRAppRendered } =
-        await createApp(route);
-      if (novelRoutes.has(route) && initialState.pageData)
-        throw new Error(`Unexpected hydration payload for novel chapter: ${route}`);
-      const context = {};
-      const html = await renderToString(app, context);
-      const unhandledTeleports = Object.entries(context.teleports || {})
-        .filter(
-          ([target, content]) =>
-            target === "body" ||
-            content.replaceAll(
-              "<!--teleport start anchor--><!--teleport anchor-->",
-              "",
-            ).length > 0,
-        )
-        .map(([target]) => target);
-      if (unhandledTeleports.length) {
-        throw new Error(
-          `Unhandled SSR teleport targets on ${route}: ${unhandledTeleports.join(", ")}`,
-        );
-      }
-      await triggerOnSSRAppRendered();
-      stopTrackingImageReads();
-      pages[route].images = [...imageReads].sort();
-      pages[route].imageHash = imageHash(pages[route].images);
-      const state = JSON.stringify(JSON.stringify(initialState)).replace(
-        /[<\u2028\u2029]/gu,
-        (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
-      );
-      const dom = new JSDOM(
-        template.replace(
-          /(<body\b[^>]*\bid="app"[^>]*)(><\/body>)/u,
-          (_, body) =>
-            `${body} data-server-rendered="true">${html}<script>window.__INITIAL_STATE__=${state}</script></body>`,
-        ),
-      );
-      try {
-        const { document } = dom.window;
-        if (!document.querySelector("[data-server-rendered]"))
-          throw new Error("Missing SSG container");
-        const resources = new Set(
-          [...(context.modules || [])].flatMap((module) => assets[module] || []),
-        );
-        for (const href of resources) {
-          if (!/\.(js|css)$/u.test(href)) continue;
-          if (
-            [...document.head.querySelectorAll("link")].some(
-              (link) => link.getAttribute("href") === href,
-            )
+  await observeBuild(
+    "ssg",
+    "render pages and write HTML",
+    async (update) => {
+      let completed = 0;
+      let writeMs = 0;
+      for (const route of changed) {
+        const imageReads = trackImageReads();
+        const { app, router, head, initialState, triggerOnSSRAppRendered } =
+          await createApp(route);
+        if (novelRoutes.has(route) && initialState.pageData)
+          throw new Error(
+            `Unexpected hydration payload for novel chapter: ${route}`,
+          );
+        const context = {};
+        const html = await renderToString(app, context);
+        const unhandledTeleports = Object.entries(context.teleports || {})
+          .filter(
+            ([target, content]) =>
+              target === "body" ||
+              content.replaceAll(
+                "<!--teleport start anchor--><!--teleport anchor-->",
+                "",
+              ).length > 0,
           )
-            continue;
-          const link = document.createElement("link");
-          link.rel = href.endsWith(".js") ? "modulepreload" : "stylesheet";
-          if (link.rel === "modulepreload") link.crossOrigin = "";
-          link.href = href;
-          document.head.append(link);
+          .map(([target]) => target);
+        if (unhandledTeleports.length) {
+          throw new Error(
+            `Unhandled SSR teleport targets on ${route}: ${unhandledTeleports.join(", ")}`,
+          );
         }
-        await renderDOMHead(head, { document });
-        if (inlineFontRoutes.has(route)) {
-          const style = document.createElement("style");
-          style.id = "opening-punctuation-fonts";
-          style.textContent = openingFontStyles;
-          document.head.append(style);
+        await triggerOnSSRAppRendered();
+        stopTrackingImageReads();
+        const sortedReads = [...imageReads].sort();
+        pages[route].images = sortedReads;
+        pages[route].imageHash = imageHash(pages[route].images);
+
+        const pageImages = [];
+        const seenOriginals = new Set();
+        for (const src of sortedReads) {
+          const entry = imageDependency(src);
+          if (entry && !seenOriginals.has(entry.original)) {
+            seenOriginals.add(entry.original);
+            pageImages.push(entry);
+          }
         }
-        const writeStarted = performance.now();
-        const file = fileFor(route);
-        await mkdir(dirname(file), { recursive: true });
-        await writeFile(file, dom.serialize());
-        writeMs += performance.now() - writeStarted;
-      } finally {
-        dom.window.close();
+        initialState.ssgRoute = route;
+        initialState.siteData = siteData;
+        if (pageImages.length) initialState.pageImages = pageImages;
+        if (route === "/" || route === "/home") {
+          initialState.pageArticles = homeArticleEntries;
+        } else if (route === "/tools/sinhala-font-converter" && guideEntry) {
+          initialState.pageArticles = [guideEntry];
+        }
+
+        const state = JSON.stringify(JSON.stringify(initialState)).replace(
+          /[<\u2028\u2029]/gu,
+          (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
+        );
+        const dom = new JSDOM(
+          template.replace(
+            /(<body\b[^>]*\bid="app"[^>]*)(><\/body>)/u,
+            (_, body) =>
+              `${body} data-server-rendered="true">${html}<script>window.__INITIAL_STATE__=${state}</script></body>`,
+          ),
+        );
+        try {
+          const { document } = dom.window;
+          if (!document.querySelector("[data-server-rendered]"))
+            throw new Error("Missing SSG container");
+
+          const resources = new Set(
+            [...(context.modules || [])].flatMap(
+              (module) => assets[module] || [],
+            ),
+          );
+          // 递归补充共享静态依赖分包的 CSS（例如 markdown.css 所在的 sanitize-html-*.css）
+          collectTransitiveCss(resources);
+          // Preload the current route's zh-CN locale chunks in parallel with index JS.
+          const localeGroups =
+            router?.currentRoute?.value?.meta?.localeGroups || [];
+          for (const group of localeGroups) {
+            if (group === "common") continue;
+            const localeAssets =
+              assets[`src/i18n/messages/zh-CN/${group}.json`] || [];
+            for (const href of localeAssets) {
+              if (href.endsWith(".js")) resources.add(href);
+            }
+          }
+
+          for (const href of resources) {
+            if (!/\.(js|css)$/u.test(href)) continue;
+            if (coreFontsCss && href === coreFontsCss) continue;
+            if (
+              [...document.head.querySelectorAll("link")].some(
+                (link) => link.getAttribute("href") === href,
+              )
+            )
+              continue;
+            const link = document.createElement("link");
+            link.rel = href.endsWith(".js") ? "modulepreload" : "stylesheet";
+            if (link.rel === "modulepreload") link.crossOrigin = "";
+            link.href = href;
+            document.head.append(link);
+          }
+
+          if (/^\/blog(?:\/|$)/.test(route)) {
+            const preload = document.createElement("link");
+            preload.rel = "preload";
+            preload.setAttribute("as", "fetch");
+            preload.crossOrigin = "";
+            preload.href = `/site-data/${articlesFile}`;
+            document.head.append(preload);
+          }
+
+          if (
+            sinhalaConverterCss &&
+            SINHALA_CONVERTER_FONT_CLASS_RE.test(html) &&
+            ![...document.head.querySelectorAll("link")].some(
+              (link) => link.getAttribute("href") === sinhalaConverterCss,
+            )
+          ) {
+            const link = document.createElement("link");
+            link.rel = "stylesheet";
+            link.href = sinhalaConverterCss;
+            document.head.append(link);
+          }
+
+          // Guarantee zero missing/flashing icons even for raw HTML icons inside Markdown.
+          if (html.includes("ri-")) {
+            const coveredIcons = new Set();
+            for (const link of document.head.querySelectorAll(
+              'link[rel="stylesheet"]',
+            )) {
+              const href = link.getAttribute("href");
+              const icons = href ? cssIconsByHref.get(href) : null;
+              if (icons) icons.forEach((icon) => coveredIcons.add(icon));
+            }
+            const extraRules = [];
+            const seenExtra = new Set();
+            for (const match of html.matchAll(/\bri-[a-z0-9-]+\b/g)) {
+              const name = match[0];
+              if (
+                !remixIconCatalog.has(name) ||
+                coveredIcons.has(name) ||
+                seenExtra.has(name)
+              ) {
+                continue;
+              }
+              seenExtra.add(name);
+              extraRules.push(createRemixIconRule(name, remixIconCatalog));
+            }
+            if (extraRules.length) {
+              const style = document.createElement("style");
+              style.setAttribute("data-page-icons", "");
+              style.textContent = extraRules.join("\n");
+              document.head.append(style);
+            }
+          }
+
+          if (coreFontsCss) {
+            appendAsyncStylesheet(document, coreFontsCss, {
+              "data-core-fonts": "",
+            });
+          }
+
+          await renderDOMHead(head, { document });
+          document.querySelector("link[data-kaiming]")?.remove();
+          if (inlineFontRoutes.has(route)) {
+            const style = document.createElement("style");
+            style.id = "opening-punctuation-fonts";
+            style.textContent = openingFontStyles;
+            document.head.append(style);
+          } else {
+            appendAsyncStylesheet(document, "/content/kaiming/index.css");
+          }
+
+          const writeStarted = performance.now();
+          const file = fileFor(route);
+          await mkdir(dirname(file), { recursive: true });
+          await writeFile(file, dom.serialize());
+          writeMs += performance.now() - writeStarted;
+        } finally {
+          dom.window.close();
+        }
+        update({ completed: ++completed, writeMs: Math.round(writeMs) });
       }
-      update({ completed: ++completed, writeMs: Math.round(writeMs) });
-    }
-  }, { completed: 0, total: changed.length, reused: paths.length - changed.length }, { mode: "milestone" });
+    },
+    { completed: 0, total: changed.length, reused: paths.length - changed.length },
+    { mode: "milestone" },
+  );
   const publicData = resolve(output, "site-data");
   await mkdir(publicData, { recursive: true });
+  // Prune stale hashed site-data files from previous incremental builds.
+  const existingDataFiles = await readdir(publicData);
   await Promise.all(
-    ["articles", "images"].map((key) =>
-      copyFile(
-        resolve(stateDir, `${key}.json`),
-        resolve(publicData, `${key}.json`),
-      ),
-    ),
+    existingDataFiles
+      .filter(
+        (name) =>
+          (/^(?:articles|images)-[a-f0-9]{8}\.json$/i.test(name) &&
+            name !== articlesFile &&
+            name !== imagesFile),
+      )
+      .map((name) => rm(resolve(publicData, name), { force: true })),
   );
+  await Promise.all([
+    copyFile(
+      resolve(stateDir, "articles.json"),
+      resolve(publicData, "articles.json"),
+    ),
+    copyFile(
+      resolve(stateDir, "images.json"),
+      resolve(publicData, "images.json"),
+    ),
+    copyFile(
+      resolve(stateDir, "articles.json"),
+      resolve(publicData, articlesFile),
+    ),
+    copyFile(
+      resolve(stateDir, "images.json"),
+      resolve(publicData, imagesFile),
+    ),
+  ]);
   const staticRedirects = await readFile("public/_redirects", "utf8").catch(
     (error) => {
       if (error.code !== "ENOENT") throw error;
@@ -398,7 +683,9 @@ if (!dryRun) {
     [from, `${from}/`, `${from}.html`].map((path) => `${path} ${to} 302`),
   );
   const redirectFile = resolve(output, "_redirects");
-  const redirectLines = [staticRedirects.trimEnd(), ...redirectRules].filter(Boolean);
+  const redirectLines = [staticRedirects.trimEnd(), ...redirectRules].filter(
+    Boolean,
+  );
   if (redirectLines.length) {
     await writeFile(redirectFile, `${redirectLines.join("\n")}\n`);
   } else {

@@ -1,6 +1,10 @@
 <template>
   <template v-for="(part, index) in parts" :key="`${part.text}-${index}`">
-    <mark v-if="part.match" :class="markClass">{{ part.text }}</mark>
+    <mark
+      v-if="part.match"
+      class="rounded-sm bg-primary/75 px-0.5 text-primary-content"
+      >{{ part.text }}</mark
+    >
     <template v-else>{{ part.text }}</template>
   </template>
 </template>
@@ -17,10 +21,6 @@ const props = defineProps({
   keyword: {
     type: String,
     default: "",
-  },
-  markClass: {
-    type: String,
-    default: "rounded-sm bg-primary/75 px-0.5 text-primary-content",
   },
 });
 

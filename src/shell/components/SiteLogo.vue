@@ -12,9 +12,12 @@
     />
     <div class="lg:divider divider-horizontal mx-0"></div>
     <img
-      v-bind="getImageAttrs(titleSrc, '(min-width: 640px) 96px, 84px')"
+      v-bind="
+        getImageAttrs(titleSrc, '(min-width: 640px) 96px, 84px', {
+          onError: resetTitle,
+        })
+      "
       alt="远方之森"
-      @error="resetTitle"
       class="h-9 lg:h-6 min-w-0 object-contain"
     />
   </router-link>

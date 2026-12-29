@@ -333,11 +333,7 @@ const hasVerifiedEmail = computed(() =>
 
 function openEmailVerification(forPassword = false) {
   if (props.restricted) return;
-  if (!forPassword && props.security.pendingEmail) {
-    void emailFormRef.value?.openPendingCode();
-  } else {
-    emailFormRef.value?.openChangeModal(forPassword ? "password" : "verify");
-  }
+  emailFormRef.value?.openVerificationModal(forPassword ? "password" : "verify");
 }
 
 watch(

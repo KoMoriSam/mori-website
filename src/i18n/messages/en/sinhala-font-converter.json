@@ -81,7 +81,6 @@
     "detectedMixedBalanced": "Mixed encoding detected (Unicode and Legacy). Please confirm the conversion direction.",
     "unknownEncoding": "Source encoding unknown. Please confirm the conversion direction.",
     "converting": "Converting…",
-    "reading": "Reading…",
     "downloadDocx": "Download DOCX",
     "dropHint": "Drop DOCX, PPTX or PDF files here",
     "dropToDocumentMode": "Drop to switch to Document mode",

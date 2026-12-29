@@ -1,9 +1,12 @@
 <script>
+import "@/features/markdown/styles/markdown.css";
 import { computed, Fragment, h, inject, onMounted, provide, useId, watch } from "vue";
 import { routerKey } from "vue-router";
 import { MARKDOWN_RESOURCE_OVERRIDES } from "@/features/markdown/constants";
 import { ensureMarkdownStyles } from "@/features/markdown/utils/load-markdown-styles";
+import { ensureRemixIcons } from "@/core/utils/dom/remixicon-loader";
 import Tooltip from "@/ui/display/Tooltip.vue";
+import ContentImage from "@/ui/display/ContentImage.vue";
 
 import {
   MARKDOWN_COMPONENT_RESOLVER,
@@ -42,7 +45,13 @@ export default {
     const fragment = computed(() =>
       parseHtmlFragment(props.html, scopeAnchors.value ? anchorPrefix : ""),
     );
-    const loadStyles = () => { void ensureMarkdownStyles(fragment.value); };
+    const loadStyles = () => {
+      void ensureMarkdownStyles(fragment.value);
+      if (props.html?.includes("ri-")) {
+        const matches = props.html.match(/\bri-[a-z0-9-]+\b/g);
+        if (matches?.length) ensureRemixIcons(matches);
+      }
+    };
 
     onMounted(loadStyles);
     watch(fragment, loadStyles, { flush: "post" });
@@ -53,7 +62,14 @@ export default {
       h(
         Fragment,
         null,
-        renderHtmlFragment(fragment.value, activeResolver.value, router, resourceOverrides, Tooltip),
+        renderHtmlFragment(
+          fragment.value,
+          activeResolver.value,
+          router,
+          resourceOverrides,
+          Tooltip,
+          ContentImage,
+        ),
       );
   },
 };

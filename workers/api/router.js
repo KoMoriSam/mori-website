@@ -3,7 +3,7 @@ import {
   handleAnalyticsEvents,
   handleAnalyticsStats,
 } from "./analytics/analytics.js";
-import { handleSiteConfig } from "./site/site-config.js";
+import { handleSiteConfig, handleSiteUpdates } from "./site/site-config.js";
 import { handleAnnouncements } from "./announcements/announcements.js";
 import { handleChangelog } from "./site/changelog.js";
 import { handleRandomHero } from "./media/hero.js";
@@ -117,6 +117,7 @@ export default {
     }
 
     if (pathname === "/site-config") return handleSiteConfig(request, env, corsOrigin);
+    if (pathname === "/site-config/updates") return handleSiteUpdates(request, env, corsOrigin);
     if (pathname === "/announcements") {
       return handleAnnouncements(request, env, corsOrigin);
     }

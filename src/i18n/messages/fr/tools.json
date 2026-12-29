@@ -7,6 +7,23 @@
     "imageDescription": "Convertissez des images par lot dans le navigateur avec compression, redimensionnement, animation et filigranes.",
     "imageProcessing": "Traitement d’images",
     "serverLookup": "Consultation de serveurs",
-    "textEncoding": "Conversion d’encodage de texte"
+    "textEncoding": "Conversion d’encodage de texte",
+    "searchLabel": "Rechercher un outil",
+    "searchPlaceholder": "Rechercher un outil, une fonction ou un format",
+    "chooseCategory": "Choisir une catégorie d’outil",
+    "categorySuggestions": "Suggestions de catégories d’outils",
+    "removeCategory": "Retirer la catégorie {p0}",
+    "summary": "{count} outil au total | {count} outils au total",
+    "filteredSummary": "{count} outil trouvé | {count} outils trouvés",
+    "noMatches": "Aucun outil correspondant",
+    "noMatchesHint": "Essayez de modifier les mots-clés ou la catégorie",
+    "clearFilters": "Effacer les filtres",
+    "filterLocal": "Exécution locale",
+    "filterOnline": "Service en ligne",
+    "filterDimensions": {
+      "label": "Filtrer les outils par critère",
+      "category": "Catégorie",
+      "runtime": "Exécution"
+    }
   }
 }

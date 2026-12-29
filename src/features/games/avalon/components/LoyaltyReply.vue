@@ -66,10 +66,14 @@
             class="card card-border @container relative h-full w-full overflow-hidden bg-base-200/50"
             :class="side === 'good' ? 'border-success/40' : 'border-error/40'"
           >
-            <img
-              v-bind="getImageAttrs('/assets/images/games/avalon/card.webp', '192px')"
+            <ContentImage
+              src="/assets/images/games/avalon/card.webp"
               alt=""
-              class="absolute inset-0 h-full w-full object-cover"
+              sizes="192px"
+              layout="fill"
+              fallback="silent"
+              placeholder="none"
+              class="absolute inset-0 size-full"
             />
             <div
               class="absolute inset-0 flex flex-col items-center bg-black/40 pt-[12%]"
@@ -171,7 +175,7 @@
   </section>
 </template>
 <script setup>
-import { getImageAttrs } from "@/core/media/responsive-images";
+import ContentImage from "@/ui/display/ContentImage.vue";
 import { useLocale } from "@/i18n";
 import { useModal } from "@/core/composables/useModal";
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";

@@ -9,7 +9,6 @@ import { useChapterApi } from "@/features/novel/api";
 import { getChapterContextTitle } from "@/features/novel/utils/format-label";
 
 import CONFIG from "@/core/constants/config.js";
-import fm from "front-matter";
 
 export const isNovelReaderRoute = (route) =>
   Boolean(route?.params?.volumeSlug && route?.params?.chapterSlug);
@@ -305,7 +304,10 @@ export const useNovelActions = (state, getters) => {
     try {
       state.isLoadingContent.value = true;
 
-      const markdownRaw = await fetchContent(chapter.path);
+      const [markdownRaw, { default: fm }] = await Promise.all([
+        fetchContent(chapter.path),
+        import("front-matter"),
+      ]);
       if (!isCurrentRequest()) return;
       const { body: content } = fm(markdownRaw);
       // const parsedContent = splitMarkdown(content);

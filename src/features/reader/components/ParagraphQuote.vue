@@ -4,7 +4,7 @@
       :lang="lang"
       style="--para-font-size: 0.875rem; --para-margin-inline: 0px"
       :style="{ '--para-line-height': READER_STYLE_DEFAULTS.lineHeight }"
-      class="markdown markdown-reading prose flow-root min-w-0 w-full max-w-full font-sans font-normal [&_img.preview-image]:max-h-40 [&_img.preview-image]:object-contain"
+      class="markdown markdown-reading prose flow-root min-w-0 w-full max-w-full font-sans font-normal [&_img.preview-image]:max-h-40 [&_img.preview-image]:object-contain [&_[data-content-image-sizer]]:max-h-40"
     >
       <RenderedContent :html="html" :resolver="resolver" />
     </div>

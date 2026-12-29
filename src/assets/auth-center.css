@@ -1,0 +1,68 @@
+@import "./font/index.css";
+
+@import "tailwindcss" source(none);
+@source "../auth-center";
+@source "../features/auth";
+@source "../ui";
+@source "../core";
+
+@theme {
+  --z-index-sticky: 10;
+  --z-index-float: 20;
+  --z-index-nav: 30;
+  --z-index-stage: 40;
+  --z-index-drawer: 50;
+  --z-index-overlay: 60;
+  --z-index-modal: 70;
+  --z-index-toast: 80;
+  --z-index-progress: 90;
+}
+
+@plugin "daisyui";
+@import "./theme.css";
+@import "./animate.css";
+@import "./font/remixicon.generated.css";
+
+@layer base {
+  :root {
+    --site-banner-height: 0px;
+    --navbar-height: 3.5rem;
+    --navbar-scroll-offset: calc(var(--navbar-height) + 2rem);
+    --toast-top-offset: calc(
+      var(--navbar-height) + var(--site-banner-height) + 1rem
+    );
+  }
+
+  :where(html[lang="en"], html[lang="fr"], html[lang="si"]) .btn {
+    white-space: normal;
+  }
+
+  img {
+    -webkit-user-drag: none;
+    user-select: none;
+  }
+}
+
+@layer utilities {
+  :is(
+      .validator:user-invalid,
+      .validator:has(:user-invalid),
+      .validator[aria-invalid]:not([aria-invalid="false"]),
+      .validator:has([aria-invalid]:not([aria-invalid="false"]))
+    )
+    ~ .label-hint {
+    @apply hidden;
+  }
+
+  .validator-hint {
+    @apply mt-0;
+  }
+
+  .btn i {
+    @apply font-normal;
+  }
+
+  .label:is(.input > *, .select > *) {
+    @apply me-0;
+  }
+}

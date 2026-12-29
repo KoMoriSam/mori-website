@@ -5,15 +5,60 @@ import {
   normalizeArticleTag,
 } from "@/features/blog/utils/article-fields";
 
+const GROUP_PREVIEW_LIMIT = 5;
+
 export const CONTENT_TYPES = [
-  { value: "blog", label: "博客", icon: "ri-article-line" },
-  { value: "novel", label: "小说", icon: "ri-book-open-line" },
-  { value: "changelog", label: "更新日志", icon: "ri-history-line" },
-  { value: "licenses", label: "开源许可", icon: "ri-file-shield-2-line" },
+  {
+    value: "pages",
+    label: "页面",
+    labelKey: "common.search.types.pages",
+    icon: "ri-compass-3-line",
+  },
+  {
+    value: "blog",
+    label: "博客",
+    labelKey: "common.search.types.blog",
+    icon: "ri-article-line",
+  },
+  {
+    value: "novel",
+    label: "小说",
+    labelKey: "common.search.types.novel",
+    icon: "ri-book-open-line",
+  },
+  {
+    value: "changelog",
+    label: "更新日志",
+    labelKey: "common.search.types.changelog",
+    icon: "ri-history-line",
+  },
+  {
+    value: "licenses",
+    label: "开源许可",
+    labelKey: "common.search.types.licenses",
+    icon: "ri-file-shield-2-line",
+  },
 ];
 
+const CONTENT_TYPE_ORDER = new Map(
+  CONTENT_TYPES.map((type, index) => [type.value, index]),
+);
+const VALID_CONTENT_TYPES = new Set(CONTENT_TYPES.map((type) => type.value));
+const LEGACY_TYPE_ALIASES = {
+  tools: "pages",
+  games: "pages",
+  announcements: "pages",
+  legal: "pages",
+};
+
+export const normalizeContentType = (value) => {
+  const normalized = String(value || "").trim();
+  const mapped = LEGACY_TYPE_ALIASES[normalized] || normalized;
+  return VALID_CONTENT_TYPES.has(mapped) ? mapped : "";
+};
 
 const TAG_GROUP_LABEL_KEYS = {
+  pages: "common.search.pageSections",
   blog: "common.search.blogTags",
   novel: "common.search.novelVolumes",
   changelog: "common.search.changeTypes",
@@ -107,9 +152,9 @@ export const buildSearchFacets = (entries) => {
     }))
     .sort(
       (a, b) =>
-        CONTENT_TYPES.findIndex((type) => type.value === a.contentType) -
-          CONTENT_TYPES.findIndex((type) => type.value === b.contentType) ||
-        (a.contentType === "novel" ? a.order - b.order : 0) ||
+        (CONTENT_TYPE_ORDER.get(a.contentType) ?? 99) -
+          (CONTENT_TYPE_ORDER.get(b.contentType) ?? 99) ||
+        (a.order !== b.order ? a.order - b.order : 0) ||
         a.label.localeCompare(b.label, "zh-Hans-CN"),
     );
 
@@ -168,16 +213,21 @@ export const filterLocalSearchEntries = (
       .filter((match) => match.score !== Number.NEGATIVE_INFINITY)
       .sort((a, b) => b.score - a.score || a.index - b.index);
 
-    if (blockMatches.length) return [blockMatches[0].candidate];
+    const ownScore = getArticleSearchScore(entry, query);
 
-    const score = getArticleSearchScore(entry, query);
-    return score === Number.NEGATIVE_INFINITY ? [] : [entry];
+    if (blockMatches.length) {
+      if (ownScore > blockMatches[0].score) return [entry];
+      return [blockMatches[0].candidate];
+    }
+
+    return ownScore === Number.NEGATIVE_INFINITY ? [] : [entry];
   });
 };
 
 export const sortSiteSearchResults = (items, { keyword, selectedTypes }) => {
-  const isNovelOnly =
-    selectedTypes.length === 1 && selectedTypes[0] === "novel";
+  const hasKeyword = Boolean(keyword.trim());
+  const singleType = selectedTypes.length === 1 ? selectedTypes[0] : "";
+  const isCatalogOrderType = ["novel", "pages", "licenses"].includes(singleType);
 
   return items
     .map((item, index) => {
@@ -196,17 +246,153 @@ export const sortSiteSearchResults = (items, { keyword, selectedTypes }) => {
       };
     })
     .sort((a, b) => {
-      if (!keyword.trim() && isNovelOnly) {
-        return a.catalogOrder - b.catalogOrder;
+      if (!hasKeyword) {
+        if (isCatalogOrderType) {
+          return (
+            (a.catalogOrder ?? 0) - (b.catalogOrder ?? 0) ||
+            a.originalIndex - b.originalIndex
+          );
+        }
+        return (
+          (CONTENT_TYPE_ORDER.get(a.type) ?? 99) -
+            (CONTENT_TYPE_ORDER.get(b.type) ?? 99) ||
+          String(b.date || "").localeCompare(String(a.date || "")) ||
+          (a.catalogOrder ?? 0) - (b.catalogOrder ?? 0) ||
+          a.originalIndex - b.originalIndex
+        );
       }
 
       return (
         b.searchScore - a.searchScore ||
-        (isNovelOnly ? a.catalogOrder - b.catalogOrder : 0) ||
-        String(b.date).localeCompare(String(a.date)) ||
+        (CONTENT_TYPE_ORDER.get(a.type) ?? 99) -
+          (CONTENT_TYPE_ORDER.get(b.type) ?? 99) ||
+        String(b.date || "").localeCompare(String(a.date || "")) ||
         a.originalIndex - b.originalIndex
       );
     });
+};
+
+export const buildSearchResultGroups = (
+  items,
+  { selectedTypes = [], keyword = "", getTypeLabel } = {},
+) => {
+  if (!items.length) return { groups: [], flatItems: [] };
+
+  const singleType = selectedTypes.length === 1 ? selectedTypes[0] : "";
+  if (singleType) {
+    const def =
+      CONTENT_TYPES.find((type) => type.value === singleType) || CONTENT_TYPES[0];
+    const flatItems = items.map((item, index) => ({ ...item, flatIndex: index }));
+    return {
+      groups: [
+        {
+          key: def.value,
+          type: def.value,
+          label: getTypeLabel(def.value),
+          items: flatItems,
+          totalCount: flatItems.length,
+          hasMore: false,
+          showHeader: false,
+        },
+      ],
+      flatItems,
+    };
+  }
+
+  const buckets = new Map();
+  for (const item of items) {
+    if (!buckets.has(item.type)) buckets.set(item.type, []);
+    buckets.get(item.type).push(item);
+  }
+
+  const hasKeyword = Boolean(keyword.trim());
+  const orderedTypes = [...buckets.keys()].sort((a, b) => {
+    if (hasKeyword) {
+      const aTop = buckets.get(a)[0]?.searchScore ?? 0;
+      const bTop = buckets.get(b)[0]?.searchScore ?? 0;
+      if (bTop !== aTop) return bTop - aTop;
+    }
+    return (
+      (CONTENT_TYPE_ORDER.get(a) ?? 99) - (CONTENT_TYPE_ORDER.get(b) ?? 99)
+    );
+  });
+
+  const flatItems = [];
+  const groups = orderedTypes.map((type) => {
+    const allGroupItems = buckets.get(type);
+    const sliced = allGroupItems.slice(0, GROUP_PREVIEW_LIMIT).map((item) => {
+      const withIndex = { ...item, flatIndex: flatItems.length };
+      flatItems.push(withIndex);
+      return withIndex;
+    });
+
+    return {
+      key: type,
+      type,
+      label: getTypeLabel(type),
+      items: sliced,
+      totalCount: allGroupItems.length,
+      hasMore: allGroupItems.length > GROUP_PREVIEW_LIMIT,
+      showHeader: true,
+    };
+  });
+
+  return { groups, flatItems };
+};
+
+export const buildOverviewGroups = (entries, { translate }) => {
+  const pages = entries.filter((item) => item.type === "pages");
+  const blogs = entries
+    .filter((item) => item.type === "blog")
+    .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+
+  const sections = [
+    {
+      key: "overview-apps",
+      type: "pages",
+      label: translate("common.search.overviewGroups.apps"),
+      items: pages.filter((item) => item.overviewSection === "apps").slice(0, 5),
+      showMore: false,
+    },
+    {
+      key: "overview-site",
+      type: "pages",
+      label: translate("common.search.overviewGroups.site"),
+      items: pages.filter((item) => item.overviewSection === "site").slice(0, 4),
+      showMore: false,
+    },
+    {
+      key: "overview-blog",
+      type: "blog",
+      label: translate("common.search.overviewGroups.recentArticles"),
+      items: blogs.slice(0, 3),
+      showMore: blogs.length > 3,
+      totalCount: blogs.length,
+    },
+  ];
+
+  const flatItems = [];
+  const groups = [];
+
+  for (const section of sections) {
+    if (!section.items.length) continue;
+    const items = section.items.map((item) => {
+      const withIndex = { ...item, flatIndex: flatItems.length };
+      flatItems.push(withIndex);
+      return withIndex;
+    });
+    groups.push({
+      key: section.key,
+      type: section.type,
+      label: section.label,
+      items,
+      totalCount: section.totalCount || items.length,
+      hasMore: Boolean(section.showMore),
+      showHeader: true,
+    });
+  }
+
+  return { groups, flatItems };
 };
 
 export const buildSiteFilterOptions = ({
@@ -229,17 +415,18 @@ export const buildSiteFilterOptions = ({
     const selected = new Set(selectedTypes);
     return availableTypes
       .filter((type) => type.count > 0 && !selected.has(type.value))
-      .filter(
-        (type) =>
-          !normalizedQuery ||
-          localizeText(type.label)
+      .filter((type) => {
+        if (!normalizedQuery) return true;
+        const label = getTypeLabel(type.value);
+        return (
+          label
             .normalize("NFKC")
             .toLocaleLowerCase()
-            .includes(normalizedQuery) ||
-          type.value.includes(normalizedQuery),
-      )
+            .includes(normalizedQuery) || type.value.includes(normalizedQuery)
+        );
+      })
       .map((type) => {
-        const label = localizeText(type.label);
+        const label = getTypeLabel(type.value);
         return {
           type: "type",
           value: type.value,

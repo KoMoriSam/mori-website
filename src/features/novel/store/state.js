@@ -1,5 +1,7 @@
 import { ref, computed } from "vue";
+import { storeToRefs } from "pinia";
 import { useReadingStateStorage } from "@/core/composables/storage/useReadingStateStorage";
+import { useNovelPageTitleStore } from "../page-title";
 
 export const DEFAULT_NOVEL_CHAPTER_UUID =
   "7d5e9b50-a9cb-428a-9264-903046354e22";
@@ -44,7 +46,7 @@ export const useNovelState = () => {
   });
 
   // 其他状态
-  const title = ref("《向远方》 | 远方之森");
+  const { title } = storeToRefs(useNovelPageTitleStore());
   const isLoadingList = ref(true);
   const isLoadingContent = ref(true);
 

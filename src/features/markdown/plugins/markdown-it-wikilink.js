@@ -10,7 +10,7 @@ const { slugify, getTokensText } = MarkdownItAnchor.defaults;
 const headingId = (slugs) =>
   slugs.length > 1 ? `wiki-heading/${slugs.join("/")}` : slugs[0] || "";
 
-function parseWikiLink(raw) {
+export function parseWikiLink(raw) {
   const pipe = raw.indexOf("|");
   const target = (pipe < 0 ? raw : raw.slice(0, pipe)).trim();
   const [note, ...sections] = target.split("#").map((part) => part.trim());

@@ -10,23 +10,28 @@
       >
         <div class="demo-flip-scene night-card-scene">
           <div class="demo-flip night-flip flow-cycle">
-            <img
-              class="demo-face"
-              v-bind="
-                getImageAttrs('/assets/images/games/avalon/card.webp', '96px')
-              "
-              alt=""
-            />
-            <div class="demo-face demo-face-front overflow-hidden">
-              <img
-                v-bind="
-                  getImageAttrs(
-                    '/assets/images/games/avalon/merlin.webp',
-                    '96px',
-                  )
-                "
+            <div class="demo-face overflow-hidden">
+              <ContentImage
+                src="/assets/images/games/avalon/card.webp"
                 alt=""
-                class="h-full w-full object-cover object-[center_20%]"
+                sizes="96px"
+                layout="fill"
+                fallback="silent"
+                placeholder="none"
+                class="size-full"
+                :img-attrs="{ class: 'object-[center_20%]' }"
+              />
+            </div>
+            <div class="demo-face demo-face-front overflow-hidden">
+              <ContentImage
+                src="/assets/images/games/avalon/merlin.webp"
+                alt=""
+                sizes="96px"
+                layout="fill"
+                fallback="silent"
+                placeholder="none"
+                class="size-full"
+                :img-attrs="{ class: 'object-[center_20%]' }"
               />
               <span
                 class="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-gradient-to-t from-black/95 to-transparent px-1 pb-2 pt-5 text-xs text-white"
@@ -152,12 +157,15 @@
         ></i>
       </div>
       <div class="flex w-full min-w-0 items-center gap-3 px-4 pt-5">
-        <img
-          v-bind="
-            getImageAttrs('/assets/images/games/avalon/assassin.webp', '96px')
-          "
+        <ContentImage
+          src="/assets/images/games/avalon/assassin.webp"
           alt=""
-          class="h-24 w-16 shrink-0 rounded-box object-cover object-[center_15%]"
+          sizes="96px"
+          layout="fill"
+          fallback="silent"
+          placeholder="none"
+          class="h-24 w-16 shrink-0 rounded-box"
+          :img-attrs="{ class: 'object-[center_15%]' }"
         />
         <div class="min-w-0 flex-1">
           <div class="chat chat-start discussion-first">
@@ -190,12 +198,15 @@
         <div
           class="relative aspect-[2/3] w-full max-w-20 justify-self-center overflow-hidden rounded-box"
         >
-          <img
-            v-bind="
-              getImageAttrs('/assets/images/games/avalon/assassin.webp', '96px')
-            "
+          <ContentImage
+            src="/assets/images/games/avalon/assassin.webp"
             alt=""
-            class="h-full w-full object-cover object-[center_15%]"
+            sizes="96px"
+            layout="fill"
+            fallback="silent"
+            placeholder="none"
+            class="size-full"
+            :img-attrs="{ class: 'object-[center_15%]' }"
           />
           <span
             class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 to-transparent px-1 pb-2 pt-5 text-center text-xs leading-4 text-white"
@@ -216,26 +227,28 @@
           >
             <div class="demo-flip-scene target-card-scene">
               <div class="demo-flip target-flip">
-                <img
-                  class="demo-face"
-                  v-bind="
-                    getImageAttrs(
-                      '/assets/images/games/avalon/card.webp',
-                      '96px',
-                    )
-                  "
-                  alt=""
-                />
-                <div class="demo-face demo-face-front overflow-hidden">
-                  <img
-                    v-bind="
-                      getImageAttrs(
-                        `/assets/images/games/avalon/${outcome.role}.webp`,
-                        '96px',
-                      )
-                    "
+                <div class="demo-face overflow-hidden">
+                  <ContentImage
+                    src="/assets/images/games/avalon/card.webp"
                     alt=""
-                    class="h-full w-full object-cover object-[center_20%]"
+                    sizes="96px"
+                    layout="fill"
+                    fallback="silent"
+                    placeholder="none"
+                    class="size-full"
+                    :img-attrs="{ class: 'object-[center_20%]' }"
+                  />
+                </div>
+                <div class="demo-face demo-face-front overflow-hidden">
+                  <ContentImage
+                    :src="`/assets/images/games/avalon/${outcome.role}.webp`"
+                    alt=""
+                    sizes="96px"
+                    layout="fill"
+                    fallback="silent"
+                    placeholder="none"
+                    class="size-full"
+                    :img-attrs="{ class: 'object-[center_20%]' }"
                   />
                   <span
                     class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 to-transparent px-1 pb-2 pt-5 text-center text-xs leading-4 text-white"
@@ -275,7 +288,7 @@
 </template>
 
 <script setup>
-import { getImageAttrs } from "@/core/media/responsive-images";
+import ContentImage from "@/ui/display/ContentImage.vue";
 import { useLocale } from "@/i18n";
 const props = defineProps({ step: { type: String, required: true } });
 const emit = defineEmits(["cycle-complete"]);

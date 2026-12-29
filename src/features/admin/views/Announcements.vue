@@ -194,7 +194,7 @@
                 <span
                   class="badge badge-xs badge-soft"
                   :class="toneStyles[item.tone]"
-                  >{{ text(announcementToneLabel[item.tone]) }}</span
+                  >{{ t(announcementToneKey[item.tone] || announcementToneKey.info) }}</span
                 >
                 <span
                   class="badge badge-xs"
@@ -301,7 +301,7 @@
                   <span
                     class="badge badge-sm badge-soft"
                     :class="toneStyles[item.tone]"
-                    >{{ text(announcementToneLabel[item.tone]) }}</span
+                    >{{ t(announcementToneKey[item.tone] || announcementToneKey.info) }}</span
                   >
                 </td>
                 <td class="whitespace-nowrap">
@@ -450,11 +450,13 @@
   <AnnouncementDrawer
     :visible="editor"
     :item="editing"
-    :busy="busy"
-    :error="error"
+    :busy="editorBusy"
+    :error="editorError"
+    :conflict="conflict"
     @close="closeEditor"
     @save="save"
     @reload="reloadEditor"
+    @resolve-conflict="resolveEditorConflict"
   />
   <HistoryDrawer
     :visible="history"
@@ -475,13 +477,15 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useLocale } from "@/i18n";
+import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
 import { useAdminRequest } from "@/features/admin/composables/useAdminRequest";
 import { useBatchSelection } from "@/features/admin/composables/useBatchSelection";
 import { useTableSort } from "@/features/admin/composables/useTableSort";
 import { useAnnouncementStore } from "@/features/announcements/store";
+import { saveAnnouncementWithRetry } from "@/features/announcements/utils/save";
 import Modal from "@/ui/overlay/Modal.vue";
 import ActionMenu from "@/ui/display/ActionMenu.vue";
 import { downloadBlob } from "@/core/utils/dom/download";
@@ -490,12 +494,16 @@ import BatchBar from "@/features/admin/components/BatchBar.vue";
 import MobileTableBar from "@/features/admin/components/MobileTableBar.vue";
 import SortHeader from "@/features/admin/components/SortHeader.vue";
 import StateNotice from "@/features/admin/components/StateNotice.vue";
-import { announcementToneLabel } from "@/features/announcements/utils/format";
+import {
+  announcementToneKey,
+  formatAnnouncementDate,
+} from "@/features/announcements/utils/format";
 import HistoryDrawer from "@/features/admin/components/HistoryDrawer.vue";
 import AnnouncementDrawer from "@/features/admin/components/AnnouncementDrawer.vue";
 import { formatAnnouncementMarkdown } from "../../../../shared/announcements.js";
 
-const { t, locale, text } = useLocale();
+const { t, locale } = useLocale();
+const auth = useMoriAuth();
 const toast = useToast({ soft: true });
 const route = useRoute();
 const router = useRouter();
@@ -504,10 +512,15 @@ const { busy, error, result, run } = useAdminRequest();
 const filter = ref("all");
 const editor = ref(false);
 const editing = shallowRef(null);
+const savingEditor = ref(false);
+const conflict = shallowRef(null);
+const editorError = ref("");
 const pending = shallowRef(null);
 const history = ref(false);
 const exporting = ref(false);
 const query = ref("");
+let editorRequest = null;
+const editorBusy = computed(() => busy.value || savingEditor.value);
 const statusStyle = {
   active: "badge-success",
   scheduled: "badge-info",
@@ -667,19 +680,14 @@ function chooseAction(action, item) {
   else confirm(action, item);
 }
 const formatDate = (date) =>
-  new Intl.DateTimeFormat(locale.value, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(date));
+  formatAnnouncementDate(date, true, locale.value);
 const formatShortDate = (date) =>
-  new Intl.DateTimeFormat(locale.value, {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(new Date(date));
+  formatAnnouncementDate(date, true, locale.value);
 const resource = "announcements";
 const itemPath = (id) => resource + "/" + encodeURIComponent(id);
 const load = () => run(resource);
 onMounted(() => void load());
+onBeforeUnmount(() => editorRequest?.abort());
 watch(
   () => [
     route.query.edit,
@@ -705,6 +713,8 @@ watch(
 function openEditor(item) {
   editing.value = item;
   error.value = "";
+  editorError.value = "";
+  conflict.value = null;
   editor.value = true;
 }
 function clearShortcut() {
@@ -712,12 +722,26 @@ function clearShortcut() {
     void router.replace({ name: "admin-announcements" });
 }
 function closeEditor() {
+  editorRequest?.abort();
+  editorRequest = null;
+  savingEditor.value = false;
+  conflict.value = null;
+  editorError.value = "";
   editor.value = false;
   clearShortcut();
 }
 function reloadEditor() {
   closeEditor();
   void load();
+}
+function resolveEditorConflict({ action, latest }) {
+  if (action === "discard") {
+    closeEditor();
+    return;
+  }
+  editing.value = action === "recreate" ? null : { ...latest };
+  conflict.value = null;
+  editorError.value = "";
 }
 async function mutate(path, method, data = {}) {
   const value = await run(path, {
@@ -731,10 +755,64 @@ function update(item, changes, bumpRevision = false) {
   return mutate(itemPath(item.id), "PUT", { item: changes, bumpRevision });
 }
 async function save(item, bumpRevision) {
-  const value = editing.value
-    ? await update(editing.value, item, bumpRevision)
-    : await mutate(resource, "POST", { item });
-  if (value) closeEditor();
+  if (editorBusy.value || conflict.value || !result.value) return;
+  const original = editing.value;
+  if (original && !Object.keys(item).length && !bumpRevision) {
+    closeEditor();
+    return;
+  }
+  editorRequest?.abort();
+  const controller = new AbortController();
+  editorRequest = controller;
+  savingEditor.value = true;
+  editorError.value = "";
+  try {
+    const outcome = await saveAnnouncementWithRetry({
+      original,
+      item,
+      bumpRevision,
+      expectedUpdatedAt: result.value.updatedAt,
+      signal: controller.signal,
+    });
+    if (controller.signal.aborted || outcome.status === "aborted") return;
+    if (outcome.status === "conflict") {
+      result.value = outcome.data;
+      conflict.value = { latest: outcome.latest, data: outcome.data };
+      editorError.value = t(
+        outcome.latest
+          ? "announcements.editor.conflict"
+          : "announcements.editor.removed",
+      );
+      return;
+    }
+    result.value = outcome.data;
+    closeEditor();
+    toast.success(t("admin.saved"));
+    void announcementStore.fetchAnnouncements({ force: true });
+  } catch (failure) {
+    if (controller.signal.aborted) return;
+    const code = failure?.payload?.error;
+    if (
+      failure?.status === 401 ||
+      code === "ADMIN_FORBIDDEN" ||
+      code === "ACCOUNT_DISABLED"
+    ) {
+      void auth.retry();
+    }
+    const key =
+      code === "INVALID_ANNOUNCEMENT"
+        ? "invalidAnnouncement"
+        : code === "DUPLICATE_ANNOUNCEMENT_ID"
+          ? "duplicateAnnouncementId"
+          : "failed";
+    editorError.value = t("announcements.editor." + key);
+    toast.error(editorError.value, { duration: 4000 });
+  } finally {
+    if (editorRequest === controller) {
+      savingEditor.value = false;
+      editorRequest = null;
+    }
+  }
 }
 async function runBatch(action, ids = selection.selectedIds.value) {
   if (!ids.length) return;

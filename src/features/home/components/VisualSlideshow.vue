@@ -8,11 +8,11 @@
       >
         <div
           class="relative isolate aspect-4/5 overflow-hidden bg-primary/10 @min-[30rem]/entrance:min-h-0"
-          :aria-busy="!loaded.has(currentKey)"
+          :aria-busy="!loaded.has(currentKey) && !allFailed"
         >
           <client-only>
             <div
-              v-if="!loaded.has(currentKey)"
+              v-if="!loaded.has(currentKey) && !allFailed"
               class="skeleton absolute inset-0 rounded-none"
               aria-hidden="true"
             ></div>
@@ -25,24 +25,59 @@
             :class="index === activeIndex ? 'opacity-100' : 'opacity-0'"
           >
             <img
-              v-if="requested.has(slideKey(slide))"
-              v-fade-in
-              v-bind="
-                getImageAttrs(
-                  slide.src,
-                  '(min-width: 1024px) 400px, (min-width: 768px) 50vw, 60vw',
-                )
+              v-if="
+                requested.has(slideKey(slide)) && !failed.has(slideKey(slide))
               "
+              :key="slideRenderKey(slide)"
+              v-bind="slideImageAttrs(slide)"
               :alt="slideAlt(slide)"
               :data-slide-key="slideKey(slide)"
               :fetchpriority="index === 0 ? 'high' : 'low'"
               :style="slideImageStyle(slide)"
               loading="eager"
               decoding="async"
-              class="absolute inset-0 size-full object-cover"
+              class="absolute inset-0 size-full object-cover transition-opacity duration-500 motion-reduce:transition-none"
+              :class="
+                loaded.has(slideKey(slide)) ||
+                (index === 0 && preserveInitialSlide)
+                  ? 'opacity-100'
+                  : 'opacity-0'
+              "
               @load="handleSlideLoad"
-              @error="handleSlideError"
             />
+          </div>
+          <div
+            v-if="allFailed"
+            class="@container absolute inset-0 z-10 bg-base-200/85 select-none"
+            role="group"
+            :aria-label="allFailedMessage"
+          >
+            <div
+              class="flex size-full flex-col items-center justify-center gap-2 px-4 pb-24 text-center @min-[30rem]/entrance:pb-28"
+            >
+              <i
+                :class="
+                  currentRetryState.reason === 'offline'
+                    ? 'ri-wifi-off-line'
+                    : 'ri-file-damage-line'
+                "
+                class="text-2xl text-base-content/40 @min-[15rem]:text-3xl"
+                aria-hidden="true"
+              ></i>
+              <p class="text-xs text-balance text-base-content/65">
+                {{ allFailedMessage }}
+              </p>
+              <button
+                v-if="currentRetryState.reason !== 'unsupported'"
+                type="button"
+                class="btn btn-sm btn-ghost border-base-300 bg-base-100/80"
+                :disabled="!currentRetryState.allowed"
+                @click="retryCurrentSlide"
+              >
+                <i class="ri-refresh-line text-sm" aria-hidden="true"></i>
+                <span class="tabular-nums">{{ retryButtonLabel }}</span>
+              </button>
+            </div>
           </div>
           <div
             aria-hidden="true"
@@ -98,6 +133,7 @@
         </div>
       </div>
       <picture
+        v-if="!characterFailed"
         class="absolute right-0 bottom-2 z-20 size-16 @min-[30rem]/entrance:size-20 @min-[60rem]/entrance:size-28"
       >
         <source
@@ -110,6 +146,7 @@
           width="128"
           height="128"
           class="size-full object-contain"
+          @error="characterFailed = true"
         />
       </picture>
     </div>
@@ -172,7 +209,15 @@ import {
 import { useLiveClock } from "@/features/home/composables/useLiveClock";
 import { useLocale } from "@/i18n";
 import { useSiteConfigStore } from "@/core/stores/site-config";
-import { getImageAttrs } from "@/core/media/responsive-images";
+import {
+  getImageAttrs,
+  syncImageElementState,
+} from "@/core/media/responsive-images";
+import {
+  IMAGE_RETRY_STORAGE_KEY,
+  imageRetryController,
+  stripRetryParam,
+} from "@/core/media/image-retry";
 import {
   resolveSlideLocalizedText,
   slideImageStyle,
@@ -191,7 +236,16 @@ const {
   setInView: setClockInView,
 } = useLiveClock(formatLocalizedDate);
 const loaded = reactive(new Set());
-const failed = new Set();
+const failed = reactive(new Set());
+const slideRetryAttempts = reactive(new Map());
+const slideRetrySeq = reactive(new Map());
+const activeManualRetries = new Map();
+const preserveInitialSlide = ref(true);
+const characterFailed = ref(false);
+const retryVersion = ref(0);
+const retryClock = ref(0);
+let retryTickerId = null;
+let unsubscribeRetry = () => {};
 
 const slides = computed(() => {
   const enabled = siteConfig.config.homeSlides.items.filter(
@@ -210,9 +264,96 @@ const activeIndex = computed(() =>
 );
 
 const slideKey = (slide) => `${slide.id}:${slide.src}`;
-const currentKey = computed(() => slideKey(slides.value[activeIndex.value]));
+const currentSlide = computed(() => slides.value[activeIndex.value]);
+const currentKey = computed(() => slideKey(currentSlide.value));
 const requested = reactive(new Set([slideKey(slides.value[0])]));
 const slidesSignature = computed(() => slides.value.map(slideKey).join("|"));
+const allFailed = computed(
+  () =>
+    slides.value.length > 0 &&
+    slides.value.every((slide) => failed.has(slideKey(slide))),
+);
+
+const currentRetryState = computed(() => {
+  retryVersion.value;
+  retryClock.value;
+  const src = stripRetryParam(currentSlide.value?.src || "");
+  if (!src) return { allowed: false, reason: "unsupported", remainingMs: 0 };
+  return imageRetryController.getStatus(src);
+});
+
+const currentRetryCountdown = computed(() =>
+  currentRetryState.value.remainingMs > 0
+    ? Math.ceil(currentRetryState.value.remainingMs / 1000)
+    : 0,
+);
+
+const allFailedMessage = computed(() => {
+  if (currentRetryState.value.reason === "offline") {
+    return translate("common.imageLoad.offline");
+  }
+  if (currentRetryState.value.reason === "exhausted") {
+    return translate("common.imageLoad.limitReached");
+  }
+  return translate("common.imageLoad.failed");
+});
+
+const retryButtonLabel = computed(() =>
+  currentRetryCountdown.value > 0
+    ? translate("common.imageLoad.reloadCountdown", {
+        p0: currentRetryCountdown.value,
+      })
+    : translate("common.imageLoad.reload"),
+);
+
+watch(
+  () => allFailed.value && currentRetryState.value.remainingMs > 0,
+  (active) => {
+    if (import.meta.env.SSR) return;
+    if (active && retryTickerId === null) {
+      retryTickerId = window.setInterval(() => {
+        retryClock.value += 1;
+      }, 500);
+    } else if (!active && retryTickerId !== null) {
+      window.clearInterval(retryTickerId);
+      retryTickerId = null;
+    }
+  },
+  { immediate: true },
+);
+
+function slideRenderKey(slide) {
+  const key = slideKey(slide);
+  return `${key}#${slideRetrySeq.get(key) || 0}`;
+}
+
+function slideImageAttrs(slide) {
+  const key = slideKey(slide);
+  return getImageAttrs(
+    slide.src,
+    "(min-width: 1024px) 400px, (min-width: 768px) 50vw, 60vw",
+    {
+      onError: handleSlideError,
+      retryAttempt: slideRetryAttempts.get(key) || 0,
+    },
+  );
+}
+
+function retryCurrentSlide() {
+  const slide = currentSlide.value;
+  if (!slide) return;
+  const key = slideKey(slide);
+  const src = stripRetryParam(slide.src);
+  const started = imageRetryController.beginRetry(src);
+  if (!started.started) return;
+
+  activeManualRetries.set(key, src);
+  failed.delete(key);
+  loaded.delete(key);
+  slideRetryAttempts.set(key, started.attempt);
+  slideRetrySeq.set(key, (slideRetrySeq.get(key) || 0) + 1);
+  requested.add(key);
+}
 
 function builtinCaption(slide, field) {
   const key = BUILTIN_SLIDE_CAPTIONS[slide.id];
@@ -263,6 +404,11 @@ async function handleSlideLoad(event) {
     }
   }
   if (!image.isConnected) return;
+  const manualUrl = activeManualRetries.get(key);
+  if (manualUrl) {
+    activeManualRetries.delete(key);
+    imageRetryController.recordSuccess(manualUrl);
+  }
   loaded.add(key);
   failed.delete(key);
   preloadNext();
@@ -271,20 +417,26 @@ async function handleSlideLoad(event) {
 
 function handleSlideError(event) {
   const image = event.currentTarget;
-  // A responsive-image fallback may already be loading its original source.
-  if (image.complete && !image.naturalWidth) {
-    const key = image.dataset.slideKey;
-    if (!key) return;
-    loaded.delete(key);
-    failed.add(key);
-    preloadNext();
-    refreshPlayback();
+  const key = image?.dataset?.slideKey;
+  if (!key) return;
+  preserveInitialSlide.value = false;
+  const manualUrl = activeManualRetries.get(key);
+  if (manualUrl) {
+    activeManualRetries.delete(key);
+    imageRetryController.recordFailure(manualUrl, { wasManualRetry: true });
   }
+  loaded.delete(key);
+  failed.add(key);
+  preloadNext();
+  refreshPlayback();
 }
 
 let dispose = () => {};
 
 onMounted(() => {
+  unsubscribeRetry = imageRetryController.subscribe(() => {
+    retryVersion.value += 1;
+  });
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const stopClock = startClock();
   let active = true;
@@ -388,13 +540,22 @@ onMounted(() => {
   preloadNext = schedulePreload;
 
   function hydrateCompletedImages() {
+    let firstSettled = false;
     slideshow.value
       ?.querySelectorAll("img[data-slide-key]")
       .forEach((image) => {
-        if (!image.complete) return;
-        if (image.naturalWidth) handleSlideLoad({ currentTarget: image });
-        else handleSlideError({ currentTarget: image });
+        syncImageElementState(image, {
+          onLoad: (event) => {
+            if (image.dataset.slideKey === currentKey.value) firstSettled = true;
+            void handleSlideLoad(event);
+          },
+          onError: (event) => {
+            if (image.dataset.slideKey === currentKey.value) firstSettled = true;
+            handleSlideError(event);
+          },
+        });
       });
+    if (!firstSettled) preserveInitialSlide.value = false;
   }
   hydrateCompletedImages();
 
@@ -540,8 +701,31 @@ onMounted(() => {
   reducedMotion.addEventListener("change", syncPlayback);
   window.addEventListener("load", schedulePreload, { once: true });
 
+  const handleNetworkChange = () => {
+    imageRetryController.notifyNetworkChange();
+    retryClock.value += 1;
+  };
+  const handleStorageChange = (event) => {
+    if (event.key !== null && event.key !== IMAGE_RETRY_STORAGE_KEY) return;
+    imageRetryController.syncFromStorage();
+    retryClock.value += 1;
+  };
+  window.addEventListener("online", handleNetworkChange);
+  window.addEventListener("offline", handleNetworkChange);
+  window.addEventListener("storage", handleStorageChange);
+
   dispose = () => {
     active = false;
+    if (retryTickerId !== null) {
+      window.clearInterval(retryTickerId);
+      retryTickerId = null;
+    }
+    unsubscribeRetry();
+    activeManualRetries.forEach((url) => imageRetryController.cancelRetry(url));
+    activeManualRetries.clear();
+    window.removeEventListener("online", handleNetworkChange);
+    window.removeEventListener("offline", handleNetworkChange);
+    window.removeEventListener("storage", handleStorageChange);
     stopClock();
     stopSlidesWatch();
     stopOrderWatch();

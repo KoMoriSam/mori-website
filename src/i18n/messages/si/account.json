@@ -70,6 +70,8 @@
       "emailPublic": "ප්‍රසිද්ධ පැතිකඩේ ඊමේල් පෙන්වන්න"
     },
     "preferences": {
+      "syncLabel": "වලාකුළු සමමුහුර්තකරණය",
+      "syncDesc": "අභිරුචි, කියවීමේ ප්‍රගතිය, කියවූ නිවේදන සහ සක්‍රිය ක්‍රීඩා සැසි උපාංග අතර සමමුහුර්ත කරන්න",
       "appearanceAndLanguage": "පෙනුම සහ භාෂාව",
       "themeMode": "තේමා ප්‍රකාරය",
       "singleTheme": "ස්ථිර තේමාව",
@@ -83,8 +85,8 @@
       "gameAnonymous": "පෙරනිමියෙන් නිර්නාමිකව ක්‍රීඩා කරන්න"
     },
     "privacy": {
-      "cookiesTitle": "Cookie සහ දේශීය ගබඩාව",
-      "manageCookies": "නියම සහ ලැයිස්තුව",
+      "cookiesTitle": "පෞද්ගලිකත්වය සහ සමමුහුර්තකරණය",
+      "legalTitle": "ප්‍රතිපත්ති සහ නියම",
       "dataTitle": "දත්ත අපනයනය සහ උපස්ථ",
       "exportTitle": "පෞද්ගලික දත්ත අපනයනය",
       "exportDesc": "ඔබේ පැතිකඩ, සමාජ සබැඳි සහ පිවිසි උපාංග ඇතුළත් වේ",
@@ -107,7 +109,7 @@
       "announcementReadsCount": "{count}ක් කියවා ඇත",
       "gameCache": "ක්‍රීඩා දේශීය දත්ත",
       "gameCacheCount": "අයිතම {count}ක්",
-      "topBanner": "ඉහළ බැනරය",
+      "topBanner": "අඩවියේ පණිවිඩය",
       "topBannerHidden": "සඟවා ඇත",
       "topBannerVisible": "පෙන්වයි",
       "restoreBanner": "නැවත පෙන්වන්න",
@@ -115,7 +117,7 @@
       "clear": "මකන්න",
       "cleared": "ඉවත් කරන ලදී",
       "clearAll": "සියල්ල මකන්න",
-      "clearAllConfirm": "දේශීය නවකතා ප්‍රගතිය, කියවූ නිවේදන, ක්‍රීඩා දත්ත සහ බැනර් තත්ත්වය මැකේ. පිවිසුම සහ Cookie තේරීම් රැඳේ.",
+      "clearAllConfirm": "දේශීය නවකතා ප්‍රගතිය, කියවූ නිවේදන, ක්‍රීඩා දත්ත සහ සැඟවූ අඩවි පණිවිඩ මැකේ. පිවිසුම සහ Cookie තේරීම් රැඳේ.",
       "clearedAll": "සියලු දේශීය දත්ත ඉවත් කරන ලදී"
     },
     "security": {
@@ -138,11 +140,11 @@
         "viewLinkedAccounts": "සම්බන්ධිත ගිණුම් කළමනාකරණය"
       },
       "emailTitle": "පිවිසුම් ඊමේල්",
-      "emailUnset": "ඊමේල් සකසා නැත",
+      "emailUnset": "සකසා නැත",
       "emailVerified": "තහවුරු කළ",
       "emailUnverified": "තහවුරු නොකළ",
-      "emailQuotaPausedBadge": "ඊමේල් තහවුරු කිරීම අත්හිටුවා ඇත",
-      "emailUnavailableBadge": "ඊමේල් තහවුරු කිරීම නොමැත",
+      "emailQuotaPausedBadge": "තහවුරු කිරීම අත්හිටුවා ඇත",
+      "emailUnavailableBadge": "තහවුරු කිරීම නොමැත",
       "pendingEmailBadge": "තහවුරු කිරීමට නියමිත",
       "verifyEmail": "තහවුරු කරන්න",
       "changeEmail": "වෙනස් කරන්න",
@@ -160,8 +162,9 @@
       "emailChangeCodeSent": "නව ඊමේල් වෙත කේතයක් යවා ඇත; යෙදීමට තහවුරු කරන්න",
       "emailChangeCancelled": "ඊමේල් වෙනස් කිරීම අවලංගු කළා",
       "passwordTitle": "මුරපදය",
-      "passwordEnabled": "මුරපදය සකසා ඇත",
-      "passwordUnset": "මුරපදයක් සකසා නැත",
+      "passwordSignInLabel": "ඊමේල් හෝ පරිශීලක නාම පිවිසුම",
+      "passwordNeedsEmail": "පළමුව පිවිසුම් ඊමේල් ලිපිනයක් එක් කර තහවුරු කරන්න",
+      "passwordNeedsVerifiedEmail": "පළමුව ඔබේ පිවිසුම් ඊමේල් ලිපිනය තහවුරු කරන්න",
       "configured": "සක්‍රීයයි",
       "notConfigured": "සකසා නැත",
       "passwordUpdatedAt": "අවසන් වෙනස: {date}",
@@ -242,7 +245,9 @@
       "deleteConfirmPrompt": "තහවුරු කිරීමට {handle} ටයිප් කරන්න",
       "deleteConfirmButton": "ස්ථිරව මකන්න",
       "verifyEmailForPassword": "පිවිසුම් මුරපදයක් සැකසීමට පෙර පිවිසුම් ඊමේල් ලිපිනයක් එක් කර තහවුරු කරන්න.",
-      "enterCode": "කේතය ඇතුළත් කරන්න"
+      "enterCode": "කේතය ඇතුළත් කරන්න",
+      "verifyCodeSubtitle": "අංක 6 ක කේතයක් {email} වෙත යවා ඇත",
+      "verifyLater": "පසුව තහවුරු කරන්න"
     },
     "errors": {
       "failed": "ක්‍රියාව අසාර්ථකයි. කරුණාකර පසුව නැවත උත්සාහ කරන්න.",

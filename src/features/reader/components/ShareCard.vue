@@ -11,7 +11,7 @@
       @contextmenu.prevent
     >
       <section
-        class="modal-box flex flex-col overflow-hidden rounded-t-box p-0 sm:rounded-box sm:w-fit"
+        class="modal-box flex flex-col overflow-hidden rounded-t-box p-0 sm:rounded-box sm:w-full sm:max-w-lg"
       >
         <header
           class="flex shrink-0 items-center justify-between gap-3 border-b border-base-300 px-4 py-3 sm:px-5"
@@ -49,38 +49,42 @@
             class="min-h-0 flex-1 overflow-y-auto bg-base-200/55 scrollbar-thin p-4"
           >
             <div
-              v-if="loading"
-              class="flex min-h-72 flex-col items-center justify-center gap-3 text-center text-base-content/60"
-              role="status"
+              class="mx-auto aspect-4/5 w-full max-w-md overflow-hidden rounded-box bg-base-100 shadow-md"
             >
-              <span class="loading loading-spinner loading-lg"></span>
-              <p>{{ translate('reader.share.generating') }}</p>
-            </div>
-            <div
-              v-else-if="errorMessage"
-              class="flex min-h-72 flex-col items-center justify-center gap-4 text-center"
-              role="alert"
-            >
-              <i
-                class="ri-image-close-line text-5xl text-error"
-                aria-hidden="true"
-              ></i>
-              <div>
-                <p class="font-semibold">{{ translate('reader.share.failed') }}</p>
-                <p class="mt-1 max-w-md text-sm text-base-content/60">
-                  {{ localizeText(errorMessage) }}
-                </p>
+              <div
+                v-if="loading"
+                class="flex size-full flex-col items-center justify-center gap-3 p-6 text-center text-base-content/60"
+                role="status"
+              >
+                <span class="loading loading-spinner loading-lg"></span>
+                <p>{{ translate('reader.share.generating') }}</p>
               </div>
-              <button type="button" class="btn btn-sm" @click="generate">
-                {{ translate('reader.share.retry') }}
-              </button>
+              <div
+                v-else-if="errorMessage"
+                class="flex size-full flex-col items-center justify-center gap-4 p-6 text-center"
+                role="alert"
+              >
+                <i
+                  class="ri-file-damage-line text-5xl text-error"
+                  aria-hidden="true"
+                ></i>
+                <div>
+                  <p class="font-semibold">{{ translate('reader.share.failed') }}</p>
+                  <p class="mt-1 max-w-md text-sm text-base-content/60">
+                    {{ localizeText(errorMessage) }}
+                  </p>
+                </div>
+                <button type="button" class="btn btn-sm" @click="generate">
+                  {{ translate('reader.share.retry') }}
+                </button>
+              </div>
+              <img
+                v-else-if="previewUrl"
+                :src="previewUrl"
+                :alt="previewAlt"
+                class="size-full object-contain"
+              />
             </div>
-            <img
-              v-else-if="previewUrl"
-              :src="previewUrl"
-              :alt="previewAlt"
-              class="aspect-4/5 w-full rounded-box bg-base-100 object-contain shadow-md mx-auto max-w-md"
-            />
           </div>
         </ScrollableContainer>
 

@@ -118,7 +118,7 @@ async function mountPreviewAssets() {
 }
 
 await configure(port);
-await seed(env);
+await seed(env, { preview: true });
 await mountPreviewAssets();
 await configurePreview(port, { assetsDir: previewAssetsDir });
 

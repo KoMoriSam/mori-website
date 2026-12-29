@@ -66,6 +66,7 @@ const descriptions = {
     "i18n-loading": "语言切换与英文回退",
     "i18n-quantities": "数量表达与页面显示",
     "i18n-runtime": "语言设置与交互状态",
+    "image-contrast": "图片灯箱反色对比度计算",
     "image-converter": "图片转换",
     images: "不同屏幕下的图片显示",
     markdown: "正文渲染与样式",
@@ -193,6 +194,7 @@ async function createChecks() {
   ].map((name) => script(`checks/${name}.mjs`));
   tasks.tools = [
     "responsive-images",
+    "image-contrast",
     "image-converter",
     "sinhala",
     "sinhala-documents",

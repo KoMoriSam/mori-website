@@ -2,14 +2,21 @@
   <ContentPage eyebrow="Writing & Notes" :title="translate('blog.list.title')">
     <template #meta>
       <span class="inline-flex items-center gap-1">
-        <i class="ri-stack-line"></i>
-        {{
-          translate(
-            "common.counts.articles",
-            { count: articles.length },
-            articles.length,
-          )
-        }}
+        <i class="ri-stack-line" aria-hidden="true"></i>
+        <span
+          v-if="loading && !articles.length"
+          class="skeleton h-4 w-16 motion-reduce:animate-none"
+          aria-hidden="true"
+        ></span>
+        <template v-else>
+          {{
+            translate(
+              "common.counts.articles",
+              { count: articles.length },
+              articles.length,
+            )
+          }}
+        </template>
       </span>
       <client-only>
         <span
@@ -59,137 +66,86 @@
 
     <template v-if="loading || articles.length">
       <!-- 检索区域 -->
-      <section class="my-3.5 sm:my-6" :aria-label="translate('blog.list.searchLabel')">
-        <div ref="searchBox" class="relative min-w-0">
-          <div class="flex gap-2">
-            <div
-              class="input input-bordered flex h-auto min-h-12 w-full min-w-0 flex-wrap items-center gap-2 py-2 transition-shadow focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-base-content/20"
+      <CatalogSearchBar
+        ref="searchBar"
+        v-model="searchText"
+        class="my-3.5 sm:my-6"
+        input-id="article-search"
+        :label="translate('blog.list.searchLabel')"
+        :placeholder="translate('blog.list.searchPlaceholder')"
+        :chips="filterChips"
+        results-id="article-results"
+        :suggestions="suggestionPanel"
+        :clear-label="translate('common.search.clearFilters')"
+        :show-clear="advancedFilterCount > 0"
+        @remove-chip="handleRemoveChip"
+        @clear="resetFilter"
+        @input="handleInput"
+        @focus="updateFilterQuery()"
+        @click="updateFilterQuery()"
+        @keydown="handleKeydown"
+        @compositionstart="handleCompositionStart"
+        @compositionend="handleCompositionEnd"
+        @update:active-suggestion-index="activeFilterIndex = $event"
+        @select-suggestion="selectFilterOption"
+        @close-suggestions="closeFilterMenu"
+      >
+        <template #actions>
+          <Tooltip
+            as="div"
+            trigger-class=""
+            activation-class="max-sm:tooltip"
+            class="tooltip-end"
+            :text="translate('home.rss')"
+          >
+            <a
+              id="rss-feed"
+              class="btn btn-primary btn-soft h-auto min-h-12 shrink-0"
+              href="/rss.xml"
+              type="application/rss+xml"
             >
-              <label for="article-search" class="sr-only">{{
-                translate("blog.list.searchPlaceholder")
-              }}</label>
-              <i
-                class="ri-search-line shrink-0 text-base-content/45"
-                aria-hidden="true"
-              ></i>
+              <i class="ri-rss-fill" aria-hidden="true"></i>
+              <span class="hidden whitespace-nowrap sm:block">{{
+                translate("home.rss")
+              }}</span>
+            </a>
+          </Tooltip>
+        </template>
 
-              <div
-                v-if="advancedFilterCount"
-                class="flex max-w-full flex-wrap items-center gap-1.5"
-              >
-                <button
-                  v-for="tag in selectedTags"
-                  :key="`tag-${tag}`"
-                  type="button"
-                  class="badge badge-primary badge-soft h-7 max-w-full gap-1 pl-2.5 pr-1.5"
-                  :aria-label="translate('blog.list.removeTag', { p0: tag })"
-                  @click="removeTag(tag)"
-                >
-                  <span class="truncate">{{ formatTag(tag) }}</span>
-                  <i class="ri-close-line shrink-0" aria-hidden="true"></i>
-                </button>
+        <template #hint>
+          <p>
+            {{ translate("common.search.enter") }} <kbd class="kbd kbd-xs">#</kbd>
+            {{ translate("blog.list.tagHint") }}
+            <kbd class="kbd kbd-xs">/</kbd>
+            {{ translate("common.search.yearHint") }}
+          </p>
+        </template>
 
-                <button
-                  v-for="year in selectedYears"
-                  :key="`year-${year}`"
-                  type="button"
-                  class="badge badge-secondary badge-soft h-7 gap-1 pl-2.5 pr-1.5"
-                  :aria-label="
-                    translate('common.search.removeYear', { p0: year })
-                  "
-                  @click="removeYear(year)"
-                >
-                  {{ year }}
-                  <i class="ri-close-line" aria-hidden="true"></i>
-                </button>
-              </div>
-
-              <input
-                id="article-search"
-                ref="searchInput"
-                v-model="searchText"
-                type="search"
-                role="combobox"
-                class="min-w-32 flex-1"
-                :placeholder="translate('blog.list.searchPlaceholder')"
-                autocomplete="off"
-                spellcheck="false"
-                aria-autocomplete="list"
-                :aria-expanded="isFilterMenuOpen"
-                :aria-controls="
-                  isFilterMenuOpen
-                    ? 'article-filter-suggestions'
-                    : 'article-results'
-                "
-                :aria-activedescendant="
-                  activeFilterIndex >= 0 && filteredFilterOptions.length
-                    ? `article-filter-option-${activeFilterIndex}`
-                    : null
-                "
-                @input="handleInput"
-                @focus="updateFilterQuery()"
-                @click="updateFilterQuery()"
-                @keydown.down="handleArrow($event, 1)"
-                @keydown.up="handleArrow($event, -1)"
-                @keydown.enter="handleEnter"
-                @keydown.tab="handleTab"
-                @keydown.backspace="handleBackspace"
-                @keydown.esc.prevent="handleEscape"
-                @compositionstart="handleCompositionStart"
-                @compositionend="handleCompositionEnd"
-              />
-
-              <button
-                v-if="advancedFilterCount"
-                type="button"
-                class="btn btn-circle btn-ghost btn-xs shrink-0"
-                :aria-label="translate('common.search.clearFilters')"
-                @click="resetFilter"
-              >
-                <i class="ri-delete-bin-line" aria-hidden="true"></i>
-              </button>
-            </div>
-            <Tooltip
-              as="div"
-              trigger-class=""
-              activation-class="max-sm:tooltip"
-              class="tooltip-end"
-              :text="translate('home.rss')"
-            >
-              <a
-                id="rss-feed"
-                class="btn btn-primary btn-soft shrink-0 h-auto min-h-12"
-                href="/rss.xml"
-                type="application/rss+xml"
-              >
-                <i class="ri-rss-fill" aria-hidden="true"></i>
-                <span class="hidden sm:block whitespace-nowrap">{{
-                  translate("home.rss")
-                }}</span>
-              </a>
-            </Tooltip>
-          </div>
-          <FilterTokenSuggestions
-            :open="isFilterMenuOpen"
-            :anchor="searchBox"
-            id-prefix="article-filter"
-            :header="suggestionHeader"
-            :groups="suggestionGroups"
-            :active-index="activeFilterIndex"
-            :empty-text="suggestionEmptyText"
-            @update:active-index="activeFilterIndex = $event"
-            @select="selectFilterOption"
-            @close="closeFilterMenu"
+        <template v-if="layeredTagGroups.length || loading" #filter>
+          <CatalogLayeredFilter
+            v-if="layeredTagGroups.length"
+            :groups="layeredTagGroups"
+            :active-group="activeTopLevelTag"
+            :selected-children="selectedSecondaryTags"
+            :primary-label="translate('blog.list.primaryCategoryFilter')"
+            :secondary-label="translate('blog.list.subTagFilter')"
+            :reset-label="translate('common.search.resetFilter')"
+            @update:active-group="handlePrimaryTagChange"
+            @update:selected-children="handleSecondaryTagChange"
           />
-        </div>
-
-        <p class="mt-2 px-1 text-xs text-base-content/45">
-          {{ translate("common.search.enter") }} <kbd class="kbd kbd-xs">#</kbd>
-          {{ translate("blog.list.tagHint") }}
-          <kbd class="kbd kbd-xs">/</kbd>
-          {{ translate("common.search.yearHint") }}
-        </p>
-      </section>
+          <div
+            v-else
+            class="flex flex-wrap items-center gap-1"
+            aria-hidden="true"
+          >
+            <span
+              v-for="index in 4"
+              :key="index"
+              class="skeleton h-6 w-12 rounded-field motion-reduce:animate-none"
+            ></span>
+          </div>
+        </template>
+      </CatalogSearchBar>
 
       <!-- 结果信息 -->
       <div
@@ -264,27 +220,38 @@
           <span class="sr-only">{{ translate("blog.list.loading") }}</span>
 
           <div
-            class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 xl:gap-6"
+            class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3 lg:gap-6"
             aria-hidden="true"
           >
             <article
               v-for="index in BLOG_PAGE_SIZE"
               :key="index"
-              class="card card-border relative min-w-0 overflow-hidden bg-base-100 [--preview-width:min(40%,9rem)] max-md:min-h-24 max-md:pl-(--preview-width)"
+              class="card card-border max-md:card-xs md:card-md relative min-w-0 overflow-hidden bg-base-100 [--preview-width:min(40%,9rem)] max-md:min-h-24 max-md:pl-(--preview-width)"
             >
               <div
-                class="skeleton rounded-none max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:w-(--preview-width) md:h-52 md:w-full"
-              ></div>
+                class="relative bg-base-200 max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:w-(--preview-width) md:flex md:h-52 md:w-full md:flex-col md:justify-end md:p-5"
+              >
+                <div
+                  class="skeleton absolute inset-0 rounded-none motion-reduce:animate-none"
+                ></div>
+                <div class="relative z-1 hidden space-y-2 md:block">
+                  <div class="flex gap-1.5">
+                    <span class="skeleton h-4 w-12 rounded-selector motion-reduce:animate-none"></span>
+                    <span class="skeleton h-4 w-14 rounded-selector motion-reduce:animate-none"></span>
+                  </div>
+                  <div class="skeleton h-6 w-4/5 motion-reduce:animate-none"></div>
+                </div>
+              </div>
 
-              <div class="card-body min-w-0 gap-0 p-3 md:p-6">
-                <div class="skeleton mt-2 h-4 w-full"></div>
-                <div class="skeleton mt-2 h-4 w-11/12"></div>
-                <div class="skeleton mt-2 h-4 w-3/5"></div>
+              <div class="card-body min-w-0 gap-2">
+                <div class="skeleton h-5 w-4/5 md:hidden motion-reduce:animate-none"></div>
+                <div class="skeleton h-3.5 w-full motion-reduce:animate-none"></div>
+                <div class="skeleton h-3.5 w-5/6 motion-reduce:animate-none"></div>
 
-                <div class="mt-3 flex flex-wrap items-center gap-3 sm:mt-6">
-                  <div class="skeleton h-4 w-20"></div>
-                  <div class="skeleton h-4 w-16"></div>
-                  <div class="skeleton ml-auto h-4 w-20"></div>
+                <div class="mt-2 flex flex-wrap items-center gap-3 md:mt-auto md:pt-2">
+                  <div class="skeleton h-3.5 w-20 motion-reduce:animate-none"></div>
+                  <div class="skeleton h-3.5 w-16 motion-reduce:animate-none"></div>
+                  <div class="skeleton ml-auto h-3.5 w-16 motion-reduce:animate-none"></div>
                 </div>
               </div>
             </article>
@@ -321,18 +288,13 @@
               </template>
 
               <template #title>
-                <HighlightedText
-                  :text="item.title"
-                  :keyword="keyword"
-                  mark-class="rounded-sm bg-primary/80 px-0.5 text-primary-content"
-                />
+                <HighlightedText :text="item.title" :keyword="keyword" />
               </template>
 
               <template #description>
                 <HighlightedText
                   :text="getResultSummary(item)"
                   :keyword="keyword"
-                  mark-class="rounded-sm bg-primary/65 px-0.5 text-primary-content"
                 />
               </template>
 
@@ -571,12 +533,21 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, toRef, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  toRef,
+  watch,
+} from "vue";
 import { storeToRefs } from "pinia";
 import { Translation as I18nT } from "vue-i18n";
 import HighlightedText from "@/ui/display/HighlightedText.vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
-import FilterTokenSuggestions from "@/ui/controls/FilterTokenSuggestions.vue";
+import CatalogLayeredFilter from "@/ui/controls/CatalogLayeredFilter.vue";
+import CatalogSearchBar from "@/ui/controls/CatalogSearchBar.vue";
 import CatalogBadge from "@/ui/navigation/CatalogBadge.vue";
 import CatalogCard from "@/ui/navigation/CatalogCard.vue";
 import Pagination from "@/ui/navigation/Pagination.vue";
@@ -622,6 +593,8 @@ const {
   selectedYears,
   tagCounts,
   allTags,
+  topLevelTags,
+  subTagsByTopLevel,
   yearCounts,
   allYears,
   advancedFilterCount,
@@ -764,8 +737,74 @@ const getAdditionalMetadata = (article) =>
     (item) => !["date", "length"].includes(item.key),
   );
 
-const searchBox = ref(null);
-const searchInput = ref(null);
+const searchBar = ref(null);
+const searchInput = computed(() => searchBar.value?.inputRef ?? null);
+
+const layeredTagGroups = computed(() =>
+  topLevelTags.value.map((item) => {
+    const children = subTagsByTopLevel.value.get(item.value) || [];
+    return {
+      value: item.value,
+      label: item.value,
+      children: children.map((child) => ({
+        value: child.value,
+        label: child.label,
+      })),
+    };
+  }),
+);
+
+const activeTopLevelTag = computed(() => {
+  if (!selectedTags.value.length) return "";
+  const parents = new Set(
+    selectedTags.value.map((tag) => tag.split("/")[0]).filter(Boolean),
+  );
+  return parents.size === 1 ? [...parents][0] : "";
+});
+
+const selectedSecondaryTags = computed(() => {
+  const parent = activeTopLevelTag.value;
+  if (!parent) return [];
+  return selectedTags.value.filter((tag) => tag.startsWith(`${parent}/`));
+});
+
+const handlePrimaryTagChange = (value) => {
+  selectedTags.value = value ? [value] : [];
+};
+
+const handleSecondaryTagChange = (values) => {
+  if (!values.length) {
+    selectedTags.value = activeTopLevelTag.value
+      ? [activeTopLevelTag.value]
+      : [];
+    return;
+  }
+  selectedTags.value = values;
+};
+
+const filterChips = computed(() => [
+  ...selectedTags.value.map((tag) => ({
+    key: `tag-${tag}`,
+    type: "tag",
+    value: tag,
+    label: formatTag(tag),
+    removeLabel: translate("blog.list.removeTag", { p0: tag }),
+    badgeClass: "badge-primary badge-soft",
+  })),
+  ...selectedYears.value.map((year) => ({
+    key: `year-${year}`,
+    type: "year",
+    value: year,
+    label: year,
+    removeLabel: translate("common.search.removeYear", { p0: year }),
+    badgeClass: "badge-secondary badge-soft",
+  })),
+]);
+
+const handleRemoveChip = (chip) => {
+  if (chip.type === "tag") removeTag(chip.value);
+  else if (chip.type === "year") removeYear(chip.value);
+};
 
 const tagGroupCounts = computed(() => {
   const counts = new Map();
@@ -808,11 +847,7 @@ const {
   handleInput,
   handleCompositionStart,
   handleCompositionEnd,
-  handleArrow,
-  handleEnter,
-  handleTab,
-  handleBackspace,
-  handleEscape,
+  handleKeydown,
 } = useFilterTokenInput({
   inputRef: searchInput,
   keyword,
@@ -881,7 +916,13 @@ const {
   getGroupCount: (groupKey) => tagGroupCounts.value.get(groupKey) || 0,
   onSelectOption: (option) => {
     if (option.type === "tag" && !selectedTags.value.includes(option.value)) {
-      selectedTags.value = [...selectedTags.value, option.value];
+      const parent = option.value.includes("/")
+        ? option.value.split("/")[0]
+        : "";
+      selectedTags.value = [
+        ...selectedTags.value.filter((tag) => !parent || tag !== parent),
+        option.value,
+      ];
     }
 
     if (option.type === "year" && !selectedYears.value.includes(option.value)) {
@@ -943,6 +984,16 @@ const suggestionEmptyText = computed(() =>
     : translate("common.search.noFilters"),
 );
 
+const suggestionPanel = computed(() => ({
+  open: isFilterMenuOpen.value,
+  idPrefix: "article-filter",
+  header: suggestionHeader.value,
+  groups: suggestionGroups.value,
+  activeIndex: activeFilterIndex.value,
+  emptyText: suggestionEmptyText.value,
+  optionCount: filteredFilterOptions.value.length,
+}));
+
 const resetFilter = () => {
   clearFilter();
   resetSearchText();
@@ -961,4 +1012,30 @@ const getArticleRoute = (article) => {
     ? getArticlePath(article, article.lang || article.sourceLocale || "zh-CN")
     : "/blog";
 };
+
+const isPrerenderBot =
+  typeof navigator !== "undefined" &&
+  /HeadlessChrome|Prerender/i.test(navigator.userAgent);
+let cancelReaderPrefetch = null;
+
+onMounted(() => {
+  if (isPrerenderBot) return;
+  const prefetchReader = () => {
+    void import("@/features/blog/views/ArticleReader.vue").catch((error) => {
+      console.warn("文章阅读器预加载失败", error);
+    });
+  };
+  if (typeof window.requestIdleCallback === "function") {
+    const id = window.requestIdleCallback(prefetchReader, { timeout: 2500 });
+    cancelReaderPrefetch = () => window.cancelIdleCallback(id);
+  } else {
+    const id = window.setTimeout(prefetchReader, 300);
+    cancelReaderPrefetch = () => window.clearTimeout(id);
+  }
+});
+
+onBeforeUnmount(() => {
+  cancelReaderPrefetch?.();
+  cancelReaderPrefetch = null;
+});
 </script>

@@ -3,12 +3,23 @@ import { computed, readonly, ref, shallowRef } from "vue";
 import { mergeSiteConfig } from "../../../shared/site-config.js";
 import { siteConfigDefaults } from "@/core/constants/site-config";
 import { fetchSiteConfig } from "@/core/api/site-config";
+import { ensureRemixIcons } from "@/core/utils/dom/remixicon-loader";
 
 export const useSiteConfigStore = defineStore("site-config", () => {
   const overrides = shallowRef({});
+  const updates = shallowRef(null);
+  const devOverride = shallowRef(null);
   const loaded = ref(false);
   const maintenanceAlert = shallowRef(null);
-  const config = computed(() => mergeSiteConfig(siteConfigDefaults, overrides.value));
+  const config = computed(() => {
+    const source = overrides.value;
+    const base = mergeSiteConfig(siteConfigDefaults, updates.value
+      ? { ...source, site: { ...source.site, ...updates.value.site } }
+      : source);
+    return import.meta.env.DEV && devOverride.value
+      ? mergeSiteConfig(base, devOverride.value)
+      : base;
+  });
   const projects = computed(() => config.value.projects.filter((project) => project.enabled));
   const moduleState = (id) => config.value.modules[id] ?? { enabled: true, notice: "" };
   const isModuleEnabled = (id) => moduleState(id).enabled !== false;
@@ -34,11 +45,28 @@ export const useSiteConfigStore = defineStore("site-config", () => {
 
   let pending;
   let revision = 0;
+  let configVersion = "";
 
-  function apply(value) {
+  function applyUpdates(snapshot, live = true) {
+    if (!snapshot.site) return;
+    const previous = updates.value;
+    const version = snapshot.updatedAt ?? "";
+    const current = previous?.updatedAt ?? "";
+    if (previous && (version < current || (version === current && (previous.live || !live)))) return;
+    updates.value = { ...snapshot, live };
+  }
+
+  function apply(value, updatedAt) {
+    if ((updatedAt ?? "") < configVersion) return;
+    configVersion = updatedAt ?? "";
     revision++;
     loaded.value = true;
     overrides.value = value;
+    applyUpdates({
+      updatedAt,
+      site: { topBanner: value.site?.topBanner },
+    }, false);
+    ensureRemixIcons(config.value.projects.map((project) => project.icon));
   }
   async function load({ force = false } = {}) {
     if (!force && loaded.value) return;
@@ -48,12 +76,22 @@ export const useSiteConfigStore = defineStore("site-config", () => {
       return load({ force });
     }
     const initial = revision;
-    pending = fetchSiteConfig({ force }).then((value) => {
-      if (revision === initial) apply(value);
+    pending = fetchSiteConfig({ force }).then(({ overrides, updatedAt }) => {
+      if (revision === initial) apply(overrides, updatedAt);
     }).catch((error) => {
       console.warn("Unable to load site configuration", error);
     }).finally(() => { pending = null; });
     return pending;
+  }
+
+  function setDevOverride(patch) {
+    if (!import.meta.env.DEV) return;
+    devOverride.value = patch ?? null;
+  }
+
+  function clearDevOverride() {
+    if (!import.meta.env.DEV) return;
+    devOverride.value = null;
   }
 
   return {
@@ -68,6 +106,10 @@ export const useSiteConfigStore = defineStore("site-config", () => {
     maintenanceAlert: readonly(maintenanceAlert),
     notifyModuleMaintenance,
     consumeModuleMaintenance,
+    setDevOverride,
+    clearDevOverride,
+    updates: readonly(updates),
+    applyUpdates,
     apply,
     load,
   };

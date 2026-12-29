@@ -2,7 +2,11 @@
   <main
     class="relative isolate h-[calc(100dvh-var(--navbar-height))] min-h-104 overflow-hidden max-lg:fixed max-lg:inset-0 max-lg:z-stage max-lg:h-dvh max-lg:min-h-0"
   >
-    <div class="h-full overflow-hidden" aria-hidden="true" inert>
+    <div
+      class="relative isolate z-0 h-full overflow-hidden"
+      aria-hidden="true"
+      inert
+    >
       <LoadingPlaceholder
         kind="novel"
         :chapter="novel.currentChapter"

@@ -64,20 +64,23 @@
     <div
       ref="bodyElement"
       :class="[
-        'grid min-w-0 w-full max-w-full grid-cols-1 items-start',
+        'reader-body-grid grid min-w-0 w-full max-w-full grid-cols-1 items-start',
+        !resolvedScrollWithin && 'reader-body-grid--desktop-sticky-nav',
         resolvedGridClass,
       ]"
+      :style="{ '--reader-sticky-offset': resolvedStickyTop }"
     >
       <aside
         v-if="resolvedShowToc"
         :class="[
-          'sticky hidden min-w-0 w-full max-w-full self-start',
-          resolvedScrollContainer ? '@min-[48rem]/reader:block' : 'xl:block',
+          'sticky top-(--reader-sticky-top) hidden min-w-0 w-full max-w-full self-start',
+          resolvedScrollWithin ? '@min-[48rem]/reader:block' : 'xl:block',
           resolvedTocClass,
         ]"
         :style="{
-          top: resolvedStickyTop,
-          height: `calc(90dvh - ${resolvedStickyTop})`,
+          height: resolvedScrollWithin
+            ? `calc(90dvh - ${resolvedStickyTop})`
+            : 'var(--reader-rail-height)',
         }"
         :aria-label="translate('reader.body.contents')"
       >
@@ -91,7 +94,7 @@
           'min-w-0 w-full max-w-full',
           resolvedShowAside &&
             'border-b border-base-300 pb-8 xl:border-r xl:border-b-0 xl:pr-8 xl:pb-0',
-          resolvedShowToc && (resolvedScrollContainer
+          resolvedShowToc && (resolvedScrollWithin
             ? '@min-[48rem]/reader:border-l @min-[48rem]/reader:border-base-300 @min-[48rem]/reader:pl-4'
             : 'xl:border-l xl:border-base-300 xl:pl-8'),
           resolvedContentClass,
@@ -103,17 +106,12 @@
       <ScrollableContainer
         v-if="resolvedShowAside"
         :class="[
-          'min-w-0 w-full max-w-full lg:sticky lg:self-start',
-          'max-lg:mb-12',
+          'min-w-0 w-full max-w-full lg:sticky lg:top-(--reader-sticky-top) lg:self-start',
           resolvedAsideClass,
         ]"
-        :style="{
-          top: resolvedStickyTop,
-          '--reader-sticky-top': resolvedStickyTop,
-        }"
       >
         <aside
-          class="max-h-[unset] lg:max-h-[calc(100dvh-var(--navbar-height)-3rem)] lg:overflow-y-auto scrollbar-none"
+          class="max-h-[unset] lg:max-h-(--reader-rail-height) lg:overflow-y-auto scrollbar-none"
           :aria-label="translate('reader.body.aids')"
         >
           <slot name="aside" />
@@ -169,6 +167,10 @@ const resolvedStickyTop = computed(
 const resolvedScrollContainer = computed(
   () => layoutContext?.scrollContainer.value ?? props.scrollContainer,
 );
+const resolvedScrollWithin = computed(
+  () =>
+    layoutContext?.scrollWithin?.value ?? Boolean(resolvedScrollContainer.value),
+);
 const resolvedShowToc = computed(
   () => layoutContext?.showToc.value ?? props.showToc,
 );
@@ -206,3 +208,17 @@ onMounted(() => {
   emit("content-ready", contentElement.value);
 });
 </script>
+
+<style>
+.reader-body-grid {
+  --reader-sticky-top: var(--reader-sticky-offset);
+  --reader-rail-height: calc(100dvh - 2 * var(--reader-sticky-offset));
+}
+
+@media (min-width: 64rem) {
+  .reader-body-grid--desktop-sticky-nav {
+    --reader-sticky-top: calc(var(--navbar-height) + 1.5rem);
+    --reader-rail-height: calc(100dvh - var(--navbar-height) - 3rem);
+  }
+}
+</style>

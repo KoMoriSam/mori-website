@@ -1,7 +1,8 @@
 import { setTimeout } from "node:timers/promises";
 import { createHash } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { copyTree } from "./content-files.mjs";
 
 const repository = "KoMoriSam/Kaiming";
 const archiveName = "KaimingPunctuation-VF.zip";
@@ -87,4 +88,26 @@ export async function prepareKaiming(destination) {
   const archive = await download(`https://github.com/${repository}/releases/download/${encodeURIComponent(version.release)}/${archiveName}`, 8 * 1024 * 1024);
   await extractKaiming(archive, version.sha256, destination);
   return version;
+}
+
+export async function localizeKaimingCss(directory) {
+  const file = path.join(directory, "index.css");
+  const css = await readFile(file, "utf8");
+  await writeFile(file, css.replaceAll("https://raw.komori.cc/kaiming/", "./"));
+}
+
+export async function prepareLocalKaiming(destination, cache = destination) {
+  // Reuse the published build offline, or the previous dev download on a fresh checkout.
+  for (const source of [path.resolve(".output/content/kaiming"), cache]) {
+    try {
+      await Promise.all(files.map(([, name]) => access(path.join(source, name))));
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      continue;
+    }
+    if (source !== destination) await copyTree(source, destination);
+    return;
+  }
+  await prepareKaiming(destination);
+  await localizeKaimingCss(destination);
 }

@@ -12,7 +12,12 @@ export const MARKDOWN_COMPONENT_RESOLVER = Symbol(
 );
 
 const SITE_ORIGIN = "https://komori.cc";
-const EXTERNAL_ICON_LAYOUT = "ms-[0.25em] inline-block align-middle leading-none tracking-normal no-underline";
+const EXTERNAL_ICON_LAYOUT = "ms-[0.25em] inline-block align-middle leading-none tracking-normal no-underline indent-0";
+const ATOMIC_LINK_TAGS = new Set(["svg", "img", "br", "input", "button", "kbd"]);
+const WRAPPABLE_ATOMIC_LINK_TAGS = new Set(["code", "q", "samp", "abbr", "ruby", "mjx-container"]);
+const ATOMIC_LINK_CLASS_PATTERN =
+  /\b(?:badge|kbd|btn|tooltip|inline-block|inline-flex|inline-grid|whitespace-nowrap)\b/u;
+const UNDECORATED_LINK_TAGS = new Set(["svg", "img", "rt", "rp", "mjx-container"]);
 const graphemeSegmenter = typeof Intl.Segmenter === "function"
   ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
   : null;
@@ -26,13 +31,29 @@ function hasExternalIcon(node) {
   ) || getChildNodes(node).some(hasExternalIcon);
 }
 
+function isHardAtomicLinkNode(child) {
+  if (typeof child?.type !== "string" || !Array.isArray(child.children)) return true;
+  return ATOMIC_LINK_TAGS.has(child.type) || ATOMIC_LINK_CLASS_PATTERN.test(child.props?.class || "");
+}
+
+function isAtomicLinkNode(child) {
+  if (typeof child === "string") return false;
+  return isHardAtomicLinkNode(child) || WRAPPABLE_ATOMIC_LINK_TAGS.has(child.type);
+}
+
+function hasWrappableAtomicLinkNode(nodes) {
+  return nodes.some((child) => {
+    if (typeof child?.type !== "string" || !Array.isArray(child.children)) return false;
+    if (WRAPPABLE_ATOMIC_LINK_TAGS.has(child.type)) return true;
+    if (isHardAtomicLinkNode(child)) return false;
+    return hasWrappableAtomicLinkNode(child.children);
+  });
+}
+
 function getLinkText(child) {
   if (typeof child === "string") return child;
-  if (typeof child?.type === "string" && Array.isArray(child.children) &&
-      !["svg", "img", "br"].includes(child.type)) {
-    return child.children.map(getLinkText).join("");
-  }
-  return "\uFFFC";
+  if (isAtomicLinkNode(child)) return "\uFFFC";
+  return child.children.map(getLinkText).join("");
 }
 
 function normalizeLinkSpaceNodes(children) {
@@ -52,7 +73,7 @@ function decorateLinkText(children) {
     }
     if (typeof child?.type !== "string" || !Array.isArray(child.children) ||
         child.props?.["aria-hidden"] === "true" ||
-        ["svg", "img"].includes(child.type)) return [child];
+        UNDECORATED_LINK_TAGS.has(child.type)) return [child];
     const decorated = cloneVNode(child);
     decorated.children = decorateLinkText(child.children);
     return [decorated];
@@ -96,17 +117,18 @@ function getLinkBoundary(text, fromEnd) {
     wordIndex += fromEnd ? -1 : 1;
   }
   const word = words[wordIndex];
-  const unitText = word?.isWordLike ? word.segment : text;
+  const unit = word && !/^\s+$/u.test(word.segment) ? word : null;
+  const unitText = unit ? unit.segment : text;
   const graphemes = graphemeSegmenter
     ? [...graphemeSegmenter.segment(unitText)].map(({ segment }) => segment)
     : Array.from(unitText);
   // CJK text breaks by character; alphabetic scripts keep the final word intact.
-  if (word?.isWordLike && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(word.segment)) {
-    return word.index + (fromEnd ? 0 : word.segment.length);
+  if (unit?.isWordLike && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(unit.segment)) {
+    return unit.index + (fromEnd ? 0 : unit.segment.length);
   }
   return fromEnd
-    ? (word?.isWordLike ? word.index + word.segment.length : text.length) - graphemes.at(-1).length
-    : (word?.isWordLike ? word.index : 0) + graphemes[0].length;
+    ? (unit ? unit.index + unit.segment.length : text.length) - graphemes.at(-1).length
+    : (unit ? unit.index : 0) + graphemes[0].length;
 }
 
 function groupLinkIcons(children, favicon, externalIcon) {
@@ -118,7 +140,9 @@ function groupLinkIcons(children, favicon, externalIcon) {
   const trailingLength = rawText.slice(leadingLength).match(/[\t\n\f\r \u00a0\u202f]*$/u)[0].length;
   const text = rawText.slice(leadingLength, rawText.length - trailingLength);
   const group = (nodes) => h("span", {
-    class: "inline-block whitespace-nowrap align-baseline text-start indent-0",
+    class: hasWrappableAtomicLinkNode(nodes)
+      ? "markdown-link-icon-group"
+      : "inline-block whitespace-nowrap align-baseline text-start indent-0",
   }, nodes);
   if (!text) return [...children, ...(externalIcon ? [externalIcon] : [])];
 
@@ -180,6 +204,55 @@ const getChildNodes = (node) =>
     ? node.content?.childNodes || []
     : node.childNodes || [];
 
+const hasTokenClass = (classValue, token) =>
+  String(classValue || "")
+    .split(/\s+/u)
+    .includes(token);
+
+const mergeClasses = (...values) => {
+  const classes = [];
+  for (const value of values) {
+    for (const token of String(value || "").split(/\s+/u)) {
+      if (token && !classes.includes(token)) classes.push(token);
+    }
+  }
+  return classes.join(" ");
+};
+
+function enhanceNativeDetails(props, children) {
+  let summaryNode = null;
+  const bodyChildren = [];
+  for (const child of children) {
+    if (!summaryNode && child?.type === "summary") {
+      summaryNode = hasTokenClass(child.props?.class, "collapse-title")
+        ? child
+        : cloneVNode(child, { class: "collapse-title" });
+      continue;
+    }
+    bodyChildren.push(child);
+  }
+
+  const meaningfulBody = bodyChildren.filter(
+    (child) => typeof child !== "string" || child.trim().length > 0,
+  );
+  const alreadyWrapped =
+    meaningfulBody.length === 1 &&
+    meaningfulBody[0]?.type === "div" &&
+    hasTokenClass(meaningfulBody[0].props?.class, "collapse-content");
+
+  const contentNodes = alreadyWrapped
+    ? bodyChildren
+    : meaningfulBody.length > 0
+      ? [h("div", { class: "collapse-content" }, bodyChildren)]
+      : [];
+
+  props.class = mergeClasses(
+    "collapse collapse-arrow markdown-collapse border border-base-300 bg-base-100",
+    props.class,
+  );
+  return summaryNode ? [summaryNode, ...contentNodes] : contentNodes;
+}
+
 // Keep native numbering, including start and reversed, and size the gutter
 // for the widest number. Nested alphabetic and Roman markers use wider glyphs.
 function orderedMarkerSpace(node, { start, reversed, type }) {
@@ -227,7 +300,54 @@ function getLinkType(href) {
 const getAttributeName = (attribute) =>
   attribute.prefix ? `${attribute.prefix}:${attribute.name}` : attribute.name;
 
-const getVNodeProps = (node) => {
+const autoRefreshedAttachments = new Set();
+
+function recordAutoRefresh(url) {
+  if (autoRefreshedAttachments.size >= 200) {
+    const oldest = autoRefreshedAttachments.values().next().value;
+    if (oldest) autoRefreshedAttachments.delete(oldest);
+  }
+  autoRefreshedAttachments.add(url);
+}
+
+function isInsideLinkNode(node) {
+  for (let current = node?.parentNode; current; current = current.parentNode) {
+    if (current.tagName === "a") return true;
+  }
+  return false;
+}
+
+function splitImageWidthStyle(styleValue = "") {
+  const raw = String(styleValue || "").trim();
+  if (!raw) return { wrapperStyle: undefined, imgStyle: undefined };
+  const match = raw.match(/(?:^|;)\s*width\s*:\s*([^;]+)/iu);
+  if (!match) return { wrapperStyle: undefined, imgStyle: raw };
+  const width = match[1].trim();
+  // Percentage widths stay on <img> so shrink-to-fit figures keep native resolution.
+  if (width.endsWith("%")) {
+    return { wrapperStyle: undefined, imgStyle: raw };
+  }
+  const rest = raw
+    .replace(/(?:^|;)\s*width\s*:\s*[^;]+;?/giu, ";")
+    .replace(/^;+|;+$/gu, "")
+    .trim();
+  return {
+    wrapperStyle: `width:${width};max-width:100%;`,
+    imgStyle: rest ? `${rest};width:100%;` : "width:100%;height:auto;",
+  };
+}
+
+function getMarkdownImageSizes(props, inline) {
+  const fixedWidth = String(props.style || "").match(
+    /(?:^|;)\s*width:\s*(\d+(?:\.\d+)?)px/iu,
+  )?.[1];
+  if (fixedWidth) {
+    return `(max-width: ${Number(fixedWidth) + 32}px) calc(100vw - 2rem), ${fixedWidth}px`;
+  }
+  return inline ? "32px" : undefined;
+}
+
+const getVNodeProps = (node, { deferImageAttrs = false } = {}) => {
   const props = {};
 
   for (const attribute of node.attrs || []) {
@@ -242,18 +362,11 @@ const getVNodeProps = (node) => {
     props.class += ` ${EXTERNAL_ICON_LAYOUT}`;
   }
 
-  if (node.tagName === "img" && props.src) {
+  if (node.tagName === "img" && props.src && !deferImageAttrs) {
     const inline = /(?:^|\s)markdown-inline-image(?:\s|$)/u.test(
       props.class || "",
     );
-    const fixedWidth = String(props.style || "").match(
-      /(?:^|;)\s*width:\s*(\d+(?:\.\d+)?)px/iu,
-    )?.[1];
-    const sizes = fixedWidth
-      ? `(max-width: ${Number(fixedWidth) + 32}px) calc(100vw - 2rem), ${fixedWidth}px`
-      : inline
-        ? "32px"
-        : undefined;
+    const sizes = getMarkdownImageSizes(props, inline);
     Object.assign(props, getImageAttrs(props.src, sizes));
     if (props["data-original-src"]) {
       props.width ||= props["data-original-width"];
@@ -314,7 +427,16 @@ export const parseHtmlFragment = (html = "", anchorPrefix = "") => {
   return fragment;
 };
 
-const renderNode = (node, resolver, key, parent, router, resourceOverrides, Tooltip) => {
+const renderNode = (
+  node,
+  resolver,
+  key,
+  parent,
+  router,
+  resourceOverrides,
+  Tooltip,
+  ImageComponent,
+) => {
   if (node.nodeName === "#text") {
     let value = node.value || "";
     if (/[\u00a0\u202f]/u.test(value)) {
@@ -334,12 +456,21 @@ const renderNode = (node, resolver, key, parent, router, resourceOverrides, Tool
   if (node.nodeName === "#comment") return null;
   if (!node.tagName) return null;
 
-  const props = getVNodeProps(node);
-  const imagePreview = node.tagName === "img" ? resourceOverrides?.get(props.src) : undefined;
-  if (typeof imagePreview === "string" && (imagePreview.startsWith("blob:") || githubAttachmentPreview(imagePreview)?.assetUrl === props.src)) {
+  const useImageComponent = Boolean(ImageComponent && node.tagName === "img");
+  const props = getVNodeProps(node, { deferImageAttrs: useImageComponent });
+  const originalImageSrc = node.tagName === "img" ? props.src : "";
+  const imagePreview = node.tagName === "img" ? resourceOverrides?.get(originalImageSrc) : undefined;
+  const isBlobPreview = typeof imagePreview === "string" && imagePreview.startsWith("blob:");
+  const isPrivateAttachmentPreview =
+    typeof imagePreview === "string" &&
+    !isBlobPreview &&
+    githubAttachmentPreview(imagePreview)?.assetUrl === originalImageSrc;
+  if (isBlobPreview || isPrivateAttachmentPreview) {
     props.src = imagePreview;
     delete props.srcset;
-    if (!imagePreview.startsWith("blob:")) props.onError = () => resourceOverrides.refresh?.();
+    if (!useImageComponent && isPrivateAttachmentPreview) {
+      props.onError = () => resourceOverrides.refresh?.();
+    }
   }
   // GitHub inserts uploaded videos as a bare assets URL in its own paragraph.
   // Named links and image elements continue through the existing rendering path.
@@ -392,7 +523,18 @@ const renderNode = (node, resolver, key, parent, router, resourceOverrides, Tool
   );
   const triggerChildren = getChildNodes(node).filter((child) => child !== tooltipContent);
   let children = triggerChildren
-    .map((child, index) => renderNode(child, resolver, `${key}-${index}`, node, router, resourceOverrides, Tooltip))
+    .map((child, index) =>
+      renderNode(
+        child,
+        resolver,
+        `${key}-${index}`,
+        node,
+        router,
+        resourceOverrides,
+        Tooltip,
+        ImageComponent,
+      ),
+    )
     .filter((child) => child !== null);
   const firstChild = triggerChildren[0];
   const favicon = linkType && (
@@ -444,7 +586,16 @@ const renderNode = (node, resolver, key, parent, router, resourceOverrides, Tool
       default: () => children,
       ...(tooltipContent ? {
         "tooltip-content": () => getChildNodes(tooltipContent).map((child, index) =>
-          renderNode(child, resolver, `${key}-content-${index}`, tooltipContent, router, resourceOverrides, Tooltip),
+          renderNode(
+            child,
+            resolver,
+            `${key}-content-${index}`,
+            tooltipContent,
+            router,
+            resourceOverrides,
+            Tooltip,
+            ImageComponent,
+          ),
         ),
       } : {}),
     });
@@ -462,7 +613,16 @@ const renderNode = (node, resolver, key, parent, router, resourceOverrides, Tool
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: "nearest", inline: "nearest" });
     };
-    return renderElement(node.tagName, props);
+    if (
+    node.tagName === "details" &&
+    !hasTokenClass(props.class, "collapse") &&
+    !hasTokenClass(props.class, "alert") &&
+    props["data-markdown-alert"] === undefined
+  ) {
+    children = enhanceNativeDetails(props, children);
+  }
+
+  return renderElement(node.tagName, props);
   }
 
   // The pagination engine places footnotes using their literal fragment URLs.
@@ -480,10 +640,93 @@ const renderNode = (node, resolver, key, parent, router, resourceOverrides, Tool
     });
   }
 
+  if (useImageComponent && props.src) {
+    const inline = /(?:^|\s)markdown-inline-image(?:\s|$)/u.test(
+      props.class || "",
+    );
+    const sizes = getMarkdownImageSizes(props, inline);
+    const insideLink = isInsideLinkNode(node);
+    const {
+      src,
+      alt = "",
+      loading,
+      id,
+      style,
+      ...restImgAttrs
+    } = props;
+    const { wrapperStyle, imgStyle } = inline
+      ? { wrapperStyle: undefined, imgStyle: style }
+      : splitImageWidthStyle(style);
+    if (imgStyle) restImgAttrs.style = imgStyle;
+
+    const retryOptions = isBlobPreview
+      ? { responsive: false }
+      : isPrivateAttachmentPreview
+        ? {
+            responsive: false,
+            retryKey: originalImageSrc,
+            onRetry: () => resourceOverrides?.refresh?.(),
+          }
+        : undefined;
+
+    const componentProps = {
+      key,
+      id,
+      src,
+      alt,
+      sizes,
+      layout: inline ? "inline" : "intrinsic",
+      loading: loading === "eager" ? "eager" : "lazy",
+      fallback: insideLink || isBlobPreview ? "static" : "retry",
+      placeholder: inline ? "none" : "skeleton",
+      imgAttrs: restImgAttrs,
+      retryOptions,
+      style: wrapperStyle,
+    };
+
+    if (isPrivateAttachmentPreview) {
+      componentProps.onError = () => {
+        if (!autoRefreshedAttachments.has(src)) {
+          recordAutoRefresh(src);
+          void resourceOverrides?.refresh?.();
+        }
+      };
+    }
+
+    return renderElement(ImageComponent, componentProps);
+  }
+
+  if (
+    node.tagName === "details" &&
+    !hasTokenClass(props.class, "collapse") &&
+    !hasTokenClass(props.class, "alert") &&
+    props["data-markdown-alert"] === undefined
+  ) {
+    children = enhanceNativeDetails(props, children);
+  }
+
   return renderElement(node.tagName, props);
 };
 
-export const renderHtmlFragment = (fragment, resolver, router, resourceOverrides, Tooltip) =>
+export const renderHtmlFragment = (
+  fragment,
+  resolver,
+  router,
+  resourceOverrides,
+  Tooltip,
+  ImageComponent,
+) =>
   (fragment?.childNodes || [])
-    .map((node, index) => renderNode(node, resolver, `markdown-node-${index}`, fragment, router, resourceOverrides, Tooltip))
+    .map((node, index) =>
+      renderNode(
+        node,
+        resolver,
+        `markdown-node-${index}`,
+        fragment,
+        router,
+        resourceOverrides,
+        Tooltip,
+        ImageComponent,
+      ),
+    )
     .filter((node) => node !== null);

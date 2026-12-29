@@ -7,6 +7,23 @@
     "imageDescription": "සම්පීඩනය, ප්‍රමාණ වෙනස් කිරීම, සජීවීකරණ හා දියසලකුණු සමඟ බ්‍රවුසරයේ රූප සමූහ පරිවර්තනය කරන්න.",
     "imageProcessing": "රූප සැකසීම",
     "serverLookup": "සේවාදායක විමසුම",
-    "textEncoding": "පෙළ කේතන පරිවර්තනය"
+    "textEncoding": "පෙළ කේතන පරිවර්තනය",
+    "searchLabel": "මෙවලම් සෙවුම",
+    "searchPlaceholder": "මෙවලම් නම, විශේෂාංගය හෝ ආකෘතිය සොයන්න",
+    "chooseCategory": "මෙවලම් කාණ්ඩය තෝරන්න",
+    "categorySuggestions": "මෙවලම් කාණ්ඩ යෝජනා",
+    "removeCategory": "{p0} කාණ්ඩය ඉවත් කරන්න",
+    "summary": "මුළු මෙවලම් ගණන {count}කි",
+    "filteredSummary": "ගැළපෙන මෙවලම් ගණන {count}කි",
+    "noMatches": "ගැළපෙන මෙවලම් හමු නොවීය",
+    "noMatchesHint": "සෙවුම් පද හෝ කාණ්ඩ පෙරහන වෙනස් කර බලන්න",
+    "clearFilters": "පෙරහන් ඉවත් කරන්න",
+    "filterLocal": "දේශීය ක්‍රියාත්මක කිරීම",
+    "filterOnline": "මාර්ගගත සේවාව",
+    "filterDimensions": {
+      "label": "මෙවලම් පෙරීමේ කාණ්ඩය",
+      "category": "කාණ්ඩය",
+      "runtime": "ක්‍රියාකාරී ක්‍රමය"
+    }
   }
 }

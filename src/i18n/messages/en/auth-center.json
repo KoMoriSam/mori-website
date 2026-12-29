@@ -109,7 +109,7 @@
       "continueToSite": "Continue to site"
     },
     "dev": {
-      "outboxTitle": "Local verification codes (DEV)",
+      "outboxTitle": "Local verification codes",
       "refresh": "Refresh",
       "empty": "No local codes yet",
       "copied": "Copied",
@@ -169,6 +169,9 @@
       "emailBenefits": "Verify your email to set a password, post comments, and recover your account by email.",
       "skipEmail": "Skip for now",
       "prevStep": "Previous step"
+    },
+    "legal": {
+      "agreeRegister": "By creating an account, you agree to the {terms} and {privacy}."
     }
   }
 }

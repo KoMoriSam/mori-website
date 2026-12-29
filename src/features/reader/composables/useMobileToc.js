@@ -35,7 +35,12 @@ export function useMobileToc({
         ? "top-(--navbar-height)"
         : "top-[calc(var(--navbar-height)+0.5rem)]";
     }
-    return compact.value ? "top-0" : "top-2";
+    if (scrollContainer.value) {
+      return compact.value ? "top-0" : "top-2";
+    }
+    return compact.value
+      ? "top-0 lg:top-(--navbar-height)"
+      : "top-2 lg:top-[calc(var(--navbar-height)+0.5rem)]";
   });
   const style = computed(() =>
     compact.value && reservedHeight.value > 0
@@ -96,7 +101,12 @@ export function useMobileToc({
   const getPastBoundary = () => {
     const boundary = boundaryElement.value;
     if (!boundary?.getClientRects().length) return null;
-    const top = scrollContainer.value?.getBoundingClientRect().top ?? 0;
+    const top =
+      scrollContainer.value?.getBoundingClientRect().top ??
+      (window.innerWidth >= 1024
+        ? document.querySelector("header.navbar")?.getBoundingClientRect()
+            .height || 0
+        : 0);
     return top - boundary.getBoundingClientRect().top;
   };
 
@@ -209,10 +219,6 @@ export function useMobileToc({
   };
 
   const updateAtBoundary = (trackScrollDirection = false) => {
-    const { scrollY: currentScrollY, maxScroll } = getScrollMetrics();
-    const scrollDelta = currentScrollY - lastScrollY;
-    lastScrollY = currentScrollY;
-
     const past = getPastBoundary();
     if (past === null) {
       boundaryReached = false;
@@ -223,6 +229,10 @@ export function useMobileToc({
       }
       return;
     }
+
+    const { scrollY: currentScrollY, maxScroll } = getScrollMetrics();
+    const scrollDelta = currentScrollY - lastScrollY;
+    lastScrollY = currentScrollY;
 
     const expandedHeight = getExpandedHeight();
     const enterOffset = expandedHeight;

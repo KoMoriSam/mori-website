@@ -59,12 +59,10 @@
       <div class="grid gap-6 lg:grid-cols-[17.5rem_minmax(0,1fr)]">
         <HomeSlideFocusStage
           :slide="activeSlide"
-          :broken="broken"
           :uploading="uploading"
           :description="previewDescription"
           :location="previewLocation"
           :year="previewYear"
-          @broken="emit('broken')"
           @replace="emit('replace')"
           @pick-library="emit('pick-library')"
         />
@@ -362,7 +360,6 @@ const props = defineProps({
   total: { type: Number, default: 0 },
   orderMode: { type: String, default: "shuffle" },
   isOpening: { type: Boolean, default: false },
-  broken: { type: Boolean, default: false },
   uploading: { type: Boolean, default: false },
   editLocale: { type: String, required: true },
   builtinFor: { type: Function, required: true },
@@ -373,7 +370,6 @@ const props = defineProps({
 
 const emit = defineEmits([
   "close",
-  "broken",
   "pin",
   "reorder",
   "replace",

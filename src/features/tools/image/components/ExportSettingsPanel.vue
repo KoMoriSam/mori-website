@@ -1,13 +1,18 @@
 <template>
   <fieldset
-    class="fieldset rounded-box border border-base-300 bg-base-100 p-4 md:sticky md:top-4 md:col-start-2 md:row-span-2 md:row-start-1"
+    class="fieldset rounded-box border border-base-300 bg-base-100 p-4 md:sticky md:col-start-2 md:row-span-2 md:row-start-1 md:max-lg:transition-[top] md:max-lg:duration-200 motion-reduce:transition-none lg:top-[calc(var(--navbar-height)+1rem)]"
+    :class="
+      stickyNavbarVisible
+        ? 'md:max-lg:top-[calc(var(--navbar-height)+1rem)]'
+        : 'md:max-lg:top-4'
+    "
   >
     <legend class="fieldset-legend p-0">
       {{ translate("image.settings") }}
     </legend>
 
     <div
-      class="flex min-h-0 flex-col gap-1.5 md:max-h-[calc(100dvh-var(--navbar-height)-1rem)]"
+      class="flex min-h-0 flex-col gap-1.5 md:max-h-[calc(100dvh-var(--navbar-height)-5.5rem)]"
     >
       <div class="grid shrink-0 grid-cols-4 gap-x-4 gap-y-3">
         <div
@@ -367,6 +372,7 @@
 
 <script setup>
 import { computed, ref, watch } from "vue";
+import { stickyNavbarVisible } from "@/core/composables/layout/useScrollHideNavbar";
 import Tooltip from "@/ui/display/Tooltip.vue";
 import ScrollableContainer from "@/ui/display/ScrollableContainer.vue";
 import WatermarkPanel from "./WatermarkPanel.vue";

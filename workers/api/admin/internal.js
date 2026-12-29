@@ -84,7 +84,7 @@ export class AdminInternal extends WorkerEntrypoint {
     const session = await this.env.MORI_AUTH.verify(token);
     if (!session?.isAdmin) return null;
     const response = await handleAdminContent(this.env, "site-config", "GET", [], null);
-    const { schemaVersion, overrides } = await response.json();
-    return json({ schemaVersion, overrides });
+    const { schemaVersion, updatedAt, overrides } = await response.json();
+    return json({ schemaVersion, updatedAt, overrides });
   }
 }

@@ -19,7 +19,17 @@ import {
   loadImageManifest,
   registerImageManifest,
   restoreOriginalImage,
+  syncImageElementState,
 } from "../../src/core/media/responsive-images.js";
+import {
+  buildRetryImageUrl,
+  canRetryImageUrl,
+  createImageRetryController,
+  getRememberedImageDimensions,
+  isSignedImageUrl,
+  rememberImageDimensions,
+  stripRetryParam,
+} from "../../src/core/media/image-retry.js";
 import {
   parseHtmlFragment,
   renderHtmlFragment,
@@ -249,6 +259,227 @@ try {
     getImageUrl(original, 1920),
     `${base}${entry.variants.at(-1).src}`,
   );
+  const retryAttrs = getImageAttrs(original, "320px", { retryAttempt: 2 });
+  assert.match(retryAttrs.src, /[?&]_retry=2$/u);
+  assert.match(retryAttrs["data-original-src"], /[?&]_retry=2$/u);
+  assert.match(retryAttrs.srcset, /_retry=2 64w,/u);
+
+  // Image retry eligibility, signed-URL protection, cache-busting, and rate limits.
+  assert.equal(canRetryImageUrl("/assets/demo.webp"), true);
+  assert.equal(canRetryImageUrl("https://cdn.example/a.png"), true);
+  assert.equal(canRetryImageUrl("blob:https://komori.cc/abc"), false);
+  assert.equal(canRetryImageUrl("data:image/png;base64,AAAA"), false);
+  assert.equal(canRetryImageUrl(""), false);
+  assert.equal(
+    isSignedImageUrl(
+      "https://private-user-images.githubusercontent.com/1/a.png?jwt=abc",
+    ),
+    true,
+  );
+  assert.equal(
+    isSignedImageUrl("https://s3.example/a.png?X-Amz-Signature=deadbeef"),
+    true,
+  );
+  assert.equal(isSignedImageUrl("/assets/demo.webp?v=2"), false);
+  assert.equal(
+    buildRetryImageUrl("/assets/demo.webp?v=2#frag", 1),
+    "/assets/demo.webp?v=2&_retry=1#frag",
+  );
+  assert.equal(
+    stripRetryParam("/assets/demo.webp?v=2&_retry=1#frag"),
+    "/assets/demo.webp?v=2#frag",
+  );
+  const signedPreview =
+    "https://private-user-images.githubusercontent.com/1/a.png?jwt=secret";
+  assert.equal(buildRetryImageUrl(signedPreview, 1), signedPreview);
+
+  let fakeNow = 10_000;
+  let fakeOnline = true;
+  const retryController = createImageRetryController({
+    now: () => fakeNow,
+    isOnline: () => fakeOnline,
+  });
+  const testUrl = "https://cdn.example/photo.webp";
+  assert.equal(retryController.getStatus(testUrl).allowed, true);
+
+  // Attempt 1 + in-flight lock across duplicate canonical URLs.
+  const firstAttempt = retryController.beginRetry(testUrl);
+  assert.equal(firstAttempt.started, true);
+  assert.equal(firstAttempt.attempt, 1);
+  assert.equal(retryController.getStatus(`${testUrl}?_retry=1`).reason, "loading");
+  assert.equal(retryController.beginRetry(testUrl).started, false);
+  retryController.recordFailure(testUrl, { wasManualRetry: true });
+  assert.equal(retryController.getStatus(testUrl).reason, "cooldown");
+  assert.equal(retryController.getStatus(testUrl).remainingMs, 3_000);
+
+  // Attempt 2 after 3s cooldown -> 10s cooldown on failure.
+  fakeNow += 3_000;
+  assert.equal(retryController.getStatus(testUrl).allowed, true);
+  const secondAttempt = retryController.beginRetry(testUrl);
+  assert.equal(secondAttempt.started, true);
+  assert.equal(secondAttempt.attempt, 2);
+  retryController.recordFailure(testUrl, { wasManualRetry: true });
+  assert.equal(retryController.getStatus(testUrl).reason, "cooldown");
+  assert.equal(retryController.getStatus(testUrl).remainingMs, 10_000);
+
+  // Attempt 3 after 10s cooldown -> 60s exhausted lockout.
+  fakeNow += 10_000;
+  const thirdAttempt = retryController.beginRetry(testUrl);
+  assert.equal(thirdAttempt.started, true);
+  assert.equal(thirdAttempt.attempt, 3);
+  retryController.recordFailure(testUrl, { wasManualRetry: true });
+  assert.equal(retryController.getStatus(testUrl).reason, "exhausted");
+  assert.equal(retryController.getStatus(testUrl).remainingMs, 60_000);
+  assert.equal(retryController.beginRetry(testUrl).started, false);
+
+  // Offline check blocks without consuming budget.
+  fakeNow += 60_000;
+  assert.equal(retryController.getStatus(testUrl).allowed, true);
+  fakeOnline = false;
+  assert.equal(retryController.getStatus(testUrl).reason, "offline");
+  assert.equal(retryController.beginRetry(testUrl).started, false);
+  fakeOnline = true;
+  assert.equal(retryController.getStatus(testUrl).allowed, true);
+
+  // Global burst limiter: min 500ms spacing and max 6 attempts / 15s.
+  retryController.clear();
+  for (let idx = 0; idx < 6; idx += 1) {
+    const url = `https://cdn.example/gallery-${idx}.webp`;
+    assert.equal(retryController.beginRetry(url).started, true);
+    retryController.recordFailure(url, { wasManualRetry: true });
+    if (idx < 5) {
+      assert.equal(
+        retryController.getStatus("https://cdn.example/gallery-next.webp").reason,
+        "rate-limited",
+      );
+      fakeNow += 600;
+    }
+  }
+  fakeNow += 600;
+  assert.equal(
+    retryController.getStatus("https://cdn.example/gallery-7.webp").reason,
+    "rate-limited",
+  );
+  fakeNow += 15_000;
+  assert.equal(
+    retryController.getStatus("https://cdn.example/gallery-7.webp").allowed,
+    true,
+  );
+  retryController.recordSuccess("https://cdn.example/gallery-0.webp");
+  assert.equal(
+    retryController.getStatus("https://cdn.example/gallery-0.webp").attempts,
+    0,
+  );
+
+  // Persistent cooldown across page reload (F5), mid-request reload, and cross-tab sync.
+  const storageMap = new Map();
+  const mockStorage = {
+    getItem: (key) => (storageMap.has(key) ? storageMap.get(key) : null),
+    setItem: (key, value) => storageMap.set(key, String(value)),
+    removeItem: (key) => storageMap.delete(key),
+  };
+  let persistNow = 50_000;
+  const tabA = createImageRetryController({
+    storageKey: "mori:image-retry-test",
+    storage: mockStorage,
+    now: () => persistNow,
+    isOnline: () => true,
+  });
+  const secretUrl = "https://cdn.example/private/secret-chapter-image.webp";
+  // Even if user refreshes mid-request before onError fires, floor cooldown & attempts persist.
+  assert.equal(tabA.beginRetry(secretUrl).started, true);
+  const storedRaw = mockStorage.getItem("mori:image-retry-test");
+  assert.ok(storedRaw, "Cooldown state is written to storage immediately");
+  assert.ok(
+    !storedRaw.includes("secret-chapter-image"),
+    "Plaintext image URL must never be persisted to storage",
+  );
+  // Simulate F5 refresh (brand-new controller instance reading the same storage).
+  persistNow += 1_000;
+  const reloadedTab = createImageRetryController({
+    storageKey: "mori:image-retry-test",
+    storage: mockStorage,
+    now: () => persistNow,
+    isOnline: () => true,
+  });
+  const afterReload = reloadedTab.getStatus(secretUrl);
+  assert.equal(afterReload.allowed, false);
+  assert.equal(afterReload.reason, "cooldown");
+  assert.equal(afterReload.attempts, 1);
+  assert.equal(afterReload.remainingMs, 2_000);
+
+  // Exhaust retries in reloaded tab, then verify another open tab syncs the 60s lockout.
+  const tabB = createImageRetryController({
+    storageKey: "mori:image-retry-test",
+    storage: mockStorage,
+    now: () => persistNow,
+    isOnline: () => true,
+  });
+  persistNow += 2_000;
+  assert.equal(reloadedTab.beginRetry(secretUrl).started, true);
+  reloadedTab.recordFailure(secretUrl, { wasManualRetry: true });
+  persistNow += 10_000;
+  assert.equal(reloadedTab.beginRetry(secretUrl).started, true);
+  reloadedTab.recordFailure(secretUrl, { wasManualRetry: true });
+  tabB.syncFromStorage();
+  const syncedLockout = tabB.getStatus(secretUrl);
+  assert.equal(syncedLockout.allowed, false);
+  assert.equal(syncedLockout.reason, "exhausted");
+  assert.equal(syncedLockout.remainingMs, 60_000);
+
+  // Clearing removes the storage key cleanly.
+  reloadedTab.clear();
+  assert.equal(mockStorage.getItem("mori:image-retry-test"), null);
+
+  // Dimension memory preserves aspect ratio across retry/reload cycles.
+  rememberImageDimensions("/api/media/slides/observatory.webp?_retry=1", 1600, 1067);
+  assert.deepEqual(
+    getRememberedImageDimensions("/api/media/slides/observatory.webp"),
+    { width: 1600, height: 1067 },
+  );
+
+  // Custom ImageComponent injection in renderHtmlFragment.
+  const injectedRecords = [];
+  const MockImageComponent = {
+    props: ["src", "layout", "fallback", "style", "imgAttrs"],
+    setup(props) {
+      injectedRecords.push({ ...props });
+      return () => h("span", { "data-mock-image": props.src });
+    },
+  };
+  await renderToString(
+    createSSRApp({
+      render: () =>
+        h(
+          "div",
+          null,
+          renderHtmlFragment(
+            parseHtmlFragment(
+              `<figure class="markdown-figure"><img src="${original}" style="max-width:100%;height:auto;width:320px;"></figure>` +
+                `<figure class="markdown-figure"><img src="${original}" style="max-width:100%;height:auto;width:65%;"></figure>` +
+                `<p><img class="markdown-inline-image" src="/a.webp">` +
+                `<a href="https://example.com"><img class="markdown-inline-image" src="/b.webp"></a></p>`,
+            ),
+            null,
+            null,
+            null,
+            null,
+            MockImageComponent,
+          ),
+        ),
+    }),
+  );
+  assert.equal(injectedRecords.length, 4);
+  assert.equal(injectedRecords[0].layout, "intrinsic");
+  assert.equal(injectedRecords[0].fallback, "retry");
+  assert.match(injectedRecords[0].style || "", /width:320px/u);
+  assert.equal(injectedRecords[1].layout, "intrinsic");
+  assert.equal(injectedRecords[1].style, undefined);
+  assert.match(injectedRecords[1].imgAttrs?.style || "", /width:\s*65%/u);
+  assert.equal(injectedRecords[2].layout, "inline");
+  assert.equal(injectedRecords[2].fallback, "retry");
+  assert.equal(injectedRecords[3].layout, "inline");
+  assert.equal(injectedRecords[3].fallback, "static");
   const html = await renderToString(
     createSSRApp({
       render: () =>
@@ -293,17 +524,97 @@ try {
     },
   };
   let stopped = 0;
-  restoreOriginalImage({
-    currentTarget: fakeImage,
-    stopImmediatePropagation() {
-      stopped += 1;
-    },
-  });
+  assert.equal(
+    restoreOriginalImage({
+      currentTarget: fakeImage,
+      stopImmediatePropagation() {
+        stopped += 1;
+      },
+    }),
+    true,
+  );
   assert.equal(fakeImage.src, original);
   assert.deepEqual(fakeImage.removed, ["srcset", "sizes"]);
   assert.equal(stopped, 1);
-  restoreOriginalImage({ currentTarget: fakeImage });
+  assert.equal(restoreOriginalImage({ currentTarget: fakeImage }), false);
   assert.equal(fakeImage.removed.length, 2);
+
+  // Composed onError must try original fallback before reporting permanent failure.
+  let finalErrorCalls = 0;
+  const composedAttrs = getImageAttrs(original, "320px", {
+    onError: () => {
+      finalErrorCalls += 1;
+    },
+  });
+  const composedImage = {
+    src: composedAttrs.src,
+    getAttribute(name) {
+      return name === "src" ? this.src : composedAttrs[name];
+    },
+    removeAttribute() {},
+  };
+  composedAttrs.onError({ currentTarget: composedImage });
+  assert.equal(composedImage.src, original);
+  assert.equal(finalErrorCalls, 0, "Fallback to original must not trigger final onError");
+  composedAttrs.onError({ currentTarget: composedImage });
+  assert.equal(finalErrorCalls, 1, "Failure on original source triggers final onError");
+
+  // Unstarted srcset/lazy images report complete=true, naturalWidth=0, currentSrc=""
+  // and must never be treated as broken during ref/mount state synchronization.
+  let syncLoads = 0;
+  let syncErrors = 0;
+  syncImageElementState(
+    { complete: true, naturalWidth: 0, currentSrc: "", getAttribute: () => null },
+    {
+      onLoad: () => {
+        syncLoads += 1;
+      },
+      onError: () => {
+        syncErrors += 1;
+      },
+    },
+  );
+  assert.equal(syncLoads, 0);
+  assert.equal(syncErrors, 0, "Unstarted srcset/lazy image must not trigger onError");
+
+  // Pre-hydration failure on an optimized variant must fall back to original first.
+  const brokenVariant = {
+    complete: true,
+    naturalWidth: 0,
+    currentSrc: attrs.src,
+    src: attrs.src,
+    getAttribute(name) {
+      return name === "src" ? this.src : attrs[name];
+    },
+    removeAttribute() {},
+  };
+  syncImageElementState(brokenVariant, {
+    onError: () => {
+      syncErrors += 1;
+    },
+  });
+  assert.equal(brokenVariant.src, original);
+  assert.equal(syncErrors, 0, "Pre-hydration variant failure must fall back instead of failing");
+
+  // Pre-hydration failure already on original must report onError.
+  brokenVariant.currentSrc = original;
+  syncImageElementState(brokenVariant, {
+    onError: () => {
+      syncErrors += 1;
+    },
+  });
+  assert.equal(syncErrors, 1);
+
+  // Completed cached image must report onLoad.
+  syncImageElementState(
+    { complete: true, naturalWidth: 640, currentSrc: original },
+    {
+      onLoad: () => {
+        syncLoads += 1;
+      },
+    },
+  );
+  assert.equal(syncLoads, 1);
 
   registerImageManifest(
     {

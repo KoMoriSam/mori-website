@@ -1,14 +1,10 @@
-import "@/assets/main.css";
-import "@/assets/font/core-fonts.css";
+import "@/assets/auth-center.css";
 import { createPinia } from "pinia";
 import { createApp } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
-import { createLocaleService } from "@/i18n";
+import { createBaseLocaleService } from "@/i18n/core";
 import App from "./App.vue";
 import Login from "./views/Login.vue";
-import Register from "./views/Register.vue";
-import ForgotPassword from "./views/ForgotPassword.vue";
-import CompleteAccount from "./views/CompleteAccount.vue";
 
 const rawAuthLoaders = import.meta.glob(
   [
@@ -39,27 +35,54 @@ const router = createRouter({
   routes: [
     { path: "/", redirect: "/login" },
     { path: "/login", name: "login", component: Login },
-    { path: "/register", name: "register", component: Register },
-    { path: "/forgot-password", name: "forgot-password", component: ForgotPassword },
+    {
+      path: "/register",
+      name: "register",
+      component: () => import("./views/Register.vue"),
+    },
+    {
+      path: "/forgot-password",
+      name: "forgot-password",
+      component: () => import("./views/ForgotPassword.vue"),
+    },
     { path: "/reset-password", redirect: "/forgot-password" },
-    { path: "/complete", name: "complete", component: CompleteAccount },
+    {
+      path: "/complete",
+      name: "complete",
+      component: () => import("./views/CompleteAccount.vue"),
+    },
     { path: "/verify-email", redirect: "/login" },
     { path: "/:pathMatch(.*)*", redirect: "/login" },
   ],
 });
 
 const pinia = createPinia();
-const localeService = createLocaleService({ loaders: authMessageLoaders });
+const localeService = createBaseLocaleService({ loaders: authMessageLoaders });
 
 const app = createApp(App);
 app.use(pinia);
 app.use(router);
 app.use(localeService);
 
+if (import.meta.env.DEV) {
+  void import("@/assets/font/core-fonts.css").catch(() => {});
+}
+
 void (async () => {
   await Promise.all([
     router.isReady(),
-    localeService.loadRoute({ meta: { localeGroups: ["auth-center", "account"] } }),
+    localeService.loadRoute({
+      meta: { localeGroups: ["auth-center", "account"] },
+    }),
   ]);
   app.mount("#auth-app");
+  document
+    .querySelectorAll('link[data-async-style][media="print"]')
+    .forEach((link) => {
+      link.media = "all";
+    });
+  if (!import.meta.env.DEV && !document.querySelector("link[data-core-fonts]")) {
+    // Fallback when served without build-injected core-fonts link.
+    void import("@/assets/font/core-fonts.css").catch(() => {});
+  }
 })();

@@ -162,22 +162,14 @@
         <figure
           class="photo-frame relative col-span-6 col-start-1 row-start-1 box-border aspect-[2480/3508] w-full max-w-72 self-start md:col-span-1 md:max-w-none md:border-8 md:max-lg:self-end"
         >
-          <client-only>
-            <div
-              v-show="!imageLoaded"
-              class="skeleton absolute inset-0 z-10 rounded-none"
-            ></div>
-          </client-only>
-          <img
-            v-fade-in
-            width="2480"
-            height="3508"
-            v-bind="
-              getImageAttrs(novelCoverUrl, '(min-width: 768px) 320px, 288px')
-            "
+          <ContentImage
+            :src="novelCoverUrl"
             :alt="translate('novel.detail.cover')"
-            class="absolute inset-0 size-full object-cover"
-            @load="handleImageLoad"
+            sizes="(min-width: 768px) 320px, 288px"
+            layout="fill"
+            loading="eager"
+            class="absolute inset-0 size-full"
+            :img-attrs="{ width: 2480, height: 3508 }"
           />
         </figure>
       </div>
@@ -286,7 +278,9 @@
           </h2>
         </header>
         <div class="min-w-0">
+          <CommentsPlaceholder v-if="!commentsReady" :compact-editor="mobile" />
           <Thread
+            v-else
             scope="book"
             :compact-editor="mobile"
             :target="bookTerm"
@@ -306,21 +300,64 @@
   <Footer />
 </template>
 <script setup>
+import ContentImage from "@/ui/display/ContentImage.vue";
 import Tooltip from "@/ui/display/Tooltip.vue";
 
 import { bookTerm } from "@/../shared/discussions.js";
-import { getImageAttrs } from "@/core/media/responsive-images";
 import { useLocale } from "@/i18n";
 import { I18nT } from "vue-i18n";
 const { t: translate, number: formatNumber } = useLocale();
 
-import { computed, ref, watch } from "vue";
+import {
+  computed,
+  defineAsyncComponent,
+  h,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { useMediaQuery } from "@vueuse/core";
-import Thread from "@/features/comments/components/Thread.vue";
+import { isAppHydrated } from "@/core/utils/dom/hydration-bridge";
+import { moriSession } from "@/features/auth/composables/useMoriAuth";
+import CommentsPlaceholder from "@/features/comments/components/CommentsPlaceholder.vue";
 import ContentRights from "@/features/site/components/ContentRights.vue";
 
+const Thread = defineAsyncComponent({
+  loader: () => import("@/features/comments/components/Thread.vue"),
+  loadingComponent: {
+    setup: (_, { attrs }) => () =>
+      h(CommentsPlaceholder, {
+        compactEditor:
+          attrs["compact-editor"] != null && attrs["compact-editor"] !== false,
+      }),
+  },
+  delay: 0,
+});
+const commentsReady = ref(isAppHydrated());
+let cancelReaderPrefetch = null;
+onMounted(() => {
+  commentsReady.value = true;
+  if (!moriSession.canReadNovel && !moriSession.hasSession) return;
+  const prefetchReader = () => {
+    void import("@/features/novel/views/NovelReader.vue").catch((error) => {
+      console.warn("小说阅读器预加载失败", error);
+    });
+  };
+  if (typeof window.requestIdleCallback === "function") {
+    const id = window.requestIdleCallback(prefetchReader, { timeout: 2500 });
+    cancelReaderPrefetch = () => window.cancelIdleCallback(id);
+  } else {
+    const id = window.setTimeout(prefetchReader, 300);
+    cancelReaderPrefetch = () => window.clearTimeout(id);
+  }
+});
+onBeforeUnmount(() => {
+  cancelReaderPrefetch?.();
+  cancelReaderPrefetch = null;
+});
+
 import { useChapters } from "@/features/novel/composables/useChapters";
-import { useImageLoad } from "@/core/composables/useImageLoad";
 import { useViewportSection } from "@/core/composables/layout/useViewportSection";
 import { useHeightTransition } from "@/core/composables/layout/useHeightTransition";
 import { useSectionNavigation } from "@/core/composables/layout/useSectionNavigation";
@@ -406,7 +443,6 @@ watch(
   { immediate: true },
 );
 
-const { imageLoaded, handleImageLoad } = useImageLoad();
 const opening = useViewportSection();
 const mobile = useMediaQuery("(width < 1024px)");
 const isWideOpening = useMediaQuery("(min-width: 40rem)");

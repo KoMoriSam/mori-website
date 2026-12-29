@@ -81,7 +81,10 @@ import Tooltip from "@/ui/display/Tooltip.vue";
 import ScrollableContainer from "@/ui/display/ScrollableContainer.vue";
 import remixIconTags from "@/core/constants/remixicon-tags.json";
 import { useLocale } from "@/i18n";
-import { walkDocumentStyleRules } from "@/core/utils/dom/stylesheets";
+import {
+  collectLoadedRemixIcons,
+  loadFullRemixIcons,
+} from "@/core/utils/dom/remixicon-loader";
 
 const DEFAULT_FEATURED_ICONS = [
   "ri-image-line",
@@ -189,14 +192,11 @@ const filteredRemixIcons = computed(() => {
 });
 
 function collectRemixIcons() {
-  const names = new Set([...DEFAULT_FEATURED_ICONS, ...featuredList.value]);
-  walkDocumentStyleRules((rule) => {
-    for (const match of (rule.selectorText || "").matchAll(
-      /\.ri-([\w-]+):{1,2}before/g,
-    )) {
-      names.add(`ri-${match[1]}`);
-    }
-  });
+  const names = new Set([
+    ...DEFAULT_FEATURED_ICONS,
+    ...featuredList.value,
+    ...collectLoadedRemixIcons(),
+  ]);
   remixIcons.value = [...names].sort((a, b) => a.localeCompare(b));
 }
 
@@ -210,7 +210,8 @@ function selectRemixIcon(icon) {
   closeIconPicker();
 }
 
-onMounted(() => {
+onMounted(async () => {
+  await loadFullRemixIcons().catch(() => {});
   collectRemixIcons();
 });
 </script>

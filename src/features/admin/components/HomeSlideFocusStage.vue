@@ -3,20 +3,26 @@
     <div
       ref="stageRef"
       class="relative mx-auto aspect-4/5 w-full max-w-70 overflow-hidden rounded-box border border-base-300 bg-base-200 select-none touch-none"
-      :class="slide.src && !broken ? 'cursor-crosshair' : ''"
+      :class="slide.src && !imageBroken ? 'cursor-crosshair' : ''"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
       @pointercancel="onPointerUp"
     >
-      <img
-        v-if="slide.src && !broken"
+      <ContentImage
+        v-if="slide.src"
         :src="slide.src"
         :alt="description || location || slide.id"
-        :style="slideImageStyle(slide)"
-        draggable="false"
-        class="pointer-events-none size-full object-cover"
-        @error="emit('broken')"
+        sizes="280px"
+        layout="fill"
+        class="size-full"
+        :img-attrs="{
+          style: slideImageStyle(slide),
+          draggable: false,
+          class: 'pointer-events-none',
+        }"
+        @load="handleImageLoad"
+        @error="handleImageError"
       />
       <div
         v-else
@@ -24,20 +30,12 @@
       >
         <div class="space-y-1.5">
           <i class="ri-image-2-line text-3xl opacity-60" aria-hidden="true"></i>
-          <p>
-            {{
-              t(
-                slide.src
-                  ? "admin.homeSlides.imageLoadError"
-                  : "admin.homeSlides.noImageYet",
-              )
-            }}
-          </p>
+          <p>{{ t("admin.homeSlides.noImageYet") }}</p>
         </div>
       </div>
 
       <span
-        v-if="slide.src && !broken"
+        v-if="slide.src && !imageBroken"
         aria-hidden="true"
         class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 transition-transform duration-75"
         :class="dragging ? 'scale-110' : ''"
@@ -50,27 +48,29 @@
         </span>
       </span>
 
-      <div
-        aria-hidden="true"
-        class="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-linear-to-t from-black/65 via-black/30 to-transparent"
-      ></div>
-      <div
-        class="pointer-events-none absolute inset-x-2.5 bottom-2 text-right text-white drop-shadow-xs"
-      >
-        <p
-          v-if="description"
-          class="line-clamp-2 font-serif text-xs leading-snug text-white/95"
+      <template v-if="slide.src && !imageBroken">
+        <div
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-linear-to-t from-black/65 via-black/30 to-transparent"
+        ></div>
+        <div
+          class="pointer-events-none absolute inset-x-2.5 bottom-2 text-right text-white drop-shadow-xs"
         >
-          {{ description }}
-        </p>
-        <p
-          v-if="location || year"
-          class="mt-0.5 flex items-center justify-end gap-2 text-xs text-white/80"
-        >
-          <span v-if="location">{{ location }}</span>
-          <span v-if="year" class="font-mono">{{ year }}</span>
-        </p>
-      </div>
+          <p
+            v-if="description"
+            class="line-clamp-2 font-serif text-xs leading-snug text-white/95"
+          >
+            {{ description }}
+          </p>
+          <p
+            v-if="location || year"
+            class="mt-0.5 flex items-center justify-end gap-2 text-xs text-white/80"
+          >
+            <span v-if="location">{{ location }}</span>
+            <span v-if="year" class="font-mono">{{ year }}</span>
+          </p>
+        </div>
+      </template>
     </div>
 
     <div
@@ -158,7 +158,8 @@
 </template>
 
 <script setup>
-import { ref } from "vue";
+import { ref, watch } from "vue";
+import ContentImage from "@/ui/display/ContentImage.vue";
 import { useLocale } from "@/i18n";
 import {
   SLIDE_SCALE_MAX,
@@ -168,17 +169,32 @@ import {
 
 const props = defineProps({
   slide: { type: Object, required: true },
-  broken: { type: Boolean, default: false },
   uploading: { type: Boolean, default: false },
   description: { type: String, default: "" },
   location: { type: String, default: "" },
   year: { type: String, default: null },
 });
 
-const emit = defineEmits(["broken", "replace", "pick-library"]);
+const emit = defineEmits(["replace", "pick-library"]);
 const { t } = useLocale();
 const stageRef = ref(null);
 const dragging = ref(false);
+const imageBroken = ref(false);
+
+watch(
+  () => props.slide?.src,
+  () => {
+    imageBroken.value = false;
+  },
+);
+
+function handleImageLoad() {
+  imageBroken.value = false;
+}
+
+function handleImageError() {
+  imageBroken.value = true;
+}
 
 function updateFocus(event) {
   const rect = stageRef.value?.getBoundingClientRect();
@@ -190,7 +206,7 @@ function updateFocus(event) {
 }
 
 function onPointerDown(event) {
-  if (!props.slide.src || props.broken || event.button !== 0) return;
+  if (!props.slide.src || imageBroken.value || event.button !== 0) return;
   event.currentTarget.setPointerCapture?.(event.pointerId);
   dragging.value = true;
   updateFocus(event);

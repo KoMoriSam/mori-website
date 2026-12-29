@@ -17,13 +17,7 @@
         <div class="list-col-grow min-w-40 flex-1">
           <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <span class="text-sm font-semibold">
-              {{
-                t(
-                  security.hasPassword
-                    ? "account.security.passwordEnabled"
-                    : "account.security.passwordUnset",
-                )
-              }}
+              {{ t("account.security.passwordSignInLabel") }}
             </span>
             <span
               class="badge badge-soft badge-sm"
@@ -39,7 +33,7 @@
             </span>
           </div>
           <div
-            v-if="security.passwordUpdatedAt"
+            v-if="security.hasPassword && security.passwordUpdatedAt"
             class="mt-0.5 text-xs tabular-nums opacity-65"
           >
             <span class="md:hidden">{{
@@ -52,6 +46,12 @@
                 date: formatDate(security.passwordUpdatedAt, "medium"),
               })
             }}</span>
+          </div>
+          <div
+            v-else-if="passwordPrerequisiteText"
+            class="mt-0.5 text-xs opacity-65"
+          >
+            {{ passwordPrerequisiteText }}
           </div>
         </div>
         <button
@@ -227,6 +227,15 @@ const confirmInputEl = ref(null);
 
 const formatDate = (value, dateStyle = "medium") =>
   formatLocaleDate(value, { dateStyle });
+
+const passwordPrerequisiteText = computed(() => {
+  if (props.security.hasPassword) return "";
+  if (!props.security.email) return t("account.security.passwordNeedsEmail");
+  if (!props.security.emailVerifiedAt) {
+    return t("account.security.passwordNeedsVerifiedEmail");
+  }
+  return "";
+});
 
 const passwordStrength = computed(() =>
   evaluatePasswordStrength(newPassword.value, {

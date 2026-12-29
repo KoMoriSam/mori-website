@@ -57,7 +57,7 @@
             }}
           </p>
           <p
-            v-if="headerUser.email"
+            v-if="headerUser.email && (headerUser.username || headerUser.login)"
             class="mt-0.5 hidden truncate text-xs opacity-60 md:block"
           >
             {{ headerUser.email }}
@@ -117,7 +117,10 @@
         }}
       </RouterLink>
     </template>
-    <div v-if="!auth.state.authenticated" class="flex justify-center py-20">
+    <div
+      v-if="!auth.state.authenticated"
+      class="flex min-h-[55dvh] items-center justify-center py-12"
+    >
       <div
         v-if="auth.state.status === 'error'"
         role="alert"
@@ -152,7 +155,7 @@
         "
       >
         <aside
-          class="hidden w-56 shrink-0 lg:sticky lg:top-2 lg:block"
+          class="hidden w-56 shrink-0 lg:sticky lg:top-[calc(var(--navbar-height)+1rem)] lg:block"
           :aria-label="t('account.navigation')"
         >
           <ul class="menu w-full gap-1 p-0">
@@ -187,7 +190,7 @@
         <div class="min-w-0 max-w-full flex-1">
           <div
             v-if="loading && !account"
-            class="flex justify-center py-12"
+            class="flex min-h-[55dvh] items-center justify-center py-12"
             role="status"
           >
             <span
@@ -416,6 +419,8 @@ const accountSecurity = computed(() => ({
     null,
   pendingEmail: account.value?.security?.pendingEmail ?? null,
   pendingEmailExpiresAt: account.value?.security?.pendingEmailExpiresAt ?? null,
+  pendingVerifyExpiresAt:
+    account.value?.security?.pendingVerifyExpiresAt ?? null,
   emailDeliveryMode: account.value?.security?.emailDeliveryMode ?? "none",
   emailDeliveryAvailable: Boolean(
     account.value?.security?.emailDeliveryAvailable,
