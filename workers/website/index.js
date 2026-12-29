@@ -56,7 +56,11 @@ export default {
     if (publicContent && !["GET", "HEAD"].includes(request.method))
       return json({ error: "NOT_FOUND" }, 404);
     if (!/^\/(?:api|auth)(?:\/|$)/.test(path)) {
-      const response = await env.ASSETS.fetch(request);
+      // 公告 ID 来自运行时数据，直达链接复用公告列表的预渲染页面。
+      const assetRequest = /^\/announcements\/[^/]+\/?$/i.test(path)
+        ? new Request(new URL("/announcements", url), request)
+        : request;
+      const response = await env.ASSETS.fetch(assetRequest);
       if (!publicContent && !preview && env.MORI_ENV !== "test") return response;
       const headers = new Headers(response.headers);
       if (publicContent) {

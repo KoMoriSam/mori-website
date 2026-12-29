@@ -1,4 +1,5 @@
 import { gameRoutes } from "./game-routes";
+import { getAnnouncementListScroll } from "@/features/announcements/utils/list-state";
 import { getBlogListScroll } from "@/features/blog/utils/list-scroll";
 import {
   installModalHistoryDispatcher,
@@ -11,6 +12,11 @@ const testRoutes = import.meta.env.DEV
   : [];
 
 installModalHistoryDispatcher();
+
+const announcementsPage = {
+  component: () => import("@/features/announcements/views/Announcements.vue"),
+  meta: { title: "站点公告 | 远方之森", localeGroups: ["announcements"] },
+};
 
 export const routes = [
   {
@@ -66,12 +72,13 @@ export const routes = [
   {
     path: "/announcements",
     name: "announcements",
-    component: () => import("@/features/announcements/views/Announcements.vue"),
-    meta: {
-      title: "站点公告 | 远方之森",
-      catalogSearch: true,
-      localeGroups: ["announcements"],
-    },
+    ...announcementsPage,
+    meta: { ...announcementsPage.meta, catalogSearch: true },
+  },
+  {
+    path: "/announcements/:announcementId",
+    name: "announcement-detail",
+    ...announcementsPage,
   },
   {
     path: "/admin",
@@ -100,6 +107,7 @@ export const routes = [
     meta: {
       title: "账户设置 | 远方之森",
       hideToTop: true,
+      sectionNav: true,
       localeGroups: ["account", "reader"],
     },
     children: [
@@ -257,6 +265,14 @@ export function scrollBehavior(to, from, savedPosition) {
     (from.params.articleId || from.meta.article)
   ) {
     const position = getBlogListScroll(to);
+    if (position) return position;
+  }
+  if (
+    to.name === "announcements" &&
+    !to.hash &&
+    from.name === "announcement-detail"
+  ) {
+    const position = getAnnouncementListScroll();
     if (position) return position;
   }
   if (to.hash && !import.meta.env.SSR) {

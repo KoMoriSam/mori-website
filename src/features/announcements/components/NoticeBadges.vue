@@ -1,46 +1,64 @@
 <template>
-  <aside class="flex gap-2 items-center">
+  <aside
+    v-if="hasBadges"
+    class="flex flex-wrap items-center gap-1.5 sm:gap-2"
+  >
     <span
       v-if="!read"
       class="status animate-bounce"
       :class="statusClass"
       aria-hidden="true"
     ></span>
-    <span v-if="announcement.pinned" class="badge badge-primary badge-xs">
+    <span v-if="announcement.pinned" class="badge badge-primary" :class="badgeSize">
       <i class="ri-pushpin-line" aria-hidden="true"></i>
       {{ translate('common.badges.pinned') }}
     </span>
     <span
       v-if="announcement.priority === 'important'"
-      class="badge badge-error badge-xs font-bold"
-      :class="read ? 'badge-soft' : ''"
+      class="badge badge-error font-bold"
+      :class="[badgeSize, read ? 'badge-soft' : '']"
     >
       {{ translate('common.badges.important') }}
     </span>
-    <span v-if="!announcement.active" class="badge badge-ghost badge-xs">
+    <span
+      v-if="announcement.status === 'scheduled'"
+      class="badge badge-soft badge-info"
+      :class="badgeSize"
+    >
+      {{ translate('announcements.scheduled') }}
+    </span>
+    <span
+      v-else-if="announcement.active === false || announcement.status === 'expired'"
+      class="badge badge-ghost"
+      :class="badgeSize"
+    >
       {{ translate('common.badges.ended') }}
     </span>
     <span
-      class="badge badge-xs"
-      :class="{
-        'badge-soft':
-          ((announcement.pinned && read) ||
-            announcement.priority === 'important') &&
-          read,
-        'badge-ghost': !announcement.pinned && read,
-        'badge-outline': !read,
-        [`badge-${announcement.tone}`]:
-          (announcement.pinned && read) ||
-          announcement.priority === 'important' ||
-          !read,
-      }"
+      v-if="showTone"
+      class="badge"
+      :class="[
+        badgeSize,
+        {
+          'badge-soft':
+            ((announcement.pinned && read) ||
+              announcement.priority === 'important') &&
+            read,
+          'badge-ghost': !announcement.pinned && read,
+          'badge-outline': !read,
+          [`badge-${announcement.tone}`]:
+            (announcement.pinned && read) ||
+            announcement.priority === 'important' ||
+            !read,
+        },
+      ]"
     >
-      {{ localizeText(announcementToneLabel[announcement.tone]) }}
+      {{ translate(announcementToneKey[announcement.tone] || announcementToneKey.info) }}
     </span>
     <span
       v-if="announcement.revision > 1"
-      class="badge badge-xs"
-      :class="read ? 'badge-soft' : 'badge-outline'"
+      class="badge"
+      :class="[badgeSize, read ? 'badge-soft' : 'badge-outline']"
     >
       {{ translate('common.badges.revised') }}
     </span>
@@ -48,12 +66,11 @@
 </template>
 
 <script setup>
-import { useLocale } from '@/i18n';
-const { t: translate, text: localizeText } = useLocale();
-
 import { computed } from "vue";
+import { useLocale } from "@/i18n";
+import { announcementToneKey } from "@/features/announcements/utils/format";
 
-import { announcementToneLabel } from "@/features/announcements/utils/format";
+const { t: translate } = useLocale();
 
 const props = defineProps({
   announcement: {
@@ -64,8 +81,29 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  hideDefaultTone: Boolean,
+  size: {
+    type: String,
+    default: "xs",
+    validator: (value) => value === "xs" || value === "sm",
+  },
 });
 
+const badgeSize = computed(() => (props.size === "sm" ? "badge-sm" : "badge-xs"));
+const showTone = computed(() => !props.hideDefaultTone || props.announcement.tone !== "info");
+const hasBadges = computed(() => {
+  const { pinned, priority, active, status, revision } = props.announcement;
+  return (
+    showTone.value ||
+    !props.read ||
+    pinned ||
+    priority === "important" ||
+    status === "scheduled" ||
+    status === "expired" ||
+    active === false ||
+    revision > 1
+  );
+});
 const statusClass = computed(() => {
   if (props.announcement.pinned) return "status-primary";
   if (

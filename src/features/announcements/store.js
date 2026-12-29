@@ -1,4 +1,4 @@
-import { computed, ref } from "vue";
+import { computed, ref, shallowRef } from "vue";
 import { defineStore } from "pinia";
 
 import { moriSession } from "@/features/auth/composables/useMoriAuth";
@@ -12,6 +12,7 @@ import {
   withAnnouncementRead,
 } from "@/features/announcements/utils/state";
 import { useHydratedStorage } from "@/core/composables/storage/useHydratedStorage";
+import { normalizeAnnouncementsPayload } from "../../../shared/announcements.js";
 
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 const SESSION_PROMPTED_KEY = "ANNOUNCEMENT_PROMPTED_V1";
@@ -66,11 +67,14 @@ const writeSessionKeys = (keys) => {
 
 export const useAnnouncementStore = defineStore("announcements", () => {
   const items = ref([]);
+  const managed = shallowRef(null);
   const loading = ref(false);
   const error = ref(null);
   const loaded = ref(false);
   const updatedAt = ref("");
   const lastFetchedAt = ref(0);
+  const devOverrideActive = ref(false);
+  let devRealSnapshot = null;
   const overlayMode = ref("");
   const selectedAnnouncementId = ref("");
   const summaryAnnouncementKeys = ref([]);
@@ -104,10 +108,12 @@ export const useAnnouncementStore = defineStore("announcements", () => {
         announcement.priority === "important" && !isRead(announcement),
     ),
   );
+  const findAnnouncement = (id) =>
+    items.value.find((announcement) => announcement.id === id);
+  const findPageAnnouncement = (id) =>
+    findAnnouncement(id) || managed.value?.items.find((item) => item.id === id);
   const selectedAnnouncement = computed(() =>
-    items.value.find(
-      (announcement) => announcement.id === selectedAnnouncementId.value,
-    ),
+    findAnnouncement(selectedAnnouncementId.value),
   );
   const summaryAnnouncements = computed(() => {
     const announcementsByKey = new Map(
@@ -141,8 +147,32 @@ export const useAnnouncementStore = defineStore("announcements", () => {
     }
   };
 
+  function applyPublicAnnouncements(payload) {
+    if (loaded.value && Date.parse(payload.updatedAt) < Date.parse(updatedAt.value)) return;
+    items.value = payload.items;
+    updatedAt.value = payload.updatedAt;
+    loaded.value = true;
+    lastFetchedAt.value = Date.now();
+    error.value = null;
+  }
+
+  function applyManagedAnnouncements(payload) {
+    managed.value = payload;
+    if (!payload?.updatedAt || devOverrideActive.value) return;
+    // 管理接口返回完整记录，公开状态只接收已生效或已结束的公告。
+    const published = payload.items
+      .filter((item) => item.status !== "scheduled")
+      .map((item) => ({ ...item, active: item.status === "active" }));
+    const publicData = normalizeAnnouncementsPayload(
+      { ...payload, items: published },
+      { requireServerTime: false, sortByStartsAt: true },
+    );
+    applyPublicAnnouncements(publicData);
+  }
+
   const fetchAnnouncements = async ({ force = false } = {}) => {
     if (typeof window === "undefined") return null;
+    if (import.meta.env.DEV && devOverrideActive.value) return items.value;
     if (requestPromise) {
       if (!force) return requestPromise;
       await requestPromise;
@@ -161,10 +191,7 @@ export const useAnnouncementStore = defineStore("announcements", () => {
     requestPromise = requestAnnouncements({ force, sameOrigin: force && moriSession.isAdmin })
       .then((payload) => {
         if (!payload) return null;
-        items.value = payload.items;
-        updatedAt.value = payload.updatedAt;
-        loaded.value = true;
-        lastFetchedAt.value = Date.now();
+        applyPublicAnnouncements(payload);
         return items.value;
       })
       .catch((requestError) => {
@@ -184,7 +211,15 @@ export const useAnnouncementStore = defineStore("announcements", () => {
 
   const refreshIfStale = () => fetchAnnouncements();
 
+  const loadAnnouncement = async (id) => {
+    // 新发布的公告可能尚未进入本地列表缓存。
+    const force = loaded.value && !loading.value && !findAnnouncement(id);
+    const announcements = await fetchAnnouncements({ force });
+    return announcements ? findAnnouncement(id) : undefined;
+  };
+
   const showImportantSummary = () => {
+    if (overlayMode.value) return;
     const promptedKeys = readSessionKeys();
     const announcements = getUnpromptedAnnouncements(
       unreadImportantAnnouncements.value,
@@ -201,15 +236,16 @@ export const useAnnouncementStore = defineStore("announcements", () => {
     overlayMode.value = "summary";
   };
 
-  const openAnnouncement = (announcement) => {
+  const openAnnouncement = (announcement, { fromLink = false } = {}) => {
     if (!announcement) return;
-    markRead(announcement);
+    if (fromLink) summaryAnnouncementKeys.value = [];
+    if (announcement.active) markRead(announcement);
     selectedAnnouncementId.value = announcement.id;
     overlayMode.value = "detail";
   };
 
   const acknowledgeAnnouncement = () => {
-    markRead(selectedAnnouncement.value);
+    if (selectedAnnouncement.value?.active) markRead(selectedAnnouncement.value);
     if (canReturnToSummary.value) {
       returnToSummary();
       return;
@@ -235,17 +271,53 @@ export const useAnnouncementStore = defineStore("announcements", () => {
     summaryAnnouncementKeys.value = [];
   };
 
+  const setDevStateOverride = (patch = {}) => {
+    if (!import.meta.env.DEV) return;
+    if (!devOverrideActive.value) {
+      devRealSnapshot = {
+        items: items.value,
+        loading: loading.value,
+        loaded: loaded.value,
+        error: error.value,
+        updatedAt: updatedAt.value,
+      };
+      devOverrideActive.value = true;
+    }
+    items.value = Array.isArray(patch.items) ? patch.items : [];
+    loading.value = Boolean(patch.loading);
+    loaded.value = Boolean(patch.loaded);
+    error.value = patch.error ?? null;
+    updatedAt.value = patch.updatedAt ?? "";
+  };
+
+  const clearDevStateOverride = () => {
+    if (!import.meta.env.DEV || !devOverrideActive.value) return;
+    devOverrideActive.value = false;
+    if (devRealSnapshot) {
+      items.value = devRealSnapshot.items;
+      loading.value = devRealSnapshot.loading;
+      loaded.value = devRealSnapshot.loaded;
+      error.value = devRealSnapshot.error;
+      updatedAt.value = devRealSnapshot.updatedAt;
+      devRealSnapshot = null;
+    }
+  };
+
   return {
     items,
     loading,
     error,
     loaded,
     updatedAt,
+    managed,
+    applyManagedAnnouncements,
     overlayMode,
     activeAnnouncements,
     historyAnnouncements,
     unreadAnnouncements,
     unreadImportantAnnouncements,
+    findAnnouncement,
+    findPageAnnouncement,
     selectedAnnouncement,
     summaryAnnouncements,
     canReturnToSummary,
@@ -253,6 +325,7 @@ export const useAnnouncementStore = defineStore("announcements", () => {
     markRead,
     markAllRead,
     fetchAnnouncements,
+    loadAnnouncement,
     refreshIfStale,
     showImportantSummary,
     openAnnouncement,
@@ -260,5 +333,7 @@ export const useAnnouncementStore = defineStore("announcements", () => {
     acknowledgeSummary,
     returnToSummary,
     closeOverlay,
+    setDevStateOverride,
+    clearDevStateOverride,
   };
 });

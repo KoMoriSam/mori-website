@@ -55,6 +55,7 @@
 			"/account",
 			"/account/*",
 			"/account.html",
+			"/announcements/*",
 			"/content",
 			"/content/*",
 			"/api",

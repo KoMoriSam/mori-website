@@ -248,7 +248,7 @@ function configureApp(
       hydration:
         !import.meta.env.SSR &&
         !disableHydration &&
-        !/^\/(?:admin|account)\/.+/.test(window.location.pathname) &&
+        !/^\/(?:admin|account|announcements)\/.+/.test(window.location.pathname) &&
         document.getElementById("app")?.hasAttribute("data-server-rendered"),
     },
   );

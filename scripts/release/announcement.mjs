@@ -67,6 +67,7 @@ const normalizeAnnouncement = (attributes, body) => ({
   ...(attributes.endsAt == null || attributes.endsAt === ""
     ? {}
     : { endsAt: normalizeDateValue(attributes.endsAt) }),
+  ...(attributes.action == null ? {} : { action: attributes.action }),
 });
 
 const invalidFields = {
@@ -79,6 +80,7 @@ const invalidFields = {
   startsAt: "startsAt 必须是有效的 ISO 日期时间",
   endsAt: "endsAt 必须是有效的 ISO 日期时间",
   endBeforeStart: "endsAt 必须晚于 startsAt",
+  action: "action 必须是包含合法站内路径或 http(s) 链接的对象",
 };
 
 export const validateAnnouncement = (announcement, source = "公告") => {

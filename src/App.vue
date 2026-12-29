@@ -40,6 +40,7 @@ import { storeToRefs } from "pinia";
 import { useAuthNotice } from "@/features/auth/composables/useAuthNotice";
 import { isAuthGuardedPath } from "../shared/auth-routes.js";
 import { useSiteConfigStore } from "@/core/stores/site-config";
+import { useSiteUpdates } from "@/core/composables/useSiteUpdates";
 import { useCookieConsentStore } from "@/core/stores/cookie-consent";
 import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
 import NavBar from "@/shell/components/NavBar.vue";
@@ -51,6 +52,7 @@ import ScrollNavigation from "./ui/navigation/ScrollNavigation.vue";
 import { PAGE_SCROLL_TARGET } from "@/core/composables/useScrollTo";
 import { useAnalyticsStore } from "@/core/stores/analytics";
 import { useAnnouncementStore } from "@/features/announcements/store";
+import { useAnnouncementLinks } from "@/features/announcements/composables/useAnnouncementLinks";
 import { useModal } from "@/core/composables/useModal";
 import { useParagraphCommentModal } from "@/features/reader/composables/useParagraphCommentModal";
 import { useLocale } from "@/i18n";
@@ -472,6 +474,7 @@ watch(
 
 const analyticsStore = useAnalyticsStore();
 const announcementStore = useAnnouncementStore();
+useAnnouncementLinks();
 const {
   canReturnToSummary,
   overlayMode,
@@ -553,6 +556,8 @@ const isPrerenderBot =
   typeof navigator !== "undefined" &&
   /HeadlessChrome|Prerender/i.test(navigator.userAgent);
 
+if (!isPrerenderBot) useSiteUpdates();
+
 onMounted(() => {
   void nextTick(() => completeHydrationBridge());
   stopAuth = auth.start(router, {
@@ -591,7 +596,12 @@ onMounted(() => {
   cancelBackgroundIdle = scheduleIdle(() => {
     if (unmounted) return;
     void announcementStore.fetchAnnouncements().then((announcements) => {
-      if (!unmounted && announcements && !route.meta.adminLayout) {
+      if (
+        !unmounted &&
+        announcements &&
+        !route.meta.adminLayout &&
+        !route.params.announcementId
+      ) {
         announcementStore.showImportantSummary();
       }
     });
