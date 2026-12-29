@@ -24,7 +24,9 @@
       "tag": "Tag {p0}",
       "summary": "{count} articles. | {count} article (showing article {start}). | {count} articles (showing articles {start}–{end}).",
       "filteredSummary": "{count} articles found. | {count} article found (showing article {start}). | {count} articles found (showing articles {start}–{end}).",
-      "keywordSummary": "Keywords: {keyword}"
+      "keywordSummary": "Keywords: {keyword}",
+      "primaryCategoryFilter": "Filter by top-level category",
+      "subTagFilter": "Filter by subtag"
     },
     "article": {
       "language": "Article language",

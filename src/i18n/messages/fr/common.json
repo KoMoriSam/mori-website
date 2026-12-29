@@ -240,7 +240,45 @@
       "year": "Année {p0}",
       "type": "Type de contenu {p0}",
       "noOptions": "Aucune option ne correspond à « {p0} »",
-      "noFilters": "Aucun autre filtre disponible"
+      "noFilters": "Aucun autre filtre disponible",
+      "resetFilter": "Effacer le filtre",
+      "filterByTag": "Filtrer par étiquette",
+      "filterByCategory": "Filtrer par catégorie",
+      "tagOnlyHint": "pour filtrer par catégorie avec des mots-clés.",
+      "keywordSummary": "Mots-clés : {keyword}",
+      "allTypes": "Tout",
+      "categoryBarLabel": "Filtrer les résultats par catégorie",
+      "overviewLabel": "Accès rapide et contenus récents",
+      "viewAllGroup": "Voir les {count}",
+      "pageSections": "Groupes de pages",
+      "types": {
+        "pages": "Pages",
+        "blog": "Blog",
+        "novel": "Roman",
+        "changelog": "Journal",
+        "licenses": "Licences"
+      },
+      "pageGroups": {
+        "account": "Compte & admin",
+        "legal": "Mentions"
+      },
+      "pageTitles": {
+        "preferences": "Préférences",
+        "security": "Sécurité et compte",
+        "admin": "Administration"
+      },
+      "pageDescriptions": {
+        "account": "Gérer votre profil public, pseudonyme, bio et avatar.",
+        "preferences": "Configurer le thème, la langue, la mise en page et la synchronisation.",
+        "accountPrivacy": "Exporter vos données, gérer la synchronisation, les statistiques et le stockage local.",
+        "security": "Gérer l’e-mail, le mot de passe, les clés d’accès, les comptes liés et les sessions.",
+        "admin": "Gérer les annonces, la configuration du site, les utilisateurs, les commentaires et les statistiques."
+      },
+      "overviewGroups": {
+        "apps": "Outils et jeux",
+        "site": "Site et mentions",
+        "recentArticles": "Articles récents"
+      }
     },
     "sidebar": {
       "close": "Fermer le panneau latéral",
@@ -503,7 +541,10 @@
       "items": "{count} élément | {count} éléments",
       "results": "{count} résultat | {count} résultats",
       "frames": "{count} image | {count} images",
-      "aboutCharacters": "Environ {count} caractère | Environ {count} caractères"
+      "aboutCharacters": "Environ {count} caractère | Environ {count} caractères",
+      "categories": "{count} catégorie | {count} catégories",
+      "localTools": "{count} outil local | {count} outils locaux",
+      "maintenance": "{count} en maintenance"
     },
     "contentRights": {
       "author": "Auteur",

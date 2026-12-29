@@ -240,7 +240,45 @@
       "year": "年份 {p0}",
       "type": "内容类型 {p0}",
       "noOptions": "没有匹配“{p0}”的选项",
-      "noFilters": "没有更多可选条件"
+      "noFilters": "没有更多可选条件",
+      "resetFilter": "清除筛选",
+      "filterByTag": "按标签筛选",
+      "filterByCategory": "按分类筛选",
+      "tagOnlyHint": "筛选分类，可组合关键词。",
+      "keywordSummary": "关键词：{keyword}",
+      "allTypes": "全部",
+      "categoryBarLabel": "按内容分类筛选搜索结果",
+      "overviewLabel": "站点快捷入口与近期内容",
+      "viewAllGroup": "查看全部 {count} 项",
+      "pageSections": "页面分组",
+      "types": {
+        "pages": "页面",
+        "blog": "博客",
+        "novel": "小说",
+        "changelog": "更新日志",
+        "licenses": "开源许可"
+      },
+      "pageGroups": {
+        "account": "账户与管理",
+        "legal": "法律"
+      },
+      "pageTitles": {
+        "preferences": "偏好设置",
+        "security": "安全与账号",
+        "admin": "站点管理"
+      },
+      "pageDescriptions": {
+        "account": "管理个人资料、公开昵称、简介与自定义头像。",
+        "preferences": "调整界面主题、语言、阅读排版与云同步开关。",
+        "accountPrivacy": "导出个人数据、管理云同步、匿名统计与本地存储清理。",
+        "security": "管理登录邮箱、密码、Passkey 通行密钥、第三方绑定与活跃设备。",
+        "admin": "管理站点公告、全站配置、用户权限、评论治理与访问统计。"
+      },
+      "overviewGroups": {
+        "apps": "工具与游戏",
+        "site": "站点与法律",
+        "recentArticles": "最新文章"
+      }
     },
     "sidebar": {
       "close": "关闭侧边栏",
@@ -503,7 +541,10 @@
       "items": "{count} 项",
       "results": "{count} 条结果",
       "frames": "{count} 帧",
-      "aboutCharacters": "约 {count} 字"
+      "aboutCharacters": "约 {count} 字",
+      "categories": "{count} 个分类",
+      "localTools": "{count} 个本地处理",
+      "maintenance": "{count} 项维护中"
     },
     "contentRights": {
       "author": "作者",

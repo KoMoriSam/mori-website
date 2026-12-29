@@ -258,6 +258,33 @@ export function useFilterTokenInput({
     onEscapeClosed?.(event);
   };
 
+  const handleKeydown = (event) => {
+    if (event.key === "ArrowDown") {
+      handleArrow(event, 1);
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      handleArrow(event, -1);
+      return;
+    }
+    if (event.key === "Enter") {
+      handleEnter(event);
+      return;
+    }
+    if (event.key === "Tab") {
+      handleTab(event);
+      return;
+    }
+    if (event.key === "Backspace") {
+      handleBackspace(event);
+      return;
+    }
+    if (event.key === "Escape") {
+      if (!stopEscapePropagation) event.preventDefault();
+      handleEscape(event);
+    }
+  };
+
   watch(filteredFilterOptions, (options) => {
     if (!options.length) {
       activeFilterIndex.value = -1;
@@ -297,5 +324,6 @@ export function useFilterTokenInput({
     handleTab,
     handleBackspace,
     handleEscape,
+    handleKeydown,
   };
 }

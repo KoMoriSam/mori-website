@@ -5,10 +5,10 @@ import { decodeAnchor } from "@/features/markdown/utils/dom";
 
 const HIGHLIGHT_SELECTOR = "mark[data-global-search-highlight]";
 const SEARCH_ANCHOR_PREFIX = "search-content-";
-const HIGHLIGHT_CLASS = "font-bold bg-primary/75! text-primary-content!";
+const HIGHLIGHT_CLASS = "rounded-sm bg-primary/75! px-0.5 text-primary-content!";
 const SCROLL_OFFSET_REM = 3;
 const IGNORED_ANCESTORS =
-  "script, style, noscript, textarea, input, select, option";
+  "script, style, noscript, textarea, input, select, option, mark";
 
 const queryText = (value) =>
   (Array.isArray(value) ? value : [value])
@@ -187,7 +187,13 @@ export function useSearchResultHighlight() {
     observerTimeout = 0;
   };
 
+  const shouldSkipPageHighlight = () =>
+    route.query.search === "1" ||
+    (Boolean(route.meta?.catalogSearch) && !decodeAnchor(route.hash));
+
   const tryHighlight = () => {
+    if (shouldSkipPageHighlight()) return { highlighted: true, target: null };
+
     const anchorId = decodeAnchor(route.hash);
     const query = queryText(route.query.q);
     if (!query) return { highlighted: true, target: null };
@@ -258,6 +264,10 @@ export function useSearchResultHighlight() {
     const runId = ++highlightRunId;
     stopWaiting();
     if (searchActive) clearSearchHighlights();
+    if (shouldSkipPageHighlight()) {
+      searchActive = false;
+      return;
+    }
     searchActive = Boolean(queryText(route.query.q));
     if (!searchActive) return;
     await nextTick();
@@ -279,7 +289,14 @@ export function useSearchResultHighlight() {
   };
 
   watch(
-    () => [route.path, route.hash, route.query.q, moriSession.authenticated],
+    () => [
+      route.path,
+      route.hash,
+      route.query.q,
+      route.query.search,
+      Boolean(route.meta?.catalogSearch),
+      moriSession.authenticated,
+    ],
     scheduleHighlight,
     { flush: "post" },
   );

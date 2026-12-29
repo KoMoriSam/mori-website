@@ -37,6 +37,7 @@ export const routes = [
       title: "博客 | 远方之森",
       navName: "blog",
       blogList: true,
+      catalogSearch: true,
       localeGroups: ["blog", "reader"],
     },
   },
@@ -48,6 +49,7 @@ export const routes = [
       title: "博客 | 远方之森",
       navName: "blog",
       blogList: true,
+      catalogSearch: true,
       localeGroups: ["blog", "reader"],
     },
   },
@@ -55,13 +57,21 @@ export const routes = [
     path: "/changelog",
     name: "changelog",
     component: () => import("@/features/site/views/Changelog.vue"),
-    meta: { title: "更新日志 | 远方之森", localeGroups: ["changelog"] },
+    meta: {
+      title: "更新日志 | 远方之森",
+      catalogSearch: true,
+      localeGroups: ["changelog"],
+    },
   },
   {
     path: "/announcements",
     name: "announcements",
     component: () => import("@/features/announcements/views/Announcements.vue"),
-    meta: { title: "站点公告 | 远方之森", localeGroups: ["announcements"] },
+    meta: {
+      title: "站点公告 | 远方之森",
+      catalogSearch: true,
+      localeGroups: ["announcements"],
+    },
   },
   {
     path: "/admin",
@@ -173,6 +183,7 @@ export const routes = [
     meta: {
       title: "工具集 | 远方之森",
       navName: "tools",
+      catalogSearch: true,
       localeGroups: ["tools"],
     },
   },
@@ -183,6 +194,7 @@ export const routes = [
     meta: {
       title: "游戏 | 远方之森",
       navName: "games",
+      catalogSearch: true,
       localeGroups: ["games"],
     },
   },

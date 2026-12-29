@@ -12,6 +12,20 @@
     "releaseNotes": "Notes de version",
     "releasesCount": "{count} publication | {count} publications",
     "versionsCount": "{count} version | {count} versions",
-    "changesCount": "{count} modification | {count} modifications"
+    "changesCount": "{count} modification | {count} modifications",
+    "lastUpdated": "Mis à jour le {date}",
+    "searchLabel": "Rechercher dans le journal",
+    "searchPlaceholder": "Rechercher une version, un résumé ou un changement",
+    "typeHint": "pour filtrer par type de modification, ou",
+    "filteredSummary": "{count} publication trouvée | {count} publications trouvées",
+    "noMatches": "Aucune publication correspondante",
+    "noMatchesHint": "Essayez de modifier les mots-clés, le type ou l’année",
+    "clearFilters": "Effacer les filtres",
+    "upgradeNoticeTag": "Notes de mise à jour",
+    "filterDimensions": {
+      "label": "Filtrer le journal par critère",
+      "year": "Année",
+      "notice": "Notes associées"
+    }
   }
 }

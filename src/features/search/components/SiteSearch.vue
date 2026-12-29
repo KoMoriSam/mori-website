@@ -12,14 +12,14 @@
           role="dialog"
           aria-modal="true"
           aria-labelledby="global-search-title"
-          class="flex max-h-[82vh] w-full max-w-3xl flex-col rounded-box border border-base-300 bg-base-100 shadow-2xl"
+          class="flex max-h-[82vh] w-full max-w-3xl flex-col overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-2xl"
           @keydown="handleDialogKeydown"
         >
           <h2 id="global-search-title" class="sr-only">
             {{ translate("common.search.title") }}
           </h2>
 
-          <div class="border-base-300 p-2 pt-1 sm:p-4 sm:pt-2">
+          <div class="border-b border-base-300 p-2 pt-1 sm:p-4 sm:pt-2 sm:pb-2.5">
             <div ref="searchBox" class="relative">
               <div
                 class="input input-lg flex h-auto min-h-12 w-full min-w-0 flex-wrap items-center gap-2 border-0 bg-transparent px-1 shadow-none focus-within:outline-0 sm:gap-3"
@@ -30,11 +30,11 @@
                 ></i>
 
                 <div
-                  v-if="hasFilters"
+                  v-if="hasTopChips"
                   class="flex max-w-full flex-wrap items-center gap-1.5"
                 >
                   <button
-                    v-for="type in selectedTypes"
+                    v-for="type in topTypeChips"
                     :key="`type-${type}`"
                     type="button"
                     class="badge badge-info pl-2.5 pr-1.5"
@@ -112,15 +112,16 @@
                   @input="handleInput"
                   @focus="updateFilterQuery()"
                   @click="updateFilterQuery()"
-                  @keydown.down="handleArrow($event, 1)"
-                  @keydown.up="handleArrow($event, -1)"
-                  @keydown.enter="handleEnter"
-                  @keydown.tab="handleTab"
-                  @keydown.backspace="handleBackspace"
-                  @keydown.esc="handleEscape"
+                  @keydown="handleKeydown"
                   @compositionstart="handleCompositionStart"
                   @compositionend="handleCompositionEnd"
                 />
+
+                <span
+                  v-if="isLoading || isInitializing"
+                  class="loading loading-spinner loading-xs shrink-0 text-base-content/45"
+                  :aria-label="translate('common.search.searching')"
+                ></span>
 
                 <button
                   v-if="searchText || hasFilters"
@@ -151,7 +152,7 @@
               />
             </div>
 
-            <p class="my-1 px-1 text-xs text-base-content/40">
+            <p class="mt-1 px-1 text-xs text-base-content/40">
               {{ translate("common.search.enter") }}
               <kbd class="kbd kbd-xs">@</kbd>
               {{ translate("common.search.typeHint") }}
@@ -164,40 +165,26 @@
 
           <SearchResultList
             :has-criteria="hasSearchCriteria"
-            :is-loading="isLoading"
+            :is-loading="isLoading || isInitializing"
             :error-message="errorMessage"
-            :results="results"
+            :groups="displayGroups"
             :active-index="activeIndex"
             :keyword="keyword"
             :tag-only-search="isTagOnlySearch"
             @retry="initializeSearch(true)"
             @select="openResult"
+            @select-type="selectCategoryTab"
             @update:active-index="activeIndex = $event"
           />
 
-          <footer
-            v-if="hasSearchCriteria"
-            class="flex items-center justify-between gap-3 border-t border-base-300 bg-base-200/45 px-4 py-2 text-xs text-base-content/45"
-          >
-            <span>{{
-              translate(
-                "common.counts.results",
-                { count: results.length },
-                results.length,
-              )
-            }}</span>
-            <span class="hidden items-center gap-3 sm:flex">
-              <span>
-                <kbd class="kbd kbd-xs">↑</kbd>
-                <kbd class="kbd kbd-xs">↓</kbd>
-                {{ translate("common.search.select") }}
-              </span>
-              <span>
-                <kbd class="kbd kbd-xs">Enter</kbd>
-                {{ translate("common.search.open") }}
-              </span>
-            </span>
-          </footer>
+          <SearchCategoryBar
+            :types="availableTypes"
+            :selected-types="selectedTypes"
+            :type-counts="typeResultCounts"
+            :has-criteria="hasSearchCriteria"
+            :result-count="results.length"
+            @select="selectCategoryTab"
+          />
         </section>
       </div>
     </Transition>
@@ -208,15 +195,20 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useLocale } from "@/i18n";
+import { useSiteConfigStore } from "@/core/stores/site-config";
+import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
 import FilterTokenSuggestions from "@/ui/controls/FilterTokenSuggestions.vue";
+import SearchCategoryBar from "@/features/search/components/SearchCategoryBar.vue";
 import SearchResultList from "@/features/search/components/SearchResultList.vue";
 import { useFilterTokenInput } from "@/core/composables/useFilterTokenInput";
 import { useSiteSearchEngine } from "@/features/search/composables/useSiteSearchEngine";
-import { CONTENT_TYPES } from "@/features/search/content";
-import { buildSiteFilterOptions, sameList } from "@/features/search/utils/site-search";
+import {
+  buildSiteFilterOptions,
+  normalizeContentType,
+  sameList,
+} from "@/features/search/utils/site-search";
 
 const FILTER_TRIGGERS = { "@": "type", "#": "tag", "/": "year" };
-const VALID_CONTENT_TYPES = new Set(CONTENT_TYPES.map((type) => type.value));
 
 const queryList = (value) => {
   const values = Array.isArray(value) ? value : value ? [value] : [];
@@ -231,6 +223,8 @@ const queryText = (value) =>
     : String(value || "").trim();
 
 const { t: translate, text: localizeText } = useLocale();
+const siteConfig = useSiteConfigStore();
+const auth = useMoriAuth();
 const route = useRoute();
 const router = useRouter();
 const emit = defineEmits(["restore-focus"]);
@@ -260,6 +254,18 @@ const hasFilters = computed(
     selectedYears.value.length > 0,
 );
 
+// 单选分类时已由底部 Tab 清晰高亮，仅在多类型组合时在顶部输入框展示类型徽标，避免重复表达。
+const topTypeChips = computed(() =>
+  selectedTypes.value.length > 1 ? selectedTypes.value : [],
+);
+
+const hasTopChips = computed(
+  () =>
+    topTypeChips.value.length > 0 ||
+    selectedTags.value.length > 0 ||
+    selectedYears.value.length > 0,
+);
+
 const hasSearchCriteria = computed(
   () => Boolean(keyword.value.trim()) || hasFilters.value,
 );
@@ -273,8 +279,12 @@ const isTagOnlySearch = computed(
 
 const {
   isLoading,
+  isInitializing,
   errorMessage,
   results,
+  displayGroups,
+  visibleFlatResults,
+  typeResultCounts,
   activeIndex,
   availableTypes,
   availableTags,
@@ -312,8 +322,20 @@ const removeSelectedYear = (year) => {
   selectedYears.value = selectedYears.value.filter((item) => item !== year);
 };
 
+const selectCategoryTab = (type) => {
+  if (!type) {
+    selectedTypes.value = [];
+  } else {
+    selectedTypes.value = [type];
+    selectedTags.value = selectedTags.value.filter(
+      (tag) => getAvailableTag(tag)?.contentType === type,
+    );
+  }
+  void nextTick(() => searchInput.value?.focus());
+};
+
 const openActiveResult = () => {
-  const result = results.value[activeIndex.value];
+  const result = visibleFlatResults.value[activeIndex.value];
   if (result) openResult(result);
 };
 
@@ -332,11 +354,7 @@ const {
   handleInput,
   handleCompositionStart,
   handleCompositionEnd,
-  handleArrow,
-  handleEnter,
-  handleTab,
-  handleBackspace,
-  handleEscape,
+  handleKeydown,
 } = useFilterTokenInput({
   inputRef: searchInput,
   keyword,
@@ -399,6 +417,11 @@ const {
   onArrowClosed: (event, direction) => {
     event.preventDefault();
     moveActiveResult(direction);
+    void nextTick(() => {
+      document
+        .getElementById(`global-search-result-${activeIndex.value}`)
+        ?.scrollIntoView({ block: "nearest" });
+    });
   },
   onEnterClosed: (event) => {
     event.preventDefault();
@@ -524,14 +547,32 @@ const resetSearch = () => {
 };
 
 const openResult = (result) => {
+  if (result.external && result.href) {
+    exitOpenState({ syncRoute: true });
+    window.open(result.href, "_blank", "noopener,noreferrer");
+    return;
+  }
+
+  if (
+    result.moduleId &&
+    !siteConfig.isModuleEnabled(result.moduleId) &&
+    !auth.state.isAdmin
+  ) {
+    exitOpenState({ syncRoute: true });
+    siteConfig.notifyModuleMaintenance(result.moduleId, result.url);
+    return;
+  }
+
   const destination = router.resolve(String(result.url || "/"));
   const query = { ...destination.query };
-  const serializedTags = serializeSelectedTags();
 
-  if (selectedTypes.value.length) query.type = [...selectedTypes.value];
-  if (serializedTags.length) query.tag = serializedTags;
-  if (selectedYears.value.length) query.year = [...selectedYears.value];
-  if (keyword.value.trim()) query.q = keyword.value.trim();
+  if (!result.skipHighlightQuery) {
+    const serializedTags = serializeSelectedTags();
+    if (selectedTypes.value.length) query.type = [...selectedTypes.value];
+    if (serializedTags.length) query.tag = serializedTags;
+    if (selectedYears.value.length) query.year = [...selectedYears.value];
+    if (keyword.value.trim()) query.q = keyword.value.trim();
+  }
 
   exitOpenState();
   router
@@ -541,7 +582,9 @@ const openResult = (result) => {
       hash: destination.hash,
     })
     .then(() => {
-      document.dispatchEvent(new CustomEvent("global-search-result-opened"));
+      if (!result.skipHighlightQuery) {
+        document.dispatchEvent(new CustomEvent("global-search-result-opened"));
+      }
     });
 };
 
@@ -598,9 +641,9 @@ const syncUrlState = () => {
 
 const applyRouteState = () => {
   const nextKeyword = queryText(route.query.q);
-  const nextTypes = queryList(route.query.type).filter((type) =>
-    VALID_CONTENT_TYPES.has(type),
-  );
+  const nextTypes = [
+    ...new Set(queryList(route.query.type).map(normalizeContentType).filter(Boolean)),
+  ];
   const nextTags = queryList(route.query.tag);
   const nextYears = queryList(route.query.year);
 

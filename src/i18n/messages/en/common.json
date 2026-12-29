@@ -240,7 +240,45 @@
       "year": "Year {p0}",
       "type": "Content type {p0}",
       "noOptions": "No options match “{p0}”",
-      "noFilters": "No more filters available"
+      "noFilters": "No more filters available",
+      "resetFilter": "Clear filter",
+      "filterByTag": "Filter by tag",
+      "filterByCategory": "Filter by category",
+      "tagOnlyHint": "to filter categories alongside keywords.",
+      "keywordSummary": "Keywords: {keyword}",
+      "allTypes": "All",
+      "categoryBarLabel": "Filter search results by category",
+      "overviewLabel": "Quick navigation and recent content",
+      "viewAllGroup": "View all {count}",
+      "pageSections": "Page groups",
+      "types": {
+        "pages": "Pages",
+        "blog": "Blog",
+        "novel": "Novel",
+        "changelog": "Changelog",
+        "licenses": "Licenses"
+      },
+      "pageGroups": {
+        "account": "Account & admin",
+        "legal": "Legal"
+      },
+      "pageTitles": {
+        "preferences": "Preferences",
+        "security": "Security & account",
+        "admin": "Site admin"
+      },
+      "pageDescriptions": {
+        "account": "Manage your public profile, display name, bio, and avatar.",
+        "preferences": "Configure theme, language, reading typography, and cloud sync.",
+        "accountPrivacy": "Export account data, manage cloud sync, analytics consent, and local storage.",
+        "security": "Manage login email, password, passkeys, connected accounts, and active sessions.",
+        "admin": "Manage site announcements, configuration, users, comments, and analytics."
+      },
+      "overviewGroups": {
+        "apps": "Tools & games",
+        "site": "Site & legal",
+        "recentArticles": "Recent articles"
+      }
     },
     "sidebar": {
       "close": "Close sidebar",
@@ -503,7 +541,10 @@
       "items": "{count} item | {count} items",
       "results": "{count} result | {count} results",
       "frames": "{count} frame | {count} frames",
-      "aboutCharacters": "About {count} character | About {count} characters"
+      "aboutCharacters": "About {count} character | About {count} characters",
+      "categories": "{count} category | {count} categories",
+      "localTools": "{count} local tool | {count} local tools",
+      "maintenance": "{count} in maintenance"
     },
     "contentRights": {
       "author": "Author",

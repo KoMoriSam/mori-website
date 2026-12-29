@@ -81,6 +81,7 @@ export function createBaseLocaleService({ loaders = {} } = {}) {
   const sourceMessages = new Map([["common", zh]]);
   let sourcePatterns = [];
   let activeGroups = ["common"];
+  const ensuredGroups = new Set();
   let sourcesDirty = true;
   const markSourcesDirty = () => {
     sourcesDirty = true;
@@ -92,8 +93,11 @@ export function createBaseLocaleService({ loaders = {} } = {}) {
     // Shared labels stay available when previously visited pages are not loaded
     // in the newly selected language.
     for (const group of [
-      ...activeGroups.filter((group) => group !== "common"),
-      "common",
+      ...new Set([
+        ...activeGroups.filter((group) => group !== "common"),
+        ...ensuredGroups,
+        "common",
+      ]),
     ]) {
       const messages = sourceMessages.get(group);
       if (messages) indexSources(messages, sourceKeys);
@@ -139,9 +143,10 @@ export function createBaseLocaleService({ loaders = {} } = {}) {
     do {
       sequence = groupSequence;
       const codes = getLocaleFallbacks(code);
+      const groups = [...new Set([...activeGroups, ...ensuredGroups])];
       await Promise.all(
         codes.flatMap((language) =>
-          activeGroups.map((group) => loadGroup(language, group)),
+          groups.map((group) => loadGroup(language, group)),
         ),
       );
     } while (sequence !== groupSequence);
@@ -221,6 +226,25 @@ export function createBaseLocaleService({ loaders = {} } = {}) {
       groupSequence++;
       await Promise.all(
         [...new Set([locale.value, requestedLocale])].map(load),
+      );
+    },
+    async ensureGroups(groups = []) {
+      const additions = groups.filter((group) => group && !ensuredGroups.has(group));
+      for (const group of additions) ensuredGroups.add(group);
+      if (additions.length) markSourcesDirty();
+      const targetGroups = [...new Set(groups.filter(Boolean))];
+      if (!targetGroups.length) return;
+      const codes = [
+        ...new Set(
+          [locale.value, requestedLocale].flatMap((code) =>
+            getLocaleFallbacks(code),
+          ),
+        ),
+      ];
+      await Promise.all(
+        codes.flatMap((language) =>
+          targetGroups.map((group) => loadGroup(language, group)),
+        ),
       );
     },
     message: (key, params = {}) => ({ key, params }),

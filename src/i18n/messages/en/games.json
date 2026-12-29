@@ -135,7 +135,36 @@
     },
     "lobbyHint": "All {min}–{max} players must be online and ready. The game starts automatically after 5 seconds.",
     "prepare": "Ready up",
-    "confirmEnd": "End this game without a winner?"
+    "confirmEnd": "End this game without a winner?",
+    "realtimeOnline": "Real-time multiplayer",
+    "searchLabel": "Search games",
+    "searchPlaceholder": "Search game title, genre, or player count",
+    "chooseGenre": "Choose game genre",
+    "genreSuggestions": "Game genre suggestions",
+    "removeGenre": "Remove genre {p0}",
+    "summary": "{count} game in total | {count} games in total",
+    "filteredSummary": "Found {count} game | Found {count} games",
+    "noMatches": "No matching games found",
+    "noMatchesHint": "Try adjusting your keywords or genre filter",
+    "clearFilters": "Clear filters",
+    "playerTiers": {
+      "solo": "Solo",
+      "duo": "2 players",
+      "small": "3–4 players",
+      "medium": "5–6 players",
+      "party": "7+ players"
+    },
+    "filterTags": {
+      "strategy": "Strategy",
+      "economic": "Economic",
+      "deduction": "Social deduction",
+      "party": "Party"
+    },
+    "filterDimensions": {
+      "label": "Filter games by dimension",
+      "players": "Players",
+      "genre": "Genre"
+    }
   },
   "fogport": {
     "title": "Union Works: Industry & Trade",

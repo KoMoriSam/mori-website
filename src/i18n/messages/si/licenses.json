@@ -16,6 +16,23 @@
     "dependenciesCount": "යැපීම් අනුවාද {count}ක්",
     "additionalLicensesCount": "අතිරේක බලපත්‍ර {count}ක්",
     "missingLicensesCount": "ඉහළ මට්ටමේ බලපත්‍ර ගොනුවක් නැති පැකේජ ගණන {count}කි",
-    "contentRights": "බ්ලොග් සහ නවකතා අන්තර්ගතයේ හිමිකම්"
+    "contentRights": "බ්ලොග් සහ නවකතා අන්තර්ගතයේ හිමිකම්",
+    "projectLicenseMeta": "ව්‍යාපෘති බලපත්‍රය: MIT",
+    "searchLabel": "යැපීම් බලපත්‍ර සෙවුම",
+    "searchPlaceholder": "පැකේජ නම, අනුවාදය, මූලාශ්‍රය හෝ බලපත්‍රය සොයන්න",
+    "licenseHint": "බලපත්‍ර වර්ගය අනුව පෙරීමට.",
+    "filteredSummary": "ගැළපෙන යැපීම් අනුවාද ගණන {count}කි",
+    "noMatches": "ගැළපෙන පැකේජ හමු නොවීය",
+    "noMatchesHint": "පැකේජ නම හෝ බලපත්‍ර පෙරහන වෙනස් කර බලන්න",
+    "clearFilters": "පෙරහන් ඉවත් කරන්න",
+    "families": {
+      "permissive": "ලිහිල් බලපත්‍ර",
+      "copyleft": "ප්‍රතිහිමිකම් (Copyleft)",
+      "publicDomain": "පොදු වසම",
+      "fontContent": "අකුරු සහ අන්තර්ගතය",
+      "other": "වෙනත් බලපත්‍ර",
+      "missing": "බලපත්‍ර ගොනුව නොමැත"
+    },
+    "exactLicenseFilter": "නිශ්චිත බලපත්‍රය අනුව පෙරන්න"
   }
 }

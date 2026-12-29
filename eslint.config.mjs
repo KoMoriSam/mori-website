@@ -36,7 +36,17 @@ const FEATURE_ALLOWED_DEPS = {
   "feature-account": ["feature-auth", "feature-markdown", "feature-reader", "feature-blog", "feature-novel", "feature-site"],
   "feature-games": ["feature-auth", "feature-account", "feature-site"],
   "feature-tools": ["feature-auth", "feature-blog", "feature-reader", "feature-site"],
-  "feature-search": ["feature-auth", "feature-markdown", "feature-blog", "feature-novel", "feature-site"],
+  "feature-search": [
+    "feature-auth",
+    "feature-markdown",
+    "feature-announcements",
+    "feature-blog",
+    "feature-novel",
+    "feature-tools",
+    "feature-games",
+    "feature-legal",
+    "feature-site",
+  ],
   "feature-home": ["feature-auth", "feature-announcements", "feature-blog", "feature-novel", "feature-tools", "feature-games", "feature-site"],
   "feature-admin": [
     "feature-auth",

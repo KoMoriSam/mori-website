@@ -23,7 +23,21 @@
       "unread": "Non lu",
       "loadingReads": "Chargement des lectures de 《{p0}》",
       "loadingComments": "Chargement des commentaires de 《{p0}》",
-      "summary": "Volumes : {volumes} · Chapitres : {chapters}"
+      "summary": "Volumes : {volumes} · Chapitres : {chapters}",
+      "searchLabel": "Rechercher dans la table des matières",
+      "searchPlaceholder": "Rechercher un titre de chapitre, un volume ou une date",
+      "filterHint": "pour filtrer par volume ou état de lecture.",
+      "filterLabel": "Filtrer par volume ou état de lecture",
+      "filteredSummary": "{count} chapitre trouvé | {count} chapitres trouvés",
+      "noMatches": "Aucun chapitre correspondant",
+      "noMatchesHint": "Modifiez les mots-clés ou effacez les filtres",
+      "clearFilters": "Effacer les filtres",
+      "recent": "Mis à jour récemment",
+      "filterDimensions": {
+        "status": "Statut de lecture",
+        "volume": "Volume",
+        "update": "État du chapitre"
+      }
     },
     "badges": {
       "revisedHint": "Ce chapitre a été révisé",

@@ -33,7 +33,7 @@ const drawTokenBackgrounds = (
   let group = null;
   const flush = () => {
     if (!group) return;
-    context.fillStyle = withAlpha(appearance.warning, 0.88);
+    context.fillStyle = withAlpha(appearance.accent, 0.75);
     drawRoundedRect(
       context,
       group.x - 3,
@@ -144,7 +144,7 @@ const drawRichLine = (context, line, baseline, layout, appearance) => {
     setCanvasFont(context, runFont);
     const syntaxColor = resolveSyntaxColor(token.style.syntax, appearance);
     context.fillStyle = token.style.mark
-      ? appearance.warningContent
+      ? appearance.primaryContent
       : token.style.link
         ? appearance.accent
         : syntaxColor || appearance.foreground;

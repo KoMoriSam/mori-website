@@ -3,12 +3,15 @@ import { stripMarkdown } from "@/core/utils/content-meta";
 import {
   formatArticleTag,
   normalizeArticleDate,
-  normalizeArticleTag,
   normalizeArticleTags,
 } from "@/features/blog/utils/article-fields";
-import { createBlogMetadata, fetchBlogSearchArticles } from "@/features/blog/search";
+import {
+  createBlogMetadata,
+  fetchBlogSearchArticles,
+} from "@/features/blog/search";
 import { resolveArticleVersion } from "@/features/blog/utils/article-versions";
 import { useChapterApi } from "@/features/novel/api";
+import { fetchAnnouncements } from "@/features/announcements/api";
 import { fetchChangelogWithFallback } from "@/features/site/changelog-api";
 import { typeText } from "@/features/site/utils/type-changelog";
 import { createLicenseAnchor } from "@/features/site/utils/create-license-anchor";
@@ -18,71 +21,32 @@ import {
 } from "@/features/markdown/utils/frontmatter-metadata";
 import { createMarkdownSearchBlocks } from "@/features/markdown/utils/search-anchors";
 import { CONTENT_TYPES } from "./utils/site-search";
+import { createFilterTag, withType } from "./utils/site-catalog";
 
 export { CONTENT_TYPES };
 
-const CONTENT_TYPE_MAP = new Map(
-  CONTENT_TYPES.map((type) => [type.value, type]),
-);
-
 const globalSearchPromises = new Map();
 
-const createLocalMarkdownSearchBlocks = ({
-  content,
-  baseUrl,
-  title,
-}) => {
-  const pages = [content];
+const createLocalMarkdownSearchBlocks = ({ content, baseUrl, title }) =>
+  createMarkdownSearchBlocks(content).map((block) => {
+    const sectionTitle = stripMarkdown(block.heading);
+    const url = `${baseUrl}#${block.id}`;
 
-  return pages.flatMap((pageContent) =>
-    createMarkdownSearchBlocks(pageContent).map((block) => {
-      const sectionTitle = stripMarkdown(block.heading);
-      const url = `${baseUrl}#${block.id}`;
-
-      return {
-        url,
-        title:
-          sectionTitle && sectionTitle !== title
-            ? `${title} · ${sectionTitle}`
-            : title,
-        summary: stripMarkdown(block.content).slice(0, 280),
-        content: block.content,
-      };
-    }),
-  );
-};
-
-const createFilterTag = (
-  contentType,
-  rawValue,
-  { label = "", groupPath = "", order = Number.MAX_SAFE_INTEGER } = {},
-) => {
-  const value = normalizeArticleTag(rawValue);
-  if (!value) return null;
-
-  return {
-    key: `${contentType}:${value}`,
-    value,
-    label: label || formatArticleTag(value),
-    contentType,
-    groupPath: normalizeArticleTag(groupPath),
-    order,
-  };
-};
-
-const withType = (entry, type) => {
-  const definition = CONTENT_TYPE_MAP.get(type) || CONTENT_TYPE_MAP.get("blog");
-
-  return {
-    ...entry,
-    type: definition.value,
-    typeLabel: definition.label,
-    typeIcon: definition.icon,
-  };
-};
+    return {
+      url,
+      title:
+        sectionTitle && sectionTitle !== title
+          ? `${title} · ${sectionTitle}`
+          : title,
+      summary: stripMarkdown(block.content).slice(0, 280),
+      content: block.content,
+    };
+  });
 
 const fetchBlogEntries = async (locale) => {
-  const articles = (await fetchBlogSearchArticles(locale)).map((article) => resolveArticleVersion(article, locale));
+  const articles = (await fetchBlogSearchArticles(locale)).map((article) =>
+    resolveArticleVersion(article, locale),
+  );
 
   return articles.map((article, catalogOrder) => {
     const id = String(article?.id || "").trim();
@@ -128,6 +92,7 @@ const fetchBlogEntries = async (locale) => {
         date,
         year: date.slice(0, 4),
         catalogOrder,
+        contextLabel: tags[0] ? formatArticleTag(tags[0]) : date,
       },
       "blog",
     );
@@ -187,6 +152,7 @@ const fetchNovelEntries = async () => {
         date,
         year: date.slice(0, 4),
         catalogOrder: chapter.catalogOrder,
+        contextLabel: volumeTitle || "《向远方》",
       },
       "novel",
     );
@@ -197,8 +163,20 @@ export const fetchNovelSearchCatalog = async () => {
   if (!moriSession.canReadNovel) throw new Error("LOGIN_REQUIRED");
   const revision = moriSession.revision;
   const entries = await fetchNovelEntries();
-  if (!moriSession.canReadNovel || revision !== moriSession.revision) throw new Error("LOGIN_REQUIRED");
+  if (!moriSession.canReadNovel || revision !== moriSession.revision) {
+    throw new Error("LOGIN_REQUIRED");
+  }
   return entries;
+};
+
+export const fetchSearchAnnouncements = async (cachedItems = []) => {
+  if (Array.isArray(cachedItems) && cachedItems.length) return cachedItems;
+  try {
+    const payload = await fetchAnnouncements();
+    return Array.isArray(payload?.items) ? payload.items : [];
+  } catch {
+    return [];
+  }
 };
 
 const fetchChangelogEntries = async () => {
@@ -241,6 +219,7 @@ const fetchChangelogEntries = async () => {
         date,
         year: date.slice(0, 4),
         catalogOrder,
+        contextLabel: date,
       },
       "changelog",
     );
@@ -255,6 +234,8 @@ const createLicenseSearchEntry = ({
   tags = [],
   metadata = [],
   catalogOrder,
+  icon = "ri-file-shield-2-line",
+  contextLabel = "",
 }) => {
   const filterTags = tags
     .map((tag) =>
@@ -270,6 +251,7 @@ const createLicenseSearchEntry = ({
       title,
       summary,
       content,
+      icon,
       tags,
       filterTags,
       metadata,
@@ -277,6 +259,8 @@ const createLicenseSearchEntry = ({
       date: "",
       year: "",
       catalogOrder,
+      contextLabel,
+      isLicenseEntry: true,
     },
     "licenses",
   );
@@ -295,6 +279,8 @@ const fetchLicenseEntries = async () => {
       ].join("\n\n"),
       tags: ["第三方声明"],
       catalogOrder: 0,
+      icon: "ri-scales-3-line",
+      contextLabel: "第三方声明",
     }),
     createLicenseSearchEntry({
       url: "/licenses#project-license",
@@ -303,6 +289,8 @@ const fetchLicenseEntries = async () => {
       content: licenseData.projectLicense,
       tags: ["MIT"],
       catalogOrder: 1,
+      icon: "ri-certificate-2-line",
+      contextLabel: "MIT",
     }),
   ];
 
@@ -341,6 +329,7 @@ const fetchLicenseEntries = async () => {
         tags: declaredLicense === "not declared" ? [] : [declaredLicense],
         metadata,
         catalogOrder: index + 2,
+        contextLabel: declaredLicense,
       }),
     );
   });
@@ -354,6 +343,7 @@ const fetchLicenseEntries = async () => {
         content: license.text,
         tags: ["补充许可"],
         catalogOrder: licenseData.dependencyNotices.length + index + 2,
+        contextLabel: "补充许可",
       }),
     );
   });
@@ -371,15 +361,9 @@ export const fetchGlobalSearchIndex = async (locale = "zh-CN") => {
       fetchChangelogEntries(),
       fetchLicenseEntries(),
     ]);
-    const entries = sources.flatMap((source) =>
+    return sources.flatMap((source) =>
       source.status === "fulfilled" ? source.value : [],
     );
-
-    if (!entries.length) {
-      throw new Error("没有可用的检索内容");
-    }
-
-    return entries;
   })();
   globalSearchPromises.set(locale, globalSearchPromise);
 

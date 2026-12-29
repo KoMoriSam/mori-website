@@ -16,6 +16,23 @@
     "dependenciesCount": "{count} version de dépendance | {count} versions de dépendances",
     "additionalLicensesCount": "{count} licence complémentaire | {count} licences complémentaires",
     "missingLicensesCount": "{count} paquet sans licence à la racine | {count} paquets sans licence à la racine",
-    "contentRights": "Droits des contenus du blog et du roman"
+    "contentRights": "Droits des contenus du blog et du roman",
+    "projectLicenseMeta": "Licence du projet : MIT",
+    "searchLabel": "Rechercher une dépendance",
+    "searchPlaceholder": "Rechercher un paquet, une version, une source ou une licence",
+    "licenseHint": "pour filtrer par type de licence.",
+    "filteredSummary": "{count} version de dépendance trouvée | {count} versions de dépendances trouvées",
+    "noMatches": "Aucun paquet correspondant",
+    "noMatchesHint": "Modifiez le nom recherché ou le filtre de licence",
+    "clearFilters": "Effacer les filtres",
+    "families": {
+      "permissive": "Permissive",
+      "copyleft": "Copyleft",
+      "publicDomain": "Domaine public",
+      "fontContent": "Polices et contenus",
+      "other": "Autres licences",
+      "missing": "Fichier de licence manquant"
+    },
+    "exactLicenseFilter": "Filtrer par licence exacte"
   }
 }

@@ -106,9 +106,19 @@ const hasSearchQuery = (query) =>
   );
 
 watch(
-  () => route.query.q,
-  (query) => {
-    if (!import.meta.env.SSR && hasSearchQuery(query)) {
+  () => [
+    route.query.q,
+    route.query.search,
+    route.meta.catalogSearch,
+    route.hash,
+  ],
+  ([query, searchOpen, catalogSearch, hash]) => {
+    if (
+      !import.meta.env.SSR &&
+      searchOpen !== "1" &&
+      (!catalogSearch || Boolean(hash)) &&
+      hasSearchQuery(query)
+    ) {
       searchHighlightNeeded.value = true;
     }
   },

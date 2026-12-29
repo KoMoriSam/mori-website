@@ -240,7 +240,45 @@
       "year": "වසර {p0}",
       "type": "අන්තර්ගත වර්ගය {p0}",
       "noOptions": "“{p0}” සඳහා ගැළපෙන විකල්ප නැත",
-      "noFilters": "තවත් පෙරහන් නැත"
+      "noFilters": "තවත් පෙරහන් නැත",
+      "resetFilter": "පෙරහන ඉවත් කරන්න",
+      "filterByTag": "ටැග් අනුව පෙරන්න",
+      "filterByCategory": "කාණ්ඩය අනුව පෙරන්න",
+      "tagOnlyHint": "කාණ්ඩ පෙරීමට සෙවුම් පද සමඟ භාවිත කරන්න.",
+      "keywordSummary": "සෙවුම් පද: {keyword}",
+      "allTypes": "සියල්ල",
+      "categoryBarLabel": "කාණ්ඩය අනුව සෙවුම් ප්‍රතිඵල පෙරන්න",
+      "overviewLabel": "ඉක්මන් පිවිසුම් සහ මෑත අන්තර්ගතය",
+      "viewAllGroup": "සියලු {count} බලන්න",
+      "pageSections": "පිටු කාණ්ඩ",
+      "types": {
+        "pages": "පිටු",
+        "blog": "බ්ලොග්",
+        "novel": "නවකතාව",
+        "changelog": "වෙනස්කම්",
+        "licenses": "බලපත්‍ර"
+      },
+      "pageGroups": {
+        "account": "ගිණුම හා පාලනය",
+        "legal": "නීතිමය"
+      },
+      "pageTitles": {
+        "preferences": "මනාප සැකසුම්",
+        "security": "ආරක්ෂාව හා ගිණුම",
+        "admin": "අඩවි පාලනය"
+      },
+      "pageDescriptions": {
+        "account": "ඔබගේ පොදු පැතිකඩ, නම, විස්තරය සහ පින්තූරය කළමනාකරණය කරන්න.",
+        "preferences": "තේමාව, භාෂාව, කියවීමේ හැඩතල සහ වලාකුළු සමමුහුර්තනය සකසන්න.",
+        "accountPrivacy": "දත්ත නිර්යාත කිරීම, සමමුහුර්තනය, විශ්ලේෂණ අනුමැතිය සහ දේශීය ගබඩාව කළමනාකරණය කරන්න.",
+        "security": "විද්‍යුත් තැපෑල, මුරපදය, Passkey, සම්බන්ධිත ගිණුම් සහ සක්‍රීය සැසි කළමනාකරණය කරන්න.",
+        "admin": "නිවේදන, අඩවි සැකසුම්, පරිශීලකයන්, අදහස් සහ සංඛ්‍යාලේඛන කළමනාකරණය කරන්න."
+      },
+      "overviewGroups": {
+        "apps": "මෙවලම් සහ ක්‍රීඩා",
+        "site": "අඩවිය සහ නීතිමය",
+        "recentArticles": "නවතම ලිපි"
+      }
     },
     "sidebar": {
       "close": "පැති තීරුව වසන්න",
@@ -503,7 +541,10 @@
       "items": "අයිතම {count}ක්",
       "results": "ප්‍රතිඵල {count}ක්",
       "frames": "රාමු {count}ක්",
-      "aboutCharacters": "අක්ෂර {count}ක් පමණ"
+      "aboutCharacters": "අක්ෂර {count}ක් පමණ",
+      "categories": "කාණ්ඩ {count}ක්",
+      "localTools": "දේශීය මෙවලම් {count}ක්",
+      "maintenance": "නඩත්තුවේ ඇති අයිතම {count}ක්"
     },
     "contentRights": {
       "author": "කර්තෘ",

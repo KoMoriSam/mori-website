@@ -12,6 +12,20 @@
     "releaseNotes": "අනුවාද විස්තර",
     "releasesCount": "නිකුතු {count}ක්",
     "versionsCount": "අනුවාද {count}ක්",
-    "changesCount": "වෙනස්කම් {count}ක්"
+    "changesCount": "වෙනස්කම් {count}ක්",
+    "lastUpdated": "අවසන් යාවත්කාලීනය {date}",
+    "searchLabel": "වෙනස්කම් සටහන් සෙවුම",
+    "searchPlaceholder": "අනුවාදය, සාරාංශය හෝ වෙනස්කම් සොයන්න",
+    "typeHint": "වෙනස්කම් වර්ග පෙරීමට හෝ",
+    "filteredSummary": "ගැළපෙන නිකුතු ගණන {count}කි",
+    "noMatches": "ගැළපෙන අනුවාද සටහන් හමු නොවීය",
+    "noMatchesHint": "සෙවුම් පද, වර්ගය හෝ වසර වෙනස් කර බලන්න",
+    "clearFilters": "පෙරහන් ඉවත් කරන්න",
+    "upgradeNoticeTag": "යාවත්කාලීන සටහන්",
+    "filterDimensions": {
+      "label": "වෙනස්කම් සටහන් පෙරීමේ කාණ්ඩය",
+      "year": "නිකුත් කළ වසර",
+      "notice": "අනුවාද සටහන්"
+    }
   }
 }

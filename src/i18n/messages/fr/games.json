@@ -135,7 +135,36 @@
     },
     "lobbyHint": "Les {min}–{max} joueurs doivent être connectés et prêts. La partie démarre automatiquement après 5 secondes.",
     "prepare": "Se préparer",
-    "confirmEnd": "Terminer cette partie sans vainqueur ?"
+    "confirmEnd": "Terminer cette partie sans vainqueur ?",
+    "realtimeOnline": "Multijoueur en temps réel",
+    "searchLabel": "Rechercher un jeu",
+    "searchPlaceholder": "Rechercher un jeu, un genre ou un nombre de joueurs",
+    "chooseGenre": "Choisir un genre de jeu",
+    "genreSuggestions": "Suggestions de genres de jeux",
+    "removeGenre": "Retirer le genre {p0}",
+    "summary": "{count} jeu au total | {count} jeux au total",
+    "filteredSummary": "{count} jeu trouvé | {count} jeux trouvés",
+    "noMatches": "Aucun jeu correspondant",
+    "noMatchesHint": "Essayez de modifier les mots-clés ou le genre",
+    "clearFilters": "Effacer les filtres",
+    "playerTiers": {
+      "solo": "Solo",
+      "duo": "2 joueurs",
+      "small": "3–4 joueurs",
+      "medium": "5–6 joueurs",
+      "party": "7+ joueurs"
+    },
+    "filterTags": {
+      "strategy": "Stratégie",
+      "economic": "Économie",
+      "deduction": "Déduction sociale",
+      "party": "Ambiance"
+    },
+    "filterDimensions": {
+      "label": "Filtrer les jeux par critère",
+      "players": "Joueurs",
+      "genre": "Genre"
+    }
   },
   "fogport": {
     "title": "Union Works : Industrie et commerce",

@@ -74,14 +74,20 @@
                   aria-hidden="true"
                 ></i>
                 <span class="min-w-0 flex-1 truncate font-medium">
-                  {{ result.title }}
+                  <HighlightedText
+                    :text="result.title"
+                    :keyword="normalizedKeyword"
+                  />
                 </span>
               </span>
               <span
                 v-if="result.excerpt"
                 class="mt-1 line-clamp-2 block text-xs leading-relaxed text-base-content/60"
               >
-                {{ result.excerpt }}
+                <HighlightedText
+                  :text="result.excerpt"
+                  :keyword="normalizedKeyword"
+                />
               </span>
             </button>
           </li>
@@ -93,6 +99,7 @@
 </template>
 
 <script setup>
+import HighlightedText from "@/ui/display/HighlightedText.vue";
 import ScrollableContainer from "@/ui/display/ScrollableContainer.vue";
 import { useLocale } from '@/i18n';
 const { t: translate, text: localizeText, message: localeMessage } = useLocale();
