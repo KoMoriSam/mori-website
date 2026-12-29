@@ -2,6 +2,7 @@ import { useEventListener, useThrottleFn } from "@vueuse/core";
 import { computed } from "vue";
 import { useReadingStateStorage } from "@/core/composables/storage/useReadingStateStorage";
 import { isModalHistoryBusy } from "@/core/utils/layout/modal-history";
+import { layoutMotionActive } from "./layout/useLayoutMotion";
 import { getNavbarScrollOffset } from "@/core/utils/layout/navbar";
 
 import {
@@ -637,6 +638,7 @@ export function usePosTracker(router, onRestoreTitle, options = {}) {
   const recordCurrentPos = (ignoreSuppression = false) => {
     if (
       !isTrackingActive() ||
+      layoutMotionActive.value ||
       isModalHistoryBusy() ||
       (!ignoreSuppression && shouldSkipCurrentScrollUpdate())
     ) {

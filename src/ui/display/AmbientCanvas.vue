@@ -26,7 +26,7 @@ import {
   ref,
   watch,
 } from "vue";
-import { layoutMotionActive } from "@/core/composables/layout/useLayoutMotion";
+import { layoutEffectsPaused, layoutMotionActive } from "@/core/composables/layout/useLayoutMotion";
 
 const props = defineProps({ config: { type: Object, required: true } });
 const surface = ref(null);
@@ -104,11 +104,11 @@ onMounted(() => {
     return [...sampleContext.getImageData(0, 0, 1, 1).data].slice(0, 3);
   }
 
-  const canPaint = () => active && pageActive && inView && !document.hidden && !layoutMotionActive.value;
+  const canPaint = () => active && pageActive && inView && !document.hidden && !layoutEffectsPaused.value;
   const shouldAnimate = () => canPaint() && !reducedMotion.matches;
 
   function refreshPalette() {
-    if (!active || !pageActive || layoutFrozen || layoutMotionActive.value) return;
+    if (!active || !pageActive || layoutFrozen || layoutEffectsPaused.value) return;
     const base = readColor(background.value);
     state.lightTheme =
       base[0] * 0.2126 + base[1] * 0.7152 + base[2] * 0.0722 > 128;
@@ -204,8 +204,10 @@ onMounted(() => {
     if (!active || !pageActive || layoutFrozen || layoutMotionActive.value) return;
     const bounds = anchor.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;
-    const pageTop = bounds.top + window.scrollY;
-    const width = document.documentElement.getBoundingClientRect().width;
+    const root = document.documentElement;
+    const bannerHeight = parseFloat(getComputedStyle(root).getPropertyValue("--site-banner-height"));
+    const pageTop = Math.max(0, bounds.top + window.scrollY - bannerHeight);
+    const width = root.getBoundingClientRect().width;
     const height = bounds.height + pageTop;
     surfaceStyle.value = {
       top: `${-pageTop}px`,
@@ -295,16 +297,19 @@ onMounted(() => {
     syncMotion();
   };
 
-  const stopMotionWatch = watch(layoutMotionActive, (paused) => {
-    if (!paused) {
-      refreshPalette();
-      resize();
-    }
+  const stopMotionWatch = watch(layoutMotionActive, (moving) => {
+    if (!moving) scheduleResize();
+  });
+  const stopEffectsWatch = watch(layoutEffectsPaused, (paused) => {
+    if (!paused) refreshPalette();
     syncMotion();
   });
   const sizeObserver = new ResizeObserver(scheduleResize);
   sizeObserver.observe(anchor);
-  const themeObserver = new MutationObserver(refreshPalette);
+  const themeObserver = new MutationObserver((records) => {
+    if (records.some((record) => record.attributeName !== "style")) refreshPalette();
+    else scheduleResize();
+  });
   themeObserver.observe(document.documentElement, {
     attributes: true,
     attributeFilter: ["data-theme", "class", "style"],
@@ -337,6 +342,7 @@ onMounted(() => {
   dispose = () => {
     active = false;
     stopMotionWatch();
+    stopEffectsWatch();
     cancelAnimationFrame(frame);
     cancelAnimationFrame(resizeFrame);
     sizeObserver.disconnect();

@@ -109,7 +109,7 @@
       "announcementReadsCount": "{count}ක් කියවා ඇත",
       "gameCache": "ක්‍රීඩා දේශීය දත්ත",
       "gameCacheCount": "අයිතම {count}ක්",
-      "topBanner": "ඉහළ බැනරය",
+      "topBanner": "අඩවියේ පණිවිඩය",
       "topBannerHidden": "සඟවා ඇත",
       "topBannerVisible": "පෙන්වයි",
       "restoreBanner": "නැවත පෙන්වන්න",
@@ -117,7 +117,7 @@
       "clear": "මකන්න",
       "cleared": "ඉවත් කරන ලදී",
       "clearAll": "සියල්ල මකන්න",
-      "clearAllConfirm": "දේශීය නවකතා ප්‍රගතිය, කියවූ නිවේදන, ක්‍රීඩා දත්ත සහ බැනර් තත්ත්වය මැකේ. පිවිසුම සහ Cookie තේරීම් රැඳේ.",
+      "clearAllConfirm": "දේශීය නවකතා ප්‍රගතිය, කියවූ නිවේදන, ක්‍රීඩා දත්ත සහ සැඟවූ අඩවි පණිවිඩ මැකේ. පිවිසුම සහ Cookie තේරීම් රැඳේ.",
       "clearedAll": "සියලු දේශීය දත්ත ඉවත් කරන ලදී"
     },
     "security": {

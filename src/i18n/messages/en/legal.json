@@ -95,7 +95,7 @@
             },
             "localClearSessions": {
               "label": "Clear local data & revoke sessions",
-              "text": "Clear local reading progress, announcement reads, board game cache, or banner state individually or all at once in [Privacy & Data](/account/privacy); sign out other devices or revoke GitHub authorization in [Account Security](/account/security)."
+              "text": "Clear local reading progress, announcement reads, board game cache, or dismissed site notices individually or all at once in [Privacy & Data](/account/privacy); sign out other devices or revoke GitHub authorization in [Account Security](/account/security)."
             },
             "deleteAccount": {
               "label": "Permanent account deletion",
@@ -152,7 +152,7 @@
           "syncedPreferences": "Saves theme, language, reader layout, monospace comment editor, board game audio/identity, Sinhala IME, and UI collapse preferences",
           "syncedActivity": "Saves article and novel reading progress, read chapter records, and announcement read revisions",
           "syncedGames": "Saves active board game room reconnect credentials, recent room codes, and Avalon notes (encrypted on server)",
-          "sessionTransient": "Caches novel chapter lists/text and tab-level banner dismissal, unsent drafts, return path, and scroll position",
+          "sessionTransient": "Caches novel chapter lists/text and tab-level site notice dismissal, unsent drafts, return path, and scroll position",
           "analyticsSession": "Stores a random UUID after opt-in to deduplicate visits and reads within a 30-minute session"
         }
       },

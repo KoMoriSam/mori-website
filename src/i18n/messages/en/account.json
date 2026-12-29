@@ -109,7 +109,7 @@
       "announcementReadsCount": "{count} marked read",
       "gameCache": "Board game local data",
       "gameCacheCount": "{count} saved item(s)",
-      "topBanner": "Top site banner",
+      "topBanner": "Site notice",
       "topBannerHidden": "Dismissed",
       "topBannerVisible": "Visible",
       "restoreBanner": "Restore",
@@ -117,7 +117,7 @@
       "clear": "Clear",
       "cleared": "Cleared",
       "clearAll": "Clear all",
-      "clearAllConfirm": "Clear local novel progress, read announcements, board game data, and banner state. Your sign-in and cookie preferences are kept.",
+      "clearAllConfirm": "Clear local novel progress, read announcements, board game data, and dismissed site notices. Your sign-in and cookie preferences are kept.",
       "clearedAll": "All local data cleared"
     },
     "security": {

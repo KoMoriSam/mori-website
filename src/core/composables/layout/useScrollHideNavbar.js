@@ -8,6 +8,7 @@ import {
   watch,
 } from "vue";
 import { hasOpenPopoverOwnedBy } from "@/core/utils/layout/popover-registry";
+import { layoutMotionActive } from "./useLayoutMotion";
 
 const HIDE_DELTA = 18;
 const SHOW_DELTA = 24;
@@ -49,6 +50,10 @@ export function useScrollHideNavbar(
   function evaluateScroll() {
     frame = 0;
     if (!active.value) return;
+    if (layoutMotionActive.value) {
+      syncScrollPosition();
+      return;
+    }
 
     const currentY = Math.max(0, window.scrollY);
     const navbarEl = navbar.value;

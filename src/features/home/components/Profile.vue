@@ -95,53 +95,6 @@
       <p class="mt-2 text-sm text-pretty leading-6 text-base-content/60">
         {{ translate("home.about.note") }}
       </p>
-      <div
-        v-if="
-          (note.enabled && note.text.trim()) ||
-          moriSession.capabilities.includes('admin.siteConfig')
-        "
-        class="alert alert-soft mt-2"
-      >
-        <i
-          class="ri-sticky-note-line text-primary text-lg"
-          aria-hidden="true"
-        ></i>
-        <div>
-          <h3 v-if="note.label" class="font-bold">
-            {{ note.label }}
-          </h3>
-          <a
-            v-if="note.href"
-            class="link"
-            :href="note.href"
-            target="_blank"
-            rel="noopener noreferrer"
-            >{{ note.text }}</a
-          >
-          <span v-else>{{ note.text }}</span>
-        </div>
-        <RouterLink
-          v-if="
-            moriSession.capabilities.includes('admin.siteConfig') &&
-            note.enabled &&
-            note.text.trim()
-          "
-          :to="{ name: 'admin-site-config', hash: '#site' }"
-          class="btn btn-ghost btn-square btn-xs"
-          :aria-label="translate('auth.editSiteConfig')"
-          :title="translate('auth.editSiteConfig')"
-        >
-          <i class="ri-edit-line" aria-hidden="true"></i>
-        </RouterLink>
-        <RouterLink
-          v-else-if="moriSession.capabilities.includes('admin.siteConfig')"
-          :to="{ name: 'admin-site-config', hash: '#site' }"
-          class="btn btn-ghost btn-xs"
-        >
-          <i class="ri-edit-line" aria-hidden="true"></i>
-          {{ translate("auth.editSiteConfig") }}
-        </RouterLink>
-      </div>
     </div>
 
     <div
@@ -171,7 +124,7 @@
             social.aura
               ? {
                   '--aura-play-state':
-                    auraVisible && !layoutMotionActive ? 'running' : 'paused',
+                    auraVisible && !layoutEffectsPaused ? 'running' : 'paused',
                   animationPlayState: 'var(--aura-play-state)',
                 }
               : undefined
@@ -243,11 +196,10 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useLocale } from "@/i18n";
-import { layoutMotionActive } from "@/core/composables/layout/useLayoutMotion";
+import { layoutEffectsPaused } from "@/core/composables/layout/useLayoutMotion";
 import Popover from "@/ui/display/Popover.vue";
 import ScrollableContainer from "@/ui/display/ScrollableContainer.vue";
 import { useSiteConfigStore } from "@/core/stores/site-config";
-import { moriSession } from "@/features/auth/composables/useMoriAuth";
 import { useTypingCursor } from "@/features/home/composables/useTypingCursor";
 
 const { t: translate, locale } = useLocale();
@@ -304,7 +256,6 @@ const socialButtonClass =
   "btn btn-sm group h-9 min-h-9 w-full flex-nowrap gap-1.5 px-2 py-0 whitespace-nowrap [&>i]:shrink-0 @min-[34rem]/social:gap-2";
 
 const siteConfig = useSiteConfigStore();
-const note = computed(() => siteConfig.config.site.homeStatusNote);
 const wechat = computed(() => siteConfig.config.site.wechat);
 const socialStyles = [
   {

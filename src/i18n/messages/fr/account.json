@@ -109,7 +109,7 @@
       "announcementReadsCount": "{count} lue(s)",
       "gameCache": "Données locales des jeux",
       "gameCacheCount": "{count} élément(s)",
-      "topBanner": "Bannière supérieure",
+      "topBanner": "Message du site",
       "topBannerHidden": "Masquée",
       "topBannerVisible": "Affichée",
       "restoreBanner": "Rétablir",
@@ -117,7 +117,7 @@
       "clear": "Effacer",
       "cleared": "Effacé",
       "clearAll": "Tout effacer",
-      "clearAllConfirm": "Efface la progression locale, les annonces lues, les données de jeux et l’état de bannière. Votre connexion et vos cookies sont conservés.",
+      "clearAllConfirm": "Efface la progression locale, les annonces lues, les données de jeux et les messages du site masqués. Votre connexion et vos cookies sont conservés.",
       "clearedAll": "Toutes les données locales effacées"
     },
     "security": {

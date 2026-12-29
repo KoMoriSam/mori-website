@@ -152,7 +152,7 @@
           "syncedPreferences": "Enregistre thème, langue, lecture, chasse fixe des commentaires, réglages des jeux, saisie cinghalaise et état de repli",
           "syncedActivity": "Enregistre la progression de lecture (articles et roman), les chapitres lus et les annonces lues",
           "syncedGames": "Enregistre les jetons de reconnexion, derniers codes de salle et notes Avalon (chiffrés sur le serveur)",
-          "sessionTransient": "Met en cache les chapitres et stocke par onglet la fermeture de bannière, les brouillons, le chemin de retour et le défilement",
+          "sessionTransient": "Met en cache les chapitres et stocke par onglet les messages du site masqués, les brouillons, le chemin de retour et le défilement",
           "analyticsSession": "Stocke un UUID aléatoire après consentement pour dédupliquer visites et lectures sur une session de 30 minutes"
         }
       },

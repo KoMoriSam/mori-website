@@ -1,9 +1,11 @@
 import { computed, onBeforeUnmount, ref } from "vue";
 
 const activeMotions = ref(0);
+const pausingMotions = ref(0);
 export const layoutMotionActive = computed(() => activeMotions.value > 0);
+export const layoutEffectsPaused = computed(() => pausingMotions.value > 0);
 
-export function useLayoutMotion() {
+export function useLayoutMotion({ pauseEffects = true } = {}) {
   const animations = new Map();
   let active = false;
 
@@ -11,12 +13,14 @@ export function useLayoutMotion() {
     if (active) return;
     active = true;
     activeMotions.value++;
+    if (pauseEffects) pausingMotions.value++;
   }
 
   function finish() {
     if (!active) return;
     active = false;
     activeMotions.value--;
+    if (pauseEffects) pausingMotions.value--;
   }
 
   function settle(animation) {

@@ -1,5 +1,5 @@
 import { onBeforeUnmount, onMounted, watch } from "vue";
-import { layoutMotionActive } from "../../../core/composables/layout/useLayoutMotion.js";
+import { layoutEffectsPaused } from "../../../core/composables/layout/useLayoutMotion.js";
 
 export function useTypingCursor(scrollRef, headingRef) {
   let dispose = () => {};
@@ -38,7 +38,7 @@ export function useTypingCursor(scrollRef, headingRef) {
     function syncPlayback() {
       cancelAnimationFrame(frame);
       frame = 0;
-      const visible = inView && !document.hidden && !layoutMotionActive.value;
+      const visible = inView && !document.hidden && !layoutEffectsPaused.value;
       if (heading) heading.style.animationPlayState = visible ? "running" : "paused";
       running = Boolean(visible && !reducedMotion.matches && viewport
         && viewport.scrollWidth > viewport.clientWidth);
@@ -70,7 +70,7 @@ export function useTypingCursor(scrollRef, headingRef) {
       }
       syncPlayback();
     }, { immediate: true, flush: "post" });
-    const stopMotion = watch(layoutMotionActive, syncPlayback);
+    const stopMotion = watch(layoutEffectsPaused, syncPlayback);
     document.addEventListener("visibilitychange", syncPlayback);
     reducedMotion.addEventListener("change", syncPlayback);
 

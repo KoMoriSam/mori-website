@@ -3,7 +3,7 @@ import { adminErrors } from "../../../shared/admin.js";
 import { siteConfigKey, validateSiteConfig } from "../../../shared/site-config.js";
 import { json } from "../../lib/auth-http.js";
 import { announcementsKey, changeAnnouncements, describeAnnouncements, normalizeAdminAnnouncements } from "../announcements/admin.js";
-import { normalizeSiteConfig, siteConfigStorage } from "../site/site-config.js";
+import { normalizeSiteConfig, publicSiteMessages, publishSiteConfig, siteConfigStorage } from "../site/site-config.js";
 
 const backupLimit = 20;
 const resources = {
@@ -24,6 +24,48 @@ const resources = {
 export class AdminContent extends DurableObject {
   queue = Promise.resolve();
 
+  async fetch(request) {
+    const url = new URL(request.url);
+    const upgrade = request.headers.get("Upgrade")?.toLowerCase() === "websocket";
+    const [client, server] = upgrade ? Object.values(new WebSocketPair()) : [];
+    if (server) {
+      this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+      this.ctx.acceptWebSocket(server);
+    }
+    const latest = await this.ctx.storage.get("latest")
+      ?? normalizeSiteConfig(await siteConfigStorage(this.env).get(siteConfigKey, "json"));
+    const snapshot = publicSiteMessages(latest);
+    if (server) {
+      server.send(JSON.stringify(snapshot));
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    return Response.json(url.searchParams.has("since") && url.searchParams.get("since") === snapshot.updatedAt
+      ? { updatedAt: snapshot.updatedAt } : snapshot, {
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
+
+  webSocketMessage(socket) {
+    socket.close(1008, "Read only");
+  }
+
+  webSocketClose(socket) {
+    socket.close();
+  }
+
+  broadcastSiteMessages(value) {
+    const message = JSON.stringify(publicSiteMessages(value));
+    for (const socket of this.ctx.getWebSockets()) {
+      if (socket.readyState !== 1) continue;
+      try {
+        socket.send(message);
+      } catch (error) {
+        console.warn("site_config_push_failed", error);
+        socket.close(1011, "Update failed");
+      }
+    }
+  }
+
   handle(resource, method, segments, input) {
     const pending = this.queue.then(() => this.run(resource, method, segments, input));
     this.queue = pending.catch(() => undefined);
@@ -42,13 +84,16 @@ export class AdminContent extends DurableObject {
       kv.get(key), state.get("latest"), state.get("index"),
     ]);
     const remote = normalize(raw ? JSON.parse(raw.replace(/^\uFEFF/, "")) : null);
+    const readStored = (value) => resource === "site-config"
+      ? { ...value, overrides: validateSiteConfig(value.overrides) }
+      : value;
     const current = saved && (!remote.updatedAt || Date.parse(saved.updatedAt) >= Date.parse(remote.updatedAt))
-      ? saved : remote;
+      ? readStored(saved) : remote;
     const index = storedIndex ?? await kv.get(indexKey, "json") ?? [];
     const snapshot = async (id) => {
       if (!index.some((entry) => entry.id === id)) return null;
       const entry = await state.get("backup:" + id) ?? await kv.get(prefix + id, "json");
-      return entry?.value ?? null;
+      return entry ? readStored(entry.value) : null;
     };
 
     if (method === "GET" && !collection) return json(describe(current));
@@ -81,6 +126,11 @@ export class AdminContent extends DurableObject {
     }
     if (!result) return json({ error: "METHOD_NOT_ALLOWED" }, 405);
     if (!result.operation) return json(describe(current));
+    if (resource === "site-config") {
+      if (input.remindBanner !== undefined && typeof input.remindBanner !== "boolean")
+        return json({ error: "INVALID_SITE_CONFIG" }, 400);
+      result.value = publishSiteConfig(current, result.value, input.remindBanner);
+    }
     const id = crypto.randomUUID();
     const updatedAt = new Date(Math.max(now, (Date.parse(current.updatedAt) || 0) + 1)).toISOString();
     const metadata = { id, updatedAt, operation: result.operation, itemId: result.itemId ?? null,
@@ -107,6 +157,7 @@ export class AdminContent extends DurableObject {
       await txn.put({ latest: value, index, ["backup:" + backup.id]: backup });
       await txn.delete(["pending", ...removed.map(({ id }) => "backup:" + id)]);
     });
+    if (key === siteConfigKey) this.broadcastSiteMessages(value);
     if (removed.length) {
       this.ctx.waitUntil(Promise.all(removed.map(({ id }) =>
         kv.delete(indexKey.replace(/index$/, id)))).catch((error) => {

@@ -109,7 +109,7 @@
       "announcementReadsCount": "{count} 条已读",
       "gameCache": "桌游本地记录",
       "gameCacheCount": "{count} 项记录",
-      "topBanner": "顶部横幅提示",
+      "topBanner": "站点提示",
       "topBannerHidden": "当前已关闭",
       "topBannerVisible": "正常显示",
       "restoreBanner": "恢复显示",
@@ -117,7 +117,7 @@
       "clear": "清除",
       "cleared": "已清除",
       "clearAll": "全部清除",
-      "clearAllConfirm": "将清除本机的小说阅读进度、公告已读状态、桌游记录与横幅状态，不影响登录与 Cookie 偏好。",
+      "clearAllConfirm": "将清除本机的小说阅读进度、公告已读状态、桌游记录与站点提示的关闭记录，不影响登录与 Cookie 偏好。",
       "clearedAll": "已清除全部本地记录"
     },
     "security": {

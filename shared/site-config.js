@@ -12,6 +12,7 @@ export const socialKeys = ["github", "bilibili", "weibo", "qq"];
 export const emailChannelKeys = ["contact", "feedback", "issue", "security", "copyright"];
 export const moduleKeys = ["image-converter", "server-status", "sinhala-font-converter", "avalon", "fogport"];
 export const bannerTones = ["info", "warning", "error"];
+export const siteMessageLimit = 4096;
 export const slideOrders = ["shuffle", "sequential"];
 
 const object = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -58,6 +59,25 @@ const server = (value) => string(253)(value) && (!value || /^(?:[a-z0-9.-]+|\[[a
 function shape(value, fields) {
   return object(value) && Object.entries(value).every(([key, field]) =>
     Object.hasOwn(fields, key) && fields[key](field));
+}
+
+function topBanner(value) {
+  if (!object(value)) return false;
+  const body = Object.hasOwn(value, "markdown")
+    ? { markdown: string(siteMessageLimit) }
+    : { text: string(240), href: url };
+  return shape(value, { ...body, enabled: boolean, tone, dismissible: boolean, reminderId: string(64) });
+}
+
+// 旧配置的正文是纯文本，链接覆盖整句。转义 Markdown 可识别的 ASCII 标点。
+function mergeBanner(defaults, value = {}) {
+  const { text, href, ...settings } = value;
+  if (text === undefined) return { ...defaults, ...settings };
+  const label = text.replace(/[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/g, "\\$&");
+  const markdown = href && label
+    ? "[" + label + "](<" + href.replace(/[<>]/g, encodeURIComponent) + ">)"
+    : label;
+  return { ...defaults, ...settings, markdown };
 }
 
 function projects(value) {
@@ -108,6 +128,10 @@ function normalizeLocalizedField(value) {
 function migrateSiteConfigOverrides(overrides) {
   if (!object(overrides)) return overrides;
   let nextOverrides = overrides;
+  if (object(overrides.site) && Object.hasOwn(overrides.site, "homeStatusNote")) {
+    const { homeStatusNote: _removed, ...site } = overrides.site;
+    nextOverrides = { ...nextOverrides, site };
+  }
   if (object(overrides.socials) && Object.hasOwn(overrides.socials, "email")) {
     const { email: _legacyEmail, ...restSocials } = overrides.socials;
     nextOverrides = { ...nextOverrides, socials: restSocials };
@@ -157,8 +181,7 @@ export function validateSiteConfig(overrides) {
   const normalized = migrateSiteConfigOverrides(overrides);
   if (!shape(normalized, {
     site: (value) => shape(value, {
-      homeStatusNote: (note) => shape(note, { enabled: boolean, label: string(80), text: string(400), href: url }),
-      topBanner: (banner) => shape(banner, { enabled: boolean, tone, text: string(240), href: url, dismissible: boolean }),
+      topBanner,
       wechat: (wechat) => shape(wechat, { enabled: boolean, hint: string(200) }),
       footerCopyright: string(200),
     }),
@@ -181,8 +204,7 @@ export function mergeSiteConfig(defaults, remote) {
     site: {
       ...defaults.site,
       ...source.site,
-      homeStatusNote: { ...defaults.site.homeStatusNote, ...source.site?.homeStatusNote },
-      topBanner: { ...defaults.site.topBanner, ...source.site?.topBanner },
+      topBanner: mergeBanner(defaults.site.topBanner, source.site?.topBanner),
       wechat: { ...defaults.site.wechat, ...source.site?.wechat },
     },
     tools: { ...defaults.tools, ...source.tools },

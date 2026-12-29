@@ -4,12 +4,11 @@ import { PROJECTS } from "./projects.js";
 
 export const siteConfigDefaults = {
   site: {
-    homeStatusNote: { enabled: false, label: "", text: "", href: "" },
     topBanner: {
       enabled: false,
       tone: "info",
-      text: "",
-      href: "",
+      markdown: "",
+      reminderId: "",
       dismissible: true,
     },
     wechat: { enabled: true, hint: "" },

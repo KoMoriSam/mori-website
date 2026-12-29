@@ -95,7 +95,7 @@
             },
             "localClearSessions": {
               "label": "清理本机数据与管理设备",
-              "text": "可在[隐私与数据](/account/privacy)按类别或一键清空本机阅读进度、公告已读、桌游记录与横幅状态；在[安全与账号](/account/security)随时下线其他已登录设备或撤销 GitHub 评论授权。"
+              "text": "可在[隐私与数据](/account/privacy)按类别或一键清空本机阅读进度、公告已读、桌游记录与站点提示的关闭记录；在[安全与账号](/account/security)随时下线其他已登录设备或撤销 GitHub 评论授权。"
             },
             "deleteAccount": {
               "label": "永久注销账号",
@@ -152,7 +152,7 @@
           "syncedPreferences": "保存主题、语言、阅读排版、评论等宽字体、桌游音效与默认身份、僧伽罗输入法及界面折叠状态",
           "syncedActivity": "保存文章与小说阅读进度、已读章节记录及公告已读版本",
           "syncedGames": "保存活跃桌游房间重连凭证、最近房间号与阿瓦隆对局笔记（服务端加密存储）",
-          "sessionTransient": "缓存小说章节列表与正文，以及标签页级的横幅关闭标记、评论草稿、返回位置与滚动位置",
+          "sessionTransient": "缓存小说章节列表与正文，以及标签页级的站点提示关闭记录、评论草稿、返回位置与滚动位置",
           "analyticsSession": "在同意匿名统计后生成随机 UUID 用于 30 分钟会话内访问与阅读去重"
         }
       },

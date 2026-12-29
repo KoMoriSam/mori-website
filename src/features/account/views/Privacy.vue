@@ -316,6 +316,7 @@ import { useToast } from "@/core/composables/useToast";
 import { useLocale } from "@/i18n";
 import { useCookieConsentStore } from "@/core/stores/cookie-consent";
 import { useSiteConfigStore } from "@/core/stores/site-config";
+import { useBannerStore } from "@/features/site/banner";
 import { useMoriAuth } from "@/features/auth/composables/useMoriAuth";
 import { usePreferenceSyncStore } from "@/features/account/preference-sync";
 import { useActivitySyncStore } from "@/features/account/activity-sync";
@@ -328,7 +329,6 @@ import {
 import { downloadBlob } from "@/core/utils/dom/download";
 
 const GAME_CACHE_PREFIXES = ["mori:games:", "mori:avalon:notes:"];
-const TOP_BANNER_DISMISSED_KEY = "mori:top-banner-dismissed";
 const isGameCacheKey = (key) =>
   Boolean(key) && GAME_CACHE_PREFIXES.some((prefix) => key.startsWith(prefix));
 
@@ -356,7 +356,8 @@ const { storage: announcementState } = useHydratedStorage(
 
 const backupInput = ref(null);
 const gameCacheCount = ref(0);
-const bannerDismissed = ref(false);
+const banner = useBannerStore();
+const bannerDismissed = computed(() => banner.dismissed);
 const confirmClearAllOpen = ref(false);
 const pageUrl = ref("https://komori.cc/account/privacy");
 
@@ -380,12 +381,8 @@ function refreshLocalMeta() {
       if (isGameCacheKey(window.sessionStorage.key(i))) count++;
     }
     gameCacheCount.value = count;
-    bannerDismissed.value = Boolean(
-      window.sessionStorage.getItem(TOP_BANNER_DISMISSED_KEY),
-    );
   } catch {
     gameCacheCount.value = 0;
-    bannerDismissed.value = false;
   }
 }
 
@@ -491,12 +488,7 @@ function clearGameCache() {
 }
 
 function restoreTopBanner() {
-  try {
-    window.sessionStorage.removeItem(TOP_BANNER_DISMISSED_KEY);
-  } catch {
-    /* Storage unavailable. */
-  }
-  refreshLocalMeta();
+  banner.restore();
   toast.success(t("account.privacy.cleared"));
 }
 
@@ -507,11 +499,7 @@ function clearAllLocalData() {
   activitySync.clearReading();
   activitySync.clearAnnouncements();
   activitySync.clearGames();
-  try {
-    window.sessionStorage.removeItem(TOP_BANNER_DISMISSED_KEY);
-  } catch {
-    /* Storage unavailable. */
-  }
+  banner.restore();
   refreshLocalMeta();
   toast.success(t("account.privacy.clearedAll"));
 }
