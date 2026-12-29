@@ -48,6 +48,7 @@
         :show-footer="!showSidebar"
         :fill-height="showSidebar"
         :compact-header="!!room && room.status !== 'lobby'"
+        :hide-nav="Boolean(room)"
         :actions-end="!!room"
         hide-mobile-footer
       >

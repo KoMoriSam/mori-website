@@ -3,9 +3,7 @@
     ref="mainElement"
     class="mx-auto w-full max-w-7xl flex-1 md:px-12 md:pt-4 md:pb-8 lg:px-16 xl:px-20"
     :class="[
-      showHeader
-        ? 'px-4 pt-2 pb-4 sm:px-6 sm:pt-3 sm:pb-6'
-        : 'px-6 pt-3 pb-6',
+      showHeader ? 'px-4 pt-2 pb-4 sm:px-6 sm:pt-3 sm:pb-6' : 'px-6 pt-3 pb-6',
       fillHeight
         ? 'flex h-full min-h-0 flex-col overflow-hidden max-lg:pb-0 max-sm:px-4'
         : '',
@@ -14,24 +12,36 @@
     :aria-labelledby="showHeader ? titleId : undefined"
   >
     <nav
-      v-if="crumbs.length && !compactHeader"
-      class="breadcrumbs py-1 text-xs md:py-2 md:text-sm"
+      v-if="showHeader && crumbs.length && !compactHeader && !hideNav"
+      class="flex min-w-0 items-center gap-1.5"
       :aria-label="translate('common.page.breadcrumb')"
     >
-      <ul>
-        <li v-for="(crumb, index) in crumbs" :key="crumb.name ?? crumb.path">
-          <router-link v-if="crumb.to" :to="crumb.to">
-            {{ crumb.label }}
-          </router-link>
-          <span
-            v-else
-            class="cursor-default no-underline text-base-content/50 italic font-light"
-            :aria-current="index === crumbs.length - 1 ? 'page' : undefined"
-          >
-            {{ crumb.label }}
-          </span>
-        </li>
-      </ul>
+      <Tooltip v-if="parent" :text="translate('common.page.backToParent')">
+        <button
+          type="button"
+          class="btn btn-ghost btn-xs btn-circle shrink-0"
+          @click="goToParent"
+          :aria-label="translate('common.page.backToParent')"
+        >
+          <i class="ri-arrow-left-line text-base" aria-hidden="true"></i>
+        </button>
+      </Tooltip>
+      <div class="breadcrumbs min-w-0 flex-1 py-1 text-xs md:py-2 md:text-sm">
+        <ul>
+          <li v-for="(crumb, index) in crumbs" :key="crumb.path">
+            <router-link v-if="crumb.to" :to="crumb.to">
+              {{ crumb.label }}
+            </router-link>
+            <span
+              v-else
+              class="text-base-content/50 italic font-light"
+              :aria-current="index === crumbs.length - 1 ? 'page' : undefined"
+            >
+              {{ crumb.label }}
+            </span>
+          </li>
+        </ul>
+      </div>
     </nav>
     <header
       v-if="showHeader"
@@ -47,16 +57,19 @@
         "
       >
         <hgroup
-          class="min-w-0 md:max-w-3xl"
+          class="min-w-0 md:max-w-3xl md:flex-1"
           :class="compactHeader ? 'flex-1' : 'max-md:contents'"
         >
           <div
             class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 md:gap-x-3 md:gap-y-1"
-            :class="compactHeader ? 'sr-only' : 'order-1 w-full md:order-0 md:w-auto'"
+            :class="
+              compactHeader ? 'sr-only' : 'order-1 w-full md:order-0 md:w-auto'
+            "
           >
             <h1
               :id="titleId"
-              class="font-serif text-2xl leading-tight font-bold md:text-4xl text-balance"
+              class="min-w-0 font-serif text-2xl leading-tight font-bold md:text-4xl text-balance wrap-anywhere"
+              :class="{ 'w-full': $slots.title }"
             >
               <slot name="title">{{ title }}</slot>
             </h1>
@@ -76,7 +89,11 @@
               compactHeader
                 ? 'min-w-0 flex-1 shrink gap-x-3 gap-y-1'
                 : [
-                    actionsFirst ? 'order-3 w-full' : 'order-2',
+                    actionsFirst
+                      ? 'order-3 w-full'
+                      : actionsEnd
+                        ? 'order-2'
+                        : 'order-2 w-full',
                     'min-w-0 gap-x-3 gap-y-1 md:order-0 md:mt-3 md:w-auto md:gap-x-5 md:gap-y-2',
                   ]
             "
@@ -127,6 +144,7 @@ const { t: translate } = useLocale();
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import Tooltip from "@/ui/display/Tooltip.vue";
 import Footer from "@/features/site/components/Footer.vue";
 
 const mainElement = ref(null);
@@ -176,6 +194,10 @@ defineProps({
     type: Boolean,
     default: false,
   },
+  hideNav: {
+    type: Boolean,
+    default: false,
+  },
   hideMobileFooter: {
     type: Boolean,
     default: false,
@@ -202,27 +224,14 @@ defineProps({
  * - 首页（/）不显示面包屑；
  * - 面包屑始终以「主页」开头；
  * - 每个层级通过 router.resolve 按路径前缀匹配到对应路由记录，
- *   显示名称与链接均直接使用该记录的 name；
+ *   显示实际路径段，链接使用路由记录的 name；
  * - 最后一层为当前页，不可点击。
  */
 const crumbs = computed(() => {
   if (route.path === "/") return [];
 
-  if (route.meta.blogList) {
-    return [
-      { name: "home", label: "home", to: { name: "home" } },
-      { name: "blog", label: "blog" },
-      { name: "blog-page", label: "page" },
-      {
-        name: "page-num",
-        label: route.params.page || 1,
-      },
-    ];
-  }
-
   const segments = route.path.split("/").filter(Boolean);
-
-  const result = [{ name: "home", label: "home", to: { name: "home" } }];
+  const result = [{ path: "/", label: "home", to: { name: "home" } }];
 
   let cumulativePath = "";
   segments.forEach((segment, index) => {
@@ -230,19 +239,47 @@ const crumbs = computed(() => {
     const isLeaf = index === segments.length - 1;
 
     const resolved = router.resolve(cumulativePath);
-    const isRealRoute =
-      resolved.name !== "NotFound" && resolved.matched.length > 0;
+    const isRealRoute = resolved.name && resolved.name !== "NotFound";
 
-    const crumbName = isRealRoute ? resolved.name : decodeURIComponent(segment);
+    const label = decodeURIComponent(segment);
 
     result.push({
-      name: crumbName,
       path: cumulativePath,
-      label: crumbName,
-      to: isLeaf || !isRealRoute ? undefined : { name: crumbName },
+      label,
+      to:
+        isLeaf || !isRealRoute
+          ? undefined
+          : {
+              name: resolved.name,
+              ...(route.meta.blogList && { query: route.query }),
+            },
     });
   });
 
   return result;
 });
+
+const parent = computed(() => {
+  if (crumbs.value.length < 2) return null;
+  if (route.meta.sectionNav && crumbs.value.length > 2) return null;
+  if (route.meta.blogList) return crumbs.value[0].to;
+  for (let index = crumbs.value.length - 2; index >= 0; index--) {
+    if (crumbs.value[index].to) return crumbs.value[index].to;
+  }
+  return null;
+});
+
+function goToParent() {
+  const target = parent.value;
+  if (!target) return;
+  const previous = router.options.history.state?.back;
+  if (typeof previous === "string") {
+    const resolved = router.resolve(previous);
+    if (resolved.name === target.name && resolved.path !== route.path) {
+      router.back();
+      return;
+    }
+  }
+  void router.push(target);
+}
 </script>
