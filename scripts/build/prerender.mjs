@@ -9,11 +9,11 @@ import {
 } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { renderDOMHead } from "@unhead/vue/client";
 import { renderToString } from "vue/server-renderer";
-import { build, mergeConfig } from "vite";
 import { buildEvent, observeBuild } from "../lib/build-report.mjs";
+import { run } from "../lib/commands.mjs";
 import {
   createRemixIconRule,
   loadRemixIconCatalog,
@@ -28,12 +28,15 @@ import { getRelatedArticles } from "../../src/features/blog/utils/related-articl
 import { createArticleWikiLinkResolver } from "../../src/features/blog/utils/article-wiki-links.js";
 import { wikiLinkDependencies } from "../../src/features/markdown/plugins/markdown-it-wikilink.js";
 
+const scriptFile = fileURLToPath(import.meta.url);
 const compiler = resolve(".tmp/site-renderer");
 const output = resolve("dist");
 const stateDir = resolve(".tmp/site-data");
 const manifestFile = resolve(compiler, "pages.json");
 const full = process.argv.includes("--full");
 const dryRun = process.argv.includes("--dry-run");
+const compileClient = process.argv.includes("--compile-client");
+const compileSsr = process.argv.includes("--compile-ssr");
 const readJson = async (file) => JSON.parse(await readFile(file, "utf8"));
 const writeJson = (file, data) => writeFile(file, JSON.stringify(data));
 const hash = (value) =>
@@ -45,8 +48,11 @@ const hash = (value) =>
     )
     .digest("hex");
 
-if (full) {
-  const { default: config } = await import("../../vite.config.js");
+if (compileClient || compileSsr) {
+  const [{ build, mergeConfig }, { default: config }] = await Promise.all([
+    import("vite"),
+    import("../../vite.config.js"),
+  ]);
   const compile = (baseConfig, options) =>
     build(
       mergeConfig(baseConfig, {
@@ -55,57 +61,70 @@ if (full) {
         ...options,
       }),
     );
+
+  if (compileClient) {
+    await compile(config, {
+      build: { manifest: true, ssrManifest: true, emptyOutDir: true },
+    });
+    await mkdir(compiler, { recursive: true });
+    await copyFile(
+      resolve(output, "index.html"),
+      resolve(compiler, "template.html"),
+    );
+    await copyFile(
+      resolve(output, ".vite/ssr-manifest.json"),
+      resolve(compiler, "assets.json"),
+    );
+    await copyFile(
+      resolve(output, ".vite/manifest.json"),
+      resolve(compiler, "manifest.json"),
+    );
+  } else {
+    process.env.VITE_SSG = "true";
+    const { manualChunks: _ignored, ...ssrOutput } =
+      config.build?.rollupOptions?.output || {};
+    const ssrBaseConfig = {
+      ...config,
+      build: {
+        ...config.build,
+        rollupOptions: {
+          ...config.build?.rollupOptions,
+          output: ssrOutput,
+        },
+      },
+    };
+    await compile(ssrBaseConfig, {
+      build: {
+        ssr: "src/main.js",
+        outDir: resolve(compiler, "server"),
+        emptyOutDir: true,
+        copyPublicDir: false,
+        minify: false,
+        cssCodeSplit: false,
+        rollupOptions: { output: { entryFileNames: "main.mjs" } },
+      },
+      ssr: { noExternal: ["vite-ssg"] },
+    });
+  }
+  process.exit(0);
+}
+
+if (full) {
+  // Isolate Vite client and SSR builds in child processes so V8 reclaims
+  // their module/AST heaps before prerendering all static routes.
   await observeBuild(
     "vite",
     "compile client bundle",
-    () =>
-      compile(config, {
-        build: { manifest: true, ssrManifest: true, emptyOutDir: true },
-      }),
+    () => run(["node", scriptFile, "--compile-client"]),
     {},
     { mode: "passthrough" },
   );
-  await mkdir(compiler, { recursive: true });
-  await copyFile(
-    resolve(output, "index.html"),
-    resolve(compiler, "template.html"),
-  );
-  await copyFile(
-    resolve(output, ".vite/ssr-manifest.json"),
-    resolve(compiler, "assets.json"),
-  );
-  await copyFile(
-    resolve(output, ".vite/manifest.json"),
-    resolve(compiler, "manifest.json"),
-  );
-  process.env.VITE_SSG = "true";
-  const { manualChunks: _ignored, ...ssrOutput } =
-    config.build?.rollupOptions?.output || {};
-  const ssrBaseConfig = {
-    ...config,
-    build: {
-      ...config.build,
-      rollupOptions: {
-        ...config.build?.rollupOptions,
-        output: ssrOutput,
-      },
-    },
-  };
   await observeBuild(
     "vite",
     "compile SSR bundle",
     () =>
-      compile(ssrBaseConfig, {
-        build: {
-          ssr: "src/main.js",
-          outDir: resolve(compiler, "server"),
-          emptyOutDir: true,
-          copyPublicDir: false,
-          minify: false,
-          cssCodeSplit: false,
-          rollupOptions: { output: { entryFileNames: "main.mjs" } },
-        },
-        ssr: { noExternal: ["vite-ssg"] },
+      run(["node", scriptFile, "--compile-ssr"], {
+        env: { ...process.env, VITE_SSG: "true" },
       }),
     {},
     { mode: "passthrough" },
